@@ -46,6 +46,7 @@ Decided after Phase 1a (2026-11-26), applied in Phase 1b (`SOFTWARE_REDRAWS` in 
 - **Put the `exact` project's test limit back** from 60 to 15 minutes (`e2e/culling.spec.ts`).
 - **Keep 20 redraws on the GPU** (the `pixels` project), where the noise is real.
 - **Expected effect:** the software-WebGL long cases drop from hours to minutes; the whole full validation should fit in under an hour.
+- **Checked (Phase 1b):** the 9 software-WebGL cases took 6.1 min, every one at 0 px.
 
 ## The Floor by hand
 
