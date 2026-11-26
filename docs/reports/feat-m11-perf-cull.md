@@ -261,3 +261,12 @@ Mean frame time, three interleaved rounds (range of the three means):
 
 - [ ] The round 3 checklist (pause during sparks, playlist in a hidden tab in plain Chrome).
 - [ ] The pull request.
+
+## After the merge (2026-11-26)
+
+Checked by hand by the reviewer after #33 was merged:
+
+- The hidden-tab playlist, in plain Chrome: passes.
+- A device-pixel-ratio change (browser zoom) while paused: redraws correctly.
+
+Still not checked: WebGL context restored, late-loaded anti-aliasing.

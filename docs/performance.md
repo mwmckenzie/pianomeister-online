@@ -38,6 +38,15 @@ All options are at the top of `scripts/bench-render.mjs`. `?perf=1` or Ctrl+Alt+
 
 Never put seconds-per-frame rendering into the fast loop. On software WebGL a benchmark cell is 10 frames, whatever they take (at most 2 minutes); its percentiles are rough.
 
+### Full validation: next round
+
+To apply at the start of the next branch, and to verify only in that branch's full validation before its pull request (decided after Phase 1a, 2026-11-26):
+
+- **Software WebGL (the `exact` project):** measure noise with 1 redraw instead of 20. It's deterministic (noise was 0 px in every Phase 1a case), so 20 redraws only cost time: they made the long cases take about 2.6 h.
+- **Put the `exact` project's test limit back** from 60 to 15 minutes (`e2e/culling.spec.ts`).
+- **Keep 20 redraws on the GPU** (the `pixels` project), where the noise is real.
+- **Expected effect:** the software-WebGL long cases drop from hours to minutes; the whole full validation should fit in under an hour.
+
 ## The Floor by hand
 
 ```powershell
