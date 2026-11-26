@@ -21,6 +21,11 @@ import { seedPractice, SONG_IDS, watchErrors } from './support'
 const DENSE_SHORT = fileURLToPath(new URL('../test-fixtures/midi/dense-short.mid', import.meta.url))
 /** Pixels over the measured noise that don't count. */
 const NOISE_MARGIN = 24
+/**
+ * Software WebGL draws a frame the same way every time (noise 0 px in every Phase 1a case), so
+ * one redraw shows its noise is still 0; the GPU keeps 20. More only cost time: 2.6 h in Phase 1a.
+ */
+const SOFTWARE_REDRAWS = 1
 
 type Step =
   | { readonly kind: 'at'; readonly bar: number; readonly seconds: number; readonly paused?: true }
@@ -305,7 +310,7 @@ test('@exact culling: Canon on software WebGL', async ({ page }) => {
     { kind: 'at', bar: 20, seconds: 0.2 },
     { kind: 'at', bar: 40, seconds: 0.31, paused: true },
   ]
-  check('Canon, software', await compare(page, steps, true, 2), true)
+  check('Canon, software', await compare(page, steps, true, SOFTWARE_REDRAWS), true)
   expect(errors).toEqual([])
 })
 
@@ -397,11 +402,11 @@ for (const look of ['study', 'classic']) {
       check(`${look} ${name}`, await compare(page, CANON, false), false)
     })
     test(`@full-exact culling: Canon, ${look}, ${name}`, async ({ page }) => {
-      // Software WebGL at the longest look-ahead takes seconds per frame, and each of the 15 frames is redrawn 20 times: about 18 minutes a case.
-      test.setTimeout(3_600_000)
+      // Software WebGL at the longest look-ahead takes seconds per frame.
+      test.setTimeout(900_000)
       await openCanon(page)
       await openWith(page, settingsOf(look, view), '', 'Canon in D')
-      check(`${look} ${name}, software`, await compare(page, CANON, false), true)
+      check(`${look} ${name}, software`, await compare(page, CANON, false, SOFTWARE_REDRAWS), true)
     })
   }
 }
