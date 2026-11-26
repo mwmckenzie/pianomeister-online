@@ -318,6 +318,13 @@ Fine: the loop editor (a full page that replaces the playfield: you're editing, 
 
 `parseMidi` reads the file twice (raw events for the notes, @tonejs/midi for tempo, meter and title). Read tempo, meter and title from the raw events too and drop @tonejs/midi from `parseMidi`, comparing the result with `main` on every bundled song and fixture. The extra read was measured and accepted in milestone 10.5 (report, round 2).
 
+#### Phase 3: Quality levels: cheaper note heads for Lite and Minimal
+
+Phase 1b made 2 bevel segments (300 triangles) the rounded head at every level; nobody could tell it from the old 4 (`docs/milestones/m11-phase1b-plan.md`, with screenshots). Two cheaper heads are candidates for the Lite and Minimal levels; no settings for them until then:
+
+- **1 segment** (108 triangles): Floor, Canon about 48 ms against 63–65 at 2 segments. Slightly flatter corners, seen only at pixel ratio 2 with the closest camera.
+- **A 12-triangle box with the bevel in the shader** (the normal bends near the edges): about 43 ms. The outline stays square, which shows near the hit line on large screens.
+
 #### Phase 5: Make CI e2e workable
 
 The E2E workflow (`.github/workflows/e2e.yml`) runs on manual trigger only. On PR #25 two of four shards failed after 16–18 min (21 and 23 failures) and the other two were still running after 25 min. Almost every failure was a timeout: the startup song not loaded after 10 s, samples still loading (200–214 of 226), 30 s test timeouts.
