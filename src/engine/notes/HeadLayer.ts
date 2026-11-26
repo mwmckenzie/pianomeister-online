@@ -8,6 +8,7 @@ import {
   ShaderMaterial,
 } from 'three'
 
+import type { BevelTemplate } from '../geometry/BevelTemplate'
 import { buildBevelTemplate } from '../geometry/buildBevelTemplate'
 import { GlowTwin } from '../GlowTwin'
 import type { NoteInstance } from '../model/NoteInstance'
@@ -22,6 +23,11 @@ import type { NoteStyleUniforms } from './NoteStyleUniforms'
 
 /** Rounded-edge radius of 3D heads, in world units (brief decision 39). */
 const HEAD_EDGE_RADIUS = 0.06
+/**
+ * Segments in a head's rounded edge: 300 triangles a head instead of the keys' 972. Software
+ * rendering pays per triangle; side by side nobody could tell 2 from 4 (milestone 11, Phase 1b).
+ */
+const HEAD_ROUNDED_SEGMENTS = 2
 
 const VERTEX = /* glsl */ `
 ${TIME_GLSL}
@@ -279,8 +285,13 @@ export function biasToward(material: ShaderMaterial, on: boolean): void {
   material.polygonOffsetUnits = on ? -4 : 0
 }
 
+/** A head's bevel template: rounded or square. */
+function headTemplate(rounded: boolean): BevelTemplate {
+  return buildBevelTemplate(rounded ? 'rounded' : 'none', HEAD_ROUNDED_SEGMENTS)
+}
+
 function shape(rounded: boolean): Record<string, BufferAttribute> {
-  const t = buildBevelTemplate(rounded ? 'rounded' : 'none')
+  const t = headTemplate(rounded)
   return {
     position: new BufferAttribute(t.corner.slice(), 3),
     aOffset: new BufferAttribute(t.offset.slice(), 3),
@@ -289,5 +300,5 @@ function shape(rounded: boolean): Record<string, BufferAttribute> {
 }
 
 function shapeCount(rounded: boolean): number {
-  return buildBevelTemplate(rounded ? 'rounded' : 'none').vertexCount
+  return headTemplate(rounded).vertexCount
 }
