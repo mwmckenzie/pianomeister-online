@@ -128,7 +128,8 @@ export class Library {
     const entry = await this.entry(songId)
     if (entry === null) throw new Error('Song not found in the library')
     const bytes = await this.fileBytes(entry)
-    const song = await importMidi(bytes, { fileName: entry.fileName })
+    // A song's id is its file's hash, worked out when it entered the library: not again on open.
+    const song: Song = { id: songId, ...parseMidi(bytes, { fileName: entry.fileName }) }
     return {
       entry,
       song,
