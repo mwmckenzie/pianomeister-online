@@ -107,3 +107,24 @@ A small gain: about 0.1 s cold. Where the time goes (marks at every stage):
 - [ ] The timeline thumb while playing, and the HUD at High and Off.
 - [ ] Listening mode: timeline, time and bpm.
 - [ ] Whether to push and open the pull request.
+
+## Round 2: review, pull request (2026-12-05)
+
+**Status: reviewed by the user; pushed, pull request #39 opened.**
+
+### Done
+
+- **Reviewer's check:** looked right.
+  - Play before the samples are ready, with Slow 4G and no cache;
+  - the timeline thumb;
+  - listening mode.
+- **Roadmap:**
+  - "Cold-start shader compile (1.6 s before first frame): compile in the background while Home shows" under milestone 11 Phase 3;
+  - "Sample decoding is CPU-bound (1.0–1.3 s): consider with two-pass loading" under milestone 12;
+  - the `@hands songs from an older version…` timeout under "E2e follow-ups";
+  - "Parse MIDI once" marked done.
+- No code changes; `docs/roadmap.md` passes Prettier.
+
+**Review**
+
+- [ ] CI on #39, then merge.
