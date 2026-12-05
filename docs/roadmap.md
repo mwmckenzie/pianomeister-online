@@ -44,7 +44,7 @@ Living document. The brief (`docs/brief.md`) records _decided_ scope; this file 
 - Replace fixed timeouts that wait on animations or timers (the settings close animation, the Welcome highlight rotation, the loop nudge) with waits on the actual state (the element gone, the attribute set), so load doesn't fail them.
 - **Done when:** a full green run (`chromium` + `polish`, `--retries=0`) twice in a row.
 
-### Finer slider steps _(right after milestone 11 Phase 0, on its own branch; not part of a performance phase)_
+### Finer slider steps _(milestone 11 Phase 1d, on its own branch; not a performance change)_
 
 Every settings slider (playfield sidebar, settings window, playlists; anything using the registry's range format) steps too coarsely. Every step becomes at least 5× finer, rounded to a clean 1-2-5 value: 0.5 → 0.1, 0.1 → 0.02, 5 → 1, 10 → 2, 1 → 0.2, and so on.
 
@@ -55,6 +55,9 @@ Every settings slider (playfield sidebar, settings window, playlists; anything u
 - The special stops (the 0 stop on 9.1's ranges) still land exactly.
 - The report lists every slider with its old and new step, for review.
 - **To watch:** `sameSettingValue` counts two numbers as equal within half a step, so finer steps make "modified" on looks stricter; values that only make sense whole (counts, if any) are listed for a decision.
+- **Song sliders never reach 0.** Some sliders act on the song's timing or playback rather than the picture: tempo / playback speed, and others such as absolute bpm, count-in and crossfade length. Each of these gets a minimum of exactly one step: a 2 % step means a 2 % minimum, a 5 % step a 5 % minimum. The 1d plan lists these sliders for confirmation.
+- **Every other slider** (graphical, look, camera and so on) keeps the minimum tested in earlier rounds. Only its step gets finer.
+- **Stored values below a new minimum** are raised to it on load. Nothing else about them changes.
 
 ### Looks & defaults tuning pass _(done when there is time)_
 
@@ -88,6 +91,7 @@ Known items:
 - **Two flaky GPU frame-equality tests** (milestone 11 Phase 1b report, round 1). Both compare two GPU frames for byte equality, and the GPU doesn't draw a frame the same way twice. Fix them in a change of their own: compare within measured noise, as `e2e/culling.spec.ts` does, or render these checks on software WebGL.
   - `@looks note names on and off` (`visualPolish`): failed 1 in 10 runs with the new heads and 6 in 20 with the old ones.
   - `@player what rest leaves on screen is what a later frame would show`: failed once, then passed 13 times in a row.
+- `@hands songs from an older version are detected in the background; own hands stay` (milestone 11 Phase 1c report, round 1): waited 10 s for 3 detections and saw 1 under the full affected run's load, then passed 17 times in a row. Investigate whether the background detection is starved under load or the wait is too short.
 
 ### Relink a missing playlist song _(done when there is time)_
 
@@ -333,7 +337,7 @@ Brief decision 131. Found by reading the code, then checked on screen at 1440 ×
 
 Fine: the loop editor (a full page that replaces the playfield: you're editing, not reading ahead, and the engine is frozen under it), Home, the benchmark (not practising), and the playfield panel as long as the playfield reflows (highway and keyboard narrow) instead of being covered.
 
-#### Phase 1: Parse MIDI once
+#### Phase 1: Parse MIDI once ✅ _(done in Phase 1c: report `docs/reports/feat-m11-perf-hud.md`)_
 
 `parseMidi` reads the file twice (raw events for the notes, @tonejs/midi for tempo, meter and title). Read tempo, meter and title from the raw events too and drop @tonejs/midi from `parseMidi`, comparing the result with `main` on every bundled song and fixture. The extra read was measured and accepted in milestone 10.5 (report, round 2).
 
@@ -343,6 +347,8 @@ Phase 1b made 2 bevel segments (300 triangles) the rounded head at every level; 
 
 - **1 segment** (108 triangles): Floor, Canon about 48 ms against 63–65 at 2 segments. Slightly flatter corners, seen only at pixel ratio 2 with the closest camera.
 - **A 12-triangle box with the bevel in the shader** (the normal bends near the edges): about 43 ms. The outline stays square, which shows near the hit line on large screens.
+
+**Cold-start shader compile (1.6 s before first frame):** compile in the background while Home shows. On a cold start at CPU 4×, three.js waits about 1.6 s for its programs to compile before the first frame (0.25 s warm; Phase 1c report, round 1). Candidates: `compileAsync` with `KHR_parallel_shader_compile`, started from Home so the player's first frame finds them ready.
 
 #### Phase 5: Make CI e2e workable
 
@@ -368,6 +374,7 @@ The E2E workflow (`.github/workflows/e2e.yml`) runs on manual trigger only. On P
 
 - Layouts for narrow and portrait screens that keep the HUD columns and the overview strip out of the protected zone (brief decision 131).
 - Touch pinch zoom on the Review page (drag pans and the buttons zoom since milestone 10.5).
+- **Sample decoding is CPU-bound (1.0–1.3 s):** consider with two-pass loading. Locally all 177 files (14.9 MB) download in 0.15–0.2 s, then take 1.0–1.3 s more to decode (milestone 11 Phase 1c report, round 1), so a first pass of fewer samples would shorten decoding as well as download.
 - Check the loop repeat's draw calls on the tablet (measured by milestone 11's benchmark, fixed in its Phase 2 if needed) (worst case 223 at Medium: one-bar loop at look-ahead 32); fallback = one instanced draw per layer, rebuilt on loop change.
 
 ## Other ideas (unscheduled)

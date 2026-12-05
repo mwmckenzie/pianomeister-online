@@ -5,6 +5,7 @@ import {
   nextTick,
   onBeforeUnmount,
   onMounted,
+  onUpdated,
   provide,
   ref,
   shallowRef,
@@ -14,6 +15,7 @@ import {
 import { RouterView, useRoute, useRouter } from 'vue-router'
 
 import type { CommandId } from '@/core/commands/CommandId'
+import type { TransportState } from '@/core/transport/TransportState'
 import { commandForEvent } from '@/core/commands/shortcutBindings'
 import { tempoSliderRange } from '@/core/practice/tempoSliderRange'
 import type { LibraryEntry } from '@/core/library/LibraryEntry'
@@ -48,6 +50,9 @@ import { playerActionsKey } from '../player/playerActionsKey'
 import HudToggle from '../player/HudToggle.vue'
 import LoopPopover from '../player/LoopPopover.vue'
 import PlayerTimeline from '../player/PlayerTimeline.vue'
+import type { Playhead } from '../player/Playhead'
+import { hudTextDue } from '../player/hudTextDue'
+import { sameFields } from '../player/sameFields'
 import PlayfieldSidebar from '../player/PlayfieldSidebar.vue'
 import type { RenderStatus } from '../player/RenderStatus'
 import TempoPopover from '../player/TempoPopover.vue'
@@ -113,6 +118,11 @@ let listener: ListeningController | null = null
 const entry = shallowRef<LibraryEntry | null>(null)
 const loaded = shallowRef<LoadedSong | null>(null)
 const samplesReady = ref(false)
+/**
+ * Play pressed before the samples are ready: playback starts by itself once they are, from where
+ * the playhead is (milestone 11 Phase 1c). Play again, Esc, a seek or another song cancel it.
+ */
+const waitingToPlay = ref(false)
 const sampleProgress = ref({ loaded: 0, total: 0 })
 const error = ref('')
 
@@ -142,9 +152,14 @@ const loop = computed(() => practice.current.loop)
 /** What the loop button turns on: the last loop set (bars 1–4 until then). */
 const loopDraft = shallowRef<LoopRange>({ startBar: 1, endBar: 4 })
 
-const hud = ref({
-  state: 'stopped',
-  seconds: 0,
+/*
+ * What the HUD shows, in parts. Each is written only when it changes, so only what reads it
+ * renders: one object for everything, new every frame, rendered the whole player each frame
+ * (milestone 11 Phase 1c).
+ */
+const hudState = ref<TransportState>('stopped')
+/** Bar, beat and the beat dots: checked every frame, as they go with the click. */
+const hudCount = shallowRef({
   bar: 0,
   beat: 1,
   beats: 4,
@@ -152,10 +167,20 @@ const hud = ref({
   preRoll: false,
   dotBeat: 1,
   dotBeats: 4,
-  songBpm: 0,
-  currentBpm: 0,
-  tick: 0,
 })
+/** Time and bpm: at most 12 times a second while playing (hudTextDue). */
+const hudText = shallowRef({ time: '0:00', songBpm: 0, currentBpm: 0 })
+let hudTextAt = -Infinity
+/** The song tick, every frame: read through `playhead`, never by this view's own render. */
+const playheadTick = shallowRef(0)
+const playhead: Playhead = {
+  get tick() {
+    return playheadTick.value
+  },
+  get position() {
+    return Math.min(1, Math.max(0, playheadTick.value / endTick.value))
+  },
+}
 /** The pointer is over the app menu or the playback block: they never hide then. */
 const overMenu = ref(false)
 const overPlayback = ref(false)
@@ -171,7 +196,7 @@ const controlsHidden = useIdleHide(
     return hideControls ? hideControlsAfter * 1000 : null
   },
   () =>
-    hud.value.state === 'playing' &&
+    hudState.value === 'playing' &&
     !overMenu.value &&
     !overPlayback.value &&
     !overStrip.value &&
@@ -220,12 +245,15 @@ const handsLabel = computed(() => {
   const right = notes.filter((n) => n.hand === 'right').length
   return `R ${right} notes · L ${notes.length - right} notes`
 })
+const playLabel = computed(() => {
+  if (waitingToPlay.value) return 'Waiting for piano samples (press to cancel)'
+  return hudState.value === 'playing' ? 'Pause' : 'Play'
+})
 const sampleStatus = computed(() => {
   if (samplesReady.value) return 'loaded'
   const { loaded: done, total } = sampleProgress.value
   return total > 0 ? `loading ${done}/${total}` : 'loading…'
 })
-const position = computed(() => Math.min(1, Math.max(0, hud.value.tick / endTick.value)))
 /** Bar lines on the timeline: every bar, or every 2nd, 4th… bar so at most 64 show. */
 const barTicks = computed(() => {
   const map = loaded.value?.barMap
@@ -272,20 +300,27 @@ async function openSong(songId?: string, bookmarkId: string | null = null): Prom
   if (listening.active) listener?.leave()
   const fresh = practice.takeFreshLoad() || songId !== undefined
   error.value = ''
+  cancelWaitToPlay()
   let opened: OpenedSong | null = null
   let chosen: string | null = bookmarkId
   try {
-    await bookmarks.refresh()
-    const target: { songId: string; bookmarkId: string | null; bar?: number } =
-      songId === undefined ? await library.startEntry() : { songId, bookmarkId }
-    chosen = target.bookmarkId
-    stoppedBar = target.bar ?? null
-    opened = await library.openSong(target.songId)
+    const open = async () => {
+      const target: { songId: string; bookmarkId: string | null; bar?: number } =
+        songId === undefined ? await library.startEntry() : { songId, bookmarkId }
+      return { target, opened: await library.openSong(target.songId) }
+    }
+    // Bookmarks are needed only once the song is shown.
+    const [, read] = await Promise.all([bookmarks.refresh(), open()])
+    chosen = read.target.bookmarkId
+    stoppedBar = read.target.bar ?? null
+    opened = read.opened
   } catch (e) {
     showError(e instanceof Error ? e.message : String(e))
     console.error("[player] Couldn't open the song:", e)
   }
   if (unmounted) return
+  // Only now: started earlier, the samples' downloads and decoding hold up reading the song by
+  // about a second at CPU 4× (milestone 11 Phase 1c).
   const playback = session ?? attachSession()
   if (opened !== null) {
     const kept = showSong(playback, opened, chosen, fresh)
@@ -311,6 +346,7 @@ function attachSession(): PlaybackSession {
   // Remember where playback stopped, for Welcome's Resume (m7-7 decision 6).
   stopBarWatch = playback.bus.on('timelineChange', ({ reason }) => {
     if (reason === 'pause' || reason === 'stop' || reason === 'end') rememberBar()
+    if (reason === 'seek' || reason === 'stop' || reason === 'song') cancelWaitToPlay()
     // At rest, the scene and the HUD draw when something changes.
     engine?.setPlaying(playback.transport.state === 'playing')
     engine?.invalidate()
@@ -330,6 +366,10 @@ function attachSession(): PlaybackSession {
     () => {
       samplesReady.value = true
       markOnce('pm-samples')
+      if (waitingToPlay.value && !unmounted && !listening.active) {
+        waitingToPlay.value = false
+        void playback.play()
+      }
     },
     (e: unknown) => showError(`Samples failed to load: ${String(e)}`),
   )
@@ -439,9 +479,36 @@ function listenerFor(playback: PlaybackSession): ListeningController {
 }
 
 function applyListeningUpdate(update: ListeningUpdate): void {
-  const { announce, ...fields } = update
+  const { announce, clock, ...fields } = update
   Object.assign(listening, fields)
+  if (clock !== undefined) setListeningClock(clock)
   if (announce === true) listening.announced++
+}
+
+let listeningTextAt = -Infinity
+
+/**
+ * The listening clock comes every frame: the playhead moves every frame, the rest is written only
+ * when what it shows changes, time and bpm at most 12 times a second (milestone 11 Phase 1c).
+ */
+function setListeningClock(clock: ListeningUpdate['clock']): void {
+  if (clock === undefined || clock === null) {
+    listening.clock = null
+    listening.progress = 0
+    return
+  }
+  const { progress, ...rest } = clock
+  listening.progress = progress
+  const before = listening.clock
+  const now = performance.now()
+  const textDue = before === null || hudTextDue(now, listeningTextAt, clock.playing)
+  if (textDue) listeningTextAt = now
+  const shown = {
+    ...rest,
+    elapsedSec: textDue ? Math.floor(rest.elapsedSec) : (before?.elapsedSec ?? 0),
+    bpm: textDue ? Math.round(rest.bpm) : (before?.bpm ?? 0),
+  }
+  if (before === null || !sameFields(before, shown)) listening.clock = shown
 }
 
 /** Starts the playlist a Play button asked for (Playlists tab, Welcome tile, a song row). */
@@ -533,8 +600,19 @@ function showError(message: string): void {
 }
 
 function togglePlay(): void {
-  if (!samplesReady.value) return
+  if (!samplesReady.value) {
+    // A playlist starts its first song itself once the samples are ready.
+    if (listening.active) return
+    waitingToPlay.value = !waitingToPlay.value
+    // Inside the press: browsers start audio only from a gesture.
+    if (waitingToPlay.value) void session?.unlock()
+    return
+  }
   void session?.togglePlay()
+}
+
+function cancelWaitToPlay(): void {
+  waitingToPlay.value = false
 }
 
 function setLoop(range: LoopRange | null): void {
@@ -682,12 +760,14 @@ function updateHud(): void {
   void nextTick(() => onHudFrame?.(performance.now() - started))
 }
 
+/** This view's renders, for ?stats=1 (pianomeisterPlayerRenders). */
+let playerRenders = 0
+onUpdated(() => playerRenders++)
+
 function stepHud(): void {
   if (session !== null && listening.active) {
     listener?.frame()
-    if (hud.value.state !== session.transport.state) {
-      hud.value = { ...hud.value, state: session.transport.state }
-    }
+    hudState.value = session.transport.state
     return
   }
   const prepared = loaded.value
@@ -700,19 +780,27 @@ function stepHud(): void {
   const count = transport.activePreRoll
   const at = prepared.barMap.tickToPosition(count === null ? tick : count.targetTick)
   const beats = prepared.barMap.beatsPerBar(Math.max(at.bar, prepared.barMap.firstBar))
-  hud.value = {
-    state: transport.state,
-    seconds,
+  // Refs skip writes of the same value; the records are compared field by field.
+  hudState.value = transport.state
+  playheadTick.value = Math.max(0, tick)
+  const shownCount = {
     bar: Math.max(at.bar, prepared.barMap.firstBar),
     beat: count === null ? at.beat : 1,
     beats,
     preRoll: count !== null,
     dotBeat: count === null ? at.beat : preRollBeat(count, seconds),
     dotBeats: count === null ? beats : count.beats,
+  }
+  if (!sameFields(hudCount.value, shownCount)) hudCount.value = shownCount
+  const now = performance.now()
+  if (!hudTextDue(now, hudTextAt, transport.state === 'playing')) return
+  hudTextAt = now
+  const text = {
+    time: formatTime(seconds),
     songBpm,
     currentBpm: (songBpm * transport.tempoPercent) / 100,
-    tick: Math.max(0, tick),
   }
+  if (!sameFields(hudText.value, text)) hudText.value = text
 }
 
 function toggleSidebar(): void {
@@ -792,8 +880,8 @@ const stripBookmarks = computed(() =>
 const playingBookmarkId = computed(() =>
   practice.now?.kind === 'bookmark' ? practice.now.bookmark.id : null,
 )
-const playing = computed(() => hud.value.state === 'playing')
-const tick = computed(() => hud.value.tick)
+const playing = computed(() => hudState.value === 'playing')
+const tick = computed(() => playheadTick.value)
 
 /** The chevron and V: the strip, or — without room for it — the loop editor. */
 function toggleOverview(): void {
@@ -994,6 +1082,11 @@ function onKeyDown(event: KeyboardEvent): void {
     onListeningKey(event)
     return
   }
+  if (waitingToPlay.value && event.key === 'Escape') {
+    event.preventDefault()
+    cancelWaitToPlay()
+    return
+  }
   const command = commandForEvent(settingsStore.bindings, 'player', event)
   // In the loop editor playback keeps its keys; the playfield panel and the strip aren't there.
   if (onEditor.value && (command === 'togglePlayfield' || command === 'toggleOverview')) return
@@ -1165,6 +1258,8 @@ onMounted(() => {
         seek: (seconds: number) => session?.transport.seekToSeconds(seconds),
       },
       pianomeisterEngineStats: stats,
+      // How often this view rendered: the HUD keeps it to its changes (milestone 11 Phase 1c).
+      pianomeisterPlayerRenders: () => playerRenders,
       pianomeisterRenderInfo: renderInfo,
       pianomeisterRedraw: () => engine?.invalidate(),
       pianomeisterParticles: () => engine?.particleStats(),
@@ -1289,10 +1384,10 @@ onBeforeUnmount(() => {
         <!-- Decision 60: the timeline runs along the top edge and never hides. -->
         <PlayerTimeline
           class="timeline-strip"
-          :position="position"
+          :playhead="playhead"
           :loop="loopRegion"
           :ticks="barTicks"
-          :bar="hud.bar"
+          :bar="hudCount.bar"
           :first-bar="firstBar"
           :last-bar="lastBar"
           :bar-at="barAt"
@@ -1322,7 +1417,7 @@ onBeforeUnmount(() => {
           :bookmarks="stripBookmarks"
           :playing-id="playingBookmarkId"
           :loop="shownLoop"
-          :tick="tick"
+          :playhead="playhead"
           :playing="playing"
           :controls-hidden="controlsHidden"
           :save-key="shortcutLabel('saveBookmark')"
@@ -1376,16 +1471,16 @@ ${customHint}`
             </p>
             <BarBeatCounter
               ref="counterBlock"
-              :bar="hud.bar"
-              :beat="hud.beat"
-              :pre-roll="hud.preRoll"
-              :dot-beat="hud.dotBeat"
-              :dot-beats="hud.dotBeats"
+              :bar="hudCount.bar"
+              :beat="hudCount.beat"
+              :pre-roll="hudCount.preRoll"
+              :dot-beat="hudCount.dotBeat"
+              :dot-beats="hudCount.dotBeats"
               :bar-digits="barDigits"
               :beat-digits="beatDigits"
             />
             <p ref="barOf" class="sub bar-of">
-              bar {{ hud.bar }} of
+              bar {{ hudCount.bar }} of
               <span data-testid="hud-bars">{{ barCount }}</span>
             </p>
             <p class="visually-hidden" data-testid="hud-hands">
@@ -1468,17 +1563,17 @@ ${customHint}`
         <div ref="rightColumn" class="side right">
           <section class="hud-text tempo" aria-label="Tempo and time">
             <p class="bpm-line">
-              <span class="bpm" data-testid="hud-bpm">{{ hud.currentBpm.toFixed(0) }}</span>
+              <span class="bpm" data-testid="hud-bpm">{{ hudText.currentBpm.toFixed(0) }}</span>
               <span class="unit">bpm</span>
             </p>
             <p class="sub" data-testid="hud-tempo">
               <span :class="{ accent: tempoChanged }" data-testid="hud-tempo-percent"
                 >{{ tempoPercent }}%</span
               >
-              of {{ hud.songBpm.toFixed(0) }} bpm
+              of {{ hudText.songBpm.toFixed(0) }} bpm
             </p>
             <p class="time">
-              <span data-testid="hud-position">{{ formatTime(hud.seconds) }}</span>
+              <span data-testid="hud-position">{{ hudText.time }}</span>
               / {{ length }}
             </p>
           </section>
@@ -1506,12 +1601,12 @@ ${customHint}`
                 @click="session?.transport.prevBar()"
               />
               <IconButton
-                :icon="hud.state === 'playing' ? 'pause' : 'play'"
-                :label="hud.state === 'playing' ? 'Pause' : 'Play'"
+                :icon="hudState === 'playing' || waitingToPlay ? 'pause' : 'play'"
+                :label="playLabel"
                 :shortcut="shortcutLabel('playPause')"
                 size="lg"
                 variant="outline"
-                :disabled="!samplesReady"
+                :data-waiting="waitingToPlay ? 'yes' : null"
                 data-testid="play-pause"
                 @click="togglePlay"
               />
@@ -1541,7 +1636,7 @@ ${customHint}`
               <TempoPopover
                 v-model:open="tempoOpen"
                 v-model:tempo-percent="tempoPercent"
-                :current-bpm="hud.currentBpm"
+                :current-bpm="hudText.currentBpm"
               />
               <div class="hud-row">
                 <span v-if="metronomeMode === 'preRoll'" class="value" data-testid="metronome-value"
@@ -1572,11 +1667,14 @@ ${customHint}`
           </section>
 
           <p class="status">
-            <span v-if="!samplesReady">Piano samples </span>
+            <span v-if="waitingToPlay" data-testid="waiting-to-play"
+              >Waiting for piano samples ·
+            </span>
+            <span v-else-if="!samplesReady">Piano samples </span>
             <span :class="{ 'visually-hidden': samplesReady }" data-testid="sample-status">{{
               sampleStatus
             }}</span>
-            <span class="visually-hidden" data-testid="transport-state">{{ hud.state }}</span>
+            <span class="visually-hidden" data-testid="transport-state">{{ hudState }}</span>
             <span v-if="error" class="visually-hidden" data-testid="player-error">{{ error }}</span>
           </p>
         </div>

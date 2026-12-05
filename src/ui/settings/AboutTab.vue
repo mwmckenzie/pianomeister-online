@@ -15,7 +15,7 @@ const version = __APP_VERSION__
     <h3 class="section-caps">Credits</h3>
     <ul class="text">
       <li>Piano: Splendid Grand Piano samples (public domain), played with smplr (MIT).</li>
-      <li>MIDI parsing: @tonejs/midi (MIT). 3D: three.js (MIT). UI primitives: Reka UI (MIT).</li>
+      <li>3D: three.js (MIT). UI primitives: Reka UI (MIT).</li>
       <li>Font: Inter Tight (SIL Open Font License 1.1).</li>
     </ul>
     <p class="text">

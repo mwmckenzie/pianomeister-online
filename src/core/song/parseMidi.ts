@@ -1,30 +1,35 @@
-import { Midi } from '@tonejs/midi'
-
 import { extractNotes } from '../hands/extractNotes'
+import {
+  META_TEMPO,
+  META_TIME_SIGNATURE,
+  META_TRACK_NAME,
+  ticksPerBeat,
+  type MidiFile,
+} from '../midi/MidiFile'
 import { readMidiFile } from '../midi/readMidiFile'
 import { TempoMap } from '../timing/TempoMap'
 import { summariseChannels } from './summariseChannels'
 import type { Note } from './Note'
 import type { ParsedMidi } from './ParsedMidi'
 import { pedalIntervals } from './pedalIntervals'
-import { readControllerEvents } from './readControllerEvents'
 import { readMidiHeader } from './readMidiHeader'
-import { scanChannelEvents } from './scanChannelEvents'
 
 const SUSTAIN_PEDAL = 64
 
 /**
  * Parses a Standard MIDI File, synchronously (no id: hashing is async). Usable inside an
- * IndexedDB upgrade transaction. Notes come from the raw events (extractNotes), because their ids
- * need the track and event index that @tonejs/midi loses; tempo and meter come from tonejs. A
- * note never released sounds to the end of its track.
+ * IndexedDB upgrade transaction. The file is read once (readMidiFile): notes, tempo, meter, title
+ * and pedal all come from its events. Results match the earlier @tonejs/midi-based parser on
+ * every bundled song and fixture (parseMidi.spec). A note never released sounds to the end of its
+ * track.
  */
 export function parseMidi(bytes: Uint8Array, options: { readonly fileName: string }): ParsedMidi {
+  // The header's own track count: the chunks may hold fewer.
   const { format, trackCount } = readMidiHeader(bytes)
-  const midi = new Midi(bytes)
-  const ppq = midi.header.ppq
+  const file = readMidiFile(bytes)
+  const ppq = ticksPerBeat(file)
 
-  const extracted = extractNotes(readMidiFile(bytes))
+  const extracted = extractNotes(file)
   const notes: Note[] = extracted
     // Zero-length notes are inaudible and would flash a key for no time.
     .filter((n) => n.endTick > n.startTick)
@@ -39,53 +44,72 @@ export function parseMidi(bytes: Uint8Array, options: { readonly fileName: strin
     }))
   notes.sort((a, b) => a.startTick - b.startTick || a.midi - b.midi || a.channel - b.channel)
 
-  const channels = summariseChannels(notes)
-
-  // The file stores integer microseconds; tonejs hands back a derived float BPM.
-  const tempoEvents = midi.header.tempos.map((t) => ({
-    tick: t.ticks,
-    microsPerQuarter: Math.round(60e6 / t.bpm),
-  }))
-  const timeSignatureEvents = midi.header.timeSignatures.map((t) => ({
-    tick: t.ticks,
-    numerator: t.timeSignature[0] ?? 4,
-    denominator: t.timeSignature[1] ?? 4,
-  }))
-
+  const { tempoEvents, timeSignatureEvents, pedal } = readConductor(file)
   const durationTicks = notes.reduce((max, n) => Math.max(max, n.endTick), 0)
   const tempoMap = new TempoMap(ppq, tempoEvents)
 
   return {
-    title: songTitle(midi, bytes, format, options.fileName),
+    title: songTitle(file, format, options.fileName),
     format,
     trackCount,
     ppq,
     notes,
     noteIds: extracted.map((n) => n.id),
-    channels,
+    channels: summariseChannels(notes),
     tempoEvents,
     timeSignatureEvents,
-    pedalIntervals: pedalIntervals(readControllerEvents(bytes, SUSTAIN_PEDAL), durationTicks),
+    pedalIntervals: pedalIntervals(pedal, durationTicks),
     durationTicks,
     durationSeconds: tempoMap.tickToSeconds(durationTicks),
   }
 }
 
 /**
- * The sequence name: the track name of a format 0 file, or of a format 1 file's conductor
- * track (a first track without notes). Other track names usually name the instrument
- * ("Piano"), so they're ignored in favour of the file name.
+ * Tempo, meter and sustain pedal from every track, in track order, then sorted by tick (a stable
+ * sort, so events at one tick keep their file order).
  */
-function songTitle(midi: Midi, bytes: Uint8Array, format: number, fileName: string): string {
-  const name = midi.header.name.trim()
-  const isSequenceName = format === 0 || (format === 1 && !firstTrackHasNotes(bytes))
-  return name !== '' && isSequenceName ? name : fileName.replace(/\.[^.]+$/, '')
+function readConductor(file: MidiFile) {
+  const tempoEvents: { tick: number; microsPerQuarter: number }[] = []
+  const timeSignatureEvents: { tick: number; numerator: number; denominator: number }[] = []
+  const pedal: { tick: number; channel: number; value: number }[] = []
+  for (const { events } of file.tracks) {
+    for (const e of events) {
+      if (e.kind === 'controller') {
+        if (e.controller === SUSTAIN_PEDAL) {
+          pedal.push({ tick: e.tick, channel: e.channel, value: e.value })
+        }
+      } else if (e.kind === 'meta') {
+        const d = e.data
+        if (e.metaType === META_TEMPO && d.length === 3) {
+          tempoEvents.push({ tick: e.tick, microsPerQuarter: (d[0]! << 16) | (d[1]! << 8) | d[2]! })
+        } else if (e.metaType === META_TIME_SIGNATURE && d.length >= 2) {
+          timeSignatureEvents.push({ tick: e.tick, numerator: d[0]!, denominator: 1 << d[1]! })
+        }
+      }
+    }
+  }
+  const byTick = (a: { tick: number }, b: { tick: number }) => a.tick - b.tick
+  tempoEvents.sort(byTick)
+  timeSignatureEvents.sort(byTick)
+  pedal.sort(byTick)
+  return { tempoEvents, timeSignatureEvents, pedal }
 }
 
-function firstTrackHasNotes(bytes: Uint8Array): boolean {
-  let found = false
-  scanChannelEvents(bytes, (e) => {
-    if (e.track === 0 && (e.status & 0xf0) === 0x90 && e.data2 > 0) found = true
-  })
-  return found
+/**
+ * The sequence name: the track name of a format 0 file, or of a format 1 file's conductor
+ * track (a first track without notes). Other track names usually name the instrument
+ * ("Piano"), so they're ignored in favour of the file name. The last name in the track wins,
+ * read byte for byte (Latin-1), as before.
+ */
+function songTitle(file: MidiFile, format: number, fileName: string): string {
+  const first = file.tracks[0]?.events ?? []
+  let name = ''
+  let hasNotes = false
+  for (const e of first) {
+    if (e.kind === 'meta' && e.metaType === META_TRACK_NAME) name = String.fromCharCode(...e.data)
+    else if (e.kind === 'noteOn' && e.velocity > 0) hasNotes = true
+  }
+  name = name.trim()
+  const isSequenceName = format === 0 || (format === 1 && !hasNotes)
+  return name !== '' && isSequenceName ? name : fileName.replace(/\.[^.]+$/, '')
 }

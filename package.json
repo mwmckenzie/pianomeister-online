@@ -30,7 +30,6 @@
     "test:perf": "npm run build-only && playwright test --project=perf"
   },
   "dependencies": {
-    "@tonejs/midi": "^2.0.28",
     "dexie": "^4.4.7",
     "fflate": "^0.8.3",
     "pinia": "^4.0.3",
@@ -42,6 +41,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
+    "@tonejs/midi": "^2.0.28",
     "@tsconfig/node24": "^24.0.5",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.6",

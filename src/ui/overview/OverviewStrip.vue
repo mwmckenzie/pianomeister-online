@@ -9,6 +9,7 @@ import type { LoopRange } from '@/core/transport/LoopRange'
 
 import AppIcon from '../components/AppIcon.vue'
 import type { LoadedSong } from '../playback/LoadedSong'
+import type { Playhead } from '../player/Playhead'
 import BookmarkLanes from './BookmarkLanes.vue'
 import PianoRollCanvas from './PianoRollCanvas.vue'
 import type { RollFrame } from './RollFrame'
@@ -30,7 +31,8 @@ const props = defineProps<{
   /** The bookmark playing now (decision 69), lit in the lane. */
   readonly playingId: string | null
   readonly loop: LoopRange | null
-  readonly tick: number
+  /** Read here, every frame: the view that passes it on doesn't render for it. */
+  readonly playhead: Playhead
   readonly playing: boolean
   readonly controlsHidden: boolean
   readonly saveKey: string
@@ -47,7 +49,8 @@ const emit = defineEmits<{
 }>()
 
 const layout = computed(() => layoutBars(props.song.barMap))
-const overview = useOverviewView(layout, toRef(props, 'tick'), toRef(props, 'playing'))
+const tick = computed(() => props.playhead.tick)
+const overview = useOverviewView(layout, tick, toRef(props, 'playing'))
 const selection = shallowRef<LoopRange | null>(null)
 const strip = useTemplateRef<HTMLElement>('strip')
 const size = useElementSize(strip)
