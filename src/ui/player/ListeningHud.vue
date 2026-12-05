@@ -46,6 +46,12 @@ const listening = useListeningStore()
 const settings = useSettingsStore()
 const mode = computed(() => settings.settings.appearance.listeningHud)
 const clock = computed(() => listening.clock)
+/** Read by the timeline only: this HUD doesn't render each frame for it. */
+const playhead = {
+  get position() {
+    return listening.progress
+  },
+}
 const playing = computed(() => clock.value?.playing ?? false)
 const key = (id: Parameters<typeof settings.shortcutLabel>[0]) => settings.shortcutLabel(id)
 
@@ -95,7 +101,7 @@ onBeforeUnmount(() => clearTimeout(announceTimer))
     <PlayerTimeline
       v-if="mode !== 'hidden'"
       class="timeline"
-      :position="clock?.progress ?? 0"
+      :playhead="playhead"
       :loop="null"
       :ticks="listening.bars.ticks"
       :bar="clock?.bar ?? listening.bars.first"

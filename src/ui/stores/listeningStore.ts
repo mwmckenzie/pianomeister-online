@@ -11,18 +11,19 @@ export interface ListeningSong {
   readonly durationSec: number
 }
 
-/** What the listening HUD shows each frame (song-local: bars restart per song). */
+/**
+ * What the listening HUD shows (song-local: bars restart per song), written only when a shown
+ * value changes: time and bpm at most 12 times a second (milestone 11 Phase 1c).
+ */
 export interface ListeningClock {
   readonly bar: number
   readonly beat: number
   /** Beats in the current bar (the beat dots). */
   readonly beats: number
   readonly bpm: number
-  /** Seconds into the current song and its length. */
+  /** Whole seconds into the current song, and its length. */
   readonly elapsedSec: number
   readonly durationSec: number
-  /** 0–1 of the song, in ticks (the timeline's playhead). */
-  readonly progress: number
   readonly playing: boolean
 }
 
@@ -56,6 +57,8 @@ export const useListeningStore = defineStore('listening', () => {
   /** Bumped when a new song starts (the seam crossed the now line): the announcement shows. */
   const announced = ref(0)
   const clock = shallowRef<ListeningClock | null>(null)
+  /** 0–1 of the current song, in ticks: the timeline's playhead, every frame. */
+  const progress = ref(0)
   const bars = shallowRef<ListeningBars>({ first: 1, last: 1, ticks: [] })
   /** The playlist's saved look the current song shows, if any ("Update playlist look"). */
   const playlistLook = ref<string | null>(null)
@@ -81,6 +84,7 @@ export const useListeningStore = defineStore('listening', () => {
     finished,
     announced,
     clock,
+    progress,
     bars,
     playlistLook,
     request,

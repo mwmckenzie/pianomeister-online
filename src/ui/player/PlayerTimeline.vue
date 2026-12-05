@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
 
+import type { Playhead } from './Playhead'
+
 /**
  * Thin song timeline: progress in the primary colour, bar ticks, the loop region (secondary
  * colour) and a draggable playhead with a soft glow. Dragging or
@@ -9,8 +11,11 @@ import { computed, ref, useTemplateRef } from 'vue'
  */
 const props = withDefaults(
   defineProps<{
-    /** Playhead position, 0–1 of the song. */
-    readonly position: number
+    /**
+     * The playhead, read here every frame while playing: the thumb moves smoothly, by transform
+     * (no layout), and the view that passes it on doesn't render for it (milestone 11 Phase 1c).
+     */
+    readonly playhead: Pick<Playhead, 'position'>
     /** Loop region (0–1 of the song) and its first and last bars, shown below it. */
     readonly loop: {
       readonly from: number
@@ -34,7 +39,7 @@ const emit = defineEmits<{ seekBar: [bar: number] }>()
 
 const track = useTemplateRef<HTMLElement>('track')
 const dragging = ref<number | null>(null)
-const shown = computed(() => dragging.value ?? props.position)
+const shown = computed(() => dragging.value ?? props.playhead.position)
 
 function fractionAt(event: PointerEvent): number {
   const rect = track.value?.getBoundingClientRect()
@@ -120,7 +125,7 @@ function onKeyDown(event: KeyboardEvent): void {
         >{{ loop.endBar }}</span
       >
     </template>
-    <span class="played" :style="{ width: `${shown * 100}%` }" />
+    <span class="played" :style="{ transform: `scaleX(${shown})` }" data-testid="timeline-played" />
     <!-- Outside an active loop is out of bounds (seeks there land on the loop start): dimmed,
          ticks still showing through. -->
     <template v-if="loop">
@@ -137,11 +142,10 @@ function onKeyDown(event: KeyboardEvent): void {
         data-testid="timeline-outside"
       />
     </template>
-    <span
-      class="head"
-      :class="{ active: dragging !== null }"
-      :style="{ left: `${shown * 100}%` }"
-    />
+    <!-- A full-width carrier: its translate is a share of the track's width. -->
+    <span class="head-track" :style="{ transform: `translateX(${shown * 100}%)` }">
+      <span class="head" :class="{ active: dragging !== null }" data-testid="timeline-head" />
+    </span>
   </div>
 </template>
 
@@ -183,7 +187,9 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 .played {
+  right: 0;
   left: 0;
+  transform-origin: left;
   background: linear-gradient(90deg, rgb(var(--primary-rgb) / 30%), var(--primary));
 }
 
@@ -215,9 +221,16 @@ function onKeyDown(event: KeyboardEvent): void {
   pointer-events: none;
 }
 
+.head-track {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
 .head {
   position: absolute;
   top: 7px;
+  left: 0;
   width: 13px;
   height: 13px;
   border-radius: 50%;

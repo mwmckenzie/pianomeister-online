@@ -547,6 +547,42 @@ test('@player loop range: slider and fields stay in sync and never allow an inva
   expect(errors).toEqual([])
 })
 
+test('@player while playing, the player renders only when the HUD changes; the thumb moves every frame', async ({
+  page,
+}) => {
+  // Milestone 11 Phase 1c: one HUD object, new every frame, rendered the whole player each frame.
+  await page.goto('./#/?stats=1')
+  await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 30_000 })
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(page.getByTestId('transport-state')).toHaveText('playing')
+  const seen = await page.evaluate(async () => {
+    const renders = (window as unknown as { pianomeisterPlayerRenders: () => number })
+      .pianomeisterPlayerRenders
+    const carrier = document.querySelector('[data-testid="timeline-head"]')?.parentElement
+    if (carrier === null || carrier === undefined) throw new Error('no timeline thumb')
+    const start = renders()
+    let frames = 0
+    let moves = 0
+    let last = carrier.style.transform
+    const end = performance.now() + 2000
+    await new Promise<void>((resolve) => {
+      const step = () => {
+        frames++
+        if (carrier.style.transform !== last) moves++
+        last = carrier.style.transform
+        if (performance.now() < end) requestAnimationFrame(step)
+        else resolve()
+      }
+      requestAnimationFrame(step)
+    })
+    return { renders: renders() - start, frames, moves }
+  })
+  // The Minuet's beat changes about 4 times a second and the time once: well under 1 in 4 frames.
+  expect(seen.renders).toBeGreaterThan(0)
+  expect(seen.renders).toBeLessThan(seen.frames / 4)
+  expect(seen.moves).toBeGreaterThan(seen.frames / 2)
+})
+
 test('@player the HUD: bar:beat with upward beat dots, tempo and time, values beside the toggles', async ({
   page,
 }) => {
