@@ -113,6 +113,11 @@ let listener: ListeningController | null = null
 const entry = shallowRef<LibraryEntry | null>(null)
 const loaded = shallowRef<LoadedSong | null>(null)
 const samplesReady = ref(false)
+/**
+ * Play pressed before the samples are ready: playback starts by itself once they are, from where
+ * the playhead is (milestone 11 Phase 1c). Play again, Esc, a seek or another song cancel it.
+ */
+const waitingToPlay = ref(false)
 const sampleProgress = ref({ loaded: 0, total: 0 })
 const error = ref('')
 
@@ -220,6 +225,10 @@ const handsLabel = computed(() => {
   const right = notes.filter((n) => n.hand === 'right').length
   return `R ${right} notes · L ${notes.length - right} notes`
 })
+const playLabel = computed(() => {
+  if (waitingToPlay.value) return 'Waiting for piano samples (press to cancel)'
+  return hud.value.state === 'playing' ? 'Pause' : 'Play'
+})
 const sampleStatus = computed(() => {
   if (samplesReady.value) return 'loaded'
   const { loaded: done, total } = sampleProgress.value
@@ -272,20 +281,27 @@ async function openSong(songId?: string, bookmarkId: string | null = null): Prom
   if (listening.active) listener?.leave()
   const fresh = practice.takeFreshLoad() || songId !== undefined
   error.value = ''
+  cancelWaitToPlay()
   let opened: OpenedSong | null = null
   let chosen: string | null = bookmarkId
   try {
-    await bookmarks.refresh()
-    const target: { songId: string; bookmarkId: string | null; bar?: number } =
-      songId === undefined ? await library.startEntry() : { songId, bookmarkId }
-    chosen = target.bookmarkId
-    stoppedBar = target.bar ?? null
-    opened = await library.openSong(target.songId)
+    const open = async () => {
+      const target: { songId: string; bookmarkId: string | null; bar?: number } =
+        songId === undefined ? await library.startEntry() : { songId, bookmarkId }
+      return { target, opened: await library.openSong(target.songId) }
+    }
+    // Bookmarks are needed only once the song is shown.
+    const [, read] = await Promise.all([bookmarks.refresh(), open()])
+    chosen = read.target.bookmarkId
+    stoppedBar = read.target.bar ?? null
+    opened = read.opened
   } catch (e) {
     showError(e instanceof Error ? e.message : String(e))
     console.error("[player] Couldn't open the song:", e)
   }
   if (unmounted) return
+  // Only now: started earlier, the samples' downloads and decoding hold up reading the song by
+  // about a second at CPU 4× (milestone 11 Phase 1c).
   const playback = session ?? attachSession()
   if (opened !== null) {
     const kept = showSong(playback, opened, chosen, fresh)
@@ -311,6 +327,7 @@ function attachSession(): PlaybackSession {
   // Remember where playback stopped, for Welcome's Resume (m7-7 decision 6).
   stopBarWatch = playback.bus.on('timelineChange', ({ reason }) => {
     if (reason === 'pause' || reason === 'stop' || reason === 'end') rememberBar()
+    if (reason === 'seek' || reason === 'stop' || reason === 'song') cancelWaitToPlay()
     // At rest, the scene and the HUD draw when something changes.
     engine?.setPlaying(playback.transport.state === 'playing')
     engine?.invalidate()
@@ -330,6 +347,10 @@ function attachSession(): PlaybackSession {
     () => {
       samplesReady.value = true
       markOnce('pm-samples')
+      if (waitingToPlay.value && !unmounted && !listening.active) {
+        waitingToPlay.value = false
+        void playback.play()
+      }
     },
     (e: unknown) => showError(`Samples failed to load: ${String(e)}`),
   )
@@ -533,8 +554,19 @@ function showError(message: string): void {
 }
 
 function togglePlay(): void {
-  if (!samplesReady.value) return
+  if (!samplesReady.value) {
+    // A playlist starts its first song itself once the samples are ready.
+    if (listening.active) return
+    waitingToPlay.value = !waitingToPlay.value
+    // Inside the press: browsers start audio only from a gesture.
+    if (waitingToPlay.value) void session?.unlock()
+    return
+  }
   void session?.togglePlay()
+}
+
+function cancelWaitToPlay(): void {
+  waitingToPlay.value = false
 }
 
 function setLoop(range: LoopRange | null): void {
@@ -992,6 +1024,11 @@ function onKeyDown(event: KeyboardEvent): void {
   if (keyCapture.value || pickerOpen.value || settingsOpen.value || ui.shortcutsOpen) return
   if (listening.active) {
     onListeningKey(event)
+    return
+  }
+  if (waitingToPlay.value && event.key === 'Escape') {
+    event.preventDefault()
+    cancelWaitToPlay()
     return
   }
   const command = commandForEvent(settingsStore.bindings, 'player', event)
@@ -1506,12 +1543,12 @@ ${customHint}`
                 @click="session?.transport.prevBar()"
               />
               <IconButton
-                :icon="hud.state === 'playing' ? 'pause' : 'play'"
-                :label="hud.state === 'playing' ? 'Pause' : 'Play'"
+                :icon="hud.state === 'playing' || waitingToPlay ? 'pause' : 'play'"
+                :label="playLabel"
                 :shortcut="shortcutLabel('playPause')"
                 size="lg"
                 variant="outline"
-                :disabled="!samplesReady"
+                :data-waiting="waitingToPlay ? 'yes' : null"
                 data-testid="play-pause"
                 @click="togglePlay"
               />
@@ -1572,7 +1609,10 @@ ${customHint}`
           </section>
 
           <p class="status">
-            <span v-if="!samplesReady">Piano samples </span>
+            <span v-if="waitingToPlay" data-testid="waiting-to-play"
+              >Waiting for piano samples ·
+            </span>
+            <span v-else-if="!samplesReady">Piano samples </span>
             <span :class="{ 'visually-hidden': samplesReady }" data-testid="sample-status">{{
               sampleStatus
             }}</span>

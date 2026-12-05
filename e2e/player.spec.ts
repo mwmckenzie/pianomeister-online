@@ -36,6 +36,51 @@ test('@player plays the Minuet and the HUD bar:beat advances, without console er
   expect(errors).toEqual([])
 })
 
+test('@player Play before the samples are ready waits for them, then plays from where it is', async ({
+  page,
+}) => {
+  // The samples are held back until released (milestone 11 Phase 1c).
+  let release = () => undefined as void
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/samples/**', async (route) => {
+    await held
+    await route.fallback()
+  })
+  await page.goto('./#/')
+  await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
+  await expect(page.getByTestId('sample-status')).not.toHaveText('loaded')
+  const play = page.getByTestId('play-pause')
+  const waiting = () => expect(play).toHaveAttribute('data-waiting', 'yes')
+  const notWaiting = () => expect(play).not.toHaveAttribute('data-waiting')
+  await expect(play).toBeEnabled()
+
+  // Pressing again, Esc and a seek each cancel the wait.
+  await play.click()
+  await waiting()
+  await expect(page.getByTestId('waiting-to-play')).toBeVisible()
+  await play.click()
+  await notWaiting()
+  await play.click()
+  await waiting()
+  await page.keyboard.press('Escape')
+  await notWaiting()
+  await play.click()
+  await waiting()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByTestId('hud-bar-beat')).toHaveText('2:1')
+  await notWaiting()
+
+  // Waiting, then playing by itself once the samples are in, from bar 2.
+  await play.click()
+  await waiting()
+  await expect(page.getByTestId('transport-state')).not.toHaveText('playing')
+  release()
+  await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 30_000 })
+  await expect(page.getByTestId('transport-state')).toHaveText('playing')
+  await notWaiting()
+  expect(barOf(await page.getByTestId('hud-bar-beat').textContent())).toBeGreaterThanOrEqual(2)
+})
+
 test('@player @smoke Space plays and pauses; arrow keys step bars; Home goes back to the start', async ({
   page,
 }) => {
