@@ -85,6 +85,9 @@ Known items:
 ### E2e follow-ups _(done when there is time)_
 
 - `@library` 'a file already in the library selects that song; mixed drops report both' — failed once in m10's affected run, passed on re-run; investigate if it recurs.
+- **Two flaky GPU frame-equality tests** (milestone 11 Phase 1b report, round 1). Both compare two GPU frames for byte equality, and the GPU doesn't draw a frame the same way twice. Fix them in a change of their own: compare within measured noise, as `e2e/culling.spec.ts` does, or render these checks on software WebGL.
+  - `@looks note names on and off` (`visualPolish`): failed 1 in 10 runs with the new heads and 6 in 20 with the old ones.
+  - `@player what rest leaves on screen is what a later frame would show`: failed once, then passed 13 times in a row.
 
 ### Relink a missing playlist song _(done when there is time)_
 
