@@ -80,5 +80,7 @@ Canon 1.8× faster, dense 2.2×. The 33 ms target is still missed: about 40 ms o
 
 **Review**
 
-- [ ] The heads at High, Off and on a tablet-sized screen.
-- [ ] Whether to push and open the pull request.
+- [x] The heads at High, Off and on a tablet-sized screen. Checked by the reviewer: High, Off and 1280 × 800 at pixel ratio 2 look the same as before.
+- [x] Whether to push and open the pull request: yes.
+
+After round 1: the roadmap got the "Global playfield settings, Stages and Set for all Looks" item and the two flaky frame-equality tests under "E2e follow-ups".
