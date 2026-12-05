@@ -20,7 +20,6 @@ const config = {
   logLevel: 'error',
   resolve: {
     alias: {
-      '@tonejs/midi': join(root, 'scripts', 'tonejs-midi-shim.mjs'),
       '@': join(root, 'src'),
     },
   },
