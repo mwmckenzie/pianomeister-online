@@ -1,3 +1,6 @@
+// @tonejs/midi is a dev dependency since milestone 11 Phase 1c: the app reads MIDI with its own
+// one-pass reader (parseMidi). Here it is a second, independent writer of test files, and
+// parseMidiReference keeps its old reading for parseMidi.spec's comparison.
 import { Midi } from '@tonejs/midi'
 
 import { buildSmf, ev } from './buildSmf'
