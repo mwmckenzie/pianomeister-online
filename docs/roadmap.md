@@ -66,9 +66,28 @@ Known items:
 - The very low "subtle" bloom (0.1) in Study and Night Focus.
 - Octave glow is brighter at the same value since the 9.1 line-glow fix.
 
+### Global playfield settings, Stages and Set for all Looks _(a later round; spec first)_
+
+- **A "Global" group** at the top of the playfield panel: Camera, Highway (with look-ahead), Keyboard, Render quality. These are no longer look keys; swapping looks never changes them.
+- **Stages:** the global settings can be saved and loaded as named sets: save, rename, duplicate, delete, export and import, and in backups.
+- **Set for all Looks:** every Look setting gets a button beside its reset that applies the value to:
+  - every saved look;
+  - every built-in look, as an override marked "· modified" and resettable, as with 10.6's colour sets.
+
+  It has Undo. Its notice goes in the top band (design rule 1).
+
+- **Open points for the spec:**
+  - **Migration:** the global values come from the look active at the upgrade. Old look files still import, and their camera, highway and keyboard fields are ignored.
+  - **Optional Stage per playlist or song, and per bookmark:** the default is "keep current".
+  - **The brief:** this partly reverses 9.1's decision that looks include camera and look-ahead (brief decision 121, "a look is the complete playfield setup"). Decision 121 and the self-contained rule need rewriting.
+  - **Render quality is device cost under decision 121:** it is never stored or applied by a look. Should a Stage carry it, given that Stages export and go in backups that may reach another device?
+
 ### E2e follow-ups _(done when there is time)_
 
 - `@library` 'a file already in the library selects that song; mixed drops report both' — failed once in m10's affected run, passed on re-run; investigate if it recurs.
+- **Two flaky GPU frame-equality tests** (milestone 11 Phase 1b report, round 1). Both compare two GPU frames for byte equality, and the GPU doesn't draw a frame the same way twice. Fix them in a change of their own: compare within measured noise, as `e2e/culling.spec.ts` does, or render these checks on software WebGL.
+  - `@looks note names on and off` (`visualPolish`): failed 1 in 10 runs with the new heads and 6 in 20 with the old ones.
+  - `@player what rest leaves on screen is what a later frame would show`: failed once, then passed 13 times in a row.
 
 ### Relink a missing playlist song _(done when there is time)_
 
@@ -317,6 +336,13 @@ Fine: the loop editor (a full page that replaces the playfield: you're editing, 
 #### Phase 1: Parse MIDI once
 
 `parseMidi` reads the file twice (raw events for the notes, @tonejs/midi for tempo, meter and title). Read tempo, meter and title from the raw events too and drop @tonejs/midi from `parseMidi`, comparing the result with `main` on every bundled song and fixture. The extra read was measured and accepted in milestone 10.5 (report, round 2).
+
+#### Phase 3: Quality levels: cheaper note heads for Lite and Minimal
+
+Phase 1b made 2 bevel segments (300 triangles) the rounded head at every level; nobody could tell it from the old 4 (`docs/milestones/m11-phase1b-plan.md`, with screenshots). Two cheaper heads are candidates for the Lite and Minimal levels; no settings for them until then:
+
+- **1 segment** (108 triangles): Floor, Canon about 48 ms against 63–65 at 2 segments. Slightly flatter corners, seen only at pixel ratio 2 with the closest camera.
+- **A 12-triangle box with the bevel in the shader** (the normal bends near the edges): about 43 ms. The outline stays square, which shows near the hit line on large screens.
 
 #### Phase 5: Make CI e2e workable
 

@@ -83,3 +83,28 @@ describe('beveledBox', () => {
     expect(n.distanceTo(o)).toBeCloseTo(0, 6)
   })
 })
+
+describe('buildBevelTemplate segments', () => {
+  it('cuts a rounded box 2n + 1 times along each axis: 12 (2n + 1)² triangles', () => {
+    // The keys keep 4 segments (972 triangles); note heads ask for 2 (300).
+    expect(buildBevelTemplate('rounded').vertexCount / 3).toBe(972)
+    expect(buildBevelTemplate('rounded', 2).vertexCount / 3).toBe(300)
+    expect(buildBevelTemplate('rounded', 1).vertexCount / 3).toBe(108)
+  })
+
+  it('keeps one template per segment count, and ignores it for other profiles', () => {
+    expect(buildBevelTemplate('rounded', 2)).toBe(buildBevelTemplate('rounded', 2))
+    expect(buildBevelTemplate('rounded', 2)).not.toBe(buildBevelTemplate('rounded'))
+    expect(buildBevelTemplate('none', 2)).toBe(buildBevelTemplate('none'))
+    expect(buildBevelTemplate('chamfer', 2)).toBe(buildBevelTemplate('chamfer'))
+    expect(buildBevelTemplate('none').vertexCount / 3).toBe(12)
+  })
+
+  it('puts 2 segments on the same quarter circle as 4', () => {
+    const r = buildBevelTemplate('rounded', 2)
+    for (let i = 0; i < r.vertexCount; i++) {
+      const o = new Vector3().fromArray(r.offset, i * 3)
+      expect(o.length()).toBeCloseTo(1, 6)
+    }
+  })
+})

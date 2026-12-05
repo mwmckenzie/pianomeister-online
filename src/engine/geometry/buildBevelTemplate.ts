@@ -3,20 +3,26 @@ import { BoxGeometry, Vector3 } from 'three'
 import type { BevelTemplate } from './BevelTemplate'
 import type { EdgeProfile } from './EdgeProfile'
 
+/** Segments in a rounded edge: the keys. Note heads use fewer (HeadLayer). */
 const ROUNDED_SEGMENTS = 4
-const cache = new Map<EdgeProfile, BevelTemplate>()
+const cache = new Map<string, BevelTemplate>()
 
 /**
- * Builds (once per profile) the size-independent template of a beveled box, the same way
+ * Builds (once per profile and segment count) the size-independent template of a beveled box, the same way
  * three's RoundedBoxGeometry rounds a subdivided unit box: every vertex hangs off its inner
  * corner by a direction. Normalising that direction by length (L2) gives quarter-round edges;
  * normalising by |x|+|y|+|z| (L1) puts the edge vertices on one plane, a flat 45° chamfer.
- * 'none' is a plain box (zero offsets).
+ * 'none' is a plain box (zero offsets). `roundedSegments` only applies to 'rounded': a box of
+ * n segments is cut 2n + 1 times along each axis, 12 (2n + 1)² triangles.
  */
-export function buildBevelTemplate(profile: EdgeProfile): BevelTemplate {
-  const cached = cache.get(profile)
+export function buildBevelTemplate(
+  profile: EdgeProfile,
+  roundedSegments = ROUNDED_SEGMENTS,
+): BevelTemplate {
+  const key = `${profile}:${profile === 'rounded' ? roundedSegments : 1}`
+  const cached = cache.get(key)
   if (cached !== undefined) return cached
-  const segments = profile === 'rounded' ? ROUNDED_SEGMENTS : 1
+  const segments = profile === 'rounded' ? roundedSegments : 1
   const total = profile === 'none' ? 1 : segments * 2 + 1
   const box = new BoxGeometry(1, 1, 1, total, total, total).toNonIndexed()
   const source = box.getAttribute('position')
@@ -43,7 +49,7 @@ export function buildBevelTemplate(profile: EdgeProfile): BevelTemplate {
     normal: templateNormals(profile, corner, offset, count),
     vertexCount: count,
   }
-  cache.set(profile, template)
+  cache.set(key, template)
   return template
 }
 
