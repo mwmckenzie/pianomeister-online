@@ -44,7 +44,7 @@ Living document. The brief (`docs/brief.md`) records _decided_ scope; this file 
 - Replace fixed timeouts that wait on animations or timers (the settings close animation, the Welcome highlight rotation, the loop nudge) with waits on the actual state (the element gone, the attribute set), so load doesn't fail them.
 - **Done when:** a full green run (`chromium` + `polish`, `--retries=0`) twice in a row.
 
-### Finer slider steps _(right after milestone 11 Phase 0, on its own branch; not part of a performance phase)_
+### Finer slider steps _(milestone 11 Phase 1d, on its own branch; not a performance change)_
 
 Every settings slider (playfield sidebar, settings window, playlists; anything using the registry's range format) steps too coarsely. Every step becomes at least 5× finer, rounded to a clean 1-2-5 value: 0.5 → 0.1, 0.1 → 0.02, 5 → 1, 10 → 2, 1 → 0.2, and so on.
 
@@ -55,6 +55,9 @@ Every settings slider (playfield sidebar, settings window, playlists; anything u
 - The special stops (the 0 stop on 9.1's ranges) still land exactly.
 - The report lists every slider with its old and new step, for review.
 - **To watch:** `sameSettingValue` counts two numbers as equal within half a step, so finer steps make "modified" on looks stricter; values that only make sense whole (counts, if any) are listed for a decision.
+- **Song sliders never reach 0.** Some sliders act on the song's timing or playback rather than the picture: tempo / playback speed, and others such as absolute bpm, count-in and crossfade length. Each of these gets a minimum of exactly one step: a 2 % step means a 2 % minimum, a 5 % step a 5 % minimum. The 1d plan lists these sliders for confirmation.
+- **Every other slider** (graphical, look, camera and so on) keeps the minimum tested in earlier rounds. Only its step gets finer.
+- **Stored values below a new minimum** are raised to it on load. Nothing else about them changes.
 
 ### Looks & defaults tuning pass _(done when there is time)_
 
