@@ -66,6 +66,22 @@ Known items:
 - The very low "subtle" bloom (0.1) in Study and Night Focus.
 - Octave glow is brighter at the same value since the 9.1 line-glow fix.
 
+### Global playfield settings, Stages and Set for all Looks _(a later round; spec first)_
+
+- **A "Global" group** at the top of the playfield panel: Camera, Highway (with look-ahead), Keyboard, Render quality. These are no longer look keys; swapping looks never changes them.
+- **Stages:** the global settings can be saved and loaded as named sets: save, rename, duplicate, delete, export and import, and in backups.
+- **Set for all Looks:** every Look setting gets a button beside its reset that applies the value to:
+  - every saved look;
+  - every built-in look, as an override marked "· modified" and resettable, as with 10.6's colour sets.
+
+  It has Undo. Its notice goes in the top band (design rule 1).
+
+- **Open points for the spec:**
+  - **Migration:** the global values come from the look active at the upgrade. Old look files still import, and their camera, highway and keyboard fields are ignored.
+  - **Optional Stage per playlist or song, and per bookmark:** the default is "keep current".
+  - **The brief:** this partly reverses 9.1's decision that looks include camera and look-ahead (brief decision 121, "a look is the complete playfield setup"). Decision 121 and the self-contained rule need rewriting.
+  - **Render quality is device cost under decision 121:** it is never stored or applied by a look. Should a Stage carry it, given that Stages export and go in backups that may reach another device?
+
 ### E2e follow-ups _(done when there is time)_
 
 - `@library` 'a file already in the library selects that song; mixed drops report both' — failed once in m10's affected run, passed on re-run; investigate if it recurs.
