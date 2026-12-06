@@ -57,12 +57,12 @@ function changeShortcuts(): void {
   <AppPage
     v-model:open="ui.shortcutsOpen"
     title="Keyboard shortcuts"
-    width="1100px"
     data-testid="shortcuts-sheet"
     @keydown="onKeyDown"
   >
     <PageLayout
       title="Keyboard shortcuts"
+      width="1100px"
       close-testid="sheet-close"
       @close="ui.shortcutsOpen = false"
     >

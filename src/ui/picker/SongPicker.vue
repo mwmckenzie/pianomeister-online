@@ -355,7 +355,6 @@ const LOAD_SORTS = SONG_SORTS
     v-model:open="open"
     title="What to practice"
     description="Choose a song and what to load"
-    width="1180px"
     data-testid="song-picker"
   >
     <div ref="root" class="picker">

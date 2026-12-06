@@ -4,51 +4,85 @@ import IconButton from './IconButton.vue'
 /**
  * The shared full-page layout (milestone 11 Phase 1d), with no container of its own: it sits
  * straight on the dimmed scene. An optional side column (slot `aside`, e.g. Settings' tabs),
- * then the main column: a header with the title, the page's own controls (slot `actions`, e.g.
- * a search field) and a round × at the top right; the body; and a footer (slot `footer`) under a
- * thin divider. Columns are parted by 1 px dividers only. × emits `close`; the page returns to
- * where it came from. A page replaces the playfield instead of covering part of it (design
- * rule 1, brief decision 131). Route pages use it too (milestone 11 Phase 1e).
+ * then the main column: a header with the title (slot `title`, or the `title` prop), the page's
+ * own controls (slot `actions`), the body, and a footer (slot `footer`) under a thin divider.
+ * Columns are parted by 1 px dividers only. A page replaces the playfield instead of covering
+ * part of it (design rule 1, brief decision 131).
  *
- * Pages tune the header with `--page-head-padding` and `--page-title-size`.
+ * The round × sits at the frame's top right, in the same spot on every page (Phase 1e): the
+ * frame is always the same width (`AppPage`, `RoutePage`), and a narrower page (`width`, e.g.
+ * Settings) centres its content inside it. × emits `close`. Every header's row is at least the
+ * ×'s height from the same top, so titles line up with it.
+ *
+ * Pages tune the header's sides with `--page-head-x` and its bottom with `--page-head-bottom`.
  */
-withDefaults(
+const props = withDefaults(
   defineProps<{
-    readonly title: string
+    readonly title?: string
+    /** The content's width inside the frame, e.g. 980px; the whole frame by default. */
+    readonly width?: string
+    readonly titleTestid?: string
     readonly closeLabel?: string
     readonly closeTestid?: string
   }>(),
-  { closeLabel: 'Close', closeTestid: 'page-close' },
+  {
+    title: '',
+    width: undefined,
+    titleTestid: undefined,
+    closeLabel: 'Close',
+    closeTestid: 'page-close',
+  },
 )
 defineEmits<{ close: [] }>()
 </script>
 
 <template>
-  <div class="page-layout">
-    <div v-if="$slots.aside" class="page-aside"><slot name="aside" /></div>
-    <div class="page-main">
-      <header class="page-head">
-        <h1 class="page-title">{{ title }}</h1>
-        <div class="page-actions"><slot name="actions" /></div>
-        <IconButton
-          icon="close"
-          :label="closeLabel"
-          variant="filled"
-          data-page-close
-          :data-testid="closeTestid"
-          @click="$emit('close')"
-        />
-      </header>
-      <div class="page-body"><slot /></div>
-      <footer v-if="$slots.footer" class="page-foot"><slot name="footer" /></footer>
+  <div class="page-layout" :class="{ narrow: props.width !== undefined }">
+    <div class="page-inner" :style="props.width ? { maxWidth: props.width } : undefined">
+      <div v-if="$slots.aside" class="page-aside"><slot name="aside" /></div>
+      <div class="page-main">
+        <header class="page-head">
+          <!-- A title slot (the Library's tabs) can't sit in a heading: the title stays one,
+               read by screen readers. -->
+          <div v-if="$slots.title" class="page-title">
+            <h1 v-if="title" class="visually-hidden">{{ title }}</h1>
+            <slot name="title" />
+          </div>
+          <h1 v-else class="page-title" :data-testid="titleTestid">{{ title }}</h1>
+          <div class="page-actions"><slot name="actions" /></div>
+        </header>
+        <div class="page-body"><slot /></div>
+        <footer v-if="$slots.footer" class="page-foot"><slot name="footer" /></footer>
+      </div>
+    </div>
+    <!-- In a box of its own: the button isn't IconButton's root, so scoped styles miss it. -->
+    <div class="page-close">
+      <IconButton
+        icon="close"
+        :label="closeLabel"
+        variant="filled"
+        tooltip-side="left"
+        data-page-close
+        :data-testid="closeTestid"
+        @click="$emit('close')"
+      />
     </div>
   </div>
 </template>
 
 <style scoped>
 .page-layout {
+  position: relative;
   display: flex;
   flex: 1;
+  justify-content: center;
+  min-height: 0;
+}
+
+.page-inner {
+  display: flex;
+  flex: 1;
+  min-width: 0;
   min-height: 0;
 }
 
@@ -69,18 +103,33 @@ defineEmits<{ close: [] }>()
   min-height: 0;
 }
 
+/*
+ * The same top and row height on every page: the title's middle is level with the ×'s. A page
+ * whose content reaches the frame's right edge leaves room for the ×.
+ */
 .page-head {
   display: flex;
   flex-shrink: 0;
   align-items: center;
   gap: var(--space-4);
-  padding: var(--page-head-padding, 18px 22px);
+  /* The row itself, padding aside: as tall as the ×. */
+  box-sizing: content-box;
+  min-height: 44px;
+  padding: 18px calc(var(--page-head-x, 22px) + 44px + var(--space-4)) var(--page-head-bottom, 18px)
+    var(--page-head-x, 22px);
+}
+
+.narrow .page-head {
+  padding-right: var(--page-head-x, 22px);
 }
 
 .page-title {
+  display: flex;
   flex-shrink: 0;
+  align-items: baseline;
+  gap: 22px;
   margin: 0;
-  font-size: var(--page-title-size, var(--text-xl));
+  font-size: var(--text-2xl);
   font-weight: var(--weight-medium);
 }
 
@@ -102,5 +151,12 @@ defineEmits<{ close: [] }>()
 .page-foot {
   flex-shrink: 0;
   border-top: 1px solid var(--divider);
+}
+
+.page-close {
+  position: absolute;
+  display: flex;
+  top: 18px;
+  right: 22px;
 }
 </style>

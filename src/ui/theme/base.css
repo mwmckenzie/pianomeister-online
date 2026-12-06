@@ -87,6 +87,25 @@ textarea {
   white-space: nowrap;
 }
 
+/*
+ * The page frame (milestone 11 Phase 1e): every full page, dialog or route, is 1200 px centred
+ * with 32 px around it, so its title and × are in the same spot everywhere. Pages laid out on
+ * their own (the loop editor's header, Welcome) align to it with --page-frame-x.
+ */
+:root {
+  --page-frame-width: 1200px;
+  --page-frame-x: max(32px, (100vw - var(--page-frame-width)) / 2);
+  --page-frame-y: 32px;
+}
+
+.page-frame {
+  display: flex;
+  flex-direction: column;
+  width: min(var(--page-frame-width), 100vw - 64px);
+  height: calc(100dvh - 2 * var(--page-frame-y));
+  margin: var(--page-frame-y) auto;
+}
+
 /* Frosted glass (decision 53). Without backdrop-filter, or with blur 0, the surface is opaque
    enough to read over the scene. */
 .glass {

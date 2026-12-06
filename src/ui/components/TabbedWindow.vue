@@ -20,10 +20,12 @@ withDefaults(
       readonly title: string
       readonly changed?: boolean
     }[]
+    /** The content's width inside the page frame (PageLayout's `width`). */
+    readonly width?: string
     readonly closeLabel?: string
     readonly closeTestid?: string
   }>(),
-  { closeLabel: 'Close', closeTestid: 'page-close' },
+  { width: undefined, closeLabel: 'Close', closeTestid: 'page-close' },
 )
 defineEmits<{ close: [] }>()
 const active = defineModel<string>({ required: true })
@@ -33,6 +35,7 @@ const active = defineModel<string>({ required: true })
   <TabsRoot v-model="active" orientation="vertical" class="tabbed" :unmount-on-hide="true">
     <PageLayout
       :title="heading"
+      :width="width"
       :close-label="closeLabel"
       :close-testid="closeTestid"
       @close="$emit('close')"
@@ -70,9 +73,9 @@ const active = defineModel<string>({ required: true })
   display: flex;
   flex: 1;
   min-height: 0;
-  /* The mock-up's header: the tab's title at 2xl. */
-  --page-head-padding: 22px 30px 10px;
-  --page-title-size: var(--text-2xl);
+  /* The mock-up's header: the panel's 30 px sides. */
+  --page-head-x: 30px;
+  --page-head-bottom: 10px;
 }
 
 .nav {
