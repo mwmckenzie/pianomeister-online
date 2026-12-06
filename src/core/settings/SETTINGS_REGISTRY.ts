@@ -6,6 +6,7 @@ import type { SettingHome, SettingsTabId, SidebarSectionId, WindowSectionId } fr
 import type { SettingKey } from './SettingKey'
 import type { SettingValue } from './SettingValue'
 import { velocityScaleBounds } from './velocityScaleBounds'
+import { withFineSteps } from './withFineSteps'
 
 /** Black key top above the white keys on a grand piano: 12 mm in white-key widths (23.5 mm). */
 const GRAND_BLACK_HEIGHT = 12 / 23.5
@@ -36,6 +37,8 @@ const color = (label: string, value: string, home: SettingHome) =>
   ({ kind: 'color', label, default: value, home }) as const
 
 const percent = { unit: 'percent', digits: 0 } as const
+/** Values that only make sense whole (counts, beats, font px): no finer step (Phase 1d). */
+const whole = { whole: true } as const
 
 const COLORS = 'Colors'
 const NOTE_COLOURS = 'Note colours'
@@ -285,8 +288,13 @@ const RESOLUTION = 'Resolution'
  * the right value type. Defaults, stored-value validation, reset groups and the settings UI are
  * all derived from this table.
  */
+/**
+ * Every setting (brief decision 50). Number settings are written with their coarse step;
+ * `withFineSteps` makes the slider step finer (milestone 11 Phase 1d) and keeps the coarse one
+ * for Shift+arrow.
+ */
 export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<SettingValue<K>> } =
-  {
+  withFineSteps({
     // Camera (decision 21)
     'camera.tiltDeg': num('Tilt', 35, sidebar('camera'), [25, 85, 1], 'deg', 0),
     'camera.distanceOffset': num('Distance', 0, sidebar('camera'), [-0.6, 1, 0.05]),
@@ -712,6 +720,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
     'names.textSize': {
       ...num('Text size', 12, sidebar('names'), [10, 18, 1], 'px', 0),
+      ...whole,
       ...onNotes,
     },
     'names.textColor': {
@@ -764,6 +773,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
     'names.height': {
       ...num('Height above note', 6, sidebar('names'), [0, 18, 1], 'px', 0),
+      ...whole,
       group: 'On notes',
       enabled: (s) => namesOnNotes(s) && s.names.style === 'facing',
       disabledHint: (s) => (namesOnNotes(s) ? 'Needs labels facing the camera' : NAMES_HINT(s)),
@@ -798,6 +808,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
     'names.keySize': {
       ...num('Key label size', 11, sidebar('names'), [9, 16, 1], 'px', 0),
+      ...whole,
       group: 'On keys',
       enabled: namesOnKeys,
       disabledHint: (s) =>
@@ -1156,6 +1167,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
     'render.particleBudget': {
       ...num('Particle budget', 2048, render, [256, 4096, 256], 'none', 0),
+      ...whole,
       tabletDefault: 1024,
       group: PRESET,
     },
@@ -1326,15 +1338,14 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
 
     // Practice (decisions 2, 10, 61)
-    'practice.tempoStep': num(
-      'Tempo step',
-      5,
-      tab('practice', 'tempo'),
-      [1, 10, 1],
-      'wholePercent',
-      0,
-    ),
-    'practice.preRollBeats': num('Pre-roll', 0, tab('practice', 'preRoll'), [0, 16, 1], 'beats', 0),
+    'practice.tempoStep': {
+      ...num('Tempo step', 5, tab('practice', 'tempo'), [1, 10, 1], 'wholePercent', 0),
+      ...whole,
+    },
+    'practice.preRollBeats': {
+      ...num('Pre-roll', 0, tab('practice', 'preRoll'), [0, 16, 1], 'beats', 0),
+      ...whole,
+    },
     'practice.preRollMode': {
       kind: 'choice',
       label: 'Pre-roll sound',
@@ -1413,4 +1424,4 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
         { value: '60', label: '60 min' },
       ],
     },
-  }
+  })

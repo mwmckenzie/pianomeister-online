@@ -46,6 +46,14 @@ describe('logSlider', () => {
     expect(logSliderPosition(0.01, GLOW)).toBe(0)
   })
 
+  it('starts a finer 0-min log run at its coarse step, so the curve is unchanged', () => {
+    const fine = { ...GLOW, step: 0.01, coarseStep: 0.05 }
+    expect(logSliderValue(1, fine)).toBe(0.05)
+    for (const p of [100, 500, 900]) {
+      expect(Math.abs(logSliderValue(p, fine) - logSliderValue(p, GLOW))).toBeLessThanOrEqual(0.025)
+    }
+  })
+
   it('snaps to the step grid from the min, without float noise', () => {
     expect(snapToStep(0.3000001, { min: 0, max: 1, step: 0.1 })).toBe(0.3)
     expect(snapToStep(0.37, { min: 0.35, max: 2.5, step: 0.05 })).toBe(0.35)

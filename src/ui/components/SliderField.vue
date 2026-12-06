@@ -28,16 +28,50 @@ const props = defineProps<{
   readonly endLabel?: string
   /** 'log': the thumb moves per ratio, not per unit (the value stays the real one). */
   readonly scale?: 'log'
+  /** Shift+arrow moves by this (the step before milestone 11 Phase 1d made it finer). */
+  readonly coarseStep?: number
 }>()
 const emit = defineEmits<{ 'update:modelValue': [value: number] }>()
 
-const range = computed(() => ({ min: props.min, max: props.max, step: props.step }))
+const range = computed(() => ({
+  min: props.min,
+  max: props.max,
+  step: props.step,
+  coarseStep: props.coarseStep,
+}))
 const log = computed(() => props.scale === 'log')
 const clamped = computed(() => Math.min(props.max, Math.max(props.min, props.modelValue)))
 // A log slider runs Reka on positions 0..LOG_SLIDER_STEPS; a linear one on the value itself.
 const value = computed(() => [
   log.value ? logSliderPosition(clamped.value, range.value) : clamped.value,
 ])
+/** Shift+arrow on a log slider: positions moved (of LOG_SLIDER_STEPS), as one used to be. */
+const SHIFT_POSITIONS = 5
+
+const ARROWS: Readonly<Record<string, 1 | -1>> = {
+  ArrowRight: 1,
+  ArrowUp: 1,
+  ArrowLeft: -1,
+  ArrowDown: -1,
+}
+
+/** Shift+arrow: the coarse step (a log slider: 5 positions), instead of Reka's 10 steps. */
+function onKeyDown(event: KeyboardEvent): void {
+  let direction = ARROWS[event.key]
+  if (!event.shiftKey || direction === undefined || props.disabled) return
+  if (props.coarseStep === undefined && !log.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (props.inverted && (event.key === 'ArrowLeft' || event.key === 'ArrowRight'))
+    direction = direction === 1 ? -1 : 1
+  if (log.value) {
+    const from = value.value[0] ?? 0
+    update([Math.min(LOG_SLIDER_STEPS, Math.max(0, from + direction * SHIFT_POSITIONS))])
+    return
+  }
+  const next = snapToStep(clamped.value + direction * (props.coarseStep as number), range.value)
+  if (next !== props.modelValue) emit('update:modelValue', next)
+}
 
 function update(next: number[] | undefined): void {
   const raw = next?.[0]
@@ -67,6 +101,7 @@ function update(next: number[] | undefined): void {
       :disabled="disabled"
       :inverted="inverted"
       @update:model-value="update"
+      @keydown.capture="onKeyDown"
     >
       <SliderTrack class="track">
         <SliderRange class="range" />

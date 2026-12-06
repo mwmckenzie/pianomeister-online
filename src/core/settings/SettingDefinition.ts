@@ -38,9 +38,14 @@ export interface NumberSetting extends BaseSetting<number> {
   readonly kind: 'number'
   readonly min: number
   readonly max: number
+  /** The slider's step: 5× finer than `coarseStep` (milestone 11 Phase 1d; see withFineSteps). */
   readonly step: number
+  /** The step before Phase 1d: Shift+arrow moves by it, and a log slider's first stop is it. */
+  readonly coarseStep?: number
+  /** Only whole steps make sense (counts, beats, font px): the step isn't made finer. */
+  readonly whole?: boolean
   readonly unit: SettingUnit
-  /** Decimals shown (mm picks its own: 0 from 10 mm up, else 1). */
+  /** Decimals shown, in the shown unit (mm included); enough for the step. */
   readonly digits: number
   /** Log sliders spend the travel per ratio (perceptual settings; see logSlider). */
   readonly scale?: 'log'

@@ -52,10 +52,11 @@ describe('settings groups, reset and undo', () => {
   })
 
   it('treats values within half a step of the default as default', () => {
-    // Black key height default 12/23.5 ≈ 0.5106 is off the 0.05 slider grid.
+    // Black key height default 12 mm (12/23.5 ≈ 0.5106); the step is 0.2 mm, so within 0.1 mm.
     expect(isDefaultValue('keyboard.blackHeight', 12 / 23.5)).toBe(true)
-    expect(isDefaultValue('keyboard.blackHeight', 0.5)).toBe(true)
-    expect(isDefaultValue('keyboard.blackHeight', 0.55)).toBe(false)
+    expect(isDefaultValue('keyboard.blackHeight', 12.08 / 23.5)).toBe(true)
+    // 0.25 mm off: default under the old 1.175 mm step, not under the finer one (Phase 1d).
+    expect(isDefaultValue('keyboard.blackHeight', 0.5)).toBe(false)
     expect(isDefaultValue('appearance.primary', '#8ab4ff')).toBe(true)
     expect(isDefaultValue('keyboard.edgeProfile', 'rounded')).toBe(false)
     expect(isDefaultValue('effects.enabled', true)).toBe(true)

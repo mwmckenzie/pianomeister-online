@@ -7,17 +7,22 @@
  * A range that starts at 0 (where 0 means off) keeps a 0 stop at the far left; the log run then
  * starts at the first step. Positions are integers 0..LOG_SLIDER_STEPS.
  */
-export const LOG_SLIDER_STEPS = 200
+export const LOG_SLIDER_STEPS = 1000
 
 interface Range {
   readonly min: number
   readonly max: number
   readonly step: number
+  /**
+   * The step before milestone 11 Phase 1d: a 0-min log run still starts there, so the curve
+   * didn't change when the step got finer.
+   */
+  readonly coarseStep?: number
 }
 
-/** Where the log run starts: the min, or the first step above a 0 min. */
-function logStart({ min, step }: Range): number {
-  return min > 0 ? min : step
+/** Where the log run starts: the min, or the first (coarse) step above a 0 min. */
+function logStart({ min, step, coarseStep }: Range): number {
+  return min > 0 ? min : (coarseStep ?? step)
 }
 
 /** Snaps to the step grid from min (as the linear slider does) and into the range. */

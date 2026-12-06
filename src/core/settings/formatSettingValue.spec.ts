@@ -25,18 +25,24 @@ describe('formatSettingValue — whole percent and seconds', () => {
 })
 
 describe('formatSettingValue', () => {
-  it('shows keyboard lengths in mm (×23.5)', () => {
+  it('shows keyboard lengths in mm (×23.5), with the decimals of the step', () => {
     expect(formatSettingValue(R['keyboard.blackHeight'], 12 / 23.5)).toBe('12 mm')
-    expect(formatSettingValue(R['keyboard.thickness'], 0.6)).toBe('14 mm')
-    expect(formatSettingValue(R['keyboard.gap'], 0.06)).toBe('1.4 mm')
+    // 0.235 mm steps: one decimal; 0.047 and 0.0235 mm steps: two.
+    expect(formatSettingValue(R['keyboard.thickness'], 0.6)).toBe('14.1 mm')
+    expect(formatSettingValue(R['keyboard.thickness'], 0.61)).toBe('14.3 mm')
+    expect(formatSettingValue(R['keyboard.gap'], 0.06)).toBe('1.41 mm')
     expect(formatSettingValue(R['keyboard.pressDepthWhite'], 0.22)).toBe('5.2 mm')
-    expect(formatSettingValue(R['keyboard.edgeSize'], 0.04)).toBe('0.9 mm')
+    expect(formatSettingValue(R['keyboard.edgeSize'], 0.04)).toBe('0.94 mm')
     expect(formatSettingValue(R['keyboard.gap'], 0)).toBe('0 mm')
   })
 
   it('shows other units', () => {
     expect(formatSettingValue(R['camera.tiltDeg'], 45)).toBe('45°')
     expect(formatSettingValue(R['audio.master'], 0.8)).toBe('80%')
+    expect(formatSettingValue(R['audio.master'], 0.802)).toBe('80.2%')
+    expect(formatSettingValue(R['camera.tiltDeg'], 45.2)).toBe('45.2°')
+    // No float noise from the finer steps.
+    expect(formatSettingValue(R['opacity.lane'], 0.07 + 0.01 * 3)).toBe('10%')
     expect(formatSettingValue(R['highway.lookAheadBeats'], 8)).toBe('8 beats')
     expect(formatSettingValue(R['keys.fadeBeats'], 1)).toBe('1 beat')
     expect(formatSettingValue(R['keys.fadeBeats'], 1.5)).toBe('1.5 beats')

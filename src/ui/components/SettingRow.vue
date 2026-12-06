@@ -117,6 +117,7 @@ function reset(): void {
         :min="number.def.min"
         :max="number.max"
         :step="number.def.step"
+        :coarse-step="number.def.coarseStep"
         :scale="number.def.scale"
         :label="def.label"
         :value-text="number.text"
