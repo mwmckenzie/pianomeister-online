@@ -10,6 +10,10 @@ const emit = defineEmits<{ navigate: [] }>()
   <SettingsSection section-id="tempo" title="Tempo">
     <p class="hint">How far each step of the tempo slider (and its arrow keys) moves the tempo.</p>
     <SettingRow setting-key="practice.tempoStep" />
+    <p class="hint">
+      The tempo the tempo icon turns on for a song you haven't practised at another tempo yet.
+    </p>
+    <SettingRow setting-key="practice.defaultTempo" />
   </SettingsSection>
   <SettingsSection section-id="preRoll" title="Pre-roll">
     <p class="hint">

@@ -81,11 +81,9 @@ test('@shortcuts a second key, removing keys, and a command with none', async ({
   await record(page, 'toggleLoop', 'Control+Shift+KeyK')
   await expect(row(page, 'toggleLoop').getByTestId('shortcut-key')).toHaveText(['Ctrl+Shift+K'])
   await page.keyboard.press('Escape')
-  // Home no longer stops; the loop key works. No range chosen yet, so it opens Playback options
-  // at Loop (milestone 11 Phase 1d).
+  // Home no longer stops; the loop key works.
   await page.keyboard.press('Control+Shift+KeyK')
-  await expect(page.getByTestId('playback-panel')).toBeVisible()
-  await expect(page.locator('[data-section="loop"] :focus')).toHaveCount(1)
+  await expect(page.getByTestId('toggle-loop')).toHaveAttribute('aria-pressed', 'true')
   expect(errors).toEqual([])
 })
 

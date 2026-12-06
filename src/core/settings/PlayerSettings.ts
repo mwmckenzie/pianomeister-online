@@ -388,6 +388,11 @@ export interface PlayerSettings {
   readonly practice: {
     /** Whole percent per tempo step (slider and keys), 1–10. */
     readonly tempoStep: number
+    /**
+     * Whole percent the tempo icon turns on for a song with no practice tempo yet (milestone 11
+     * Phase 1d fix).
+     */
+    readonly defaultTempo: number
     readonly preRollBeats: number
     readonly preRollMode: PreRollMode
   }

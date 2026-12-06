@@ -95,6 +95,7 @@ describe('SETTINGS_REGISTRY', () => {
     ])
     expect(settingGroupKeys({ kind: 'tab', id: 'practice' })).toEqual([
       'practice.tempoStep',
+      'practice.defaultTempo',
       'practice.preRollBeats',
       'practice.preRollMode',
     ])
@@ -128,6 +129,7 @@ describe('SETTINGS_REGISTRY', () => {
     })
     expect(DEFAULT_SETTINGS.practice).toEqual({
       tempoStep: 5,
+      defaultTempo: 75,
       preRollBeats: 0,
       preRollMode: 'muted',
     })

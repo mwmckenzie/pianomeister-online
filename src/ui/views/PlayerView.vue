@@ -49,7 +49,6 @@ import { useStatsStore } from '../stores/statsStore'
 import { playerActionsKey } from '../player/playerActionsKey'
 import HudToggle from '../player/HudToggle.vue'
 import PlaybackPanel from '../player/PlaybackPanel.vue'
-import type { PlaybackSection } from '../player/PlaybackSection'
 import PlayerTimeline from '../player/PlayerTimeline.vue'
 import type { Playhead } from '../player/Playhead'
 import { hudTextDue } from '../player/hudTextDue'
@@ -59,6 +58,7 @@ import type { RenderStatus } from '../player/RenderStatus'
 import { useIdleHide } from '../player/useIdleHide'
 import ProfileMenu from '../player/ProfileMenu.vue'
 import { protectedZone } from '../zone/protectedZone'
+import { useSongMemoryStore } from '../stores/songMemoryStore'
 import { layers } from '../input/layers'
 import { useLoopNudge } from '../player/useLoopNudge'
 import { useSaveBookmark } from '../player/useSaveBookmark'
@@ -134,9 +134,7 @@ const settingsOpen = ref(false)
 const settingsLoaded = ref(false)
 /** Playback options (milestone 11 Phase 1d): one docked panel, opened from the right column. */
 const playbackOpen = ref(false)
-const playbackPanel = useTemplateRef<{ showSection: (section: PlaybackSection) => void }>(
-  'playbackPanel',
-)
+
 // Before Home opens on a new session (milestone 9.2 D): plain dialogs and popovers close.
 watch(
   () => ui.closeOverlays,
@@ -153,17 +151,24 @@ const tempoPercent = computed({
   set: (value: number) => practice.setTempo(value),
 })
 const loop = computed(() => practice.current.loop)
-/** What the loop button turns on: the last loop set (bars 1–4 until then). */
+/** Playback options' Loop range while the loop is off (the last one set, else bars 1–4). */
 const loopDraft = shallowRef<LoopRange>({ startBar: 1, endBar: 4 })
-/**
- * Whether this song has a range to loop: a loop was on (the loaded bookmark's too) or bars were
- * chosen. Until then the loop icon opens Playback options at Loop (milestone 11 Phase 1d).
+
+/*
+ * The right column's toggles always toggle (milestone 11 Phase 1d fix): what they bring back is
+ * remembered per song across reloads (songMemoryStore), with a fallback when there's nothing.
  */
-const loopChosen = ref(false)
+const songMemory = useSongMemoryStore()
 watch(
-  () => practice.current.loop,
-  (on) => {
-    if (on !== null) loopChosen.value = true
+  () => [practice.songId, practice.current.tempoPercent] as const,
+  ([songId, tempo]) => {
+    if (songId !== null && tempo !== 100) songMemory.remember(songId, { tempo })
+  },
+)
+watch(
+  () => [practice.songId, practice.current.loop] as const,
+  ([songId, range]) => {
+    if (songId !== null && range !== null) songMemory.remember(songId, { loop: range })
   },
 )
 
@@ -429,7 +434,8 @@ function showSong(
     })
   }
   loopDraft.value = loop.value ?? { startBar: map.firstBar, endBar: Math.min(map.barCount, 4) }
-  if (!sameEntry) resetPlaybackMemory()
+  const remembered = songMemory.forSong(songId).loop
+  if (loop.value === null && remembered !== undefined) loopDraft.value = remembered
   applyPractice()
   void library.setLastOpened(songId, bookmarkId).then((saved) => {
     if (!saved) showError(library.error)
@@ -636,12 +642,33 @@ function setLoop(range: LoopRange | null): void {
   if (range !== null) loopDraft.value = range
 }
 
+/**
+ * What the loop icon turns on: the song's last loop, else the loaded bookmark's range, else the
+ * playhead's bar and the next three.
+ */
+function loopToTurnOn(): LoopRange {
+  const songId = practice.songId
+  const remembered = songId === null ? undefined : songMemory.forSong(songId).loop
+  const saved = practice.saved.loop
+  if (remembered !== undefined) return clampRange(remembered)
+  if (saved !== null) return clampRange(saved)
+  const start = Math.max(firstBar.value, Math.min(hudCount.value.bar, lastBar.value))
+  return { startBar: start, endBar: Math.min(lastBar.value, start + 3) }
+}
+
+/** Bars chosen in Playback options with the loop off: what the loop icon turns on next. */
+function chooseLoopRange(range: LoopRange): void {
+  loopDraft.value = range
+  if (practice.songId !== null) songMemory.remember(practice.songId, { loop: range })
+}
+
+/** Inside this song's bars (a remembered range from before a meter override, say). */
+function clampRange(range: LoopRange): LoopRange {
+  const startBar = Math.min(lastBar.value, Math.max(firstBar.value, range.startBar))
+  return { startBar, endBar: Math.min(lastBar.value, Math.max(startBar, range.endBar)) }
+}
+
 function toggleLoop(): void {
-  // Nothing to loop yet in this song: the panel's Loop section, to choose the bars.
-  if (loop.value === null && !loopChosen.value && loopNudge.pending.value === null) {
-    playbackPanel.value?.showSection('loop')
-    return
-  }
   const pending = loopNudge.pending.value
   if (pending !== null) {
     // Nudges still waiting show the loop as on, so the button turns it off; their range becomes
@@ -650,7 +677,7 @@ function toggleLoop(): void {
     setLoop(null)
     return
   }
-  setLoop(loop.value === null ? loopDraft.value : null)
+  setLoop(loop.value === null ? loopToTurnOn() : null)
 }
 
 /** Loop nudges (decision 92): shown at once, applied (loop on, one jump) when they pause. */
@@ -1070,21 +1097,8 @@ function stepTempo(direction: -1 | 1): void {
   tempoPercent.value = Math.min(range.max, Math.max(range.min, next))
 }
 
-/**
- * The right column's toggles (milestone 11 Phase 1d) remember what they bring back: the last
- * tempo other than 100% (a loaded bookmark's included) and the last pre-roll beats above 0.
- * With nothing to bring back they open Playback options at their section. Forgotten when
- * another song or bookmark loads.
- */
-const chosenTempo = ref<number | null>(null)
+/** The last pre-roll beats above 0, for the pre-roll icon (kept for this visit). */
 const chosenPreRoll = ref<number | null>(null)
-watch(
-  () => practice.current.tempoPercent,
-  (tempo) => {
-    if (tempo !== 100) chosenTempo.value = tempo
-  },
-  { immediate: true },
-)
 watch(
   () => practice.current.preRollBeats,
   (beats) => {
@@ -1093,25 +1107,26 @@ watch(
   { immediate: true },
 )
 
-function resetPlaybackMemory(): void {
-  const { tempoPercent: tempo, preRollBeats: beats, loop: on } = practice.current
-  chosenTempo.value = tempo === 100 ? null : tempo
-  chosenPreRoll.value = beats > 0 ? beats : null
-  loopChosen.value = on !== null
-}
-
-/** The chosen practice tempo ↔ 100%. */
+/** The song's practice tempo (else the Default practice tempo setting) ↔ 100%. */
 function toggleTempo(): void {
-  if (tempoPercent.value !== 100) tempoPercent.value = 100
-  else if (chosenTempo.value !== null) tempoPercent.value = chosenTempo.value
-  else playbackPanel.value?.showSection('tempo')
+  if (tempoPercent.value !== 100) {
+    tempoPercent.value = 100
+    return
+  }
+  const songId = practice.songId
+  const remembered = songId === null ? undefined : songMemory.forSong(songId).tempo
+  tempoPercent.value = remembered ?? settingsStore.settings.practice.defaultTempo
 }
 
-/** Count-in on (the last beats) ↔ off. */
+/** Count-in on (the last beats, else one bar's worth) ↔ off. */
 function togglePreRoll(): void {
-  if (practice.current.preRollBeats > 0) practice.setPreRollBeats(0)
-  else if (chosenPreRoll.value !== null) practice.setPreRollBeats(chosenPreRoll.value)
-  else playbackPanel.value?.showSection('preRoll')
+  if (practice.current.preRollBeats > 0) {
+    practice.setPreRollBeats(0)
+    return
+  }
+  const bar = Math.max(firstBar.value, hudCount.value.bar)
+  const oneBar = loaded.value?.barMap.beatsPerBar(bar) ?? 4
+  practice.setPreRollBeats(chosenPreRoll.value ?? oneBar)
 }
 
 const preRollBeats = computed(() => practice.current.preRollBeats)
@@ -1829,7 +1844,6 @@ ${customHint}`
     <!-- Tempo, loop and profile open here, beside the playfield (DockedPanel). -->
     <div id="player-dock" class="dock" />
     <PlaybackPanel
-      ref="playbackPanel"
       v-model:open="playbackOpen"
       v-model:tempo-percent="tempoPercent"
       v-model:metronome-on-mode="lastMetronomeMode"
@@ -1838,7 +1852,7 @@ ${customHint}`
       :draft="loopDraft"
       :first-bar="firstBar"
       :last-bar="lastBar"
-      @update:draft="((loopDraft = $event), (loopChosen = true))"
+      @update:draft="chooseLoopRange"
       @set="setLoop"
       @clear="setLoop(null)"
       @nudge="loopNudge.nudge"
