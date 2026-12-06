@@ -2,6 +2,7 @@
 import { TooltipContent, TooltipPortal, TooltipRoot, TooltipTrigger } from 'reka-ui'
 
 import AppIcon from './AppIcon.vue'
+import { vZoneGuard } from '../zone/vZoneGuard'
 
 /**
  * Circular-arrow reset for one setting (decision 51): dim at the default, primary when changed,
@@ -28,7 +29,9 @@ defineEmits<{ reset: [] }>()
       </button>
     </TooltipTrigger>
     <TooltipPortal>
-      <TooltipContent class="tooltip pm-fade" :side-offset="4">Reset to default</TooltipContent>
+      <TooltipContent v-zone-guard class="tooltip pm-fade" :side-offset="4"
+        >Reset to default</TooltipContent
+      >
     </TooltipPortal>
   </TooltipRoot>
 </template>

@@ -20,7 +20,7 @@ function onOpenChange(id: number, open: boolean): void {
 </script>
 
 <template>
-  <ToastProvider swipe-direction="down">
+  <ToastProvider swipe-direction="up">
     <ToastRoot
       v-for="toast in toasts.toasts"
       :key="toast.id"
@@ -64,7 +64,9 @@ function onOpenChange(id: number, open: boolean): void {
 .toast-viewport {
   position: fixed;
   z-index: 80;
-  bottom: var(--space-6);
+  /* The top band, under the timeline: never over the keyboard or the near highway (design
+     rule 1, brief decision 131). */
+  top: 32px;
   left: 50%;
   display: flex;
   flex-direction: column;

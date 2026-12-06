@@ -3,6 +3,7 @@ import { TooltipContent, TooltipPortal, TooltipRoot, TooltipTrigger } from 'reka
 
 import AppIcon from './AppIcon.vue'
 import type { IconName } from './IconName'
+import { vZoneGuard } from '../zone/vZoneGuard'
 
 /**
  * A round icon-only button with a tooltip naming it (the tooltip text is its label), plus its
@@ -43,7 +44,7 @@ defineEmits<{ click: [event: MouseEvent] }>()
       </button>
     </TooltipTrigger>
     <TooltipPortal>
-      <TooltipContent class="tooltip pm-fade" :side-offset="6"
+      <TooltipContent v-zone-guard class="tooltip pm-fade" :side-offset="6"
         >{{ label }}<span v-if="shortcut" class="tooltip-key">{{ shortcut }}</span></TooltipContent
       >
     </TooltipPortal>

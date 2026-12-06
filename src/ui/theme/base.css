@@ -73,6 +73,11 @@ textarea {
   background: rgb(var(--primary-rgb) / 35%);
 }
 
+/* A hint or tooltip that would cross the protected zone while practising (vZoneGuard). */
+[data-zone-hidden] {
+  visibility: hidden !important;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

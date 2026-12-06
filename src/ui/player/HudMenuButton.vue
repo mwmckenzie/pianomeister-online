@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppIcon from '../components/AppIcon.vue'
 import type { IconName } from '../components/IconName'
+import { vZoneGuard } from '../zone/vZoneGuard'
 
 /**
  * One of the app icons in the HUD's left column (decision 60): grey and dim at rest; on hover or
@@ -29,7 +30,7 @@ defineEmits<{ click: [] }>()
     @click="$emit('click')"
   >
     <span class="icon"><AppIcon :name="icon" :size="20" /></span>
-    <span class="name" aria-hidden="true"
+    <span v-zone-guard="'hover'" class="name" aria-hidden="true"
       >{{ label }}<span class="key">{{ shortcut }}</span></span
     >
   </button>
