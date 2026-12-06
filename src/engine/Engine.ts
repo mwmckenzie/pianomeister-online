@@ -24,6 +24,7 @@ import { CageLayer } from './cages/CageLayer'
 import { handCageRegions } from './model/handCageRegions'
 import { createTimeUniforms } from './createTimeUniforms'
 import { NowLineEffects } from './effects/NowLineEffects'
+import { PLAYFIELD_ORDER as ORDER } from './PLAYFIELD_ORDER'
 import type { EngineSong } from './EngineSong'
 import type { GpuInfo } from './GpuInfo'
 import { Highway } from './Highway'
@@ -74,27 +75,6 @@ const WHITE_LANE_Y = 0.01
 const BLACK_LANE_Y = WHITE_LANE_Y + 0.002
 /** "Paused for ages": with a pinned animation clock, paused frames show every pulse settled. */
 const SETTLED_SECONDS = 1e3
-
-/**
- * Draw order of the scene's transparent layers (lower first). Black-lane notes draw after the
- * contact shadow, which draws after the white-lane notes.
- */
-const ORDER = {
-  noteMasks: 0.5,
-  cages: 1,
-  /** Hand cages (milestone 10): over the pedal cage, under the lines and notes. */
-  handCages: 1.1,
-  whiteSustains: 3,
-  whiteHeads: 3.1,
-  outline: 3.5,
-  /** Under every note layer: the boundary lines never hide notes. */
-  loopLines: 2.5,
-  blackSustains: 3.6,
-  blackRidges: 3.65,
-  blackHeads: 3.7,
-  whiteNames: 3.15,
-  blackNames: 3.75,
-} as const
 
 interface Onset {
   readonly tick: number
@@ -376,17 +356,17 @@ export class Engine {
         })),
         this.time,
         this.noteStyle,
-        { y: 0.003, renderOrder: ORDER.cages },
+        { y: 0.003, renderOrder: ORDER.pedalCages },
       ),
       // Just above the pedal cage, so the two never z-fight.
       handCages: {
         right: new CageLayer(handCageRegions(song.handCages.right), this.time, this.noteStyle, {
           y: 0.0036,
-          renderOrder: ORDER.handCages,
+          renderOrder: ORDER.rightHandCage,
         }),
         left: new CageLayer(handCageRegions(song.handCages.left), this.time, this.noteStyle, {
           y: 0.0036,
-          renderOrder: ORDER.handCages,
+          renderOrder: ORDER.leftHandCage,
         }),
       },
       sustains,

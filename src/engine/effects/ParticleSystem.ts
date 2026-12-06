@@ -16,6 +16,7 @@ import { GlowTwin } from '../GlowTwin'
 import { KIND_INDEX, PARTICLE_KINDS } from '../model/PARTICLE_KINDS'
 import { ParticleRing } from '../model/ParticleRing'
 import type { ParticleSpawn } from '../model/ParticleSpawn'
+import { PLAYFIELD_ORDER } from '../PLAYFIELD_ORDER'
 import type { TimeUniforms } from '../TimeUniforms'
 
 const KIND_COUNT = Object.keys(PARTICLE_KINDS).length
@@ -172,7 +173,7 @@ export class ParticleSystem {
       }),
     )
     this.mesh.frustumCulled = false
-    this.mesh.renderOrder = smoke ? 6.9 : 7
+    this.mesh.renderOrder = smoke ? PLAYFIELD_ORDER.smoke : PLAYFIELD_ORDER.particles
     this.twin = smoke ? null : new GlowTwin(this.mesh, 'emitter')
   }
 

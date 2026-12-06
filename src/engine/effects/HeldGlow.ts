@@ -5,6 +5,7 @@ import { keyLayout } from '../model/keyLayout'
 import { KEYBOARD } from '../model/KEYBOARD'
 import type { KeyState } from '../model/KeyState'
 import { NoteColors } from '../NoteColors'
+import { PLAYFIELD_ORDER } from '../PLAYFIELD_ORDER'
 
 /** A fading glow this close to its target doesn't change a pixel any more. */
 const SETTLED = 5e-4
@@ -84,7 +85,7 @@ export class HeldGlow {
       }),
     )
     this.points.frustumCulled = false
-    this.points.renderOrder = 7
+    this.points.renderOrder = PLAYFIELD_ORDER.heldGlow
     this.recolor(DEFAULT_COLORS)
   }
 

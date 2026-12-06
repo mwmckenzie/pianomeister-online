@@ -15,6 +15,7 @@ import { keyLayout } from '../model/keyLayout'
 import { KEYBOARD } from '../model/KEYBOARD'
 import { lineColor } from '../model/lineColor'
 import { NoteColors } from '../NoteColors'
+import { PLAYFIELD_ORDER } from '../PLAYFIELD_ORDER'
 import { srgb } from '../srgb'
 import type { TimeUniforms } from '../TimeUniforms'
 
@@ -127,7 +128,7 @@ export class NowLine {
       }),
     )
     this.mesh.frustumCulled = false
-    this.mesh.renderOrder = 4
+    this.mesh.renderOrder = PLAYFIELD_ORDER.hitLine
     this.twin = new GlowTwin(this.mesh, 'emitter')
   }
 
