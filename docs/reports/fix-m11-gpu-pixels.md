@@ -67,3 +67,53 @@ Each step changes one thing and keeps the others as on main:
 
 - [ ] The correction to #43's "24 of 24".
 - [ ] The proposal: find the mechanism first, or grow buffers ahead.
+
+## Round 2, 2026-12-07: the mechanism, presizing (stopped before the PR)
+
+Commit: `f22fcc4` (presizing), `b69305b` (CLAUDE.md). Not pushed.
+
+### 1. The mechanism (time-boxed, then stopped)
+
+| Try                                                   | Result (dense cases, unchanged test)                               |
+| ----------------------------------------------------- | ------------------------------------------------------------------ |
+| Release the old buffer one update later               | the same 10 / 12 px at bar 9: **not a use-after-release**          |
+| Presize the buffers (no growth, see 2)                | bar 9 fixed; the loop step (bar 10) now differs, 16–19 px, level 3 |
+| The loop step drawn twice in a row                    | first 16–19 px, then 0 px: only the first frame differs            |
+| Draw every presized buffer once off-screen when built | no change: not the first draw of a buffer                          |
+| Static instead of dynamic buffers                     | no change (22 px, level 3)                                         |
+| No buffer grows during the test (logged)              | confirmed: the step-6 difference isn't growth                      |
+
+**What it shows:**
+
+- The frame drawn right after a window's buffer is refilled with new data (growth at bar 9 before presizing; a loop repeat's slot first filled at bar 10 after it) differs by up to 3 levels at black-head and outline edges. The same frame drawn again, without a refill, matches the whole song exactly.
+- The culling logic itself is right: drawing every note through a window gives 0 px against the whole song.
+- With the old layer order the black sustains drew over those edges and hid it.
+- It looks like the GPU path (ANGLE on D3D11) treats a just-updated vertex buffer differently for one draw. I haven't proved that, and haven't found a way to avoid it from the app's side.
+
+### 2. Presizing (done, as asked)
+
+- **`NoteSpans.largestRange(before, after)`:** the most instances any playhead's window needs. Exact: the count only changes where a window edge meets a note's start or running end. Checked against a brute force over whole and half ticks in 40 random songs, both orders.
+- **`InstanceWindow.presize(capacity, repeats)`:** builds the layer's slot and its loop repeats' slots now; a slot already big enough is kept. The capacity is the largest window × 1.25. Repeats: as many as the shortest bar fits into 1.5 look-aheads, plus one (at most 48).
+- **`Engine.presizeWindows()`:** at the end of `placeCamera`, so at a song load, a settings change or a resize. It recomputes only when the look-ahead or the note names' reach changes, never per frame. The window's reach is shared with `ticksInView` (`viewReach`), so the two can't drift.
+- **Unit tests:** a presized window builds no geometry while the playhead sweeps the song with two repeats (it fails when undersized: capacities 1 instead of 390); a slot already big enough is kept.
+
+### 3. The test, unchanged: not passing yet
+
+- **Dense chords, 10 runs each (with presizing):** 11 passed and 9 failed of the 20. Every run differed at the loop step (bar 10 or 11), 9–31 px at level 3 (one run 5 px, level 1), against redraw noise of 0–31 px. Each run passed or failed with how noisy that run's redraws happened to be.
+- **The PR is not opened:** you asked for the dense cases to pass repeated at the current limits, and they don't.
+
+### 4. CLAUDE.md
+
+- **New line under Performance work:** full validation runs on a clean build of the exact commit being merged, and the report records that commit id; runs on any other build don't count.
+
+### Checks
+
+- `npm run check`: 1043 tests pass; lint has only the 4 warnings already on main.
+- Engine unit tests: 150 of 150.
+- Fast loop (2.1 min): counters and GPU pixels FAILED (only the two dense cases, at the loop step); exact 0 px; smoke on strong and weak-cpu ok.
+
+### Options (your call)
+
+1. **Refill one frame early:** fill a window's next buffer a frame before it's drawn, e.g. double-buffer each slot and swap, so no mesh draws a buffer in the frame it was refilled. This targets exactly what step 1 shows. It's more memory per slot (two buffers) and a little more code in `InstanceWindow`.
+2. **Measure the refill effect as noise, in a documented way:** compare the culled frame drawn right after a refill with the same frame drawn again unchanged (the "again" draw above). That isolates the GPU's refill effect from culling; correctness is then "again vs the whole song at 0 px". It needs a change to the test, which you ruled out for this round.
+3. **Accept that the black sustains could go back above the white heads in decision 132's layer 9** (the old order hid these edges). That reverses part of an approved design decision, so I don't recommend it.
