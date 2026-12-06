@@ -205,7 +205,12 @@ describe('loadSettings', () => {
     expect(loaded.audio.rightAudio).toBe('solo')
     expect(loaded.audio.leftAudio).toBe('on')
     expect(loaded.audio.metronomeMode).toBe('preRoll')
-    expect(loaded.practice).toEqual({ tempoStep: 1, preRollBeats: 16, preRollMode: 'quiet' })
+    expect(loaded.practice).toEqual({
+      tempoStep: 1,
+      defaultTempo: 75,
+      preRollBeats: 16,
+      preRollMode: 'quiet',
+    })
     expect(loaded.appearance.primary).toBe('#FFB38A')
     expect(loaded.appearance.secondary).toBe('#7EE0C3')
     expect(loaded.appearance.blur).toBe(0)

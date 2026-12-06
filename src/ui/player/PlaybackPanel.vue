@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, provide, ref, watch } from 'vue'
+import { computed, provide } from 'vue'
 
 import type { MetronomeMode } from '@/core/practice/MetronomeMode'
 import type { LoopRange } from '@/core/transport/LoopRange'
@@ -12,7 +12,6 @@ import SettingRow from '../components/SettingRow.vue'
 import { usePracticeStore } from '../stores/practiceStore'
 import DockedPanel from './DockedPanel.vue'
 import LoopSection from './LoopSection.vue'
-import type { PlaybackSection } from './PlaybackSection'
 import TempoSection from './TempoSection.vue'
 
 /**
@@ -80,28 +79,10 @@ function setMetronomeOnMode(mode: Exclude<MetronomeMode, 'off'>): void {
 
 /** What "Back to" returns to: the last loaded bookmark, or Full song. */
 const backName = computed(() => practice.bookmark?.name ?? 'Full song')
-
-/** The section to open at (a toggle with nothing to bring back), else the top. */
-const section = ref<PlaybackSection | null>(null)
-watch(open, (isOpen) => {
-  if (!isOpen) section.value = null
-})
-
-/** Opens at a section: scrolled into view, focus on its first control. */
-function showSection(next: PlaybackSection): void {
-  section.value = next
-  open.value = true
-}
-defineExpose({ showSection })
 </script>
 
 <template>
-  <DockedPanel
-    v-model:open="open"
-    label="Playback options"
-    :focus-part="section && `[data-section='${section}']`"
-    data-testid="playback-panel"
-  >
+  <DockedPanel v-model:open="open" label="Playback options" data-testid="playback-panel">
     <TempoSection v-model:tempo-percent="tempoPercent" :current-bpm="currentBpm" />
     <LoopSection
       :loop="loop"

@@ -29,6 +29,7 @@ import { ATLAS_FONT_PX, atlasCell, CELL_H, CELL_W } from './names/NoteLabelAtlas
 import { LIGHT_GLSL } from './sceneLight'
 import type { NoteColors } from './NoteColors'
 import { srgb } from './srgb'
+import { PLAYFIELD_ORDER } from './PLAYFIELD_ORDER'
 
 type KeyboardSettings = PlayerSettings['keyboard']
 
@@ -437,7 +438,7 @@ export class Keyboard {
     const mesh = new InstancedMesh(geometry, material, keys.length)
     // The press animation moves instances; bounds computed at build time would be wrong.
     mesh.frustumCulled = false
-    mesh.renderOrder = 6
+    mesh.renderOrder = PLAYFIELD_ORDER.keys
     const twin = new GlowTwin(mesh, 'occluder')
 
     // Light cones and names lie on the key top, in key space: they follow the press.
@@ -448,7 +449,7 @@ export class Keyboard {
     const cones = new InstancedMesh(coneGeometry, this.coneMaterial, keys.length)
     cones.instanceMatrix = mesh.instanceMatrix
     cones.frustumCulled = false
-    cones.renderOrder = 6.4
+    cones.renderOrder = PLAYFIELD_ORDER.lightCones
 
     // A unit quad: the shader sizes it on screen and places its front edge near the key's front.
     const labelGeometry = plane(1, 1, 0, 0)
@@ -478,7 +479,7 @@ export class Keyboard {
     const labels = new InstancedMesh(labelGeometry, this.labelMaterial, keys.length)
     labels.instanceMatrix = mesh.instanceMatrix
     labels.frustumCulled = false
-    labels.renderOrder = 6.5
+    labels.renderOrder = PLAYFIELD_ORDER.keyLabels
     return { mesh, twin, cones, labels, overlay, pulse, cone, keys }
   }
 

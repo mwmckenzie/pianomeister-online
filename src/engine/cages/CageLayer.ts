@@ -27,6 +27,8 @@ import type { CageStyle } from './CageStyle'
 const VERTEX = /* glsl */ `
 ${TIME_GLSL}
 uniform float uY;
+uniform float uBorderOn;
+uniform float uBorderWidth;
 attribute vec4 aRect;  // x0, x1, start tick, end tick
 attribute vec2 aOpen;  // start open, end open
 attribute vec2 aSpan;  // the region's start and end ticks (pieces of one region share it)
@@ -41,10 +43,14 @@ varying float vEndEdge;
 varying float vCarried;
 varying float vDeck;
 void main() {
-  float lo = max(max(aRect.z, uTick), uClipLo);
-  float hi = max(lo, min(min(aRect.w, uTick + 1.5 * uLookAheadTicks), uClipHi));
+  // The border is centred on the outline (milestone 11 Phase 1d fix): the quad reaches half its
+  // width beyond every closed edge, so the outer half has somewhere to draw.
+  float pad = 0.5 * uBorderWidth * uBorderOn;
+  float padTicks = pad / max(uUnitsPerTick, 1e-6);
+  float lo = max(max(aRect.z - padTicks * (1.0 - aOpen.x), uTick), uClipLo);
+  float hi = max(lo, min(min(aRect.w + padTicks * (1.0 - aOpen.y), uTick + 1.5 * uLookAheadTicks), uClipHi));
   float tick = mix(lo, hi, position.y);
-  float x = mix(aRect.x, aRect.y, position.x);
+  float x = mix(aRect.x - pad, aRect.y + pad, position.x);
   vX = x - aRect.x;
   vWidth = aRect.y - aRect.x;
   vTick = tick;
@@ -90,25 +96,28 @@ void main() {
   float haze = hazeAlpha(vTick) * (1.0 - loopDim(vTick)) * strength;
   float along = (vTick - vStart) * uUnitsPerTick;
   float len = (vEnd - vStart) * uUnitsPerTick;
-  // Distance inside the cage's outline (world units), rounded at the corners.
+  // Signed distance inside the cage's outline (world units; negative outside), rounded at the
+  // corners.
   float dx = min(vX, vWidth - vX);
   float dz = min(mix(1e3, along, vStartEdge), mix(1e3, len - along, vEndEdge));
   float inside = min(dx, dz);
-  float shape = 1.0;
   if (uRadius > 0.0 && dx < uRadius && dz < uRadius) {
     inside = uRadius - length(vec2(uRadius - dx, uRadius - dz));
-    float pixel = max(fwidth(inside), 1e-5);
-    shape = smoothstep(-pixel, pixel, inside);
   }
+  float pixel = max(fwidth(inside), 1e-5);
+  // The border is centred on the outline: half outside, half inside, so notes over the cage
+  // can't hide it. The shape ends at its outer edge; the fill at the outline.
+  float halfWidth = 0.5 * uBorderWidth * uBorderOn;
+  float shape = smoothstep(-halfWidth - pixel, -halfWidth + pixel, inside);
+  float within = smoothstep(-pixel, pixel, inside);
   float border = 0.0;
   if (uBorderOn > 0.5) {
-    float pixel = max(fwidth(inside), 1e-5);
-    border = 1.0 - smoothstep(uBorderWidth - pixel, uBorderWidth + pixel, inside);
+    border = 1.0 - smoothstep(halfWidth - pixel, halfWidth + pixel, abs(inside));
   }
   float u = vX / max(vWidth, 1e-4) * 2.0 - 1.0;
   Stripes st = Stripes(uStripeA, uStripeB, uStripeOpacity, uStripeShape);
   Fill f = noteFill(uCageFill, uFillColor, u, 0.5 * vWidth, along, len, 0.0, max(inside, 0.0), st);
-  float fillAlpha = mix(uFillOpacity, 1.0, f.keep) * f.alpha;
+  float fillAlpha = mix(uFillOpacity, 1.0, f.keep) * f.alpha * within;
 #ifdef GLOW_PASS
   float glow = (border * uBorderGlow + f.emission * fillAlpha) * shape * haze;
   if (glow <= 0.002) discard;

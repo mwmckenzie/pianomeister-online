@@ -20,11 +20,7 @@ import { dockedPanelOwner } from './dockedPanelOwner'
  * playfield under the pointer.
  */
 defineOptions({ inheritAttrs: false })
-const props = defineProps<{
-  readonly label: string
-  /** Opens with this part in view and focus on its first control, e.g. `[data-section="loop"]`. */
-  readonly focusPart?: string | null
-}>()
+const props = defineProps<{ readonly label: string }>()
 const open = defineModel<boolean>('open', { default: false })
 const ui = useUiStateStore()
 
@@ -44,23 +40,12 @@ watch(open, async (isOpen) => {
   dockedPanelOwner.value = owner
   ui.sidebarOpen = false
   await nextTick()
-  focusAskedPart()
+  focusFirst()
 })
-// Asked for another part while open (a toggle with nothing to bring back): go there.
-watch(
-  () => props.focusPart,
-  (part) => {
-    if (open.value && part) void nextTick(focusAskedPart)
-  },
-)
 
-/** The asked-for part (else the top) in view, focus on its first control, not the header's ×. */
-function focusAskedPart(): void {
-  const part =
-    (props.focusPart ? panel.value?.querySelector<HTMLElement>(props.focusPart) : null) ??
-    panel.value?.querySelector<HTMLElement>('.body')
-  part?.scrollIntoView({ block: 'start' })
-  // A value to set first (a field or a slider), else a button: not a row's reset icon.
+/** Focus on the first control: a field or a slider, else a button; not the header's ×. */
+function focusFirst(): void {
+  const part = panel.value?.querySelector<HTMLElement>('.body')
   const first =
     part?.querySelector<HTMLElement>(':is(input, [role="slider"], [role="radio"])') ??
     part?.querySelector<HTMLElement>(':is(button:not([disabled]), [tabindex]:not([tabindex="-1"]))')

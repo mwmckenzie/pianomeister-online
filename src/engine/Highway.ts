@@ -22,6 +22,7 @@ import { lineColor } from './model/lineColor'
 import { srgb } from './srgb'
 import { TIME_GLSL } from './timeGlsl'
 import type { TimeUniforms } from './TimeUniforms'
+import { PLAYFIELD_ORDER } from './PLAYFIELD_ORDER'
 
 /** Far enough for the longest visible highway (cameraFit caps it at 300). */
 const SURFACE_LENGTH = 320
@@ -301,7 +302,7 @@ export class Highway {
         },
       }),
     )
-    this.surface.renderOrder = 0
+    this.surface.renderOrder = PLAYFIELD_ORDER.surface
 
     // Black-key lanes, a little darker than the surface (brief decision 42).
     const blackRanges = keyLayout()
@@ -317,7 +318,7 @@ export class Highway {
         depthWrite: false,
       }),
     )
-    this.blackLanes.renderOrder = 0.5
+    this.blackLanes.renderOrder = PLAYFIELD_ORDER.blackLanes
 
     // Lane lines: one strip per white-key boundary, wider than the line (see LINE_MARGIN). The
     // geometry is rebuilt when borders or octave lines take over some boundaries.
@@ -331,7 +332,7 @@ export class Highway {
         depthWrite: false,
       }),
     )
-    this.lanes.renderOrder = 2
+    this.lanes.renderOrder = PLAYFIELD_ORDER.laneLines
     this.setLaneSplit({ borders: false, octaves: false, ef: false })
 
     this.borders = this.glowLines(time, ['border'])
@@ -367,7 +368,7 @@ export class Highway {
       }),
     )
     this.grid.frustumCulled = false
-    this.grid.renderOrder = 2
+    this.grid.renderOrder = PLAYFIELD_ORDER.grid
     this.gridTwin = new GlowTwin(this.grid, 'emitter')
 
     this.nowLine = new NowLine(time)
@@ -378,7 +379,7 @@ export class Highway {
       g.rotateX(-Math.PI / 2)
       g.translate(KEYBOARD.width / 2, 0.03, 0)
       const mesh = new Mesh(g, flatMaterial(color, 1))
-      mesh.renderOrder = 5
+      mesh.renderOrder = PLAYFIELD_ORDER.guides
       mesh.visible = false
       return mesh
     })
@@ -534,7 +535,7 @@ export class Highway {
         depthWrite: false,
       }),
     )
-    mesh.renderOrder = 2.1
+    mesh.renderOrder = PLAYFIELD_ORDER.boundaryLines
     mesh.visible = false
     return { mesh, twin: new GlowTwin(mesh, 'emitter') }
   }

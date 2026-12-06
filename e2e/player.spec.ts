@@ -610,10 +610,8 @@ test('@player the HUD: bar:beat with upward beat dots, tempo and time, values be
   await expect(page.getByTestId('tempo-value')).toHaveText('95%')
   await expect(page.getByTestId('hud-tempo-percent')).toHaveClass(/accent/)
   await page.keyboard.press('Escape')
-  // No range chosen yet: the loop icon opens Playback options at Loop (milestone 11 Phase 1d).
+  // No range yet: the loop icon loops the playhead's bar and the next three.
   await page.getByTestId('toggle-loop').click()
-  await expect(page.locator('[data-section="loop"] :focus')).toHaveCount(1)
-  await page.getByTestId('loop-set').click()
   await expect(page.getByTestId('loop-value')).toHaveText('bars 1–4')
   await expect(page.getByTestId('timeline-loop-start')).toHaveText('1')
   await expect(page.getByTestId('timeline-loop-end')).toHaveText('4')

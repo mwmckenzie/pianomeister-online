@@ -45,80 +45,87 @@ test('@player C opens and closes Playback options; × and Esc close it, focus go
   expect(errors).toEqual([])
 })
 
-test('@player the tempo icon swaps the chosen tempo and 100%; with none chosen it opens Tempo', async ({
+/** A fresh profile (nothing remembered), after a reload: what the bug report described. */
+async function freshAfterReload(page: Page): Promise<void> {
+  await openPlayer(page)
+  await page.reload()
+  await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
+}
+
+test('@player on a fresh profile after a reload, every right-column icon toggles; none opens the panel', async ({
   page,
 }) => {
   const errors = watchErrors(page)
-  await openPlayer(page)
-  const toggle = page.getByTestId('toggle-tempo')
-  await toggle.click()
-  await expect(panel(page)).toBeVisible()
-  await expect(page.getByTestId('tempo-slider').getByRole('slider')).toBeFocused()
-  // 100% → 85% in 5% steps.
-  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft')
-  await expect(page.getByTestId('tempo-value')).toHaveText('85%')
-  await page.keyboard.press('Escape')
-  await expect(panel(page)).toBeHidden()
-
-  await toggle.click()
+  await freshAfterReload(page)
+  // Tempo: the Default practice tempo (75%), then back to 100%.
+  await page.getByTestId('toggle-tempo').click()
+  await expect(page.getByTestId('tempo-value')).toHaveText('75%')
+  await page.getByTestId('toggle-tempo').click()
   await expect(page.getByTestId('tempo-value')).toHaveCount(0)
-  await expect(page.getByTestId('hud-tempo')).toHaveText('100% of 126 bpm')
-  await toggle.click()
-  await expect(page.getByTestId('tempo-value')).toHaveText('85%')
-  await expect(panel(page)).toBeHidden()
-  expect(errors).toEqual([])
-})
-
-test('@player the pre-roll icon turns the count-in off and back on; with none chosen it opens Pre-roll', async ({
-  page,
-}) => {
-  const errors = watchErrors(page)
-  await openPlayer(page)
-  const toggle = page.getByTestId('toggle-pre-roll')
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-  await toggle.click()
-  await expect(panel(page)).toBeVisible()
-  const beats = setting(page, 'practice.preRollBeats').getByRole('slider')
-  await expect(beats).toBeFocused()
-  // The slider runs right to left (counting back from the bar): ← adds beats.
-  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft')
-  await expect(page.getByTestId('pre-roll-value')).toHaveText('4 beats')
-  await page.keyboard.press('Escape')
-
-  await toggle.click()
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  // Loop: the playhead's bar and the next three.
+  await page.getByTestId('toggle-loop').click()
+  await expect(page.getByTestId('loop-value')).toHaveText('bars 1–4')
+  await page.getByTestId('toggle-loop').click()
+  await expect(page.getByTestId('loop-value')).toHaveCount(0)
+  // Pre-roll: one bar's worth of beats (the Minuet is in 3/4).
+  await page.getByTestId('toggle-pre-roll').click()
+  await expect(page.getByTestId('pre-roll-value')).toHaveText('3 beats')
+  await page.getByTestId('toggle-pre-roll').click()
   await expect(page.getByTestId('pre-roll-value')).toHaveCount(0)
-  await toggle.click()
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByTestId('pre-roll-value')).toHaveText('4 beats')
+  // Metronome, as before.
+  await page.getByTestId('toggle-metronome').click()
+  await expect(page.getByTestId('toggle-metronome')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByTestId('toggle-metronome').click()
+  await expect(page.getByTestId('toggle-metronome')).toHaveAttribute('aria-pressed', 'false')
   await expect(panel(page)).toBeHidden()
   expect(errors).toEqual([])
 })
 
-test('@loop the loop icon loops the last range; with none chosen it opens Loop', async ({
+test('@player the tempo and loop icons bring back the song’s own tempo and loop after a reload', async ({
   page,
 }) => {
   const errors = watchErrors(page)
-  await openPlayer(page)
-  const toggle = page.getByTestId('toggle-loop')
-  await toggle.click()
-  await expect(panel(page)).toBeVisible()
-  await expect(page.locator('[data-section="loop"] :focus')).toHaveCount(1)
+  await freshAfterReload(page)
+  // Choose 85% and bars 5–8 in the panel.
+  await page.getByTestId('open-playback').click()
+  const tempo = page.getByTestId('tempo-slider').getByRole('slider')
+  await tempo.focus()
+  for (let i = 0; i < 3; i++) await tempo.press('ArrowLeft')
+  await expect(page.getByTestId('tempo-value')).toHaveText('85%')
   await page.getByTestId('loop-from').fill('5')
   await page.getByTestId('loop-from').press('Enter')
   await page.getByTestId('loop-to').fill('8')
   await page.getByTestId('loop-to').press('Enter')
   await page.getByTestId('loop-set').click()
   await expect(page.getByTestId('loop-value')).toHaveText('bars 5–8')
-  await page.keyboard.press('Escape')
-  await expect(panel(page)).toBeHidden()
 
-  await toggle.click()
+  await page.reload()
+  await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
+  // Full song starts at 100% with the loop off; the icons bring back what this song had.
+  await expect(page.getByTestId('tempo-value')).toHaveCount(0)
   await expect(page.getByTestId('loop-value')).toHaveCount(0)
-  await toggle.click()
+  await page.getByTestId('toggle-tempo').click()
+  await expect(page.getByTestId('tempo-value')).toHaveText('85%')
+  await page.getByTestId('toggle-loop').click()
   await expect(page.getByTestId('loop-value')).toHaveText('bars 5–8')
   await expect(panel(page)).toBeHidden()
   expect(errors).toEqual([])
+})
+
+test('@settings the Default practice tempo is what the tempo icon turns on for a new song', async ({
+  page,
+}) => {
+  await freshAfterReload(page)
+  await page.getByTestId('menu-settings').click()
+  await page.getByTestId('tab-practice').click()
+  const value = page.getByTestId('setting-practice-defaultTempo-value')
+  await expect(value).toHaveText('75%')
+  await setting(page, 'practice.defaultTempo').getByRole('slider').focus()
+  await page.keyboard.press('Shift+ArrowRight')
+  await expect(value).toHaveText('80%')
+  await page.getByTestId('close-settings').click()
+  await page.getByTestId('toggle-tempo').click()
+  await expect(page.getByTestId('tempo-value')).toHaveText('80%')
 })
 
 test('@player the metronome mode chosen in the panel is what its icon turns on', async ({

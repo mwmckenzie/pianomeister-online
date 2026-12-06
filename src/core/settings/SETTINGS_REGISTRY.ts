@@ -1342,6 +1342,14 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       ...num('Tempo step', 5, tab('practice', 'tempo'), [1, 10, 1], 'wholePercent', 0),
       ...whole,
     },
+    'practice.defaultTempo': num(
+      'Default practice tempo',
+      75,
+      tab('practice', 'tempo'),
+      [5, 200, 5],
+      'wholePercent',
+      0,
+    ),
     'practice.preRollBeats': {
       ...num('Pre-roll', 0, tab('practice', 'preRoll'), [0, 16, 1], 'beats', 0),
       ...whole,
