@@ -128,3 +128,23 @@ test('@settings glass blur 0 keeps panels opaque enough to read', async ({ page 
   const alpha = Number(/[\d.]+\)$/.exec(background)?.[0].replace(')', '') ?? '1')
   expect(alpha).toBeGreaterThanOrEqual(0.9)
 })
+
+test('@settings arrow keys move a slider by the finer step, Shift+arrow by the old one', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openSettings(page, 'audio')
+  // Steps of 0.2% (1% before milestone 11 Phase 1d); Shift moves the old 1%.
+  await nudge(page, 'audio.leftVolume', 'Home')
+  await nudge(page, 'audio.leftVolume', 'ArrowRight', 3)
+  await expect(shownValue(page, 'audio.leftVolume')).toHaveText('0.6%')
+  await nudge(page, 'audio.leftVolume', 'Shift+ArrowRight', 2)
+  await expect(shownValue(page, 'audio.leftVolume')).toHaveText('2.6%')
+  await nudge(page, 'audio.leftVolume', 'Shift+ArrowLeft')
+  await expect(shownValue(page, 'audio.leftVolume')).toHaveText('1.6%')
+  // A whole-only setting keeps its step: pre-roll moves a beat at a time.
+  await page.getByTestId('tab-practice').click()
+  await nudge(page, 'practice.preRollBeats', 'Home')
+  await expect(shownValue(page, 'practice.preRollBeats')).toHaveText('0 beats')
+  expect(errors).toEqual([])
+})

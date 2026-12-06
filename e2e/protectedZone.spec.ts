@@ -81,6 +81,15 @@ async function openCanon(page: Page): Promise<void> {
   await expect(page.getByTestId('sample-status')).toHaveClass(/visually-hidden/)
 }
 
+/** Playing, or played a moment and paused: both are practising (design rule 1). */
+async function practise(page: Page, state: 'playing' | 'paused'): Promise<void> {
+  await page.keyboard.press('Space')
+  await expect(page.getByTestId('transport-state')).toHaveText('playing')
+  if (state === 'playing') return
+  await page.keyboard.press('Space')
+  await expect(page.getByTestId('transport-state')).not.toHaveText('playing')
+}
+
 /** Opens every overlay the player has, one at a time, and collects what crosses the zone. */
 async function everyOverlay(page: Page): Promise<string[]> {
   const found: string[] = []
@@ -158,12 +167,7 @@ for (const [width, height] of [
       const errors = watchErrors(page)
       await page.setViewportSize({ width, height })
       await openCanon(page)
-      await page.keyboard.press('Space')
-      await expect(page.getByTestId('transport-state')).toHaveText('playing')
-      if (state === 'paused') {
-        await page.keyboard.press('Space')
-        await expect(page.getByTestId('transport-state')).not.toHaveText('playing')
-      }
+      await practise(page, state)
       expect(await everyOverlay(page)).toEqual([])
       expect(errors).toEqual([])
     })
