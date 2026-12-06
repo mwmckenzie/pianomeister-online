@@ -14,7 +14,7 @@ defineProps<{
 </script>
 
 <template>
-  <div class="tile glass" data-testid="headline">
+  <div class="tile" data-testid="headline">
     <p class="label">{{ label }}</p>
     <p class="number">
       <span class="value" data-testid="headline-value">{{ value }}</span>
@@ -27,8 +27,7 @@ defineProps<{
 <style scoped>
 .tile {
   min-width: 0;
-  padding: 12px 14px;
-  border-radius: 14px;
+  padding: 14px 22px 16px;
 }
 
 p {

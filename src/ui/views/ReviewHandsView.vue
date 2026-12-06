@@ -31,6 +31,8 @@ import type { OpenedSong } from '@/data/OpenedSong'
 
 import AppButton from '../components/AppButton.vue'
 import AppDialog from '../components/AppDialog.vue'
+import PageLayout from '../components/PageLayout.vue'
+import RoutePage from '../components/RoutePage.vue'
 import AppIcon from '../components/AppIcon.vue'
 import SelectField from '../components/SelectField.vue'
 import SliderField from '../components/SliderField.vue'
@@ -39,7 +41,6 @@ import { handColors } from '../hands/handColors'
 import HandRoll from '../hands/HandRoll.vue'
 import { VOICE_ROLES } from '../hands/VOICE_ROLES'
 import { useElementSize } from '../overview/useElementSize'
-import { sceneSnapshot } from '../playback/sceneSnapshot'
 import { useLibraryStore } from '../stores/libraryStore'
 import { useSettingsStore } from '../stores/settingsStore'
 
@@ -233,7 +234,7 @@ const guessOf = (voice: string) => details.value?.guesses.find((g) => g.voiceId 
 const method = computed(() => splitAlgorithm(draft.value?.algorithm ?? ''))
 const METHODS = SPLIT_ALGORITHMS.map((a, i) => ({
   value: a.id,
-  label: i === 0 ? `${a.name} (recommended)` : a.name,
+  label: i === 0 ? `${a.name} · recommended` : a.name,
 }))
 const compareOptions = computed(() => [
   { value: 'none', label: 'Nothing' },
@@ -397,9 +398,6 @@ watch(
 )
 onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload))
 
-const backdrop = computed(() =>
-  sceneSnapshot.value === null ? undefined : { backgroundImage: `url(${sceneSnapshot.value})` },
-)
 const subtitle = computed(() =>
   [opened.value?.entry.title, opened.value?.entry.composer]
     .filter((t) => t !== undefined && t !== '')
@@ -408,17 +406,15 @@ const subtitle = computed(() =>
 </script>
 
 <template>
-  <main class="review-page" data-testid="review-hands">
-    <div class="backdrop" :class="{ snapshot: backdrop }" :style="backdrop" />
-    <div class="window glass">
-      <header class="top">
-        <button type="button" class="back" data-testid="review-back" @click="back">
-          <AppIcon name="chevronLeft" :size="18" /> Library
-        </button>
+  <RoutePage class="review-page" data-testid="review-hands" @close="back">
+    <PageLayout close-label="Close review hands" close-testid="review-back" @close="back">
+      <template #title>
         <div class="titles">
           <h1>Review hands</h1>
           <p data-testid="review-song">{{ subtitle }}</p>
         </div>
+      </template>
+      <template #actions>
         <span class="spacer" />
         <span v-if="dirty" class="dim" data-testid="review-dirty">Unsaved changes</span>
         <AppButton :disabled="busy || !draft" data-testid="review-reset" @click="resetToDetected">
@@ -432,14 +428,14 @@ const subtitle = computed(() =>
         >
           Save
         </AppButton>
-      </header>
+      </template>
       <p v-if="error" class="error" role="alert" data-testid="review-error">{{ error }}</p>
 
       <div v-if="draft && details && layout" class="body">
         <aside class="panel" aria-label="Detection">
           <section class="group">
             <h2 class="section-caps">Voices</h2>
-            <div v-for="v in details.voices" :key="v.id" class="card">
+            <div v-for="v in details.voices" :key="v.id" class="voice-entry">
               <div class="voice">
                 <span class="voice-text">
                   <span class="voice-name" :title="voiceLabel(v)">{{ voiceLabel(v) }}</span>
@@ -624,7 +620,7 @@ const subtitle = computed(() =>
           </div>
         </section>
       </div>
-    </div>
+    </PageLayout>
 
     <AppDialog v-model:open="asking" title="Discard changes?" show-title width="420px">
       <p class="dialog-text">Your changes to this song's hands aren't saved.</p>
@@ -633,72 +629,15 @@ const subtitle = computed(() =>
         <AppButton danger data-testid="review-discard" @click="discard">Discard</AppButton>
       </template>
     </AppDialog>
-  </main>
+  </RoutePage>
 </template>
 
 <style scoped>
-.review-page {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  background: var(--bg);
-}
-
-.backdrop {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, #05070f, #0a0f1e);
-}
-
-.backdrop.snapshot {
-  inset: -32px;
-  background-position: center;
-  background-size: cover;
-  filter: blur(12px);
-}
-
-.backdrop::after {
-  position: absolute;
-  inset: 0;
-  background: rgb(5 7 15 / 78%);
-  content: '';
-}
-
-.window {
-  position: absolute;
-  inset: 16px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: var(--radius-lg);
-  --glass-alpha: 0.6;
-}
-
-.top,
 .tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-}
-
-.top {
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--divider);
-}
-
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 14px 0 10px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: var(--field);
-  color: var(--text-1);
-  font-size: var(--text-md);
-  cursor: pointer;
 }
 
 .titles {
@@ -717,7 +656,7 @@ const subtitle = computed(() =>
 }
 
 .titles h1 {
-  font-size: 18px;
+  font-size: var(--text-2xl);
   font-weight: var(--weight-medium);
 }
 
@@ -749,8 +688,9 @@ const subtitle = computed(() =>
   flex-direction: column;
   flex-shrink: 0;
   gap: 16px;
-  width: 280px;
-  padding: 16px;
+  /* Room for "Phrase look-ahead · recommended" on one line. */
+  width: 320px;
+  padding: 4px 18px 16px 22px;
   overflow-y: auto;
   border-right: 1px solid var(--divider);
 }
@@ -772,6 +712,18 @@ const subtitle = computed(() =>
   padding: 10px 12px;
   border-radius: 12px;
   background: rgb(255 255 255 / 5%);
+}
+
+/* The voices: no cards (Phase 1e), parted by dividers. */
+.voice-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0;
+}
+
+.voice-entry + .voice-entry {
+  border-top: 1px solid var(--divider);
 }
 
 .voice,
@@ -890,8 +842,18 @@ const subtitle = computed(() =>
   gap: 6px;
 }
 
-.method-select {
+/* One line, from the left (Phase 1e): "Phrase look-ahead · recommended". */
+/* SelectField's trigger isn't its root: reached through the group. */
+.group :deep(.method-select) {
+  width: 100%;
   text-align: left;
+  white-space: nowrap;
+}
+
+.group :deep(.method-select > span) {
+  overflow: hidden;
+  flex: 1;
+  text-overflow: ellipsis;
 }
 
 .current {

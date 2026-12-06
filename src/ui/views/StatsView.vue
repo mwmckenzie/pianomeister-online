@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { useRouter } from 'vue-router'
 
 import { bucketPractice } from '@/core/insights/bucketPractice'
 import { bucketUnitFor } from '@/core/insights/bucketUnitFor'
@@ -23,7 +23,8 @@ import { formatPracticeTime } from '@/core/stats/formatPracticeTime'
 
 import AppButton from '../components/AppButton.vue'
 import AppIcon from '../components/AppIcon.vue'
-import HomeLink from '../components/HomeLink.vue'
+import PageLayout from '../components/PageLayout.vue'
+import RoutePage from '../components/RoutePage.vue'
 import SegmentedControl from '../components/SegmentedControl.vue'
 import SelectField from '../components/SelectField.vue'
 import BarChart from '../charts/BarChart.vue'
@@ -35,7 +36,7 @@ import WeekdayGrid from '../charts/WeekdayGrid.vue'
 import { bigDuration } from '../format/bigDuration'
 import { dayLabel } from '../format/dayLabel'
 import { shortDayLabel } from '../format/shortDayLabel'
-import { sceneSnapshot } from '../playback/sceneSnapshot'
+import { goBack } from '../router/goBack'
 import { useBookmarkStore } from '../stores/bookmarkStore'
 import { useLibraryStore } from '../stores/libraryStore'
 import { useProfileStore } from '../stores/profileStore'
@@ -294,21 +295,22 @@ function exportCsv(): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-const backdrop = computed(() =>
-  sceneSnapshot.value === null ? undefined : { backgroundImage: `url(${sceneSnapshot.value})` },
-)
+const router = useRouter()
+/** × and Esc: back to where Stats was opened from, e.g. Welcome (Phase 1e). */
+function close(): void {
+  goBack(router)
+}
 </script>
 
 <template>
-  <main class="stats-page" data-testid="stats-page">
-    <div class="backdrop" :class="{ snapshot: backdrop !== undefined }" :style="backdrop" />
-    <div class="page">
-      <header class="top">
-        <RouterLink :to="{ name: 'player' }" class="back" data-testid="back-to-player">
-          <AppIcon name="chevronLeft" :size="18" /> Player
-        </RouterLink>
-        <HomeLink />
-        <h1 class="title" data-testid="stats-title">Stats · {{ profiles.active.name }}</h1>
+  <RoutePage class="stats-page" data-testid="stats-page" @close="close">
+    <PageLayout
+      :title="`Stats · ${profiles.active.name}`"
+      title-testid="stats-title"
+      close-label="Close stats"
+      @close="close"
+    >
+      <template #actions>
         <SegmentedControl
           v-model="range"
           :options="RANGES"
@@ -325,271 +327,225 @@ const backdrop = computed(() =>
         <AppButton :disabled="inWindow.length === 0" data-testid="export-csv" @click="exportCsv">
           Export CSV
         </AppButton>
-      </header>
+      </template>
 
-      <div class="headlines">
-        <HeadlineTile
-          v-for="h in headlines"
-          :key="h.label"
-          :label="h.label"
-          :value="h.value"
-          :unit="h.unit"
-          :note="h.note"
-          :up="h.up"
-          :data-label="h.label"
-        />
-      </div>
-
-      <div class="row two">
-        <ChartCard :title="chartTitle" data-testid="minutes-card">
-          <template #aside
-            ><span class="today-key" aria-hidden="true" />{{
-              unit === 'day' ? 'today' : unit === 'week' ? 'this week' : 'this month'
-            }}</template
-          >
-          <BarChart
-            :bars="bars"
-            :height="150"
-            grid
-            :label="`${chartTitle}, ${RANGES.find((r) => r.value === range)?.label}`"
+      <div class="page">
+        <div class="headlines">
+          <HeadlineTile
+            v-for="h in headlines"
+            :key="h.label"
+            :label="h.label"
+            :value="h.value"
+            :unit="h.unit"
+            :note="h.note"
+            :up="h.up"
+            :data-label="h.label"
           />
-          <template #table>
-            <table>
-              <thead>
-                <tr>
-                  <th>{{ unit === 'day' ? 'Day' : unit === 'week' ? 'Week' : 'Month' }}</th>
-                  <th class="num">Practice</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="b in buckets" :key="b.key">
-                  <td>{{ bucketLabel(b.key) }}</td>
-                  <td class="num">{{ b.ms > 0 ? formatPracticeTime(b.ms) : '—' }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </template>
-        </ChartCard>
+        </div>
 
-        <ChartCard
-          :title="songFilter === ALL ? 'Top songs' : 'Top bookmarks'"
-          data-testid="top-card"
-        >
-          <template #aside>by time</template>
-          <TopBars v-if="top.length > 0" :rows="top" />
-          <p v-else class="empty">No practice in this range yet.</p>
-          <template #table>
-            <table>
-              <thead>
-                <tr>
-                  <th>{{ songFilter === ALL ? 'Song' : 'Bookmark' }}</th>
-                  <th class="num">Practice</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="t in top" :key="t.key">
-                  <td>{{ t.name }}</td>
-                  <td class="num">{{ t.valueText }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </template>
-        </ChartCard>
-      </div>
-
-      <div class="row three">
-        <ChartCard
-          :title="calendarWeeks === 52 ? 'Last 12 months' : 'Last 6 months'"
-          data-testid="calendar-card"
-        >
-          <HeatmapGrid
-            :weeks="calendar"
-            :cell="11"
-            :gap="3"
-            fit
-            :label="`Practice calendar, last ${calendarWeeks} weeks`"
-          />
-          <template #table>
-            <table>
-              <thead>
-                <tr>
-                  <th>Day</th>
-                  <th class="num">Practice</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="d in calendarDays" :key="d.key">
-                  <td>{{ dayLabel(d.key) }}</td>
-                  <td class="num">{{ formatPracticeTime(d.ms) }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </template>
-        </ChartCard>
-
-        <ChartCard title="When you practise" data-testid="when-card">
-          <WeekdayGrid :grid="weekdayGrid" :week-start="weekStart" />
-          <template #table>
-            <table>
-              <thead>
-                <tr>
-                  <th />
-                  <th v-for="band in TIME_BANDS" :key="band.id" class="num">{{ band.label }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="i in 7" :key="i">
-                  <td>{{ WEEKDAY_NAMES[(weekStart + i - 1) % 7] }}</td>
-                  <td v-for="(ms, b) in weekdayGrid[(weekStart + i - 1) % 7]" :key="b" class="num">
-                    {{ ms > 0 ? formatPracticeTime(ms) : '—' }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </template>
-        </ChartCard>
-
-        <ChartCard title="Tempo progress" data-testid="tempo-card">
-          <template v-if="tempoBookmarks.length > 0" #aside>
-            <AppIcon name="bookmark" :size="14" class="tempo-icon" />
-            <SelectField
-              :model-value="tempoBookmark?.id ?? ''"
-              :options="tempoBookmarks"
-              label="Bookmark"
-              class="tempo-select"
-              data-testid="tempo-bookmark"
-              @update:model-value="tempoBookmarkId = $event"
+        <div class="row two">
+          <ChartCard :title="chartTitle" data-testid="minutes-card">
+            <template #aside
+              ><span class="today-key" aria-hidden="true" />{{
+                unit === 'day' ? 'today' : unit === 'week' ? 'this week' : 'this month'
+              }}</template
+            >
+            <BarChart
+              :bars="bars"
+              :height="150"
+              grid
+              :label="`${chartTitle}, ${RANGES.find((r) => r.value === range)?.label}`"
             />
-          </template>
-          <TempoLine
-            v-if="tempoPoints.length >= 2 && tempoBookmark"
-            :points="tempoPoints"
-            :label="`${tempoBookmark.name} tempo per week`"
-          />
-          <p v-else class="empty" data-testid="tempo-empty">
-            {{
-              tempoBookmark
-                ? 'Practise this bookmark in a few different weeks to see its tempo over time.'
-                : 'Practise a bookmark to see its tempo over time.'
-            }}
-          </p>
-          <template v-if="tempoPoints.length > 0" #table>
-            <table>
-              <thead>
-                <tr>
-                  <th>Week</th>
-                  <th class="num">Highest tempo</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="p in tempoPoints" :key="p.week">
-                  <td>Week of {{ shortDayLabel(p.week) }}</td>
-                  <td class="num">{{ p.tempo }}%</td>
-                </tr>
-              </tbody>
-            </table>
-          </template>
-        </ChartCard>
+            <template #table>
+              <table>
+                <thead>
+                  <tr>
+                    <th>{{ unit === 'day' ? 'Day' : unit === 'week' ? 'Week' : 'Month' }}</th>
+                    <th class="num">Practice</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="b in buckets" :key="b.key">
+                    <td>{{ bucketLabel(b.key) }}</td>
+                    <td class="num">{{ b.ms > 0 ? formatPracticeTime(b.ms) : '—' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </template>
+          </ChartCard>
+
+          <ChartCard
+            :title="songFilter === ALL ? 'Top songs' : 'Top bookmarks'"
+            data-testid="top-card"
+          >
+            <template #aside>by time</template>
+            <TopBars v-if="top.length > 0" :rows="top" />
+            <p v-else class="empty">No practice in this range yet.</p>
+            <template #table>
+              <table>
+                <thead>
+                  <tr>
+                    <th>{{ songFilter === ALL ? 'Song' : 'Bookmark' }}</th>
+                    <th class="num">Practice</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="t in top" :key="t.key">
+                    <td>{{ t.name }}</td>
+                    <td class="num">{{ t.valueText }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </template>
+          </ChartCard>
+        </div>
+
+        <div class="row three">
+          <ChartCard
+            :title="calendarWeeks === 52 ? 'Last 12 months' : 'Last 6 months'"
+            data-testid="calendar-card"
+          >
+            <HeatmapGrid
+              :weeks="calendar"
+              :cell="11"
+              :gap="3"
+              fit
+              :label="`Practice calendar, last ${calendarWeeks} weeks`"
+            />
+            <template #table>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Day</th>
+                    <th class="num">Practice</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="d in calendarDays" :key="d.key">
+                    <td>{{ dayLabel(d.key) }}</td>
+                    <td class="num">{{ formatPracticeTime(d.ms) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </template>
+          </ChartCard>
+
+          <ChartCard title="When you practise" data-testid="when-card">
+            <WeekdayGrid :grid="weekdayGrid" :week-start="weekStart" />
+            <template #table>
+              <table>
+                <thead>
+                  <tr>
+                    <th />
+                    <th v-for="band in TIME_BANDS" :key="band.id" class="num">{{ band.label }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="i in 7" :key="i">
+                    <td>{{ WEEKDAY_NAMES[(weekStart + i - 1) % 7] }}</td>
+                    <td
+                      v-for="(ms, b) in weekdayGrid[(weekStart + i - 1) % 7]"
+                      :key="b"
+                      class="num"
+                    >
+                      {{ ms > 0 ? formatPracticeTime(ms) : '—' }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </template>
+          </ChartCard>
+
+          <ChartCard title="Tempo progress" data-testid="tempo-card">
+            <template v-if="tempoBookmarks.length > 0" #aside>
+              <AppIcon name="bookmark" :size="14" class="tempo-icon" />
+              <SelectField
+                :model-value="tempoBookmark?.id ?? ''"
+                :options="tempoBookmarks"
+                label="Bookmark"
+                class="tempo-select"
+                data-testid="tempo-bookmark"
+                @update:model-value="tempoBookmarkId = $event"
+              />
+            </template>
+            <TempoLine
+              v-if="tempoPoints.length >= 2 && tempoBookmark"
+              :points="tempoPoints"
+              :label="`${tempoBookmark.name} tempo per week`"
+            />
+            <p v-else class="empty" data-testid="tempo-empty">
+              {{
+                tempoBookmark
+                  ? 'Practise this bookmark in a few different weeks to see its tempo over time.'
+                  : 'Practise a bookmark to see its tempo over time.'
+              }}
+            </p>
+            <template v-if="tempoPoints.length > 0" #table>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Week</th>
+                    <th class="num">Highest tempo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="p in tempoPoints" :key="p.week">
+                    <td>Week of {{ shortDayLabel(p.week) }}</td>
+                    <td class="num">{{ p.tempo }}%</td>
+                  </tr>
+                </tbody>
+              </table>
+            </template>
+          </ChartCard>
+        </div>
+        <p v-if="empty" class="empty-note" data-testid="stats-empty">
+          No practice {{ range === 'all' ? 'yet' : 'in this range' }}. Play a song and it shows up
+          here.
+        </p>
       </div>
-      <p v-if="empty" class="empty-note" data-testid="stats-empty">
-        No practice {{ range === 'all' ? 'yet' : 'in this range' }}. Play a song and it shows up
-        here.
-      </p>
-    </div>
-  </main>
+    </PageLayout>
+  </RoutePage>
 </template>
 
 <style scoped>
 /* Sizes and spacing from QGStats (1280 × 720). */
-.stats-page {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  background: var(--bg);
-  color: var(--text-1);
-}
-
-.backdrop {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(120% 80% at 50% 110%, rgb(40 70 140 / 25%), transparent 60%),
-    linear-gradient(180deg, #05070f, #0a0f1e);
-}
-
-.backdrop.snapshot {
-  inset: -32px;
-  background-position: center;
-  background-size: cover;
-  filter: blur(12px);
-}
-
-.backdrop::after {
-  position: absolute;
-  inset: 0;
-  background: rgb(5 7 15 / 78%);
-  content: '';
-}
-
+/*
+ * No cards (Phase 1e): the figures and charts sit on the page between dividers, every row on one
+ * six-column grid so the column dividers line up from top to bottom.
+ */
 .page {
-  position: absolute;
-  inset: 16px;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 12px;
+  min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-}
-
-.top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 14px 0 10px;
-  border-radius: 12px;
-  background: rgb(255 255 255 / 6%);
-  color: var(--text-1);
-  font-size: 14px;
-  text-decoration: none;
-}
-
-.title {
-  margin: 0 8px 0 4px;
-  font-size: 20px;
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
 }
 
 .spacer {
   flex: 1;
 }
 
-.headlines {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 10px;
-}
-
+.headlines,
 .row {
   display: grid;
-  gap: 10px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   min-height: 0;
+  border-top: 1px solid var(--divider);
 }
 
-.row.two {
-  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+.headlines > * + *,
+.row > * + * {
+  box-shadow: inset 1px 0 0 var(--divider);
 }
 
-.row.three {
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr) minmax(0, 1.1fr);
+.row.two > :first-child {
+  grid-column: span 4;
+}
+
+.row.two > :last-child,
+.row.three > * {
+  grid-column: span 2;
 }
 
 /* The "today" key: a swatch in the primary colour (whatever the theme), not a colour name. */

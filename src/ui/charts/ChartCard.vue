@@ -2,7 +2,8 @@
 import { ref } from 'vue'
 
 /**
- * A glass card holding one chart (QGStats): a caps title, an optional note or control at the
+ * One chart of the Stats page (QGStats; no card since milestone 11 Phase 1e, it sits on the
+ * page between dividers): a caps title, an optional note or control at the
  * right, and "Show as table" (m7-7 decision 21) switching the chart for its table, so every
  * value is reachable without hovering and without colour.
  */
@@ -11,7 +12,7 @@ const asTable = ref(false)
 </script>
 
 <template>
-  <section class="chart-card glass" :aria-label="title">
+  <section class="chart-card" :aria-label="title">
     <header class="head">
       <h2 class="section-caps">{{ title }}</h2>
       <span class="aside"><slot name="aside" /></span>
@@ -38,8 +39,7 @@ const asTable = ref(false)
   gap: 10px;
   min-width: 0;
   min-height: 0;
-  padding: 14px 16px;
-  border-radius: 14px;
+  padding: 16px 22px 18px;
 }
 
 .head {
