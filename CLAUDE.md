@@ -115,3 +115,5 @@ Whenever you stop for my review (after a plan is approved and built, after a fix
 - a short manual review checklist for me.
 
 Keep earlier sections and append a dated section for each review round. Commit it with the work on the branch.
+
+**Building from an approved mockup or prototype:** the report shows the build and the mockup side by side, at the same size and in the same state, and calls out every difference (or says there is none, with how it was checked: a pixel diff where possible).
