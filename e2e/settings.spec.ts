@@ -120,8 +120,10 @@ test('@settings glass blur 0 keeps panels opaque enough to read', async ({ page 
   await openSettings(page, 'appearance')
   await nudge(page, 'appearance.blur', 'Home')
   await expect(page.locator('html')).toHaveAttribute('data-glass-blur', '0')
+  // The page's panel (milestone 11 Phase 1d): the page itself is the blurred scene.
   const background = await page
     .getByTestId('settings-window')
+    .locator('.page-panel')
     .evaluate((el) => getComputedStyle(el).backgroundColor)
   const alpha = Number(/[\d.]+\)$/.exec(background)?.[0].replace(')', '') ?? '1')
   expect(alpha).toBeGreaterThanOrEqual(0.9)

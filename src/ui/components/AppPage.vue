@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DialogTitle } from 'reka-ui'
 import { onBeforeUnmount, useId, watch } from 'vue'
 
 import { useUiStateStore } from '../stores/uiStateStore'
@@ -47,6 +48,11 @@ onBeforeUnmount(() => ui.setPageOpen(name, false))
       :style="{ '--page-width': props.width }"
       @back="open = false"
     >
+      <template #title>
+        <DialogTitle as-child>
+          <span>{{ props.title }}</span>
+        </DialogTitle>
+      </template>
       <template #actions><slot name="actions" /></template>
       <slot />
     </PageLayout>

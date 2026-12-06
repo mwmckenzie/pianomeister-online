@@ -30,7 +30,9 @@ defineEmits<{ back: [] }>()
       >
         ‹ {{ backLabel }}
       </button>
-      <h1 class="page-title">{{ title }}</h1>
+      <h1 class="page-title">
+        <slot name="title">{{ title }}</slot>
+      </h1>
       <div class="page-actions"><slot name="actions" /></div>
     </header>
     <div class="page-panel glass"><slot /></div>

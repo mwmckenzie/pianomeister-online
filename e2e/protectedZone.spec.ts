@@ -185,6 +185,8 @@ test('@player Settings, the song picker and the shortcuts sheet are full pages o
     const shown = page.getByTestId(page_)
     await expect(shown).toBeVisible()
     await expect(shown).toHaveAttribute('data-full-page', '')
+    // Once it has risen in.
+    await shown.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
     expect(await shown.boundingBox()).toEqual({ x: 0, y: 0, width: 1024, height: 768 })
     await page.keyboard.press('Escape')
     await expect(shown).toBeHidden()

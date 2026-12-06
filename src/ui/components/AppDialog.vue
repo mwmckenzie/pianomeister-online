@@ -82,7 +82,8 @@ function onEscape(event: KeyboardEvent): void {
           <footer v-if="$slots.footer" class="dialog-footer"><slot name="footer" /></footer>
         </template>
         <template v-else>
-          <DialogTitle class="visually-hidden">{{ title }}</DialogTitle>
+          <!-- A page shows its own title (AppPage), as the dialog's title. -->
+          <DialogTitle v-if="!page" class="visually-hidden">{{ title }}</DialogTitle>
           <DialogDescription class="visually-hidden">{{ description ?? title }}</DialogDescription>
           <slot />
         </template>
