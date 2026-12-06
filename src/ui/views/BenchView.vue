@@ -17,8 +17,11 @@ import { keepRun, readHistory } from '../bench/benchHistory'
 import { benchHostKey } from '../bench/BenchHost'
 import { runBench } from '../bench/BenchRunner'
 import AppButton from '../components/AppButton.vue'
+import PageLayout from '../components/PageLayout.vue'
+import RoutePage from '../components/RoutePage.vue'
 import SelectField from '../components/SelectField.vue'
 import { formatTime } from '../format/formatTime'
+import { goBack } from '../router/goBack'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useToastStore } from '../stores/toastStore'
 
@@ -118,10 +121,14 @@ function cancel(): void {
   abort?.abort()
 }
 
+/** × and Esc on the page: back to where it was opened from (About, usually). */
+function close(): void {
+  goBack(router)
+}
+
+/** Esc while a run goes cancels it (the page, and its Esc, are away meanwhile). */
 function onKey(event: KeyboardEvent): void {
-  if (event.key !== 'Escape') return
-  if (state.value === 'running') cancel()
-  else void router.push({ name: 'player' })
+  if (event.key === 'Escape' && state.value === 'running') cancel()
 }
 
 function download(): void {
@@ -193,127 +200,136 @@ onBeforeUnmount(() => {
     <AppButton size="sm" data-testid="bench-cancel" @click="cancel">Cancel</AppButton>
   </p>
 
-  <section v-else class="bench glass" aria-label="Benchmark" data-testid="bench-page">
-    <header class="head">
-      <h1 class="title">Benchmark</h1>
-      <AppButton size="sm" data-testid="bench-close" @click="router.push({ name: 'player' })">
-        Close
-      </AppButton>
-    </header>
+  <!-- A full page on the shell (Phase 1e), no longer a card over the HUD; while a run goes it
+       steps aside for the scene, leaving the note above. -->
+  <RoutePage v-else backdrop="scene" class="bench-route" @close="close">
+    <PageLayout
+      title="Benchmark"
+      close-label="Close the benchmark"
+      close-testid="bench-close"
+      @close="close"
+    >
+      <section class="bench" aria-label="Benchmark" data-testid="bench-page">
+        <div class="setup">
+          <p class="text">
+            Plays fixed music under fixed looks, without sound, and measures how smoothly it runs.
+            Leave the window alone and in front meanwhile. Your settings, songs and statistics stay
+            as they are; the result stays on this device until you download it.
+          </p>
+          <div class="fields">
+            <label class="field">
+              What to run
+              <SelectField v-model="suite" :options="SUITES" label="What to run" />
+            </label>
+            <label class="field">
+              Device label
+              <input
+                v-model="label"
+                class="form-control"
+                list="bench-labels"
+                maxlength="40"
+                data-testid="bench-label"
+              />
+              <datalist id="bench-labels">
+                <option v-for="name in LABELS" :key="name" :value="name" />
+              </datalist>
+            </label>
+            <label class="field wide">
+              Notes (power, throttling)
+              <input v-model="notes" class="form-control" maxlength="120" />
+            </label>
+          </div>
+          <p v-if="error" class="error" role="alert">{{ error }}</p>
+          <div class="actions">
+            <AppButton
+              variant="primary"
+              :disabled="!ready"
+              data-testid="bench-start"
+              @click="start"
+            >
+              Start ({{ estimate }})
+            </AppButton>
+            <span v-if="!ready" class="text">Loading the piano…</span>
+          </div>
+        </div>
 
-    <div class="setup">
-      <p class="text">
-        Plays fixed music under fixed looks, without sound, and measures how smoothly it runs. Leave
-        the window alone and in front meanwhile. Your settings, songs and statistics stay as they
-        are; the result stays on this device until you download it.
-      </p>
-      <div class="fields">
-        <label class="field">
-          What to run
-          <SelectField v-model="suite" :options="SUITES" label="What to run" />
-        </label>
-        <label class="field">
-          Device label
-          <input
-            v-model="label"
-            class="form-control"
-            list="bench-labels"
-            maxlength="40"
-            data-testid="bench-label"
-          />
-          <datalist id="bench-labels">
-            <option v-for="name in LABELS" :key="name" :value="name" />
-          </datalist>
-        </label>
-        <label class="field wide">
-          Notes (power, throttling)
-          <input v-model="notes" class="form-control" maxlength="120" />
-        </label>
-      </div>
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
-      <div class="actions">
-        <AppButton variant="primary" :disabled="!ready" data-testid="bench-start" @click="start">
-          Start ({{ estimate }})
-        </AppButton>
-        <span v-if="!ready" class="text">Loading the piano…</span>
-      </div>
-    </div>
+        <div v-if="run" class="result" data-testid="bench-result">
+          <div class="actions">
+            <AppButton variant="primary" data-testid="bench-download" @click="download">
+              Download JSON
+            </AppButton>
+            <AppButton data-testid="bench-copy" @click="copy">Copy summary</AppButton>
+          </div>
+          <p class="text">
+            {{ run.device.gpu ?? 'GPU hidden by the browser' }} ({{ run.device.gpuClass }}) ·
+            {{ run.device.viewport.join(' × ') }} at {{ run.device.pixelRatio }} ·
+            {{ (1000 / run.device.refreshMs).toFixed(0) }} Hz
+          </p>
+          <p v-if="run.flags.length > 0" class="error" data-testid="bench-flags">
+            {{ run.flags.join(' · ') }}
+          </p>
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Cell</th>
+                <th>p95 ms</th>
+                <th>Median</th>
+                <th>Dropped</th>
+                <th>Engine ms</th>
+                <th>GPU ms</th>
+                <th>Calls</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="g in groups" :key="g.key">
+                <td>{{ g.key }}{{ isNoisy(g) ? ' (noisy)' : '' }}</td>
+                <td>{{ g.p95.toFixed(1) }}</td>
+                <td>{{ g.median.toFixed(1) }}</td>
+                <td>{{ (g.dropped * 100).toFixed(1) }} %</td>
+                <td>{{ g.cpu.toFixed(2) }}</td>
+                <td>{{ g.gpuMs?.toFixed(1) ?? 'n/a' }}</td>
+                <td>{{ g.drawCalls.toFixed(0) }}</td>
+              </tr>
+            </tbody>
+          </table>
 
-    <div v-if="run" class="result" data-testid="bench-result">
-      <div class="actions">
-        <AppButton variant="primary" data-testid="bench-download" @click="download">
-          Download JSON
-        </AppButton>
-        <AppButton data-testid="bench-copy" @click="copy">Copy summary</AppButton>
-      </div>
-      <p class="text">
-        {{ run.device.gpu ?? 'GPU hidden by the browser' }} ({{ run.device.gpuClass }}) ·
-        {{ run.device.viewport.join(' × ') }} at {{ run.device.pixelRatio }} ·
-        {{ (1000 / run.device.refreshMs).toFixed(0) }} Hz
-      </p>
-      <p v-if="run.flags.length > 0" class="error" data-testid="bench-flags">
-        {{ run.flags.join(' · ') }}
-      </p>
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Cell</th>
-            <th>p95 ms</th>
-            <th>Median</th>
-            <th>Dropped</th>
-            <th>Engine ms</th>
-            <th>GPU ms</th>
-            <th>Calls</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="g in groups" :key="g.key">
-            <td>{{ g.key }}{{ isNoisy(g) ? ' (noisy)' : '' }}</td>
-            <td>{{ g.p95.toFixed(1) }}</td>
-            <td>{{ g.median.toFixed(1) }}</td>
-            <td>{{ (g.dropped * 100).toFixed(1) }} %</td>
-            <td>{{ g.cpu.toFixed(2) }}</td>
-            <td>{{ g.gpuMs?.toFixed(1) ?? 'n/a' }}</td>
-            <td>{{ g.drawCalls.toFixed(0) }}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <h2 class="section-caps">Compare with</h2>
-      <div class="actions">
-        <SelectField
-          v-if="compareOptions.length > 0"
-          v-model="compareId"
-          :options="compareOptions"
-          label="Earlier run"
-        />
-        <label class="file">
-          A file…
-          <input
-            type="file"
-            accept=".json,application/json"
-            data-testid="bench-file"
-            @change="onFile"
-          />
-        </label>
-      </div>
-      <div v-if="comparison" data-testid="bench-comparison">
-        <p v-for="warning in comparison.warnings" :key="warning" class="error">{{ warning }}</p>
-        <p class="text">
-          {{ comparison.shared }} cells in common, {{ comparison.changes.length }} changes beyond
-          the noise.
-        </p>
-        <ul class="text">
-          <li v-for="c in comparison.changes.slice(0, 20)" :key="c.key + c.metric">
-            {{ c.key }} {{ c.metric }}: {{ c.before.toFixed(1) }} → {{ c.after.toFixed(1) }} ({{
-              (c.change * 100).toFixed(0)
-            }}
-            %)
-          </li>
-        </ul>
-      </div>
-    </div>
-  </section>
+          <h2 class="section-caps">Compare with</h2>
+          <div class="actions">
+            <SelectField
+              v-if="compareOptions.length > 0"
+              v-model="compareId"
+              :options="compareOptions"
+              label="Earlier run"
+            />
+            <label class="file">
+              A file…
+              <input
+                type="file"
+                accept=".json,application/json"
+                data-testid="bench-file"
+                @change="onFile"
+              />
+            </label>
+          </div>
+          <div v-if="comparison" data-testid="bench-comparison">
+            <p v-for="warning in comparison.warnings" :key="warning" class="error">{{ warning }}</p>
+            <p class="text">
+              {{ comparison.shared }} cells in common, {{ comparison.changes.length }} changes
+              beyond the noise.
+            </p>
+            <ul class="text">
+              <li v-for="c in comparison.changes.slice(0, 20)" :key="c.key + c.metric">
+                {{ c.key }} {{ c.metric }}: {{ c.before.toFixed(1) }} → {{ c.after.toFixed(1) }} ({{
+                  (c.change * 100).toFixed(0)
+                }}
+                %)
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </PageLayout>
+  </RoutePage>
 </template>
 
 <style scoped>
@@ -337,29 +353,14 @@ onBeforeUnmount(() => {
 }
 
 .bench {
-  position: fixed;
-  z-index: 20;
-  inset: 24px;
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: 20px 24px;
+  flex: 1;
+  min-height: 0;
+  padding: 0 22px 20px;
   overflow-y: auto;
-  border-radius: var(--radius-lg);
-}
-
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.title {
-  margin: 0;
-  font-size: var(--text-2xl);
-  font-weight: var(--weight-medium);
 }
 
 .text {
+  margin-top: 0;
   color: var(--text-2);
   font-size: var(--text-sm);
   line-height: 1.5;

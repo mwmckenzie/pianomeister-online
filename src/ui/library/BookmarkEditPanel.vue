@@ -339,14 +339,13 @@ const chart = computed(() => stats.chart({ entryId: props.bookmark.id }))
           data-testid="bookmark-preroll"
           @update:model-value="setConfig({ preRollBeats: $event })"
         />
-        <div class="head mode">
-          <SegmentedControl
-            :model-value="config.preRollMode"
-            :options="PRE_ROLL_MODES"
-            label="Pre-roll sound"
-            data-testid="bookmark-preroll-mode"
-            @update:model-value="setConfig({ preRollMode: $event as PreRollMode })"
-          />
+      </div>
+
+      <!-- Label above control, as Tempo and Pre-roll (Phase 1e): the three metronome modes fit
+           on one line, level with their label. -->
+      <div class="block">
+        <div class="head">
+          <span class="field-label">Pre-roll sound</span>
           <ResetButton
             :changed="config.preRollMode !== defaults.preRollMode"
             setting-label="Pre-roll sound"
@@ -354,22 +353,31 @@ const chart = computed(() => stats.chart({ entryId: props.bookmark.id }))
             @reset="setConfig({ preRollMode: defaults.preRollMode })"
           />
         </div>
+        <SegmentedControl
+          :model-value="config.preRollMode"
+          :options="PRE_ROLL_MODES"
+          label="Pre-roll sound"
+          data-testid="bookmark-preroll-mode"
+          @update:model-value="setConfig({ preRollMode: $event as PreRollMode })"
+        />
       </div>
 
-      <div class="hand">
-        <span class="field-label hand-label">Metronome</span>
+      <div class="block">
+        <div class="head">
+          <span class="field-label">Metronome</span>
+          <ResetButton
+            :changed="config.metronomeMode !== defaults.metronomeMode"
+            setting-label="Metronome"
+            data-testid="bookmark-metronome-reset"
+            @reset="setConfig({ metronomeMode: defaults.metronomeMode })"
+          />
+        </div>
         <SegmentedControl
           :model-value="config.metronomeMode"
           :options="METRONOME_MODES"
           label="Metronome"
           data-testid="bookmark-metronome"
           @update:model-value="setConfig({ metronomeMode: $event as MetronomeMode })"
-        />
-        <ResetButton
-          :changed="config.metronomeMode !== defaults.metronomeMode"
-          setting-label="Metronome"
-          data-testid="bookmark-metronome-reset"
-          @reset="setConfig({ metronomeMode: defaults.metronomeMode })"
         />
       </div>
 
@@ -396,10 +404,16 @@ const chart = computed(() => stats.chart({ entryId: props.bookmark.id }))
         @click="emit('openEditor')"
         >Open in editor</AppButton
       >
-      <AppButton class="small" :disabled="isDraft" data-testid="bookmark-duplicate" @click="emit('duplicate')"
+      <AppButton
+        class="small"
+        :disabled="isDraft"
+        data-testid="bookmark-duplicate"
+        @click="emit('duplicate')"
         >Duplicate</AppButton
       >
-      <AppButton class="small" danger data-testid="bookmark-delete" @click="emit('delete')">Delete</AppButton>
+      <AppButton class="small" danger data-testid="bookmark-delete" @click="emit('delete')"
+        >Delete</AppButton
+      >
     </footer>
   </aside>
 </template>
@@ -458,15 +472,16 @@ const chart = computed(() => stats.chart({ entryId: props.bookmark.id }))
   gap: var(--space-2);
 }
 
+/* The label takes the room: a value and the reset sit at the right. */
+.head .field-label {
+  flex: 1;
+}
+
 .head .value {
   margin-left: auto;
   color: var(--text-2);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
-}
-
-.mode {
-  justify-content: space-between;
 }
 
 .fields {

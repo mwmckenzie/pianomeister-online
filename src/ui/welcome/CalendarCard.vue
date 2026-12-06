@@ -22,7 +22,7 @@ const streak = computed(() => {
 </script>
 
 <template>
-  <section class="card glass" aria-labelledby="calendar-heading" data-testid="calendar-card">
+  <section class="card" aria-labelledby="calendar-heading" data-testid="calendar-card">
     <header class="head">
       <h2 id="calendar-heading" class="section-caps">Last 12 weeks</h2>
       <span v-if="streak > 0" class="streak" data-testid="streak">
@@ -40,8 +40,7 @@ const streak = computed(() => {
   flex-direction: column;
   gap: 12px;
   width: 300px;
-  padding: 18px 20px;
-  border-radius: 18px;
+  padding: 18px 0;
 }
 
 .head {

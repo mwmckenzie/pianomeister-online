@@ -82,6 +82,7 @@ Permanent. Check every new UI against them, on every platform and form factor.
    - While practising (playing or paused), no controls, toasts, pop-ups, sheets, hints, tooltips, menus or animated UI may appear there.
    - UI goes in the top band above the far end of the highway, in the side gutters, or on a full page that replaces the playfield (never an overlay). Toasts appear in the top band.
    - Exception: listening / playlist mode.
+   - Every full page uses the shared shell (brief decision 133): `AppPage` (opened over anything) or `RoutePage` (a route), with `PageLayout` inside; the × sits in the same spot on every page and Esc closes it as the topmost layer.
 2. **The playfield layer order** (brief decision 132): sixteen layers, bottom to top, from the highway's background to the screen effects. Every new playfield layer is placed in it, by `renderOrder` (`ORDER` in `src/engine/Engine.ts`, the highway's lines in `Highway.ts`) or by its pass.
 
 ## Code conventions

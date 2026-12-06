@@ -109,17 +109,13 @@ const changed = computed(() =>
 </script>
 
 <template>
-  <AppPage
-    v-model:open="open"
-    title="Settings"
-    :width="colourSet === null ? '980px' : '1280px'"
-    data-testid="settings-window"
-  >
+  <AppPage v-model:open="open" title="Settings" data-testid="settings-window">
     <TabbedWindow
       v-model="active"
       title="Settings"
       :heading="activeTitle"
       :tabs="tabs"
+      :width="colourSet === null ? '980px' : undefined"
       close-label="Close settings"
       close-testid="close-settings"
       @close="open = false"

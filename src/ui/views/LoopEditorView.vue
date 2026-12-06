@@ -1,5 +1,15 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref, shallowRef, toRef, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  inject,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  toRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { layoutBars } from '@/core/overview/layoutBars'
@@ -14,8 +24,11 @@ import { formatPracticeTime } from '@/core/stats/formatPracticeTime'
 import type { LoopRange } from '@/core/transport/LoopRange'
 
 import AppIcon from '../components/AppIcon.vue'
-import HomeLink from '../components/HomeLink.vue'
+import IconButton from '../components/IconButton.vue'
 import SegmentedControl from '../components/SegmentedControl.vue'
+import ToggleField from '../components/ToggleField.vue'
+import { layers } from '../input/layers'
+import { goBack } from '../router/goBack'
 import StatsTriple from '../components/StatsTriple.vue'
 import BookmarkLanes from '../overview/BookmarkLanes.vue'
 import OverviewMinimap from '../overview/OverviewMinimap.vue'
@@ -214,6 +227,18 @@ const rangeText = (range: LoopRange) => {
 }
 
 const roll = useTemplateRef<InstanceType<typeof PianoRollCanvas>>('roll')
+/** × and Esc (the topmost layer): back to where the editor was opened from (Phase 1e). */
+function close(): void {
+  goBack(router)
+}
+function onKeyDown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || event.defaultPrevented || layers.anyOpen()) return
+  event.preventDefault()
+  close()
+}
+onMounted(() => window.addEventListener('keydown', onKeyDown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
+
 onMounted(() => {
   void bookmarks.refresh()
   void stats.refresh()
@@ -225,10 +250,6 @@ onMounted(() => {
 <template>
   <div class="editor" data-testid="loop-editor">
     <header class="head">
-      <button type="button" class="back" data-testid="editor-back" @click="host.backToPlayer()">
-        ‹ Player
-      </button>
-      <HomeLink class="home" />
       <h1 class="title">{{ host.title.value }} <span class="dim">· Overview</span></h1>
       <SegmentedControl
         v-model="preset"
@@ -238,11 +259,12 @@ onMounted(() => {
       />
       <div class="hands" role="group" aria-label="Show hands">
         <label
-          ><input v-model="hands.right" type="checkbox" data-testid="editor-right" />Right
+          ><ToggleField v-model="hands.right" label="Right hand" data-testid="editor-right" />Right
           hand</label
         >
         <label
-          ><input v-model="hands.left" type="checkbox" data-testid="editor-left" />Left hand</label
+          ><ToggleField v-model="hands.left" label="Left hand" data-testid="editor-left" />Left
+          hand</label
         >
       </div>
       <button
@@ -265,6 +287,17 @@ onMounted(() => {
         Play from bar {{ startBar }}
       </button>
     </header>
+    <div class="close">
+      <IconButton
+        icon="close"
+        label="Close the loop editor"
+        variant="filled"
+        tooltip-side="left"
+        data-page-close
+        data-testid="editor-back"
+        @click="close"
+      />
+    </div>
 
     <div v-if="layout && host.song.value" ref="work" class="work">
       <div ref="rollBox" class="roll-box">
@@ -422,42 +455,34 @@ onMounted(() => {
   color: var(--text-1);
 }
 
+/*
+ * The header on the page frame (Phase 1e): title and × where every page has them; the roll
+ * below keeps the full width.
+ */
 .head {
   position: absolute;
-  top: 16px;
-  right: 16px;
-  left: 16px;
+  top: calc(var(--page-frame-y) + 18px);
+  right: calc(var(--page-frame-x) + 22px + 44px + var(--space-4));
+  left: calc(var(--page-frame-x) + 22px);
   display: flex;
   align-items: center;
   gap: 12px;
+  min-height: 44px;
   white-space: nowrap;
 }
 
-.back {
-  height: 38px;
-  padding: 0 14px 0 10px;
-  border: 0;
-  border-radius: 12px;
-  background: rgb(255 255 255 / 6%);
-  color: var(--text-1);
-  font-size: var(--text-md);
-  cursor: pointer;
-}
-
-/* Home beside "‹ Player", as on the Library, Bookmarks and Stats pages (38 px like the back button). */
-.home {
-  height: 38px;
-}
-
-.back:hover {
-  background: rgb(255 255 255 / 10%);
+.close {
+  position: absolute;
+  display: flex;
+  top: calc(var(--page-frame-y) + 18px);
+  right: calc(var(--page-frame-x) + 22px);
 }
 
 .title {
   overflow: hidden;
   min-width: 0;
-  margin: 0 8px 0 4px;
-  font-size: var(--text-xl);
+  margin: 0 8px 0 0;
+  font-size: var(--text-2xl);
   font-weight: var(--weight-medium);
   text-overflow: ellipsis;
 }
@@ -481,8 +506,9 @@ onMounted(() => {
   cursor: pointer;
 }
 
-.hands input {
-  accent-color: var(--primary);
+.hands :deep(.toggle) {
+  width: 20px;
+  height: 20px;
 }
 
 .spacer {
@@ -534,7 +560,7 @@ button:focus-visible {
 /* The roll, lanes and minimap share x: 16 px from the left to 30 px before the panel. */
 .work {
   position: absolute;
-  top: 72px;
+  top: calc(var(--page-frame-y) + 18px + 44px + 18px);
   right: calc(16px + 290px + 30px);
   bottom: 74px;
   left: 16px;
@@ -581,10 +607,10 @@ button:focus-visible {
   font-size: var(--text-sm);
 }
 
-/* The side panel (QGOverviewB): glass, 290 px, radius 16, padding 18, gap 14. */
+/* The side panel (QGOverviewB): 290 px, gap 14; since Phase 1e a column, no card. */
 .panel {
   position: absolute;
-  top: 72px;
+  top: calc(var(--page-frame-y) + 18px + 44px + 18px);
   right: 16px;
   bottom: 16px;
   display: flex;
@@ -592,11 +618,9 @@ button:focus-visible {
   box-sizing: border-box;
   flex-direction: column;
   gap: 14px;
-  padding: 18px;
-  border: 1px solid rgb(255 255 255 / 10%);
-  border-radius: 16px;
-  background: rgb(18 24 44 / 55%);
-  backdrop-filter: blur(22px) saturate(140%);
+  /* No card (Phase 1e): a column parted from the roll by a divider. */
+  padding: 0 0 0 22px;
+  box-shadow: inset 1px 0 0 var(--divider);
 }
 
 .panel-title {

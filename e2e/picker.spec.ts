@@ -81,7 +81,7 @@ test('@library Esc closes the picker and returns focus; Library… opens the lib
   await expect(page).toHaveURL(/#\/library$/)
   await expect(page.getByTestId('song-row').first()).toBeVisible()
   // The player's last frame is the library's backdrop.
-  await expect(page.getByTestId('library-backdrop')).toHaveClass(/snapshot/)
+  await expect(page.getByTestId('page-backdrop')).toHaveClass(/image/)
 })
 
 test('@library the picker shows stored facts at once: hands, range, and meter changes with a popover', async ({

@@ -7,19 +7,19 @@ import AppDialog from './AppDialog.vue'
 /**
  * A full page opened from anywhere (milestone 11 Phase 1d: Settings, the song picker, the
  * shortcuts sheet). No container: the page's content (a `PageLayout`) sits straight on the
- * scene, frozen by the player, dimmed and blurred underneath, centred at the page's width with
- * 32 px around it. It keeps a dialog's manners: focus is trapped inside and returns to what
- * opened it, Esc closes it (as the layout's × does), Undo toasts stay clickable.
+ * scene, frozen by the player, dimmed and blurred underneath, in the page frame: 1200 px
+ * centred with 32 px around it, the same on every page so the × is always in one place
+ * (Phase 1e; a narrower page passes its width to `PageLayout`). It keeps a dialog's manners:
+ * focus is trapped inside and returns to what opened it, Esc closes it (as the layout's × does),
+ * Undo toasts stay clickable. `RoutePage` is its twin for pages that are routes.
  */
 defineOptions({ inheritAttrs: false })
 const props = withDefaults(
   defineProps<{
     readonly title: string
     readonly description?: string
-    /** The content's width, e.g. 1180px. */
-    readonly width?: string
   }>(),
-  { description: undefined, width: '1200px' },
+  { description: undefined },
 )
 const open = defineModel<boolean>('open', { required: true })
 const ui = useUiStateStore()
@@ -55,7 +55,7 @@ onBeforeUnmount(() => ui.setPageOpen(name, false))
     data-full-page=""
     @open-auto-focus="onOpenAutoFocus"
   >
-    <div ref="content" class="app-page" tabindex="-1" :style="{ '--page-width': props.width }">
+    <div ref="content" class="app-page page-frame" tabindex="-1">
       <slot />
     </div>
   </AppDialog>
@@ -63,11 +63,6 @@ onBeforeUnmount(() => ui.setPageOpen(name, false))
 
 <style scoped>
 .app-page {
-  display: flex;
   outline: none;
-  flex-direction: column;
-  width: min(var(--page-width), 100vw - 64px);
-  height: calc(100dvh - 64px);
-  margin: 32px auto;
 }
 </style>

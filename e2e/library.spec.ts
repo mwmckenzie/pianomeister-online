@@ -307,7 +307,7 @@ test('@library the details panel always shows a song; headers sort, including by
   const errors = watchErrors(page)
   await page.goto('./#/library')
   // Opened directly, there's no player frame: the static backdrop.
-  await expect(page.getByTestId('library-backdrop')).not.toHaveClass(/snapshot/)
+  await expect(page.getByTestId('page-backdrop')).not.toHaveClass(/image/)
   // The first row is selected and its details are shown.
   await expect(page.getByTestId('song-row').first()).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByTestId('song-details')).toBeVisible()

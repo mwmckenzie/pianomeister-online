@@ -130,7 +130,8 @@ test('@welcome H goes Home and S to Stats from the player and the library', asyn
   await expect(page.getByTestId('welcome')).toBeVisible()
   await page.keyboard.press('s')
   await expect(page.getByTestId('stats-page')).toBeVisible()
-  await page.getByTestId('home-link').click()
+  // Its × goes back to where Stats was opened from (Phase 1e): Home here.
+  await page.getByTestId('page-close').click()
   await expect(page.getByTestId('welcome')).toBeVisible()
   await page.getByTestId('menu-library').click()
   await expect(page.getByTestId('song-row').first()).toBeVisible()

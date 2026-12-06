@@ -342,7 +342,7 @@ Fine: the loop editor (a full page that replaces the playfield: you're editing, 
 
 `parseMidi` reads the file twice (raw events for the notes, @tonejs/midi for tempo, meter and title). Read tempo, meter and title from the raw events too and drop @tonejs/midi from `parseMidi`, comparing the result with `main` on every bundled song and fixture. The extra read was measured and accepted in milestone 10.5 (report, round 2).
 
-#### Phase 1e: All pages on the shared page shell _(after Phase 1d is merged; a plan first)_
+#### Phase 1e: All pages on the shared page shell _(done: brief decision 133, plan `docs/milestones/m11-phase1e-plan.md`)_
 
 Phase 1d builds one full-page shell and uses it for Settings, the song picker and the shortcuts sheet: no container, the content straight on the dimmed, blurred, frozen scene; columns parted by 1 px dividers only; a header with the title, the page's own controls and a round × at the top right; a footer under a divider. It also sets the Esc rule: Esc closes only the topmost layer (tooltip, dialog, side panel, page), one per press. Phase 1e moves every remaining page onto the shell, with × close and the Esc rule:
 

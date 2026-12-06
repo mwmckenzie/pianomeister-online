@@ -80,11 +80,12 @@ test('@loop @smoke E opens the loop editor and playback keeps running; Space, E 
   await page.getByTestId('editor-back').click()
   await expect(page.getByTestId('loop-editor')).toHaveCount(0)
 
-  // A full page: no app menu over it, and Home beside ‹ Player.
+  // A full page: no app menu over it, and Esc closes it like its × (Phase 1e).
   await page.keyboard.press('KeyE')
   await expect(page.getByTestId('app-menu')).toBeHidden()
-  await page.getByTestId('loop-editor').getByTestId('home-link').click()
-  await expect(page.getByTestId('welcome')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('loop-editor')).toHaveCount(0)
+  await expect(page.getByTestId('hud-title')).toBeVisible()
   expect(errors).toEqual([])
 })
 
@@ -236,7 +237,11 @@ test('@loop Open in editor from the bookmark manager loads its song first and se
     'Canon in D',
   )
   await expect(page.getByTestId('editor-name')).toHaveText('Canon opening')
+  // Its × goes back to where it was opened from, the bookmark manager (Phase 1e); that one's ×
+  // to the player.
   await page.getByTestId('editor-back').click()
+  await expect(page.getByTestId('bookmark-manager')).toBeVisible()
+  await page.getByTestId('page-close').click()
   // Its song is loaded, as Full song: nothing of the bookmark applied.
   await expect(page.getByTestId('hud-title')).toHaveText('Canon in D')
   await expect(page.getByTestId('hud-full-song')).toBeVisible()

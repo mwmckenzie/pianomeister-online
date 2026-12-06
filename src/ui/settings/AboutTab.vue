@@ -19,7 +19,12 @@ const version = __APP_VERSION__
       <li>Font: Inter Tight (SIL Open Font License 1.1).</li>
     </ul>
     <p class="text">
-      <RouterLink :to="{ name: 'bench' }" data-testid="about-bench" @click="emit('navigate')">
+      <RouterLink
+        :to="{ name: 'bench' }"
+        class="link"
+        data-testid="about-bench"
+        @click="emit('navigate')"
+      >
         Benchmark
       </RouterLink>
       measures how smoothly the player runs on this device.
@@ -51,5 +56,21 @@ const version = __APP_VERSION__
 
 ul {
   padding-left: 1.2em;
+}
+
+/* The app's link (Phase 1e): the primary colour, underlined on hover, not the browser's blue. */
+.link {
+  border-radius: 4px;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring-field);
 }
 </style>

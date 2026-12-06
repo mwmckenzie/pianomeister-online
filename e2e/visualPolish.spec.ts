@@ -380,7 +380,9 @@ test('@looks note names on and off', async ({ page }) => {
   const on = await frame(page)
   expect(on).not.toEqual(off)
   await segment(page, 'names.mode', 'Off')
-  expect(await stableFrame(page)).toEqual(off)
+  // Back to the frame without names, within the flicker stableFrame itself allows (exact
+  // equality failed 3 of 8 on main).
+  expect(await changedPixels(page, off, await stableFrame(page))).toBeLessThan(50)
   // Note-label rows stay in view, greyed out; the shared reason is said once, at the top.
   await expect(setting(page, 'names.offset')).toHaveAttribute('data-disabled', 'true')
   const sectionHints = page.getByTestId('section-names-hint')

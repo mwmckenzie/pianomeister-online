@@ -1,30 +1,53 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 import AppIcon from '../components/AppIcon.vue'
 import type { IconName } from '../components/IconName'
 import { vZoneGuard } from '../zone/vZoneGuard'
 
 /**
- * A toggle icon in the HUD's right column (loop, tempo, save bookmark): dim grey when off, in
- * its colour with a soft glow when on. No background. Attributes (aria-label, data-testid,
- * popover trigger wiring) go to the button. With a `hint`, hover or keyboard focus shows it and
- * the shortcut as plain text to its left, like the app menu's names (decision 60).
+ * A toggle icon in the HUD's right column (loop, tempo, pre-roll, metronome, Playback options,
+ * save bookmark): dim grey when off, in its colour with a soft glow when on. No background.
+ * Attributes (data-testid, aria-pressed, popover wiring) go to the button.
+ *
+ * Its text sits left of the icon, in one place (milestone 11 Phase 1e: the hover name used to
+ * print over the status). At rest it shows the status, e.g. "bars 16–19", when on (and `rest`
+ * allows); on hover or keyboard focus it expands in place to "Loop · bars 16–19", or to the bare
+ * name when off. The whole text is the button's accessible name; the shortcut is shown on hover,
+ * not read.
  */
-withDefaults(
+const props = withDefaults(
   defineProps<{
     readonly icon: IconName
     readonly on: boolean
+    readonly name: string
+    /** The status while on, e.g. "75%"; none for a plain action. */
+    readonly value?: string
+    /** Whether the status shows at rest too (the metronome shows only "pre-roll"). */
+    readonly rest?: boolean
+    readonly valueTestid?: string
     readonly tone?: 'primary' | 'secondary'
-    readonly hint?: string
     readonly shortcut?: string
   }>(),
-  { tone: 'primary', hint: undefined, shortcut: undefined },
+  { value: undefined, rest: true, valueTestid: undefined, tone: 'primary', shortcut: undefined },
 )
+const status = computed(() => (props.on ? props.value : undefined))
 </script>
 
 <template>
-  <button type="button" class="hud-toggle" :class="[tone, { on }]">
-    <span v-if="hint" v-zone-guard="'hover'" class="hint" aria-hidden="true"
-      >{{ hint }}<span v-if="shortcut" class="key">{{ shortcut }}</span></span
+  <button
+    type="button"
+    class="hud-toggle"
+    :class="[tone, { on }]"
+    :aria-keyshortcuts="shortcut || undefined"
+  >
+    <span v-zone-guard="'hover'" class="label"
+      ><span class="name"
+        >{{ name }}<template v-if="status">{{ ' · ' }}</template></span
+      ><span v-if="status" class="value" :class="{ resting: rest }" :data-testid="valueTestid">{{
+        status
+      }}</span
+      ><span v-if="shortcut" class="key" aria-hidden="true">{{ shortcut }}</span></span
     >
     <AppIcon :name="icon" :size="20" />
   </button>
@@ -56,18 +79,20 @@ withDefaults(
   outline: 1px solid rgb(var(--primary-rgb) / 70%);
 }
 
-.hint {
+/* Right-aligned to the icon: the name grows to the left, the status stays put. */
+.label {
   position: absolute;
   top: 50%;
-  right: calc(100% + 6px);
-  color: var(--text-1);
+  right: calc(100% + 4px);
   font-size: var(--text-sm);
   white-space: nowrap;
   text-shadow: var(--text-shadow-hud);
-  opacity: 0;
   pointer-events: none;
-  transition: opacity var(--dur-fast);
   translate: 0 -50%;
+}
+
+.name {
+  color: var(--text-1);
 }
 
 .key {
@@ -75,18 +100,42 @@ withDefaults(
   color: var(--text-4);
 }
 
-.hud-toggle:hover .hint,
-.hud-toggle:focus-visible .hint {
-  opacity: 1;
+/* At rest only the status shows; the name stays in the accessible name, out of sight. */
+.hud-toggle:not(:hover, :focus-visible) .name,
+.hud-toggle:not(:hover, :focus-visible) .value:not(.resting) {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.hud-toggle:not(:hover, :focus-visible) .key {
+  display: none;
+}
+
+.on.primary,
+.on.primary .value {
+  color: var(--primary);
+}
+
+.on.secondary,
+.on.secondary .value {
+  color: var(--secondary);
 }
 
 .on.primary {
-  color: var(--primary);
   filter: drop-shadow(0 0 6px rgb(var(--primary-rgb) / 55%));
 }
 
 .on.secondary {
-  color: var(--secondary);
   filter: drop-shadow(0 0 6px rgb(var(--secondary-rgb) / 55%));
+}
+
+/* Kept off the protected zone, but still the button's name: unseen, not hidden. */
+.label[data-zone-hidden] {
+  /* Over base.css's important "hidden": the text stays the button's name. */
+  visibility: visible !important;
+  opacity: 0 !important;
 }
 </style>

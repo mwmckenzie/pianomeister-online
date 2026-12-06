@@ -6,7 +6,9 @@ import { vZoneGuard } from '../zone/vZoneGuard'
 /**
  * One of the app icons in the HUD's left column (decision 60): grey and dim at rest; on hover or
  * keyboard focus it turns white and shows its name and shortcut as plain text beside it (no
- * tooltip box). `active` (e.g. the playfield panel is open) shows it in the primary colour.
+ * tooltip box). The name is the button's accessible name (Phase 1e, as the right column's
+ * toggles); the shortcut is shown, not read. `active` (e.g. the playfield panel is open) shows
+ * it in the primary colour.
  */
 withDefaults(
   defineProps<{
@@ -25,13 +27,13 @@ defineEmits<{ click: [] }>()
     type="button"
     class="hud-menu-button"
     :class="{ active }"
-    :aria-label="`${label} (${shortcut})`"
     :aria-pressed="active ? 'true' : undefined"
+    :aria-keyshortcuts="shortcut || undefined"
     @click="$emit('click')"
   >
     <span class="icon"><AppIcon :name="icon" :size="20" /></span>
-    <span v-zone-guard="'hover'" class="name" aria-hidden="true"
-      >{{ label }}<span class="key">{{ shortcut }}</span></span
+    <span v-zone-guard="'hover'" class="name"
+      >{{ label }}<span class="key" aria-hidden="true">{{ shortcut }}</span></span
     >
   </button>
 </template>
@@ -95,5 +97,12 @@ defineEmits<{ click: [] }>()
 .active {
   color: var(--primary);
   filter: var(--icon-shadow-hud);
+}
+
+/* Kept off the protected zone, but still the button's name: unseen, not hidden. */
+.name[data-zone-hidden] {
+  /* Over base.css's important "hidden": the text stays the button's name. */
+  visibility: visible !important;
+  opacity: 0 !important;
 }
 </style>

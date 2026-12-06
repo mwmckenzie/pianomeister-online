@@ -1718,93 +1718,72 @@ ${customHint}`
                 @click="session?.transport.nextBar()"
               />
             </div>
+            <!-- Each toggle's text is its status at rest and "Name · status" on hover or focus,
+                 in one place (Phase 1e); it is also the button's name. -->
             <div class="toggles">
               <HudToggle
                 icon="playbackOptions"
                 :on="playbackOpen"
-                hint="Playback options"
+                name="Playback options"
                 :shortcut="shortcutLabel('togglePlaybackOptions')"
-                :aria-label="`Playback options (${shortcutLabel('togglePlaybackOptions')})`"
                 :aria-expanded="playbackOpen"
                 data-testid="open-playback"
                 @click="playbackOpen = !playbackOpen"
               />
-              <div class="hud-row">
-                <span v-if="shownLoop" class="value loop" data-testid="loop-value">{{
-                  shownLoop.startBar === shownLoop.endBar
-                    ? `bar ${shownLoop.startBar}`
-                    : `bars ${shownLoop.startBar}–${shownLoop.endBar}`
-                }}</span>
-                <HudToggle
-                  icon="loop"
-                  tone="secondary"
-                  :on="shownLoop !== null"
-                  hint="Loop"
-                  :aria-label="
-                    shownLoop
-                      ? `Loop bars ${shownLoop.startBar}–${shownLoop.endBar}: on`
-                      : 'Loop: off'
-                  "
-                  :aria-pressed="shownLoop !== null"
-                  data-testid="toggle-loop"
-                  @click="toggleLoop"
-                />
-              </div>
-              <div class="hud-row">
-                <span v-if="tempoPercent !== 100" class="value" data-testid="tempo-value"
-                  >{{ tempoPercent }}%</span
-                >
-                <HudToggle
-                  icon="tempo"
-                  :on="tempoPercent !== 100"
-                  hint="Tempo"
-                  :aria-label="
-                    tempoPercent !== 100
-                      ? `Tempo ${tempoPercent}%: back to 100%`
-                      : 'Tempo 100%: to the practice tempo'
-                  "
-                  :aria-pressed="tempoPercent !== 100"
-                  data-testid="toggle-tempo"
-                  @click="toggleTempo"
-                />
-              </div>
-              <div class="hud-row">
-                <span v-if="preRollBeats > 0" class="value" data-testid="pre-roll-value"
-                  >{{ preRollBeats }} {{ preRollBeats === 1 ? 'beat' : 'beats' }}</span
-                >
-                <HudToggle
-                  icon="countIn"
-                  :on="preRollBeats > 0"
-                  hint="Pre-roll"
-                  :aria-label="
-                    preRollBeats > 0 ? `Pre-roll ${preRollBeats} beats: on` : 'Pre-roll: off'
-                  "
-                  :aria-pressed="preRollBeats > 0"
-                  data-testid="toggle-pre-roll"
-                  @click="togglePreRoll"
-                />
-              </div>
-              <div class="hud-row">
-                <span v-if="metronomeMode === 'preRoll'" class="value" data-testid="metronome-value"
-                  >pre-roll</span
-                >
-                <HudToggle
-                  icon="metronome"
-                  :on="metronomeMode !== 'off'"
-                  hint="Metronome"
-                  :shortcut="shortcutLabel('toggleMetronome')"
-                  :aria-label="`Metronome (${shortcutLabel('toggleMetronome')})`"
-                  :aria-pressed="metronomeMode !== 'off'"
-                  data-testid="toggle-metronome"
-                  @click="toggleMetronome"
-                />
-              </div>
+              <HudToggle
+                icon="loop"
+                tone="secondary"
+                :on="shownLoop !== null"
+                name="Loop"
+                :value="
+                  shownLoop === null
+                    ? undefined
+                    : shownLoop.startBar === shownLoop.endBar
+                      ? `bar ${shownLoop.startBar}`
+                      : `bars ${shownLoop.startBar}–${shownLoop.endBar}`
+                "
+                value-testid="loop-value"
+                :aria-pressed="shownLoop !== null"
+                data-testid="toggle-loop"
+                @click="toggleLoop"
+              />
+              <HudToggle
+                icon="tempo"
+                :on="tempoPercent !== 100"
+                name="Tempo"
+                :value="`${tempoPercent}%`"
+                value-testid="tempo-value"
+                :aria-pressed="tempoPercent !== 100"
+                data-testid="toggle-tempo"
+                @click="toggleTempo"
+              />
+              <HudToggle
+                icon="countIn"
+                :on="preRollBeats > 0"
+                name="Pre-roll"
+                :value="`${preRollBeats} ${preRollBeats === 1 ? 'beat' : 'beats'}`"
+                value-testid="pre-roll-value"
+                :aria-pressed="preRollBeats > 0"
+                data-testid="toggle-pre-roll"
+                @click="togglePreRoll"
+              />
+              <HudToggle
+                icon="metronome"
+                :on="metronomeMode !== 'off'"
+                name="Metronome"
+                :value="metronomeMode === 'preRoll' ? 'pre-roll' : 'on'"
+                :rest="metronomeMode === 'preRoll'"
+                value-testid="metronome-value"
+                :shortcut="shortcutLabel('toggleMetronome')"
+                :aria-pressed="metronomeMode !== 'off'"
+                data-testid="toggle-metronome"
+                @click="toggleMetronome"
+              />
               <HudToggle
                 icon="bookmarkAdd"
                 :on="false"
-                hint="Save as bookmark"
+                name="Save as bookmark"
                 :shortcut="shortcutLabel('saveBookmark')"
-                :aria-label="`Save as bookmark (${shortcutLabel('saveBookmark')})`"
                 :disabled="entry === null"
                 data-testid="save-bookmark-icon"
                 @click="saveAsBookmark"
@@ -1913,16 +1892,16 @@ ${customHint}`
 
 /* Welcome's backdrop (m7-7 decision 12, QGWelcomeA): the scene blurred and dimmed, scaled a
    little so the blur shows no soft edges; of the HUD only the app menu stays. */
+/* The pages' blur and dim (Phase 1e): 12 px and 80 %, as under AppPage and RoutePage. */
 .player.welcome .canvas {
-  filter: blur(9px) saturate(120%);
-  opacity: 0.9;
+  filter: blur(12px);
   scale: 1.04;
 }
 
 .welcome-dim {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 30% 40%, rgb(5 7 15 / 45%), rgb(5 7 15 / 82%));
+  background: rgb(5 7 15 / 80%);
   pointer-events: none;
 }
 
@@ -2062,22 +2041,6 @@ ${customHint}`
   flex-shrink: 0;
   margin: 0 3px 0 -2px;
   filter: var(--icon-shadow-hud);
-}
-
-.hud-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.hud-row .value {
-  color: var(--primary);
-  font-size: var(--text-sm);
-  text-shadow: var(--text-shadow-hud);
-}
-
-.hud-row .value.loop {
-  color: var(--secondary);
 }
 
 .title {

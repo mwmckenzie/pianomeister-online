@@ -153,7 +153,7 @@ test('@hands methods, parameters, compare and reset', async ({ page }) => {
   await expect(flips(page)).toContainText('No flips')
 
   await page.getByTestId('review-reset').click()
-  await expect(page.getByTestId('review-method')).toHaveText('Phrase look-ahead (recommended)')
+  await expect(page.getByTestId('review-method')).toHaveText('Phrase look-ahead · recommended')
   await expect(page.getByTestId('review-compare')).toHaveText('Nothing')
   await expect(counts).toHaveText(detected ?? '')
   // Reset alone saves nothing.
