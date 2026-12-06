@@ -835,6 +835,8 @@ onBeforeUnmount(() => {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  /* Only the rows scroll; a header wider than a narrow list is cut, not spilled over them. */
+  overflow: hidden;
 }
 
 .notices {
@@ -880,9 +882,10 @@ onBeforeUnmount(() => {
   justify-items: end;
 }
 
+/* Shrinks to fit, but never below about three rows: on a short window the drop zone gives way. */
 .rows {
   flex: 0 1 auto;
-  min-height: 0;
+  min-height: 132px;
   overflow-y: auto;
 }
 
