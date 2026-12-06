@@ -5,6 +5,7 @@ import {
   PerspectiveCamera,
   Scene,
   type ShaderMaterial,
+  Vector3,
 } from 'three'
 
 import { mulberry32 } from '@/core/bench/mulberry32'
@@ -17,6 +18,8 @@ import { loopRepeatCount, MAX_LOOP_REPEATS, repeatActive } from '@/core/transpor
 import type { LoopWindow } from '@/core/transport/LoopWindow'
 
 import type { CrossfadeBand } from '@/core/playlists/CrossfadeBand'
+import type { BarMap } from '@/core/timing/BarMap'
+import type { ProtectedZone } from '@/core/zone/ProtectedZone'
 import { CageLayer } from './cages/CageLayer'
 import { handCageRegions } from './model/handCageRegions'
 import { createTimeUniforms } from './createTimeUniforms'
@@ -29,6 +32,8 @@ import type { CameraPlacement } from './model/CameraPlacement'
 import { cameraFit } from './model/cameraFit'
 import { KeyStates } from './model/KeyStates'
 import { lineColor } from './model/lineColor'
+import { measureZone } from './model/measureZone'
+import { twoBarsAheadTicks } from './model/twoBarsAheadTicks'
 import { mergeSpans } from './model/mergeSpans'
 import type { NoteInstance } from './model/NoteInstance'
 import { noteInstances } from './model/noteInstances'
@@ -155,6 +160,8 @@ export class Engine {
   private settings: PlayerSettings = DEFAULT_SETTINGS
   private keyboardKey = ''
   private placement: CameraPlacement | null = null
+  /** The song's bars, for the protected zone's reach (two bars ahead). */
+  private barMap: BarMap | null = null
   private timeSource: () => number = () => 0
   private guides = false
   /** Test seam: false draws every note of the song. */
@@ -264,6 +271,7 @@ export class Engine {
   setSong(song: EngineSong, continuity: { readonly shiftTicks: number } | null = null): void {
     const lastTick = this.lastTick
     this.disposeSong()
+    this.barMap = song.barMap
     const instances = noteInstances(song.notes, song.ppq)
     const white = instances.filter((n) => !n.isBlack)
     const black = instances.filter((n) => n.isBlack)
@@ -974,6 +982,50 @@ export class Engine {
     if (context === null) return null
     context.drawImage(source, 0, 0, copy.width, copy.height)
     return copy.toDataURL('image/jpeg', 0.85)
+  }
+
+  /**
+   * The protected zone on screen right now (design rule 1, brief decision 131), in CSS pixels
+   * from the viewport's top left: the highway up to two bars ahead of the playhead (or the
+   * look-ahead's end, if nearer) and the keyboard. Null before the engine is mounted.
+   */
+  protectedZone(): ProtectedZone | null {
+    const placement = this.placement
+    const canvas = this.pipeline?.renderer.domElement
+    if (placement === null || canvas === undefined) return null
+    const rect = canvas.getBoundingClientRect()
+    const point = new Vector3()
+    const project = (x: number, y: number, z: number) => {
+      point.set(x, y, z).project(this.camera)
+      return {
+        x: rect.left + ((point.x + 1) / 2) * rect.width,
+        y: rect.top + ((1 - point.y) / 2) * rect.height,
+      }
+    }
+    const ppq = this.song?.ppq ?? 480
+    // Without a song: two bars of 4/4.
+    const aheadTicks =
+      this.barMap === null ? 8 * ppq : twoBarsAheadTicks(this.barMap, this.timeSource())
+    const { keyboard } = this.settings
+    const zone = measureZone({
+      project,
+      nowZ: placement.nowZ,
+      aheadLength: Math.min(placement.lookAheadLength, aheadTicks * this.time.uUnitsPerTick.value),
+      keyTop: keyboard.blackHeight,
+      // Black bodies reach deepest (keyBodies); pressed keys stay inside this.
+      keyBottom: -(keyboard.thickness + keyboard.blackHeight),
+    })
+    // The keys' lower corners project past the canvas; beside it is the panel, not the zone.
+    const box = zone.keyboard
+    return {
+      ...zone,
+      keyboard: {
+        left: Math.max(rect.left, box.left),
+        top: Math.max(rect.top, box.top),
+        right: Math.min(rect.right, box.right),
+        bottom: Math.min(rect.bottom, box.bottom),
+      },
+    }
   }
 
   /** Internal resolution and anti-aliasing actually in use. */
