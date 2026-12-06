@@ -19,7 +19,8 @@ import type { UploadResult } from '@/data/UploadResult'
 import AppButton from '../components/AppButton.vue'
 import AppIcon from '../components/AppIcon.vue'
 import AppPopover from '../components/AppPopover.vue'
-import HomeLink from '../components/HomeLink.vue'
+import PageLayout from '../components/PageLayout.vue'
+import RoutePage from '../components/RoutePage.vue'
 import SearchField from '../components/SearchField.vue'
 import SelectField from '../components/SelectField.vue'
 import SongDetailsPanel from '../components/SongDetailsPanel.vue'
@@ -32,7 +33,7 @@ import ExportSplitDialog from '../hands/ExportSplitDialog.vue'
 import ManageTabs from '../library/ManageTabs.vue'
 import { manageTabStep } from '../library/manageTabStep'
 import { useLibraryBackup } from '../library/useLibraryBackup'
-import { sceneSnapshot } from '../playback/sceneSnapshot'
+import { goBack } from '../router/goBack'
 import { useBookmarkStore } from '../stores/bookmarkStore'
 import { useLibraryStore } from '../stores/libraryStore'
 import { usePracticeStore } from '../stores/practiceStore'
@@ -125,9 +126,10 @@ const importSummary = computed(() =>
 )
 /** The rows in display order (groups flattened), for ↑/↓. */
 const rows = computed(() => store.groups.flatMap((g) => g.entries))
-const backdrop = computed(() =>
-  sceneSnapshot.value === null ? undefined : { backgroundImage: `url(${sceneSnapshot.value})` },
-)
+/** × and Esc: back to where the Library was opened from (Phase 1e). */
+function close(): void {
+  goBack(router)
+}
 
 /** The song open in the player (milestone 9.2 E): selected when the Library opens. */
 const currentSongId = computed(() => practice.songId)
@@ -358,7 +360,7 @@ function onPageKeyDown(event: KeyboardEvent): void {
     case 'nextTab':
     case 'previousTab':
       // Library | Bookmarks | Playlists: the tabs wrap.
-      void router.push({ name: manageTabStep('library', command === 'nextTab' ? 1 : -1) })
+      void router.replace({ name: manageTabStep('library', command === 'nextTab' ? 1 : -1) })
       break
     default:
       return
@@ -446,20 +448,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="library-page">
-    <div
-      class="backdrop"
-      :class="{ snapshot: backdrop !== undefined }"
-      :style="backdrop"
-      data-testid="library-backdrop"
-    />
-    <div class="window glass">
-      <header class="top">
-        <RouterLink :to="{ name: 'player' }" class="back" data-testid="back-to-player">
-          <AppIcon name="chevronLeft" :size="18" /> Player
-        </RouterLink>
-        <HomeLink />
-        <ManageTabs active="library" />
+  <RoutePage class="library-page" @close="close">
+    <PageLayout title="Library" close-label="Close library" @close="close">
+      <template #title><ManageTabs active="library" /></template>
+      <template #actions>
         <SearchField
           v-model="search"
           label="Search library"
@@ -518,7 +510,7 @@ onBeforeUnmount(() => {
           data-testid="import-input"
           @change="onImportChosen"
         />
-      </header>
+      </template>
 
       <div class="body">
         <aside class="filters" aria-label="Filters">
@@ -688,74 +680,27 @@ onBeforeUnmount(() => {
           {{ store.loaded ? 'No song selected.' : '' }}
         </aside>
       </div>
-    </div>
+    </PageLayout>
 
     <div v-if="dragDepth > 0" class="drop" data-testid="drop-overlay">
       Drop MIDI files to add them to the library
     </div>
-  </main>
+  </RoutePage>
 </template>
 
 <style scoped>
-.library-page {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  background: var(--bg);
-}
+.library-page :deep(.page-actions .search-field) {
+  flex: 1;
 
-/* The player's last frame, blurred, behind the glass (static gradient when there is none). */
-.backdrop {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(120% 80% at 50% 110%, rgb(40 70 140 / 25%), transparent 60%),
-    linear-gradient(180deg, #05070f, #0a0f1e);
-}
-
-.backdrop.snapshot {
-  inset: -32px;
-  background-position: center;
-  background-size: cover;
-  filter: blur(12px);
-}
-
-.backdrop::after {
-  position: absolute;
-  inset: 0;
-  background: rgb(5 7 15 / 72%);
-  content: '';
-}
-
-.window {
-  position: absolute;
-  inset: 16px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: var(--radius-lg);
-  --glass-alpha: 0.55;
-}
-
-.top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--divider);
-}
-
-.top :deep(.search-field) {
   min-width: 200px;
 }
 
-.top :deep(.btn.md) {
+.library-page :deep(.page-actions .btn.md) {
   min-height: 40px;
   padding: 0 14px;
 }
 
-.top :deep(.btn.primary) {
+.library-page :deep(.page-actions .btn.primary) {
   padding: 0 16px;
 }
 
@@ -778,19 +723,6 @@ onBeforeUnmount(() => {
 
 .menu button:hover {
   background: var(--field-hover);
-}
-
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 14px 0 10px;
-  border-radius: var(--radius-md);
-  background: var(--field);
-  color: var(--text-1);
-  font-size: var(--text-md);
-  text-decoration: none;
 }
 
 .body {
@@ -902,7 +834,7 @@ onBeforeUnmount(() => {
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  overflow-y: auto;
+  min-height: 0;
 }
 
 .notices {
@@ -932,17 +864,15 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
+/* No band (Phase 1e): only the rows scroll, so the header needs no fill to hide them. */
 .table-head {
-  position: sticky;
-  z-index: 1;
-  top: 0;
   display: grid;
+  flex-shrink: 0;
   grid-template-columns: var(--song-columns);
   align-items: center;
   gap: 10px;
   padding: 12px 18px;
   border-bottom: 1px solid var(--divider-soft);
-  background: rgb(var(--glass-rgb) / 92%);
 }
 
 .table-head .num {
@@ -950,8 +880,19 @@ onBeforeUnmount(() => {
   justify-items: end;
 }
 
+.rows {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* No box around the list (Phase 1e): keyboard focus shows on the selected row instead. */
 .rows:focus-visible {
-  box-shadow: inset var(--focus-ring-field);
+  box-shadow: none;
+}
+
+.rows:focus-visible :deep([aria-selected='true']) {
+  box-shadow: inset 3px 0 0 var(--primary);
 }
 
 .composer {

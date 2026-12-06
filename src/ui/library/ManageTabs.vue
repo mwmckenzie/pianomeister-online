@@ -1,35 +1,32 @@
 <script setup lang="ts">
 import type { ManageTab } from './manageTabStep'
 
-/** The Library | Bookmarks | Playlists tabs at the top of each page (decision 73, m9.5 B1). */
+/**
+ * The Library | Bookmarks | Playlists tabs (decision 73, m9.5 B1), as the page's title on the
+ * shared shell (milestone 11 Phase 1e): title size, the current tab bright with an accent
+ * underline, the others dim. A tab replaces the page in history, so the page's × leaves all
+ * three for where you came from.
+ */
 defineProps<{ readonly active: ManageTab }>()
+const TABS = [
+  { name: 'library', label: 'Library' },
+  { name: 'bookmarks', label: 'Bookmarks' },
+  { name: 'playlists', label: 'Playlists' },
+] as const
 </script>
 
 <template>
   <nav class="tabs" aria-label="Manage">
     <RouterLink
-      :to="{ name: 'library' }"
+      v-for="tab in TABS"
+      :key="tab.name"
+      :to="{ name: tab.name }"
+      replace
       class="tab"
-      :class="{ active: active === 'library' }"
-      :aria-current="active === 'library' ? 'page' : undefined"
-      data-testid="tab-library"
-      >Library</RouterLink
-    >
-    <RouterLink
-      :to="{ name: 'bookmarks' }"
-      class="tab"
-      :class="{ active: active === 'bookmarks' }"
-      :aria-current="active === 'bookmarks' ? 'page' : undefined"
-      data-testid="tab-bookmarks"
-      >Bookmarks</RouterLink
-    >
-    <RouterLink
-      :to="{ name: 'playlists' }"
-      class="tab"
-      :class="{ active: active === 'playlists' }"
-      :aria-current="active === 'playlists' ? 'page' : undefined"
-      data-testid="tab-playlists"
-      >Playlists</RouterLink
+      :class="{ active: active === tab.name }"
+      :aria-current="active === tab.name ? 'page' : undefined"
+      :data-testid="`tab-${tab.name}`"
+      >{{ tab.label }}</RouterLink
     >
   </nav>
 </template>
@@ -38,17 +35,16 @@ defineProps<{ readonly active: ManageTab }>()
 .tabs {
   display: flex;
   flex-shrink: 0;
-  padding: 3px;
-  border-radius: var(--radius-md);
-  background: var(--field);
+  gap: 22px;
 }
 
 .tab {
-  padding: 8px 16px;
-  border-radius: 9px;
-  color: var(--text-2);
-  font-size: var(--text-md);
+  position: relative;
+  color: var(--text-3);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-medium);
   text-decoration: none;
+  transition: color var(--dur-fast);
 }
 
 .tab:hover {
@@ -56,8 +52,24 @@ defineProps<{ readonly active: ManageTab }>()
 }
 
 .tab.active {
-  background: rgb(var(--primary-rgb) / 22%);
   color: var(--text-strong);
-  font-weight: var(--weight-medium);
+}
+
+/* The accent underline, under the text without moving it. */
+.tab.active::after {
+  position: absolute;
+  right: 0;
+  bottom: -7px;
+  left: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--primary);
+  content: '';
+}
+
+.tab:focus-visible {
+  border-radius: 4px;
+  outline: none;
+  box-shadow: var(--focus-ring-field);
 }
 </style>

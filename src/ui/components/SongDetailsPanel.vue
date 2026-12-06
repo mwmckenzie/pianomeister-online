@@ -459,15 +459,16 @@ dd {
   accent-color: var(--primary);
 }
 
+/* Two columns, as the bookmark's actions (Phase 1e): Play and Bookmarks, then Add to playlist. */
 .foot {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
   padding: 14px 18px 18px;
   border-top: 1px solid var(--divider);
 }
 
-.play {
-  flex: 1;
+.foot :deep(.btn) {
+  width: 100%;
 }
 </style>

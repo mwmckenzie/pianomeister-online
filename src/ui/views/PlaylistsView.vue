@@ -26,7 +26,8 @@ import AppButton from '../components/AppButton.vue'
 import AppDialog from '../components/AppDialog.vue'
 import AppIcon from '../components/AppIcon.vue'
 import AppPopover from '../components/AppPopover.vue'
-import HomeLink from '../components/HomeLink.vue'
+import PageLayout from '../components/PageLayout.vue'
+import RoutePage from '../components/RoutePage.vue'
 import IconButton from '../components/IconButton.vue'
 import SearchField from '../components/SearchField.vue'
 import SelectField from '../components/SelectField.vue'
@@ -34,7 +35,7 @@ import { formatTime } from '../format/formatTime'
 import { pageListCommand } from '../input/pageListCommand'
 import ManageTabs from '../library/ManageTabs.vue'
 import { manageTabStep } from '../library/manageTabStep'
-import { sceneSnapshot } from '../playback/sceneSnapshot'
+import { goBack } from '../router/goBack'
 import { usePlaylistActions } from '../playlists/usePlaylistActions'
 import { useLibraryStore } from '../stores/libraryStore'
 import { usePlaylistStore } from '../stores/playlistStore'
@@ -483,7 +484,7 @@ function onPageKeyDown(event: KeyboardEvent): void {
       break
     case 'nextTab':
     case 'previousTab':
-      void router.push({ name: manageTabStep('playlists', command === 'nextTab' ? 1 : -1) })
+      void router.replace({ name: manageTabStep('playlists', command === 'nextTab' ? 1 : -1) })
       break
     default:
       return
@@ -506,9 +507,10 @@ function readQuery(): void {
 }
 watch(() => route.query, readQuery)
 
-const backdrop = computed(() =>
-  sceneSnapshot.value === null ? undefined : { backgroundImage: `url(${sceneSnapshot.value})` },
-)
+/** × and Esc: back to where the page was opened from (Phase 1e). */
+function close(): void {
+  goBack(router)
+}
 
 onMounted(async () => {
   await Promise.all([library.loaded ? null : library.refresh(), store.refresh()])
@@ -517,20 +519,15 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main class="playlists-page">
-    <div
-      class="backdrop"
-      :class="{ snapshot: backdrop !== undefined }"
-      :style="backdrop"
-      aria-hidden="true"
-    />
-    <div class="window glass" data-testid="playlists-page">
-      <header class="top">
-        <RouterLink :to="{ name: 'player' }" class="back" data-testid="back-to-player">
-          <AppIcon name="chevronLeft" :size="18" /> Player
-        </RouterLink>
-        <HomeLink />
-        <ManageTabs active="playlists" />
+  <RoutePage class="playlists-page" @close="close">
+    <PageLayout
+      title="Playlists"
+      close-label="Close playlists"
+      data-testid="playlists-page"
+      @close="close"
+    >
+      <template #title><ManageTabs active="playlists" /></template>
+      <template #actions>
         <span class="spacer" />
         <AppButton variant="primary" data-testid="playlist-new" @click="createPlaylist">
           New playlist
@@ -544,7 +541,7 @@ onMounted(async () => {
           data-testid="playlist-import-file"
           @change="onFile"
         />
-      </header>
+      </template>
 
       <div
         v-if="store.loaded && store.playlists.length === 0"
@@ -625,8 +622,9 @@ onMounted(async () => {
                   @update:model-value="change({ repeat: $event })"
                 />
               </span>
-              <span class="labelled">
-                Look
+              <!-- A label and the standard select, as the other selects (Phase 1e). -->
+              <span class="look">
+                <span class="look-label">Look</span>
                 <SelectField
                   :model-value="
                     lookOf(current.lookId) === null ? CURRENT : (current.lookId ?? CURRENT)
@@ -652,10 +650,12 @@ onMounted(async () => {
                 label="More playlist actions"
               >
                 <template #trigger>
-                  <IconButton
+                  <!-- The standard button, as Export beside it (Phase 1e). -->
+                  <AppButton
                     icon="more"
-                    label="More: rename, duplicate, export all, delete"
-                    variant="outline"
+                    class="more"
+                    aria-label="More: rename, duplicate, export all, delete"
+                    title="More: rename, duplicate, export all, delete"
                     data-testid="playlist-more"
                   />
                 </template>
@@ -811,7 +811,7 @@ onMounted(async () => {
           <p class="note">Also from the Library and the song picker: “Add to playlist…”</p>
         </aside>
       </div>
-    </div>
+    </PageLayout>
 
     <AppDialog
       v-model:open="importOpen"
@@ -839,73 +839,12 @@ onMounted(async () => {
         <AppButton @click="pending = null">Cancel</AppButton>
       </template>
     </AppDialog>
-  </main>
+  </RoutePage>
 </template>
 
 <style scoped>
-.playlists-page {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  background: var(--bg);
-}
-
-.backdrop {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(120% 80% at 50% 110%, rgb(40 70 140 / 25%), transparent 60%),
-    linear-gradient(180deg, #05070f, #0a0f1e);
-}
-
-.backdrop.snapshot {
-  inset: -32px;
-  background-position: center;
-  background-size: cover;
-  filter: blur(12px);
-}
-
-.backdrop::after {
-  position: absolute;
-  inset: 0;
-  background: rgb(5 7 15 / 72%);
-  content: '';
-}
-
-.window {
-  position: absolute;
-  inset: 16px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: var(--radius-lg);
-  --glass-alpha: 0.55;
-}
-
-.top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--divider);
-}
-
 .spacer {
   flex: 1;
-}
-
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 14px 0 10px;
-  border-radius: var(--radius-md);
-  background: var(--field);
-  color: var(--text-1);
-  font-size: var(--text-md);
-  text-decoration: none;
 }
 
 .body {
@@ -1100,6 +1039,18 @@ onMounted(async () => {
   border-radius: var(--radius-md);
   color: var(--text-2);
   font-size: 14px;
+}
+
+.look {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-2);
+  font-size: var(--text-md);
+}
+
+.more {
+  padding: 0 11px;
 }
 
 .labelled :deep(.select-trigger) {

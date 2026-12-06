@@ -25,13 +25,14 @@ import { formatPracticeTime } from '@/core/stats/formatPracticeTime'
 import AppButton from '../components/AppButton.vue'
 import AppDialog from '../components/AppDialog.vue'
 import AppIcon from '../components/AppIcon.vue'
-import HomeLink from '../components/HomeLink.vue'
+import PageLayout from '../components/PageLayout.vue'
+import RoutePage from '../components/RoutePage.vue'
 import RangeBar from '../components/RangeBar.vue'
 import SearchField from '../components/SearchField.vue'
 import BookmarkEditPanel from '../library/BookmarkEditPanel.vue'
 import ManageTabs from '../library/ManageTabs.vue'
 import { manageTabStep } from '../library/manageTabStep'
-import { sceneSnapshot } from '../playback/sceneSnapshot'
+import { goBack } from '../router/goBack'
 import { useBookmarkStore } from '../stores/bookmarkStore'
 import { useLibraryStore } from '../stores/libraryStore'
 import { usePracticeStore } from '../stores/practiceStore'
@@ -265,7 +266,7 @@ function onPageKeyDown(event: KeyboardEvent): void {
     case 'nextTab':
     case 'previousTab':
       // Library | Bookmarks | Playlists: the tabs wrap.
-      void router.push({ name: manageTabStep('bookmarks', command === 'nextTab' ? 1 : -1) })
+      void router.replace({ name: manageTabStep('bookmarks', command === 'nextTab' ? 1 : -1) })
       break
     default:
       return
@@ -361,9 +362,10 @@ async function remove(): Promise<void> {
   })
 }
 
-const backdrop = computed(() =>
-  sceneSnapshot.value === null ? undefined : { backgroundImage: `url(${sceneSnapshot.value})` },
-)
+/** × and Esc: back to where the page was opened from (Phase 1e). */
+function close(): void {
+  goBack(router)
+}
 
 onMounted(async () => {
   await Promise.all([
@@ -376,20 +378,15 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main class="bookmarks-page">
-    <div
-      class="backdrop"
-      :class="{ snapshot: backdrop !== undefined }"
-      :style="backdrop"
-      aria-hidden="true"
-    />
-    <div class="window glass" data-testid="bookmark-manager">
-      <header class="top">
-        <RouterLink :to="{ name: 'player' }" class="back" data-testid="back-to-player">
-          <AppIcon name="chevronLeft" :size="18" /> Player
-        </RouterLink>
-        <HomeLink />
-        <ManageTabs active="bookmarks" />
+  <RoutePage class="bookmarks-page" @close="close">
+    <PageLayout
+      title="Bookmarks"
+      close-label="Close bookmarks"
+      data-testid="bookmark-manager"
+      @close="close"
+    >
+      <template #title><ManageTabs active="bookmarks" /></template>
+      <template #actions>
         <SearchField
           v-model="search"
           label="Search bookmarks or songs"
@@ -397,7 +394,7 @@ onMounted(async () => {
           data-list-search
           data-testid="bookmark-search"
         />
-      </header>
+      </template>
 
       <div class="body">
         <aside class="filters" aria-label="Show">
@@ -497,7 +494,7 @@ onMounted(async () => {
           @delete="remove"
         />
       </div>
-    </div>
+    </PageLayout>
 
     <AppDialog
       v-model:open="leaveOpen"
@@ -524,74 +521,13 @@ onMounted(async () => {
         </AppButton>
       </template>
     </AppDialog>
-  </main>
+  </RoutePage>
 </template>
 
 <style scoped>
-.bookmarks-page {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  background: var(--bg);
-}
-
-.backdrop {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(120% 80% at 50% 110%, rgb(40 70 140 / 25%), transparent 60%),
-    linear-gradient(180deg, #05070f, #0a0f1e);
-}
-
-/* The same shell as the library page: the player's last frame, blurred, behind the glass. */
-.backdrop.snapshot {
-  inset: -32px;
-  background-position: center;
-  background-size: cover;
-  filter: blur(12px);
-}
-
-.backdrop::after {
-  position: absolute;
-  inset: 0;
-  background: rgb(5 7 15 / 72%);
-  content: '';
-}
-
-.window {
-  position: absolute;
-  inset: 16px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: var(--radius-lg);
-  --glass-alpha: 0.55;
-}
-
-.top {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--divider);
-}
-
-.top :deep(.search-field) {
+.bookmarks-page :deep(.page-actions .search-field) {
   flex: 1;
   min-width: 200px;
-}
-
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 14px 0 10px;
-  border-radius: var(--radius-md);
-  background: var(--field);
-  color: var(--text-1);
-  font-size: var(--text-md);
-  text-decoration: none;
 }
 
 .body {
