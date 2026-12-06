@@ -429,3 +429,35 @@ Same state for both: Minuet, played 3 s, paused, the page opened.
 - [ ] The side-by-side shots above.
 - [ ] × and Esc on each page: back to where you came from.
 - [ ] Whether to push and open the pull request.
+
+## Round 3: the Esc rule, roadmap; plan for the right column (2026-12-06)
+
+**Status: the Esc rule is built and tested. The right-column controls are planned with a prototype screenshot, waiting for approval; nothing built.** Nothing pushed.
+
+### Done
+
+- **The Esc rule:** Esc closes only the topmost layer (tooltip, dialog, side panel, page), one per press.
+  - **Reka** gives Esc to its newest open layer.
+  - **Our own handlers defer to it** (a dialog's other close keys, the docked panel, the player's "cancel waiting for samples"). They act only when nothing else is open above them (`src/ui/input/layers.ts`).
+  - **A dialog that closes on Esc marks the press as handled,** so a side panel or the player beneath doesn't take the same press.
+  - **Reka alone isn't enough:** a tooltip that has closed stays mounted in Reka's layer stack, and a dialog under it would never count as topmost. So dialogs keep their own Esc, gated on being topmost.
+  - **Fixes the bug from Round 1:** Esc in a dialog over Settings no longer closes Settings too (it does on `main`, 4 of 4).
+- **Side panel:** it now focuses its first control, not its ×. Before, the ×'s tooltip opened with the panel and took the first Esc.
+- **Tests:**
+  - **New, `e2e/escape.spec.ts`:** a dialog over Settings, then a tooltip, then Settings; and a page over the side panel, then a tooltip, then the panel. One layer per press each time.
+  - **`@settings … Esc`:** now expects the tooltip, then the page.
+  - **`@shortcuts hints and tooltips…`:** closes Settings by its × and focuses Play instead of hovering it. The hover left "Next bar"'s tooltip showing 1 time in 8, with or without this round's changes; focusing passed 10 of 10.
+- **Roadmap:**
+  - Phase 1e lists every remaining page for the shell, × and Esc rule (Library with its Bookmarks and Playlists tabs, Stats, the loop editor without its Home button, card and pills, Review hands, the benchmark page, About).
+  - `@colours the piano roll follows an edited set` is under E2e follow-ups as a flake (3 failures in about 6 parallel runs, every one alone passed).
+- **Plan for the right-column controls:** `docs/milestones/m11-phase1d-plan.md`, "Round 3 plan", with the prototype `docs/milestones/m11-phase1d/after/playback-options.png` (1440 × 900).
+
+### Results
+
+- **E2e, 12 specs** (escape, settings, player, picker, shortcuts, profiles, colours, loopJump, loopBounds, protectedZone, backup, library):
+  - 100 of 101 on the first run. The one failure, the side-panel Esc chain, failed once in parallel with no error captured, then passed 4 of 4 alone and 12 of 12 with 6 workers.
+  - Then, over three runs of 6 of those specs: 2 colours flakes and 1 failure of the hints test; that test is fixed above.
+
+**Review**
+
+- [ ] The prototype screenshot and the Round 3 plan: the toggles' behaviour and questions 1–6.

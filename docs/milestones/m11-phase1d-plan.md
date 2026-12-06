@@ -347,3 +347,50 @@ The registry's 133 number settings.
 6. **Addition: one shared full-page shell** (`AppPage`): layout, a header with back, title and tabs, panel styling, the frozen and blurred scene, and Esc and focus handling, designed for every page. In this branch only Settings, the picker and the shortcuts sheet use it. The other pages move in Phase 1e (roadmap).
 
 The full-page Settings, the picker and the top toast were approved from the screenshots.
+
+## Round 3 plan: the right column's controls (2026-12-06)
+
+The prototype at 1440 × 900, static and reverted after the shot, is `m11-phase1d/after/playback-options.png`. Its two new icons are placeholders.
+
+### The right column, top to bottom
+
+| Icon                            | Beside it                        | Click                                     | Notes                                                                         |
+| ------------------------------- | -------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------- |
+| **Playback options** (new icon) | —                                | opens or closes the one docked panel      | lit while the panel is open                                                   |
+| **Loop**                        | "bars 17–32" (secondary colour)  | on: loops the last range; off: plays on   | no range yet: opens the panel at its Loop section; the dropdown arrow is gone |
+| **Tempo**                       | "85%" while not 100 %            | the chosen practice tempo ↔ 100 %         | no tempo chosen yet: opens the panel at Tempo; the keys (−, +, 0) stay        |
+| **Pre-roll** (new icon)         | "4 beats" while on               | count-in on ↔ off, with the panel's beats | no beats chosen yet: opens the panel at Pre-roll                              |
+| **Metronome**                   | "pre-roll" in pre-roll-only mode | as now (M)                                |                                                                               |
+| **Save as bookmark**            | —                                | as now (B)                                |                                                                               |
+
+### The panel, "Playback options"
+
+- **Style:** as a page. A title and a round × at the top, a 1 px divider on its left edge, no tinted card. Settings-style section headings with a divider between sections; Settings' sliders and rows. 380 px wide, and the playfield reflows. Esc and × close it, per the Esc rule.
+- **Tempo:** the slider (one tempo step to 200 %), "107 bpm now", "Reset to ⟨loaded⟩ %".
+- **Loop:** the range slider; From/To with − and +; "Loop these bars" / "Looping"; "Clear"; "Back to full song".
+- **Pre-roll:** beats (a slider counting back from the bar) and sound (Muted / Quiet).
+- **Metronome:** the mode and the volume (the Audio settings' rows).
+- **Gone:** the panel's "Save as bookmark" (the icon does it) and the loop dropdown arrow.
+
+### What the toggles remember
+
+- **Tempo:** the "chosen practice tempo" is the last tempo other than 100 %, set by the slider or the keys; with a bookmark loaded, its tempo. The toggle swaps between that and 100 %, as a practice change like any other: temporary with a bookmark loaded, "Back to …" undoes it.
+- **Pre-roll:** on means the beats are above 0. Off sets 0 and remembers the beats, so on brings them back: the last beats used in this song, else the Practice setting's default if that's above 0, else the panel opens at Pre-roll. A bookmark saved with pre-roll off saves 0 beats, as now.
+- **Loop:** "the last range" is the loop that was last on in this song (the loaded bookmark's included), as the loop icon does today.
+
+### Tests
+
+- **Updated:** the loop and tempo e2e tests open the panel by its icon; their test ids stay where the controls stay.
+- **New e2e tests:**
+  - each toggle (on, off, and opening the panel at its section when it has nothing to bring back);
+  - Esc and × on the panel;
+  - the zone check, with the panel open.
+
+### Questions
+
+1. **"Back to full song":** today the panel has "Back to ⟨loaded⟩". It undoes every practice change (loop, tempo, pre-roll, hands): "Back to Full song" with Full song loaded, "Back to ⟨bookmark⟩" with a bookmark. Is that what you mean? It would then go at the bottom of the panel, not in the Loop section, since it undoes more than the loop. Or do you mean a new button that only clears the loop back to the whole song (what "Clear" does now)?
+2. **"Back to start"** (today's panel footer) does what Stop does. Drop it?
+3. **The metronome mode in the panel:** the icon is on/off, so the panel offers only "Always" and "Pre-roll only" (what the icon turns on), plus the volume. Agreed? With Full song it edits the Audio setting; with a bookmark it's temporary (decision 61), as now.
+4. **Tooltips in the panel:** a reset icon sits at the right edge of each row, so a tooltip above it covers the row above and one to its left covers the row's value. Proposed: in the panel only the × has a tooltip (to its left, in the header's empty space). The reset icons keep their accessible name and show no tooltip. Or would you prefer a different placement?
+5. **A key for "Playback options"?** None proposed; the existing tempo, loop and metronome keys stay.
+6. **The two new icons** (Playback options, Pre-roll): I'll draw them in the app's line style and show them in the build round. Any direction you want?
