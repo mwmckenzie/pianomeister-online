@@ -121,17 +121,12 @@ async function everyOverlay(page: Page): Promise<string[]> {
     await page.mouse.move(0, 0)
   }
 
-  // Tempo and loop.
-  for (const [trigger, panel] of [
-    ['open-tempo', 'tempo-popover'],
-    ['open-loop', 'loop-popover'],
-  ] as const) {
-    await page.getByTestId(trigger).click()
-    await expect(page.getByTestId(panel)).toBeVisible()
-    await check(panel)
-    await page.keyboard.press('Escape')
-    await expect(page.getByTestId(panel)).toBeHidden()
-  }
+  // Playback options (tempo, loop, pre-roll, metronome), docked at the right edge.
+  await page.getByTestId('open-playback').click()
+  await expect(page.getByTestId('playback-panel')).toBeVisible()
+  await check('playback options')
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('playback-panel')).toBeHidden()
 
   // The playfield panel's menus: the look menu and a drop-down list.
   await page.getByTestId('toggle-sidebar').click()

@@ -200,7 +200,7 @@ test('@shortcuts settings: ] and [ step through the tabs and wrap', async ({ pag
 
 /** Loop bars 40–44 on, the playhead parked at its start. */
 async function loop40Parked(page: Page): Promise<void> {
-  await page.getByTestId('open-loop').click()
+  await page.getByTestId('open-playback').click()
   await page.getByTestId('loop-from').fill('40')
   await page.getByTestId('loop-from').press('Enter')
   await page.getByTestId('loop-to').fill('44')
@@ -222,7 +222,7 @@ test('@shortcuts four quick loop nudges show at once and apply as one jump', asy
   await openPlayer(page)
   await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 30_000 })
   await loop40Parked(page)
-  await page.getByTestId('open-loop').click()
+  await page.getByTestId('open-playback').click()
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
   const steps = ['loop-from-up', 'loop-to-up', 'loop-from-up', 'loop-to-up']
   for (const id of steps) {

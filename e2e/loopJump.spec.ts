@@ -39,7 +39,7 @@ async function openPlayer(page: Page, seed?: { bookmark?: boolean; loaded?: bool
 
 /** A loop on (the playhead jumps to its start). */
 async function setLoop(page: Page, from: number, to: number): Promise<void> {
-  await page.getByTestId('open-loop').click()
+  await page.getByTestId('open-playback').click()
   await page.getByTestId('loop-from').fill(String(from))
   await page.getByTestId('loop-from').press('Enter')
   await page.getByTestId('loop-to').fill(String(to))
@@ -103,7 +103,7 @@ for (const state of ['playing', 'paused'] as const) {
       const errors = watchErrors(page)
       await openPlayer(page)
       // With the loop off, the fields only choose what the loop button turns on.
-      await page.getByTestId('open-loop').click()
+      await page.getByTestId('open-playback').click()
       await page.getByTestId('loop-from').fill('40')
       await page.getByTestId('loop-from').press('Enter')
       await page.getByTestId('loop-to').fill('44')
@@ -122,7 +122,7 @@ for (const state of ['playing', 'paused'] as const) {
       await openPlayer(page)
       await setLoop(page, 10, 44)
       await enter(page, state, 30)
-      await page.getByTestId('open-loop').click()
+      await page.getByTestId('open-playback').click()
       const end = page.getByTestId('loop-slider').getByRole('slider').last()
       const box = (await end.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
       const track = (await page.getByTestId('loop-slider').boundingBox()) ?? box
@@ -146,7 +146,7 @@ for (const state of ['playing', 'paused'] as const) {
       await setLoop(page, 10, 44)
       await enter(page, state, 30)
       // To: the loop's start stays bar 10, and the playhead goes back there from bar 30.
-      await page.getByTestId('open-loop').click()
+      await page.getByTestId('open-playback').click()
       await page.getByTestId('loop-to').fill('60')
       await page.getByTestId('loop-to').press('Enter')
       await expectAt(page, 10, state)
@@ -164,13 +164,13 @@ for (const state of ['playing', 'paused'] as const) {
       await openPlayer(page, { bookmark: true, loaded: true })
       await expect(page.getByTestId('hud-bookmark')).toHaveText('Bars 40 to 44')
       // A temporary loop change, then back to bar 1.
-      await page.getByTestId('open-loop').click()
+      await page.getByTestId('open-playback').click()
       await page.getByTestId('loop-from').fill('42')
       await page.getByTestId('loop-from').press('Enter')
       await page.keyboard.press('Escape')
       await expect(page.getByTestId('hud-custom')).toBeVisible()
       await enter(page, state, 42)
-      await page.getByTestId('open-loop').click()
+      await page.getByTestId('open-playback').click()
       await page.getByTestId('back-to-loaded').click()
       await expect(page.getByTestId('loop-value')).toHaveText('bars 40–44')
       await expectAt(page, 40, state)
@@ -199,7 +199,7 @@ test('@loop a loop jump while playing is a start, counted at once', async ({ pag
   await enter(page, 'playing', 30)
   // The Play in enter() was the first start.
   await expect.poll(() => plays(page)).toBe(1)
-  await page.getByTestId('open-loop').click()
+  await page.getByTestId('open-playback').click()
   await page.getByTestId('loop-from').fill('42')
   await page.getByTestId('loop-from').press('Enter')
   await expectAt(page, 42, 'playing')
@@ -213,7 +213,7 @@ test('@loop a loop jump while paused arms a start: the next Play counts', async 
   await setLoop(page, 10, 44)
   await enter(page, 'paused', 30)
   await expect.poll(() => plays(page)).toBe(1)
-  await page.getByTestId('open-loop').click()
+  await page.getByTestId('open-playback').click()
   await page.getByTestId('loop-from').fill('42')
   await page.getByTestId('loop-from').press('Enter')
   await expectAt(page, 42, 'paused')
@@ -276,7 +276,7 @@ test('@loop arrow keys on the range slider apply the loop once they settle, or o
   await openPlayer(page)
   await loopFrom40(page)
   await enter(page, 'paused', 40)
-  await page.getByTestId('open-loop').click()
+  await page.getByTestId('open-playback').click()
   const start = page.getByTestId('loop-slider').getByRole('slider').first()
   await start.focus()
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))

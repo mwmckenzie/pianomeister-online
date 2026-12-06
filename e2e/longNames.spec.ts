@@ -117,15 +117,15 @@ for (const viewport of VIEWPORTS) {
       await expectContained(page.getByTestId('hud-left'))
 
       // A temporary change: "Back to <long name>" in the loop popover.
-      await page.getByTestId('open-tempo').click()
-      await expectContained(page.getByTestId('tempo-popover'))
+      await page.getByTestId('open-playback').click()
+      await expectContained(page.getByTestId('playback-panel'))
       await page.getByTestId('tempo-slider').getByRole('slider').press('ArrowLeft')
       await page.keyboard.press('Escape')
       await expect(page.getByTestId('hud-custom')).toBeVisible()
       await expectContained(page.getByTestId('hud-left'))
-      await page.getByTestId('open-loop').click()
+      await page.getByTestId('open-playback').click()
       await expect(page.getByTestId('back-to-loaded')).toBeVisible()
-      await expectContained(page.getByTestId('loop-popover'))
+      await expectContained(page.getByTestId('playback-panel'))
       await page.keyboard.press('Escape')
 
       // Saving it: "Saved …", then again: "Already saved as …".

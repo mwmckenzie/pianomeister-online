@@ -52,8 +52,8 @@ test('@player Esc closes one layer per press: a page over the side panel, a tool
 }) => {
   const errors = watchErrors(page)
   await openPlayer(page)
-  await page.getByTestId('open-tempo').click()
-  const panel = page.getByTestId('tempo-popover')
+  await page.getByTestId('open-playback').click()
+  const panel = page.getByTestId('playback-panel')
   await expect(panel).toBeVisible()
 
   // 1. A page opened over the panel closes first; the panel stays.
@@ -64,7 +64,7 @@ test('@player Esc closes one layer per press: a page over the side panel, a tool
   await expect(settings).toBeHidden()
   await expect(panel).toBeVisible()
   // 2. A tooltip in the panel.
-  await panel.getByRole('button', { name: 'Close tempo' }).focus()
+  await panel.getByRole('button', { name: 'Close playback options' }).focus()
   await expect(tooltip(page)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(tooltip(page)).toBeHidden()
