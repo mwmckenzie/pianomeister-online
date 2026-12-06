@@ -175,7 +175,7 @@ test("@bookmarks deleting a bookmark keeps the song's plays and time; the picker
   await page.getByTestId('tab-library').click()
   const minuet = page.getByTestId('song-row').filter({ hasText: 'Minuet in G' })
   await expect(minuet.getByTestId('row-plays')).toHaveText('15')
-  await page.getByTestId('back-to-player').click()
+  await page.getByTestId('page-close').click()
   await picker()
   await expect(page.getByTestId('picker-song-played')).toHaveText('15×')
   await expect(page.getByTestId('picker-song-practice')).toHaveText('28 min')

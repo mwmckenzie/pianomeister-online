@@ -74,10 +74,9 @@ test('@bookmarks @smoke B saves what is playing in one click, auto-named; the HU
   // Full song: dimmed, on the line under the composer.
   await expect(page.getByTestId('hud-composer')).toHaveText('Christian Petzold (attrib. J.S. Bach)')
   await expect(page.getByTestId('hud-full-song')).toHaveText('Full song')
-  await expect(page.getByTestId('save-bookmark-icon')).toHaveAttribute(
-    'aria-label',
-    'Save as bookmark (B)',
-  )
+  // Its text is its name; the key is its keyboard shortcut (milestone 11 Phase 1e).
+  await expect(page.getByTestId('save-bookmark-icon')).toHaveAccessibleName('Save as bookmark')
+  await expect(page.getByTestId('save-bookmark-icon')).toHaveAttribute('aria-keyshortcuts', 'B')
 
   await saveBSection(page)
   await expect(page.getByTestId('toast').filter({ hasText: `Saved “${B_SECTION}”` })).toBeVisible()
@@ -162,7 +161,7 @@ test('@bookmarks the save toast: Rename opens the manager on the name, Undo remo
 
   // Undo: the new bookmark goes, and the player is back to what it had: Bridge loaded, with the
   // temporary loop change, so the line shows that setup.
-  await page.getByTestId('back-to-player').click()
+  await page.getByTestId('page-close').click()
   await expect(page.getByTestId('hud-bookmark')).toHaveText('Bridge')
   await setLoopBars(page, 9, 12)
   await page.keyboard.press('Escape')
@@ -488,7 +487,7 @@ test('@bookmarks Keep editing stays on the draft; leaving the page asks too', as
   await expect(page.locator('[data-draft="true"]')).toHaveCount(1)
 
   // Back to the player: Discard goes on.
-  await page.getByTestId('back-to-player').click()
+  await page.getByTestId('page-close').click()
   await page.getByTestId('discard-duplicate-confirm').click()
   await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
   // A reload drops a draft without asking.

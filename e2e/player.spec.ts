@@ -535,7 +535,7 @@ test('@player loop range: slider and fields stay in sync and never allow an inva
   await expect(shownValue(page, 'practice.preRollBeats')).toHaveText('4 beats before bar 4')
   await from.fill('7')
   await from.press('Enter')
-  await expect(page.getByTestId('toggle-loop')).toHaveAttribute('aria-label', /7–64/)
+  await expect(page.getByTestId('toggle-loop')).toHaveAccessibleName('Loop · bars 7–64')
 
   // Tab from "From" to "To" and type: the new "To" replaces the old one (not appended).
   await from.fill('20')
@@ -800,9 +800,11 @@ test('@player M toggles the metronome (Full song: the Audio setting), back to it
   await expect(page.getByTestId('hud-bars')).toHaveText('64')
   const toggle = page.getByTestId('toggle-metronome')
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-  await expect(toggle).toHaveAttribute('aria-label', 'Metronome (M)')
+  // Its text is its name (Phase 1e): the bare name while off, name and status while on.
+  await expect(toggle).toHaveAccessibleName('Metronome')
   await page.keyboard.press('m')
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await expect(toggle).toHaveAccessibleName('Metronome · on')
   await page.getByTestId('menu-settings').click()
   await page.getByTestId('tab-audio').click()
   const mode = page.getByTestId('setting-audio-metronomeMode-control')

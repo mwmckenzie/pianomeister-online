@@ -267,7 +267,8 @@ test('@shortcuts hints and tooltips show the new key; a rebound list key still t
   // By its ×: a tooltip in Settings would take an Esc first (the Esc rule, milestone 11 Phase 1d).
   await page.getByTestId('close-settings').click()
   await expect(page.getByTestId('settings-window')).toBeHidden()
-  await expect(page.getByTestId('open-picker')).toHaveAttribute('aria-label', 'Change song (J)')
+  await expect(page.getByTestId('open-picker')).toHaveAccessibleName('Change song')
+  await expect(page.getByTestId('open-picker')).toHaveAttribute('aria-keyshortcuts', 'J')
   // Focus opens the tooltip at once; a hover sometimes left Next bar's tooltip showing instead.
   await page.getByTestId('play-pause').focus()
   await expect(page.getByRole('tooltip')).toContainText('Ctrl+K')
