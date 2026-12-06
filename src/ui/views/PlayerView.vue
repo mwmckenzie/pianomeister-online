@@ -673,7 +673,7 @@ function toggleLoop(): void {
   if (pending !== null) {
     // Nudges still waiting show the loop as on, so the button turns it off; their range becomes
     // the one the button turns on next.
-    loopDraft.value = pending
+    chooseLoopRange(pending)
     setLoop(null)
     return
   }
