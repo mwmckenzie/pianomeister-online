@@ -59,6 +59,7 @@ import TempoPopover from '../player/TempoPopover.vue'
 import { useIdleHide } from '../player/useIdleHide'
 import ProfileMenu from '../player/ProfileMenu.vue'
 import { protectedZone } from '../zone/protectedZone'
+import { layers } from '../input/layers'
 import { useLoopNudge } from '../player/useLoopNudge'
 import { useSaveBookmark } from '../player/useSaveBookmark'
 import { overviewHostKey } from '../overview/overviewHostKey'
@@ -1098,7 +1099,8 @@ function onKeyDown(event: KeyboardEvent): void {
     onListeningKey(event)
     return
   }
-  if (waitingToPlay.value && event.key === 'Escape') {
+  // The Esc rule: an open tooltip or menu takes Esc first.
+  if (waitingToPlay.value && event.key === 'Escape' && !layers.anyOpen()) {
     event.preventDefault()
     cancelWaitToPlay()
     return

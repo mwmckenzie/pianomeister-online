@@ -2,6 +2,7 @@
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import IconButton from '../components/IconButton.vue'
+import { layers } from '../input/layers'
 import { useUiStateStore } from '../stores/uiStateStore'
 import { dockedPanelOwner } from './dockedPanelOwner'
 
@@ -33,8 +34,9 @@ watch(open, async (isOpen) => {
   dockedPanelOwner.value = owner
   ui.sidebarOpen = false
   await nextTick()
+  // The first control, not the header's ×: its tooltip would take the first Esc.
   const first = panel.value?.querySelector<HTMLElement>(
-    'input, button:not([disabled]), [role="slider"], [tabindex]:not([tabindex="-1"])',
+    '.body :is(input, button:not([disabled]), [role="slider"], [tabindex]:not([tabindex="-1"]))',
   )
   ;(first ?? panel.value)?.focus()
 })
@@ -60,14 +62,12 @@ function close(): void {
 }
 
 /**
- * Esc closes it wherever focus is, as a popover's did, unless a dialog or a popup (a select
- * list, a menu) is open above it: that one takes the Esc.
+ * Esc closes it wherever focus is, as a popover's did, but only as the topmost layer (the Esc
+ * rule): any open tooltip, select list, menu, dialog or page is above it and takes the Esc.
  */
 function onKeyDown(event: KeyboardEvent): void {
   if (!open.value || event.key !== 'Escape' || event.defaultPrevented) return
-  if (document.querySelector('[role="dialog"][data-state="open"]') !== null) return
-  if (document.querySelector('[data-reka-popper-content-wrapper] > [data-state="open"]') !== null)
-    return
+  if (layers.anyOpen()) return
   event.preventDefault()
   close()
 }
@@ -98,7 +98,7 @@ onBeforeUnmount(() => {
         <h2 class="title">{{ label }}</h2>
         <IconButton icon="close" :label="`Close ${label.toLowerCase()}`" size="sm" @click="close" />
       </header>
-      <slot />
+      <div class="body"><slot /></div>
     </aside>
   </Teleport>
 </template>
@@ -120,6 +120,12 @@ onBeforeUnmount(() => {
   border-width: 0 0 0 1px;
   border-radius: 0;
   --glass-alpha: 0.9;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
 .docked-panel:focus {

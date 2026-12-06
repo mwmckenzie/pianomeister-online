@@ -11,6 +11,7 @@ import {
 import { commandForEvent } from '@/core/commands/shortcutBindings'
 
 import { keyCapture } from '../input/keyCapture'
+import { layers } from '../input/layers'
 import { useSettingsStore } from '../stores/settingsStore'
 
 /**
@@ -41,18 +42,18 @@ const open = defineModel<boolean>('open', { required: true })
 const settings = useSettingsStore()
 
 /**
- * Esc from anywhere inside closes the dialog. Reka's own Esc handling only acts when the dialog
- * is the top layer, and tooltips opened by keyboard focus inside it can leave it thinking it
- * isn't. While a popup is open above it (popover, select list, combo box; tooltips excluded),
- * Esc belongs to that popup: Reka closes it at the document, after this handler has run.
+ * The Esc rule (milestone 11 Phase 1d): Esc closes only the topmost layer, one per press. A
+ * tooltip, select list or dialog above this one takes it (Reka closes it); this dialog closes
+ * only while it is the topmost open layer. Reka alone can't be left to it: a tooltip that has
+ * closed stays in its layer stack and would keep the dialog from ever being "highest".
  */
 function onKeyDown(event: KeyboardEvent): void {
   if (keyCapture.value || event.defaultPrevented) return
   if (commandForEvent(settings.bindings, 'dialogs', event) !== 'closeDialog') return
-  const popupOpen = document.querySelector(
-    '[data-reka-popper-content-wrapper] > [data-state="open"]',
-  )
-  if (popupOpen === null) open.value = false
+  if (!layers.isTop(event.currentTarget as Element)) return
+  // Handled: a side panel or the player under it doesn't take the same press.
+  event.preventDefault()
+  open.value = false
 }
 
 /** While Shortcuts records a key, Esc only cancels the recording (decision 84). */

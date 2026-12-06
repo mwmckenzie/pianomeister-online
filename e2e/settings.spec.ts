@@ -21,7 +21,7 @@ async function openSettings(page: Page, tab: string) {
 const cssVar = (page: Page, name: string) =>
   page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name)
 
-test('@settings @smoke Esc closes the settings window, focus is trapped and returns to the opener', async ({
+test('@settings @smoke Esc closes the settings page after its tooltip, focus is trapped and returns to the opener', async ({
   page,
 }) => {
   const errors = watchErrors(page)
@@ -31,7 +31,13 @@ test('@settings @smoke Esc closes the settings window, focus is trapped and retu
     await page.keyboard.press('Tab')
     expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true)
   }
-  // One Esc closes the window, even with focus on a control whose tooltip is showing.
+  // Esc closes the topmost layer only (milestone 11 Phase 1d): the × focused shows its
+  // tooltip, so the first Esc closes that, the second the page.
+  await page.getByTestId('close-settings').focus()
+  await expect(page.locator('.tooltip:not([data-state="closed"])')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.tooltip:not([data-state="closed"])')).toBeHidden()
+  await expect(dialog).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(page.getByTestId('open-all-settings')).toBeFocused()
