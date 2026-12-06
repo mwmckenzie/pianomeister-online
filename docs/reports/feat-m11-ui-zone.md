@@ -461,3 +461,72 @@ Same state for both: Minuet, played 3 s, paused, the page opened.
 **Review**
 
 - [ ] The prototype screenshot and the Round 3 plan: the toggles' behaviour and questions 1–6.
+
+## Round 4: the right column and Playback options (2026-12-06)
+
+**Status: built as approved; the fast loop and the full validation pass (one e2e failure, the known colours flake).** Pushed; pull request opened.
+
+### Done
+
+- **The right column, top to bottom:**
+  - **Playback options** (new icon: a play triangle over a slider bar, unlike the playfield panel's sliders), shortcut **C**;
+  - **Loop**, with "bars 17–32" beside it: the last range, and with none chosen yet it opens the panel at Loop;
+  - **Tempo**, with "85%": the chosen practice tempo ↔ 100 %, and with none chosen it opens the panel at Tempo;
+  - **Pre-roll** (new icon: three count-in beats into a bar line), with "4 beats": count-in on ↔ off with the panel's beats, and with none chosen it opens the panel at Pre-roll;
+  - **Metronome** and **Save as bookmark**, as before.
+  - The toggles' memory is forgotten when another song or bookmark loads; a loaded bookmark's loop, tempo and beats count as chosen.
+- **Playback options panel** (`PlaybackPanel`, in `DockedPanel` restyled to the page style: title and round ×, a 1 px divider on its left, no card, 380 px):
+  - Tempo (`TempoSection`), Loop (`LoopSection`), Pre-roll (beats and sound), Metronome ("When on": Always / Pre-roll only, and the volume), then "Back to ⟨loaded⟩" at the bottom.
+  - Gone: the loop dropdown arrow, the tempo popover, "Back to start" and the panel's "Save as bookmark".
+  - Only the × has a tooltip, to its left. Reset icons keep their accessible names and show no tooltip (`resetTooltipsKey`).
+  - Opened at a section, it scrolls there and focuses the section's first field or slider (not a reset icon).
+- **Shortcut:** `togglePlaybackOptions`, default **C**. O is Change song; C clashes with nothing (`commands.spec`'s clash checks pass) and can be rebound in Settings → Shortcuts.
+- **Brief:** decision 60's right column rewritten.
+
+### Build beside the prototype, 1440 × 900
+
+The same state for both: Minuet, loop 17–32 on, 85 %, 4 beats of pre-roll, paused at bar 17, the panel open.
+
+| Approved prototype                                                 | Build                                                  |
+| ------------------------------------------------------------------ | ------------------------------------------------------ |
+| ![Prototype](../milestones/m11-phase1d/after/playback-options.png) | ![Build](feat-m11-ui-zone/round4/playback-options.png) |
+
+**Differences** (a pixel diff of the panel, x ≥ 1060, finds them all here; everything else matches):
+
+| Where          | Prototype                                 | Build                                                            | Why                                                                             |
+| -------------- | ----------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Loop's buttons | "Looping", "Clear", "Back to full song"   | "Looping", "Clear"                                               | answer 1: "Back to ⟨loaded⟩" at the bottom of the panel                         |
+| Bottom         | nothing                                   | "↺ Back to / Full song"                                          | answer 1                                                                        |
+| Pre-roll value | "0 beats", thumb at the right             | "4 beats before bar 17", thumb 4 beats in                        | the prototype was static and read the stored setting; the build shows the state |
+| Metronome      | "Metronome: Off / Pre-roll only / Always" | "When on: Always / Pre-roll only"                                | answer 3                                                                        |
+| Icons          | placeholders                              | the approved designs (play-over-bar, three dots into a bar line) | answer 6                                                                        |
+
+The rest has the same positions and spacing: the header, Tempo, Loop's slider and fields, the section dividers, and Pre-roll and Metronome after the rows above. To get there, the loop buttons' extra 4 px went, and the panel's bottom padding is 12 px, so "Back to" fits at 900 px tall without a scrollbar (a scrollbar narrowed the content by 10 px).
+
+### Tests
+
+- **New, `e2e/playbackOptions.spec.ts`:**
+  - C, × and Esc; focus back to the icon;
+  - the tempo, pre-roll and loop toggles, each opening the panel at its section when nothing is chosen;
+  - the metronome's "When on";
+  - only the × has a tooltip, and it sits to the ×'s left.
+- **Updated:** every loop and tempo test opens the panel by its icon. "Back to start" became Stop. "Save as bookmark" is the icon. The loop toggle with no range now opens the panel (the shortcuts and HUD tests). The zone check opens the one panel.
+
+### Results
+
+| Step                                            | Result                                                                                          |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Fast loop                                       | passes, 2.0 min                                                                                 |
+| `npm run check`                                 | passes, 1033 unit tests; no lint errors (4 warnings, all in `e2e/culling.spec.ts`, from `main`) |
+| `npm run test:e2e:affected` (chromium + polish) | 218 passed, 1 failed: `@colours the piano roll follows an edited set`, the flake on the roadmap |
+| Long pixel cases, GPU                           | 15 of 15, 1.1 min                                                                               |
+| Long pixel cases, software WebGL                | 9 of 9, every case 0 px, 6.1 min                                                                |
+| Floor (mean ms, two runs)                       | Canon 58, 58; dense 233, 225; idle 58, 58                                                       |
+| Standard suite, strong (120 Hz)                 | all 52 cells at the screen's rate; engine median 0.46 ms                                        |
+| Standard suite, weak-cpu (120 Hz)               | all 52 cells at the screen's rate; engine median 1.86 ms                                        |
+
+**Review**
+
+- [ ] The right column and the panel, with the side-by-side above.
+- [ ] The two icons.
+- [ ] The pull request.
