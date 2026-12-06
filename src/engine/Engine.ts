@@ -73,6 +73,8 @@ const PRE_SONG_BARS = 4
 const WHITE_LANE_Y = 0.01
 /** Black-lane notes: on the highway too, a hair above the white ones (a safety margin only). */
 const BLACK_LANE_Y = WHITE_LANE_Y + 0.002
+/** Room over the largest window a song shows, when the window buffers are sized. */
+const PRESIZE_HEADROOM = 1.25
 /** "Paused for ages": with a pinned animation clock, paused frames show every pulse settled. */
 const SETTLED_SECONDS = 1e3
 
@@ -148,6 +150,8 @@ export class Engine {
   private culling = true
   /** Test seam: cuts the window short at one edge, to prove the pixel comparison notices. */
   private breakWindow: 'near' | 'far' | null = null
+  /** What the window buffers were last sized for (look-ahead and label reach), per song. */
+  private presizedFor = ''
   private reducedMotion = false
   private fixedAnimationTime: number | null = null
   /** Capture mode (test seam): frames come only from captureStep(), on a synthetic clock. */
@@ -343,6 +347,7 @@ export class Engine {
       layer.window.follow(mask.mesh)
       return mask
     })
+    this.presizedFor = ''
     this.song = {
       ppq: song.ppq,
       highway: new Highway(beats, this.time),
@@ -565,14 +570,20 @@ export class Engine {
    * how far they sit from their notes. NoteSpans adds a bucket.
    */
   private ticksInView(song: SongParts, tick: number, labels: boolean): TickWindow {
-    const { uLookAheadTicks, uUnitsPerTick } = this.time
-    const margin = song.ppq + (labels ? song.names.white.reachTicks(uUnitsPerTick.value) : 0)
-    const ahead = uLookAheadTicks.value
+    const ahead = this.time.uLookAheadTicks.value
+    const { before, after } = this.viewReach(song, labels)
     if (this.breakWindow === 'near') {
       return { from: tick, to: tick + 2 * ahead, startFrom: tick + 0.5 * ahead }
     }
-    if (this.breakWindow === 'far') return { from: tick - margin, to: tick + 0.5 * ahead }
-    return { from: tick - margin, to: tick + 1.5 * ahead + margin }
+    if (this.breakWindow === 'far') return { from: tick - before, to: tick + 0.5 * ahead }
+    return { from: tick - before, to: tick + after }
+  }
+
+  /** How far a layer's window reaches behind and ahead of the playhead (ticksInView). */
+  private viewReach(song: SongParts, labels: boolean): { before: number; after: number } {
+    const { uLookAheadTicks, uUnitsPerTick } = this.time
+    const margin = song.ppq + (labels ? song.names.white.reachTicks(uUnitsPerTick.value) : 0)
+    return { before: margin, after: 1.5 * uLookAheadTicks.value + margin }
   }
 
   /** A loop repeat's notes: those in view at its own playhead, of its one iteration. */
@@ -1264,6 +1275,34 @@ export class Engine {
       placement.nowZ - placement.lookAheadLength,
       placement.nowZ - placement.highwayLength,
     )
+    this.presizeWindows()
+  }
+
+  /**
+   * Sizes every culling window's buffers for the largest window it can show at this look-ahead,
+   * plus a quarter (the layer's own and every loop repeat's): at a song load or a change of
+   * look-ahead, camera or note-name offset, never while playing. A buffer built while playing
+   * draws its first frame slightly differently (docs/reports/fix-m11-gpu-pixels.md).
+   */
+  private presizeWindows(): void {
+    const song = this.song
+    const barMap = this.barMap
+    if (song === null || barMap === null) return
+    const ahead = this.time.uLookAheadTicks.value
+    const reach = song.names.white.reachTicks(this.time.uUnitsPerTick.value)
+    const key = `${ahead}|${reach}`
+    if (key === this.presizedFor) return
+    this.presizedFor = key
+    // A loop is at least a bar: as many repeats as the shortest bar fits into what shows.
+    let shortestBar = Infinity
+    for (let bar = barMap.firstBar; bar <= barMap.barCount; bar++) {
+      shortestBar = Math.min(shortestBar, barMap.barStartTick(bar + 1) - barMap.barStartTick(bar))
+    }
+    const repeats = Math.min(MAX_LOOP_REPEATS, Math.ceil((1.5 * ahead) / shortestBar) + 1)
+    for (const { layer, labels } of song.windows) {
+      const { before, after } = this.viewReach(song, labels)
+      layer.presize(Math.ceil(layer.largestWindow(before, after) * PRESIZE_HEADROOM), repeats)
+    }
   }
 
   /**

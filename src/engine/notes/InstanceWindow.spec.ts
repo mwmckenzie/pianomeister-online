@@ -92,4 +92,32 @@ describe('InstanceWindow', () => {
     window.update(null)
     expect(mesh.geometry).toBe(full)
   })
+
+  it('presized, it never builds a geometry while the playhead sweeps the song (milestone 11)', () => {
+    const { window, mesh } = layer()
+    const [before, after] = [480, 2400]
+    const capacity = Math.ceil(window.largestWindow(before, after) * 1.25)
+    window.presize(capacity, 2)
+    expect([...window.capacities().values()]).toEqual([capacity, capacity, capacity])
+    const built = new Set<unknown>()
+    for (let tick = -500; tick < 4500; tick += 7.5) {
+      window.update({ from: tick - before, to: tick + after })
+      built.add(mesh.geometry)
+      for (const k of [1, 2])
+        built.add(window.geometryFor({ from: tick - before, to: tick + after }, k))
+    }
+    // The layer's slot and two repeats': no other geometry, so no buffer was rebuilt.
+    expect(built.size).toBe(3)
+    expect([...window.capacities().values()]).toEqual([capacity, capacity, capacity])
+  })
+
+  it('keeps a slot already big enough when presized again', () => {
+    const { window } = layer()
+    window.presize(200, 0)
+    window.presize(100, 1)
+    expect([...window.capacities()]).toEqual([
+      [0, 200],
+      [1, 100],
+    ])
+  })
 })

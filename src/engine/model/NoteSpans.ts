@@ -79,6 +79,25 @@ export class NoteSpans {
     const end = Math.min(n, (Math.ceil(to / BUCKET) + 1) * BUCKET)
     return { first, count: end - first }
   }
+
+  /**
+   * The most instances `range` gives any playhead, for windows from `before` ticks behind it to
+   * `after` ahead (milestone 11: window buffers are sized once, so none grows while playing).
+   * The count changes only where a window edge meets a note's start or its running end, so
+   * those playheads are the only ones to try: just past a start entering, just before an end
+   * leaving.
+   */
+  largestRange(before: number, after: number): number {
+    let most = 0
+    const at = (tick: number) => {
+      most = Math.max(most, this.range({ from: tick - before, to: tick + after }).count)
+    }
+    // Ticks are whole numbers in songs; a small step stays inside the same counts.
+    const NUDGE = 1e-3
+    for (const start of this.starts) at(start - after + NUDGE)
+    for (const end of this.maxEnds) at(end + before - NUDGE)
+    return most
+  }
 }
 
 function firstStart(starts: Float64Array, tick: number): number {
