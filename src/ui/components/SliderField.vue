@@ -47,6 +47,8 @@ const value = computed(() => [
 ])
 /** Shift+arrow on a log slider: positions moved (of LOG_SLIDER_STEPS), as one used to be. */
 const SHIFT_POSITIONS = 5
+/** PageUp/PageDown: ten of the old steps, as before the steps got finer. */
+const PAGE = 10
 
 const ARROWS: Readonly<Record<string, 1 | -1>> = {
   ArrowRight: 1,
@@ -54,22 +56,32 @@ const ARROWS: Readonly<Record<string, 1 | -1>> = {
   ArrowLeft: -1,
   ArrowDown: -1,
 }
+const PAGES: Readonly<Record<string, 1 | -1>> = { PageUp: 1, PageDown: -1 }
 
-/** Shift+arrow: the coarse step (a log slider: 5 positions), instead of Reka's 10 steps. */
+/**
+ * Milestone 11 Phase 1d: arrows move the finer step (Reka's own handling); Shift+arrow moves
+ * the old, coarse step and PageUp/PageDown ten of them, so both travel as far as before. A
+ * log slider moves 5 and 50 positions.
+ */
 function onKeyDown(event: KeyboardEvent): void {
-  let direction = ARROWS[event.key]
-  if (!event.shiftKey || direction === undefined || props.disabled) return
+  const arrow = event.shiftKey ? ARROWS[event.key] : undefined
+  const page = PAGES[event.key]
+  let direction = arrow ?? page
+  if (direction === undefined || props.disabled) return
   if (props.coarseStep === undefined && !log.value) return
   event.preventDefault()
   event.stopPropagation()
   if (props.inverted && (event.key === 'ArrowLeft' || event.key === 'ArrowRight'))
     direction = direction === 1 ? -1 : 1
+  const times = page === undefined ? 1 : PAGE
   if (log.value) {
     const from = value.value[0] ?? 0
-    update([Math.min(LOG_SLIDER_STEPS, Math.max(0, from + direction * SHIFT_POSITIONS))])
+    const to = from + direction * SHIFT_POSITIONS * times
+    update([Math.min(LOG_SLIDER_STEPS, Math.max(0, to))])
     return
   }
-  const next = snapToStep(clamped.value + direction * (props.coarseStep as number), range.value)
+  const delta = direction * times * (props.coarseStep as number)
+  const next = snapToStep(clamped.value + delta, range.value)
   if (next !== props.modelValue) emit('update:modelValue', next)
 }
 
