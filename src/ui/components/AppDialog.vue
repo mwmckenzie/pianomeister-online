@@ -82,8 +82,9 @@ function onEscape(event: KeyboardEvent): void {
           <footer v-if="$slots.footer" class="dialog-footer"><slot name="footer" /></footer>
         </template>
         <template v-else>
-          <!-- A page shows its own title (AppPage), as the dialog's title. -->
-          <DialogTitle v-if="!page" class="visually-hidden">{{ title }}</DialogTitle>
+          <!-- A page shows its title in its own header: this one only names the dialog, so it
+               isn't a second heading. -->
+          <DialogTitle :as="page ? 'span' : 'h2'" class="visually-hidden">{{ title }}</DialogTitle>
           <DialogDescription class="visually-hidden">{{ description ?? title }}</DialogDescription>
           <slot />
         </template>
@@ -126,6 +127,13 @@ function onEscape(event: KeyboardEvent): void {
   background: rgb(5 7 15 / 80%);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
+}
+
+:root[data-glass-blur='0'] .dialog-overlay.page {
+  /* No blur to soften the scene: dim it further so the page reads. */
+  background: rgb(5 7 15 / 92%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .dialog-content.page {

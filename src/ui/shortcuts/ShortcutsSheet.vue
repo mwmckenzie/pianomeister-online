@@ -7,6 +7,7 @@ import { commandForEvent } from '@/core/commands/shortcutBindings'
 
 import AppButton from '../components/AppButton.vue'
 import AppPage from '../components/AppPage.vue'
+import PageLayout from '../components/PageLayout.vue'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useUiStateStore } from '../stores/uiStateStore'
 import ListRolesTable from './ListRolesTable.vue'
@@ -56,59 +57,73 @@ function changeShortcuts(): void {
   <AppPage
     v-model:open="ui.shortcutsOpen"
     title="Keyboard shortcuts"
-    back-testid="sheet-back"
+    width="1100px"
     data-testid="shortcuts-sheet"
     @keydown="onKeyDown"
   >
-    <template #actions>
-      <AppButton variant="text" data-testid="sheet-change" @click="changeShortcuts">
-        Change shortcuts…
-      </AppButton>
-    </template>
-    <div class="groups">
-      <section
-        v-for="group in groups"
-        :key="group.scope"
-        class="group"
-        :data-testid="`sheet-group-${group.scope}`"
-      >
-        <h3 class="section-caps">{{ group.title }}</h3>
-        <p class="where">{{ group.where }}</p>
-        <dl class="list">
-          <div
-            v-for="cmd in group.commands"
-            :key="cmd.id"
-            class="row"
-            :title="cmd.description"
-            data-testid="sheet-row"
-            :data-command="cmd.id"
-          >
-            <dt class="label">{{ cmd.label }}</dt>
-            <dd class="keys">
-              <template v-if="cmd.keys.length > 0">
-                <kbd v-for="k in cmd.keys" :key="k" class="key" data-testid="sheet-key">{{
-                  k
-                }}</kbd>
-              </template>
-              <span v-else class="none">—</span>
-            </dd>
-          </div>
-        </dl>
-      </section>
-      <section class="group roles">
-        <h3 class="section-caps">Lists on each page</h3>
-        <ListRolesTable />
-      </section>
-    </div>
+    <PageLayout
+      title="Keyboard shortcuts"
+      close-testid="sheet-close"
+      @close="ui.shortcutsOpen = false"
+    >
+      <div class="groups">
+        <section
+          v-for="group in groups"
+          :key="group.scope"
+          class="group"
+          :data-testid="`sheet-group-${group.scope}`"
+        >
+          <h3 class="section-caps">{{ group.title }}</h3>
+          <p class="where">{{ group.where }}</p>
+          <dl class="list">
+            <div
+              v-for="cmd in group.commands"
+              :key="cmd.id"
+              class="row"
+              :title="cmd.description"
+              data-testid="sheet-row"
+              :data-command="cmd.id"
+            >
+              <dt class="label">{{ cmd.label }}</dt>
+              <dd class="keys">
+                <template v-if="cmd.keys.length > 0">
+                  <kbd v-for="k in cmd.keys" :key="k" class="key" data-testid="sheet-key">{{
+                    k
+                  }}</kbd>
+                </template>
+                <span v-else class="none">—</span>
+              </dd>
+            </div>
+          </dl>
+        </section>
+        <section class="group roles">
+          <h3 class="section-caps">Lists on each page</h3>
+          <ListRolesTable />
+        </section>
+      </div>
+      <template #footer>
+        <div class="foot">
+          <AppButton variant="text" data-testid="sheet-change" @click="changeShortcuts">
+            Change shortcuts…
+          </AppButton>
+        </div>
+      </template>
+    </PageLayout>
   </AppPage>
 </template>
 
 <style scoped>
+.foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 14px 22px;
+}
+
 /* No horizontal scrolling at any size: two columns where there's room, else one; nothing in a
    group may force its width (min-width: 0 all the way down). */
 .groups {
   overflow-y: auto;
-  padding: 20px 24px;
+  padding: 6px 22px 20px;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
   align-items: start;

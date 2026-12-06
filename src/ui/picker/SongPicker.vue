@@ -24,6 +24,7 @@ import type { LoopRange } from '@/core/transport/LoopRange'
 import AppButton from '../components/AppButton.vue'
 import AddToPlaylistMenu from '../playlists/AddToPlaylistMenu.vue'
 import AppPage from '../components/AppPage.vue'
+import PageLayout from '../components/PageLayout.vue'
 import AppIcon from '../components/AppIcon.vue'
 import MeterReadout from '../components/MeterReadout.vue'
 import PracticeChart from '../components/PracticeChart.vue'
@@ -354,271 +355,283 @@ const LOAD_SORTS = SONG_SORTS
     v-model:open="open"
     title="What to practice"
     description="Choose a song and what to load"
-    back-label="Player"
-    back-testid="picker-back"
-    width="1400px"
+    width="1180px"
     data-testid="song-picker"
   >
-    <template #actions>
-      <div class="search">
-        <SearchField
-          ref="searchField"
-          v-model="search"
-          label="Search songs"
-          data-list-search
-          data-testid="picker-search"
-        />
-      </div>
-    </template>
     <div ref="root" class="picker">
-      <div class="columns">
-        <section class="songs" aria-label="Songs">
-          <div class="list-head">
-            <span class="title-sorts">
+      <PageLayout title="What to practice" close-testid="picker-close" @close="open = false">
+        <template #actions>
+          <SearchField
+            ref="searchField"
+            v-model="search"
+            label="Search songs"
+            data-list-search
+            data-testid="picker-search"
+          />
+        </template>
+        <div class="columns">
+          <section class="songs" aria-label="Songs">
+            <div class="list-head">
+              <span class="title-sorts">
+                <SortableHeader
+                  label="Title"
+                  :active="sortField === 'title'"
+                  :direction="sortDirection"
+                  data-testid="picker-sort-title"
+                  @sort="sortBy('title')"
+                />
+                <span class="dot" aria-hidden="true">·</span>
+                <SortableHeader
+                  label="Composer"
+                  :active="sortField === 'composer'"
+                  :direction="sortDirection"
+                  data-testid="picker-sort-composer"
+                  @sort="sortBy('composer')"
+                />
+              </span>
               <SortableHeader
-                label="Title"
-                :active="sortField === 'title'"
+                label="Bookmarks"
+                :active="sortField === 'bookmarks'"
                 :direction="sortDirection"
-                data-testid="picker-sort-title"
-                @sort="sortBy('title')"
-              />
-              <span class="dot" aria-hidden="true">·</span>
+                align="end"
+                title="Bookmarks"
+                data-testid="picker-sort-bookmarks"
+                @sort="sortBy('bookmarks')"
+              >
+                <AppIcon name="bookmark" :size="13" />
+                <span class="visually-hidden">Bookmarks</span>
+              </SortableHeader>
               <SortableHeader
-                label="Composer"
-                :active="sortField === 'composer'"
+                v-for="s in SONG_SORTS"
+                :key="s.field"
+                :label="s.label"
+                :active="sortField === s.field"
                 :direction="sortDirection"
-                data-testid="picker-sort-composer"
-                @sort="sortBy('composer')"
+                align="end"
+                plain
+                :data-testid="`picker-sort-${s.field}`"
+                @sort="sortBy(s.field)"
               />
-            </span>
-            <SortableHeader
-              label="Bookmarks"
-              :active="sortField === 'bookmarks'"
-              :direction="sortDirection"
-              align="end"
-              title="Bookmarks"
-              data-testid="picker-sort-bookmarks"
-              @sort="sortBy('bookmarks')"
+            </div>
+            <ul
+              ref="songList"
+              class="list"
+              role="listbox"
+              tabindex="0"
+              aria-label="Songs"
+              :aria-activedescendant="highlighted ? `pick-${highlighted.songId}` : undefined"
             >
-              <AppIcon name="bookmark" :size="13" />
-              <span class="visually-hidden">Bookmarks</span>
-            </SortableHeader>
-            <SortableHeader
-              v-for="s in SONG_SORTS"
-              :key="s.field"
-              :label="s.label"
-              :active="sortField === s.field"
-              :direction="sortDirection"
-              align="end"
-              plain
-              :data-testid="`picker-sort-${s.field}`"
-              @sort="sortBy(s.field)"
-            />
-          </div>
-          <ul
-            ref="songList"
-            class="list"
-            role="listbox"
-            tabindex="0"
-            aria-label="Songs"
-            :aria-activedescendant="highlighted ? `pick-${highlighted.songId}` : undefined"
-          >
-            <SongRow
-              v-for="song in songs"
-              :id="`pick-${song.songId}`"
-              :key="song.songId"
-              as="li"
-              role="option"
-              :title="song.title"
-              :subtitle="song.composer || 'Unknown composer'"
-              :selected="song.songId === highlighted?.songId"
-              :aria-selected="song.songId === highlighted?.songId"
-              data-testid="picker-song"
-              @click="highlightedId = song.songId"
-              @dblclick="emit('load', song.songId, null)"
-            >
-              <span class="num" :class="{ muted: !bookmarks.forSong(song.songId).length }">{{
-                bookmarks.forSong(song.songId).length || '—'
-              }}</span>
-              <span class="num" data-testid="picker-song-plays">{{
-                formatPlays(stats.song(song.songId).plays)
-              }}</span>
-              <span class="num" data-testid="picker-song-time">{{
-                formatPracticeTime(stats.song(song.songId).playedMs)
-              }}</span>
-              <span class="num last" data-testid="picker-song-lastcell">{{
-                formatLastPracticed(stats.song(song.songId).lastPlayedAt, stats.now)
-              }}</span>
-            </SongRow>
-            <li v-if="songs.length === 0" class="empty">No songs match “{{ search }}”.</li>
-          </ul>
-        </section>
+              <SongRow
+                v-for="song in songs"
+                :id="`pick-${song.songId}`"
+                :key="song.songId"
+                as="li"
+                role="option"
+                :title="song.title"
+                :subtitle="song.composer || 'Unknown composer'"
+                :selected="song.songId === highlighted?.songId"
+                :aria-selected="song.songId === highlighted?.songId"
+                data-testid="picker-song"
+                @click="highlightedId = song.songId"
+                @dblclick="emit('load', song.songId, null)"
+              >
+                <span class="num" :class="{ muted: !bookmarks.forSong(song.songId).length }">{{
+                  bookmarks.forSong(song.songId).length || '—'
+                }}</span>
+                <span class="num" data-testid="picker-song-plays">{{
+                  formatPlays(stats.song(song.songId).plays)
+                }}</span>
+                <span class="num" data-testid="picker-song-time">{{
+                  formatPracticeTime(stats.song(song.songId).playedMs)
+                }}</span>
+                <span class="num last" data-testid="picker-song-lastcell">{{
+                  formatLastPracticed(stats.song(song.songId).lastPlayedAt, stats.now)
+                }}</span>
+              </SongRow>
+              <li v-if="songs.length === 0" class="empty">No songs match “{{ search }}”.</li>
+            </ul>
+          </section>
 
-        <section class="details" aria-label="Song details" data-testid="picker-details">
-          <template v-if="highlighted">
-            <div>
-              <h3 class="detail-title" :title="highlighted.title">{{ highlighted.title }}</h3>
-              <p class="detail-sub">
-                {{ highlighted.composer || 'Unknown composer' }} ·
-                {{ highlighted.source === 'bundled' ? 'Bundled' : 'Uploaded' }}
-              </p>
-            </div>
-            <dl class="facts">
+          <section class="details" aria-label="Song details" data-testid="picker-details">
+            <template v-if="highlighted">
               <div>
-                <dt>Length</dt>
-                <dd>{{ formatTime(highlighted.facts.durationSeconds) }}</dd>
-              </div>
-              <div>
-                <dt>Bars</dt>
-                <dd>{{ highlighted.bars }}</dd>
-              </div>
-              <div>
-                <dt>Meter</dt>
-                <dd data-testid="picker-meter">
-                  <MeterReadout :summary="meter" />
-                </dd>
-              </div>
-              <div>
-                <dt>Tempo</dt>
-                <dd class="nowrap" data-testid="picker-tempo">
-                  {{ formatTempoRange(highlighted.facts) }}
-                </dd>
-              </div>
-            </dl>
-            <dl class="facts" data-testid="picker-notes">
-              <div>
-                <dt>Right hand</dt>
-                <dd>{{ notes ? `${notes.right} notes` : '—' }}</dd>
-              </div>
-              <div>
-                <dt>Left hand</dt>
-                <dd>{{ notes ? `${notes.left} notes` : '—' }}</dd>
-              </div>
-              <div class="wide">
-                <dt>Range</dt>
-                <dd>{{ pitchRange }}</dd>
-              </div>
-            </dl>
-            <div v-if="songStats" class="stats" data-testid="picker-song-stats">
-              <StatsTriple :items="songStats.items" />
-              <PracticeChart
-                :minutes="songStats.chart"
-                :label="`${highlighted.title}, practice per day`"
-                data-testid="picker-song-chart"
-              />
-            </div>
-            <hr class="divider" />
-            <div v-if="entryStats && selectedEntry" class="stats" data-testid="picker-entry-stats">
-              <div>
-                <h4 class="entry-name" :title="selectedEntry.name" data-testid="picker-entry-name">
-                  {{ selectedEntry.name }}
-                </h4>
-                <p
-                  v-if="!selectedEntry.autoName"
-                  class="entry-summary"
-                  :title="entryStats.summary"
-                  data-testid="picker-entry-summary"
-                >
-                  {{ entryStats.summary }}
+                <h3 class="detail-title" :title="highlighted.title">{{ highlighted.title }}</h3>
+                <p class="detail-sub">
+                  {{ highlighted.composer || 'Unknown composer' }} ·
+                  {{ highlighted.source === 'bundled' ? 'Bundled' : 'Uploaded' }}
                 </p>
               </div>
-              <StatsTriple :items="entryStats.items" />
-              <PracticeChart
-                :minutes="entryStats.chart"
-                :label="`${selectedEntry.name}, practice per day`"
-                data-testid="picker-entry-chart"
-              />
-              <p v-if="otherSetupsLine" class="other-setups" data-testid="picker-other-setups">
-                {{ otherSetupsLine }}
-              </p>
-            </div>
-          </template>
-        </section>
-
-        <section class="load" aria-label="Load">
-          <div class="list-head">
-            <span class="section-caps">Load</span>
-            <SortableHeader
-              v-for="s in LOAD_SORTS"
-              :key="s.field"
-              :label="s.label"
-              :active="loadSort === s.field"
-              :direction="loadDirection"
-              align="end"
-              plain
-              :data-testid="`picker-load-sort-${s.field}`"
-              @sort="sortLoad(s.field)"
-            />
-          </div>
-          <ul
-            ref="loadList"
-            class="list"
-            role="listbox"
-            tabindex="0"
-            aria-label="What to load"
-            :aria-activedescendant="selectedEntry ? `load-${selectedEntry.id}` : undefined"
-          >
-            <template v-for="(item, index) in entries" :key="item.id">
-              <li
-                :id="`load-${item.id}`"
-                role="option"
-                class="entry"
-                :class="{ selected: item.id === selectedEntry?.id }"
-                :aria-selected="item.id === selectedEntry?.id"
-                :data-testid="item.bookmarkId === null ? 'picker-full-song' : 'picker-bookmark'"
-                @click="selectedEntryId = item.id"
-                @dblclick="((selectedEntryId = item.id), load())"
+              <dl class="facts">
+                <div>
+                  <dt>Length</dt>
+                  <dd>{{ formatTime(highlighted.facts.durationSeconds) }}</dd>
+                </div>
+                <div>
+                  <dt>Bars</dt>
+                  <dd>{{ highlighted.bars }}</dd>
+                </div>
+                <div>
+                  <dt>Meter</dt>
+                  <dd data-testid="picker-meter">
+                    <MeterReadout :summary="meter" />
+                  </dd>
+                </div>
+                <div>
+                  <dt>Tempo</dt>
+                  <dd class="nowrap" data-testid="picker-tempo">
+                    {{ formatTempoRange(highlighted.facts) }}
+                  </dd>
+                </div>
+              </dl>
+              <dl class="facts" data-testid="picker-notes">
+                <div>
+                  <dt>Right hand</dt>
+                  <dd>{{ notes ? `${notes.right} notes` : '—' }}</dd>
+                </div>
+                <div>
+                  <dt>Left hand</dt>
+                  <dd>{{ notes ? `${notes.left} notes` : '—' }}</dd>
+                </div>
+                <div class="wide">
+                  <dt>Range</dt>
+                  <dd>{{ pitchRange }}</dd>
+                </div>
+              </dl>
+              <div v-if="songStats" class="stats" data-testid="picker-song-stats">
+                <StatsTriple :items="songStats.items" />
+                <PracticeChart
+                  :minutes="songStats.chart"
+                  :label="`${highlighted.title}, practice per day`"
+                  data-testid="picker-song-chart"
+                />
+              </div>
+              <hr class="divider" />
+              <div
+                v-if="entryStats && selectedEntry"
+                class="stats"
+                data-testid="picker-entry-stats"
               >
-                <span class="entry-main">
-                  <span class="entry-head">
-                    <span class="entry-title" :title="item.name">{{ item.name }}</span>
-                    <span class="entry-range">{{
-                      item.range.startBar === item.range.endBar
-                        ? item.range.startBar
-                        : `${item.range.startBar}–${item.range.endBar}`
-                    }}</span>
-                  </span>
-                  <RangeBar
-                    :start="item.range.startBar"
-                    :end="item.range.endBar"
-                    :total="highlighted ? lastBar(highlighted) : 1"
-                    :soft="item.bookmarkId === null"
-                  />
-                </span>
-                <span class="num">{{ formatPlays(item.totals.plays) }}</span>
-                <span class="num">{{ formatPracticeTime(item.totals.playedMs) }}</span>
-                <span class="num last">{{
-                  formatLastPracticed(item.totals.lastPlayedAt, stats.now)
-                }}</span>
-              </li>
-              <li v-if="index === 0" class="separator" role="presentation" />
+                <div>
+                  <h4
+                    class="entry-name"
+                    :title="selectedEntry.name"
+                    data-testid="picker-entry-name"
+                  >
+                    {{ selectedEntry.name }}
+                  </h4>
+                  <p
+                    v-if="!selectedEntry.autoName"
+                    class="entry-summary"
+                    :title="entryStats.summary"
+                    data-testid="picker-entry-summary"
+                  >
+                    {{ entryStats.summary }}
+                  </p>
+                </div>
+                <StatsTriple :items="entryStats.items" />
+                <PracticeChart
+                  :minutes="entryStats.chart"
+                  :label="`${selectedEntry.name}, practice per day`"
+                  data-testid="picker-entry-chart"
+                />
+                <p v-if="otherSetupsLine" class="other-setups" data-testid="picker-other-setups">
+                  {{ otherSetupsLine }}
+                </p>
+              </div>
             </template>
-            <li v-if="highlighted && entries.length === 1" class="empty" role="presentation">
-              No bookmarks yet. Set up the loop, tempo and hands you want and press
-              <span class="inline-icon" role="img" aria-label="Save as bookmark"
-                ><AppIcon name="bookmarkAdd" :size="15" /></span
-              >or B.
-            </li>
-          </ul>
-        </section>
-      </div>
+          </section>
 
-      <footer class="foot">
-        <AppButton variant="text" data-testid="open-library" @click="emit('openLibrary')">
-          Library…
-        </AppButton>
-        <span class="spacer" />
-        <AddToPlaylistMenu v-if="highlighted" :song-id="highlighted.songId" @done="open = false" />
-        <AppButton @click="open = false">Cancel</AppButton>
-        <AppButton
-          variant="primary"
-          :disabled="highlighted === null"
-          data-testid="picker-load"
-          @click="load"
-        >
-          {{ selectedEntry?.bookmarkId ? 'Load bookmark' : 'Load full song' }}
-        </AppButton>
-      </footer>
+          <section class="load" aria-label="Load">
+            <div class="list-head">
+              <span class="section-caps">Load</span>
+              <SortableHeader
+                v-for="s in LOAD_SORTS"
+                :key="s.field"
+                :label="s.label"
+                :active="loadSort === s.field"
+                :direction="loadDirection"
+                align="end"
+                plain
+                :data-testid="`picker-load-sort-${s.field}`"
+                @sort="sortLoad(s.field)"
+              />
+            </div>
+            <ul
+              ref="loadList"
+              class="list"
+              role="listbox"
+              tabindex="0"
+              aria-label="What to load"
+              :aria-activedescendant="selectedEntry ? `load-${selectedEntry.id}` : undefined"
+            >
+              <template v-for="(item, index) in entries" :key="item.id">
+                <li
+                  :id="`load-${item.id}`"
+                  role="option"
+                  class="entry"
+                  :class="{ selected: item.id === selectedEntry?.id }"
+                  :aria-selected="item.id === selectedEntry?.id"
+                  :data-testid="item.bookmarkId === null ? 'picker-full-song' : 'picker-bookmark'"
+                  @click="selectedEntryId = item.id"
+                  @dblclick="((selectedEntryId = item.id), load())"
+                >
+                  <span class="entry-main">
+                    <span class="entry-head">
+                      <span class="entry-title" :title="item.name">{{ item.name }}</span>
+                      <span class="entry-range">{{
+                        item.range.startBar === item.range.endBar
+                          ? item.range.startBar
+                          : `${item.range.startBar}–${item.range.endBar}`
+                      }}</span>
+                    </span>
+                    <RangeBar
+                      :start="item.range.startBar"
+                      :end="item.range.endBar"
+                      :total="highlighted ? lastBar(highlighted) : 1"
+                      :soft="item.bookmarkId === null"
+                    />
+                  </span>
+                  <span class="num">{{ formatPlays(item.totals.plays) }}</span>
+                  <span class="num">{{ formatPracticeTime(item.totals.playedMs) }}</span>
+                  <span class="num last">{{
+                    formatLastPracticed(item.totals.lastPlayedAt, stats.now)
+                  }}</span>
+                </li>
+                <li v-if="index === 0" class="separator" role="presentation" />
+              </template>
+              <li v-if="highlighted && entries.length === 1" class="empty" role="presentation">
+                No bookmarks yet. Set up the loop, tempo and hands you want and press
+                <span class="inline-icon" role="img" aria-label="Save as bookmark"
+                  ><AppIcon name="bookmarkAdd" :size="15" /></span
+                >or B.
+              </li>
+            </ul>
+          </section>
+        </div>
+
+        <template #footer>
+          <div class="foot">
+            <AppButton variant="text" data-testid="open-library" @click="emit('openLibrary')">
+              Library…
+            </AppButton>
+            <span class="spacer" />
+            <AddToPlaylistMenu
+              v-if="highlighted"
+              :song-id="highlighted.songId"
+              @done="open = false"
+            />
+            <AppButton @click="open = false">Cancel</AppButton>
+            <AppButton
+              variant="primary"
+              :disabled="highlighted === null"
+              data-testid="picker-load"
+              @click="load"
+            >
+              {{ selectedEntry?.bookmarkId ? 'Load bookmark' : 'Load full song' }}
+            </AppButton>
+          </div>
+        </template>
+      </PageLayout>
     </div>
   </AppPage>
 </template>
@@ -631,14 +644,11 @@ const LOAD_SORTS = SONG_SORTS
   min-height: 0;
 }
 
-.search {
-  width: min(640px, 100%);
-}
-
 .columns {
   display: flex;
   flex: 1;
   min-height: 0;
+  border-top: 1px solid var(--divider);
 }
 
 .songs,
@@ -864,7 +874,6 @@ dd {
   align-items: center;
   gap: 10px;
   padding: 14px 22px;
-  border-top: 1px solid var(--divider);
 }
 
 .spacer {

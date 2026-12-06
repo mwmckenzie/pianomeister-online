@@ -112,17 +112,18 @@ const changed = computed(() =>
   <AppPage
     v-model:open="open"
     title="Settings"
-    back-label="Player"
-    back-testid="close-settings"
-    :width="colourSet === null ? '1180px' : '1400px'"
+    :width="colourSet === null ? '980px' : '1280px'"
     data-testid="settings-window"
   >
-    <TabbedWindow v-model="active" title="Settings" :tabs="tabs" :show-title="false">
-      <template #header>
-        <header class="head">
-          <h2 class="tab-title">{{ activeTitle }}</h2>
-        </header>
-      </template>
+    <TabbedWindow
+      v-model="active"
+      title="Settings"
+      :heading="activeTitle"
+      :tabs="tabs"
+      close-label="Close settings"
+      close-testid="close-settings"
+      @close="open = false"
+    >
       <template #practice><PracticeTab @navigate="open = false" /></template>
       <template #audio><AudioTab @navigate="open = false" /></template>
       <template #appearance>
@@ -139,7 +140,7 @@ const changed = computed(() =>
           Open playfield panel
         </AppButton>
       </template>
-      <template #footer>
+      <template v-if="isSettingsTab(active) || active === 'shortcuts'" #footer>
         <footer v-if="isSettingsTab(active)" class="foot">
           <span class="count" data-testid="changed-count">
             {{ changed }} {{ changed === 1 ? 'setting' : 'settings' }} changed from default
@@ -167,19 +168,6 @@ const changed = computed(() =>
 </template>
 
 <style scoped>
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 22px 30px 10px;
-}
-
-.tab-title {
-  margin: 0;
-  font-size: var(--text-2xl);
-  font-weight: var(--weight-medium);
-}
-
 .nav-note {
   margin: 0 0 var(--space-3);
   color: var(--text-3);
@@ -193,7 +181,6 @@ const changed = computed(() =>
   justify-content: space-between;
   gap: var(--space-3);
   padding: 12px 30px;
-  border-top: 1px solid var(--divider);
 }
 
 .count {
