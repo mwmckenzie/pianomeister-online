@@ -91,6 +91,7 @@ Known items:
 - **Two flaky GPU frame-equality tests** (milestone 11 Phase 1b report, round 1). Both compare two GPU frames for byte equality, and the GPU doesn't draw a frame the same way twice. Fix them in a change of their own: compare within measured noise, as `e2e/culling.spec.ts` does, or render these checks on software WebGL.
   - `@looks note names on and off` (`visualPolish`): failed 1 in 10 runs with the new heads and 6 in 20 with the old ones.
   - `@player what rest leaves on screen is what a later frame would show`: failed once, then passed 13 times in a row.
+- `@colours the piano roll follows an edited set` (milestone 11 Phase 1d): a flake under parallel load. The roll's screenshot doesn't come back equal to the one before within the poll; it failed 3 times in about 6 parallel runs and passed every time alone. It probably compares while the roll is still redrawing; wait for its draw count to settle.
 - `@hands songs from an older version are detected in the background; own hands stay` (milestone 11 Phase 1c report, round 1): waited 10 s for 3 detections and saw 1 under the full affected run's load, then passed 17 times in a row. Investigate whether the background detection is starved under load or the wait is too short.
 
 ### Relink a missing playlist song _(done when there is time)_
@@ -343,11 +344,13 @@ Fine: the loop editor (a full page that replaces the playfield: you're editing, 
 
 #### Phase 1e: All pages on the shared page shell _(after Phase 1d is merged; a plan first)_
 
-Phase 1d builds one full-page shell and uses it for Settings, the song picker and the shortcuts sheet: no container, the content straight on the dimmed, blurred, frozen scene; columns parted by 1 px dividers only; a header with the title, the page's own controls and a round × at the top right (× and Esc return to where you came from); a footer under a divider. Phase 1e moves every other page onto it, × close included:
+Phase 1d builds one full-page shell and uses it for Settings, the song picker and the shortcuts sheet: no container, the content straight on the dimmed, blurred, frozen scene; columns parted by 1 px dividers only; a header with the title, the page's own controls and a round × at the top right; a footer under a divider. It also sets the Esc rule: Esc closes only the topmost layer (tooltip, dialog, side panel, page), one per press. Phase 1e moves every remaining page onto the shell, with × close and the Esc rule:
 
-- Library, Bookmarks, Playlists, Stats, Review hands, the benchmark page, About.
-- **The loop editor:** onto the same shell, dropping its card and its pills.
-- **Home / Welcome:** aligned in style (type, spacing, panel styling, header and back), but it may keep its own layout over the scene. The 1e plan lists exactly what aligning means for it.
+- **Library**, and its Bookmarks and Playlists tabs, restyled to match.
+- **Stats.**
+- **The loop editor:** drop its Home button, its card and its pills.
+- **Review hands**, **the benchmark page**, **About**.
+- **Home / Welcome:** aligned in style (type, spacing, header), but it may keep its own layout over the scene. The 1e plan lists exactly what aligning means for it.
 
 #### Phase 3: Quality levels: cheaper note heads for Lite and Minimal
 
