@@ -44,18 +44,18 @@ watch(open, async (isOpen) => {
   dockedPanelOwner.value = owner
   ui.sidebarOpen = false
   await nextTick()
-  focusPart()
+  focusAskedPart()
 })
 // Asked for another part while open (a toggle with nothing to bring back): go there.
 watch(
   () => props.focusPart,
   (part) => {
-    if (open.value && part) void nextTick(focusPart)
+    if (open.value && part) void nextTick(focusAskedPart)
   },
 )
 
 /** The asked-for part (else the top) in view, focus on its first control, not the header's ×. */
-function focusPart(): void {
+function focusAskedPart(): void {
   const part =
     (props.focusPart ? panel.value?.querySelector<HTMLElement>(props.focusPart) : null) ??
     panel.value?.querySelector<HTMLElement>('.body')
