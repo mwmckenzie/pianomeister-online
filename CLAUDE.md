@@ -49,6 +49,7 @@ The rule (details in `docs/performance.md`):
 
 - **Every iteration:** the fast loop, `npm run perf:fast`, under 10 minutes: exact counters, GPU pixels within the measured noise, a can-fail check, one tiny exact case on software WebGL, the smoke benchmark on strong and weak-cpu.
 - **Once, before a PR:** full validation (the long pixel cases, the Floor, the standard suite). Never in the fast loop: anything that renders at seconds per frame.
+- **Full validation runs on a clean build of the exact commit being merged,** and the report records that commit id. A run on any other build (a stale `dist/`, files swapped in and back, uncommitted changes) doesn't count.
 - Every visual test of a perf change must be shown to fail when the change is deliberately broken.
 - Leave the PC alone during benchmark runs, and repeat a run before judging a change.
 
