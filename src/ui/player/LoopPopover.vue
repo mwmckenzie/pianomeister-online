@@ -6,7 +6,7 @@ import type { LoopRange } from '@/core/transport/LoopRange'
 
 import AppButton from '../components/AppButton.vue'
 import AppIcon from '../components/AppIcon.vue'
-import AppPopover from '../components/AppPopover.vue'
+import DockedPanel from './DockedPanel.vue'
 import RangeSliderField from '../components/RangeSliderField.vue'
 import type { SettingOverride } from '../components/SettingOverride'
 import SettingRow from '../components/SettingRow.vue'
@@ -164,15 +164,15 @@ const isCurrentLoop = computed(
         ? `bar ${loop.startBar}`
         : `bars ${loop.startBar}–${loop.endBar}`
     }}</span>
-    <AppPopover
-      v-model:open="open"
-      side="left"
-      align="start"
-      label="Loop and pre-roll"
-      data-testid="loop-popover"
-    >
-      <template #trigger>
-        <button type="button" class="caret" aria-label="Loop options" data-testid="open-loop">
+    <DockedPanel v-model:open="open" label="Loop and pre-roll" data-testid="loop-popover">
+      <template #trigger="{ open: shown }">
+        <button
+          type="button"
+          class="caret"
+          aria-label="Loop options"
+          :aria-expanded="shown"
+          data-testid="open-loop"
+        >
           <AppIcon name="chevronDown" :size="12" />
         </button>
       </template>
@@ -335,7 +335,7 @@ const isCurrentLoop = computed(
           Save as bookmark
         </AppButton>
       </div>
-    </AppPopover>
+    </DockedPanel>
     <HudToggle
       icon="loop"
       tone="secondary"

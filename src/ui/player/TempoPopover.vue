@@ -4,10 +4,10 @@ import { computed } from 'vue'
 import { tempoSliderRange } from '@/core/practice/tempoSliderRange'
 
 import AppButton from '../components/AppButton.vue'
-import AppPopover from '../components/AppPopover.vue'
 import SliderField from '../components/SliderField.vue'
 import { usePracticeStore } from '../stores/practiceStore'
 import { useSettingsStore } from '../stores/settingsStore'
+import DockedPanel from './DockedPanel.vue'
 import HudToggle from './HudToggle.vue'
 
 /**
@@ -35,23 +35,17 @@ const resetTo = computed(() => practice.saved.tempoPercent)
       >{{ tempoPercent }}%</span
     >
     <span class="spacer" aria-hidden="true" />
-    <AppPopover
-      v-model:open="open"
-      side="left"
-      align="start"
-      label="Tempo"
-      data-testid="tempo-popover"
-    >
-      <template #trigger>
+    <DockedPanel v-model:open="open" label="Tempo" data-testid="tempo-popover">
+      <template #trigger="{ open: shown }">
         <HudToggle
           icon="tempo"
           :on="props.tempoPercent !== 100"
           :aria-label="`Tempo ${tempoPercent}%: open tempo`"
+          :aria-expanded="shown"
           data-testid="open-tempo"
         />
       </template>
       <div class="head">
-        <span class="label">Tempo</span>
         <output class="value-out">{{ tempoPercent }}%</output>
       </div>
       <SliderField
@@ -77,7 +71,7 @@ const resetTo = computed(() => practice.saved.tempoPercent)
           Reset to {{ resetTo }}%
         </AppButton>
       </div>
-    </AppPopover>
+    </DockedPanel>
   </div>
 </template>
 
@@ -106,7 +100,6 @@ const resetTo = computed(() => practice.saved.tempoPercent)
   justify-content: space-between;
 }
 
-.label,
 .value-out {
   font-size: var(--text-md);
 }

@@ -58,6 +58,7 @@ import type { RenderStatus } from '../player/RenderStatus'
 import TempoPopover from '../player/TempoPopover.vue'
 import { useIdleHide } from '../player/useIdleHide'
 import ProfileMenu from '../player/ProfileMenu.vue'
+import { protectedZone } from '../zone/protectedZone'
 import { useLoopNudge } from '../player/useLoopNudge'
 import { useSaveBookmark } from '../player/useSaveBookmark'
 import { overviewHostKey } from '../overview/overviewHostKey'
@@ -843,7 +844,22 @@ const onEditor = computed(() => route.name === 'editor')
 const onBench = computed(() => route.name === 'bench')
 /** A still backdrop: no render loop behind Welcome or the editor (weak tablets; m7-7 round 2). */
 const frozen = computed(() => onWelcome.value || onEditor.value)
-watch(frozen, (still) => engine?.setFrozen(still))
+/**
+ * Under a full page (Settings, the song picker, the shortcuts sheet) the scene is still too,
+ * but the playfield panel stays mounted, so focus can return to what opened the page.
+ */
+const underPage = computed(() => ui.openPages.size > 0)
+const sceneStill = computed(() => frozen.value || underPage.value)
+watch(sceneStill, (still) => engine?.setFrozen(still))
+
+/**
+ * The protected zone (design rule 1) while the playfield is showing for practice; none under
+ * Home, the editor, the benchmark or a full page, and none while listening (the exception).
+ */
+function zoneNow() {
+  if (sceneStill.value || onBench.value || listening.active) return null
+  return engine?.protectedZone() ?? null
+}
 watch(onWelcome, (welcome) => {
   if (!welcome) return
   if (session?.transport.state === 'playing') session.transport.pause()
@@ -1132,7 +1148,7 @@ function releaseBench(): void {
   session?.setMuted(false)
   engine?.seedEffects(null)
   engine?.setReducedMotion(reducedMotion.value)
-  engine?.setFrozen(frozen.value)
+  engine?.setFrozen(sceneStill.value)
   settingsStore.endBench()
   statsStore.trackingSuspended = false
   benching = false
@@ -1265,6 +1281,8 @@ onMounted(() => {
       pianomeisterParticles: () => engine?.particleStats(),
       pianomeisterLabels: labels,
       pianomeisterNoteColors: () => engine?.noteColorHexes() ?? null,
+      // Design rule 1 (milestone 11 Phase 1d): the zone on screen, whatever is showing.
+      pianomeisterZone: () => engine?.protectedZone() ?? null,
     })
   }
   if (route.query.capture === '1') {
@@ -1298,7 +1316,8 @@ onMounted(() => {
   engine.setTimeSource(() => session?.audibleTick() ?? 0)
   if (canvas.value !== null) {
     engine.mount(canvas.value)
-    engine.setFrozen(frozen.value)
+    engine.setFrozen(sceneStill.value)
+    protectedZone.setSource(zoneNow)
     resizeObserver = new ResizeObserver(() => engine?.resize())
     resizeObserver.observe(canvas.value)
   }
@@ -1321,6 +1340,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   unmounted = true
+  protectedZone.setSource(null)
   if (benching) {
     releaseBench()
     // The benchmark's song isn't the player's: the bar is already remembered.
@@ -1695,6 +1715,8 @@ ${customHint}`
         @focusout="trackSidebarFocus($event)"
       />
     </Transition>
+    <!-- Tempo, loop and profile open here, beside the playfield (DockedPanel). -->
+    <div id="player-dock" class="dock" />
 
     <SongPicker
       v-if="pickerLoaded"
@@ -1717,12 +1739,23 @@ ${customHint}`
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  /* The playfield, then the playfield panel or a docked panel (never both). */
+  grid-template-columns: minmax(0, 1fr) auto auto;
   /* One row exactly the viewport tall: the sidebar scrolls inside it instead of stretching the
      row (and the canvas) to its content height. */
   grid-template-rows: minmax(0, 1fr);
   overflow: hidden;
   background: var(--bg);
+}
+
+.dock {
+  grid-row: 1;
+  grid-column: 3;
+  min-height: 0;
+}
+
+.dock:empty {
+  display: none;
 }
 
 .stage {

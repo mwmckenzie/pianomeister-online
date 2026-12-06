@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-import AppPopover from '../components/AppPopover.vue'
 import ProfileBadge from '../components/ProfileBadge.vue'
 import { useProfileStore } from '../stores/profileStore'
+import { vZoneGuard } from '../zone/vZoneGuard'
+import DockedPanel from './DockedPanel.vue'
 
 /**
  * The fifth item of the HUD's app menu, shown with two or more profiles (brief decision 66):
@@ -20,21 +21,23 @@ async function choose(profileId: string): Promise<void> {
 </script>
 
 <template>
-  <AppPopover v-model:open="open" side="right" align="end" label="Switch profile">
-    <template #trigger>
+  <DockedPanel v-model:open="open" label="Switch profile" data-testid="profile-panel">
+    <template #trigger="{ open: shown }">
       <button
         type="button"
         class="profile-menu"
         :aria-label="`Profile: ${profiles.active.name}. Switch profile`"
+        :aria-expanded="shown"
         data-testid="menu-profile"
       >
         <span class="icon"
           ><ProfileBadge :name="profiles.active.name" :color="profiles.active.color" :size="20"
         /></span>
-        <span class="name" aria-hidden="true">{{ profiles.active.name }}</span>
+        <span v-zone-guard="'hover'" class="name" aria-hidden="true">{{
+          profiles.active.name
+        }}</span>
       </button>
     </template>
-    <p class="section-caps heading">Profile</p>
     <ul class="list" role="list">
       <li v-for="profile in profiles.profiles" :key="profile.id">
         <button
@@ -50,7 +53,7 @@ async function choose(profileId: string): Promise<void> {
         </button>
       </li>
     </ul>
-  </AppPopover>
+  </DockedPanel>
 </template>
 
 <style scoped>
