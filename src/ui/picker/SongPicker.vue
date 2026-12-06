@@ -23,9 +23,8 @@ import type { LoopRange } from '@/core/transport/LoopRange'
 
 import AppButton from '../components/AppButton.vue'
 import AddToPlaylistMenu from '../playlists/AddToPlaylistMenu.vue'
-import AppDialog from '../components/AppDialog.vue'
+import AppPage from '../components/AppPage.vue'
 import AppIcon from '../components/AppIcon.vue'
-import IconButton from '../components/IconButton.vue'
 import MeterReadout from '../components/MeterReadout.vue'
 import PracticeChart from '../components/PracticeChart.vue'
 import RangeBar from '../components/RangeBar.vue'
@@ -351,17 +350,17 @@ const LOAD_SORTS = SONG_SORTS
 </script>
 
 <template>
-  <AppDialog
+  <AppPage
     v-model:open="open"
     title="What to practice"
     description="Choose a song and what to load"
-    width="1180px"
-    height="640px"
+    back-label="Player"
+    back-testid="picker-back"
+    width="1400px"
     data-testid="song-picker"
   >
-    <div ref="root" class="picker">
-      <header class="head">
-        <h2 class="heading">What to practice</h2>
+    <template #actions>
+      <div class="search">
         <SearchField
           ref="searchField"
           v-model="search"
@@ -369,9 +368,9 @@ const LOAD_SORTS = SONG_SORTS
           data-list-search
           data-testid="picker-search"
         />
-        <IconButton icon="close" label="Close" variant="filled" @click="open = false" />
-      </header>
-
+      </div>
+    </template>
+    <div ref="root" class="picker">
       <div class="columns">
         <section class="songs" aria-label="Songs">
           <div class="list-head">
@@ -621,30 +620,19 @@ const LOAD_SORTS = SONG_SORTS
         </AppButton>
       </footer>
     </div>
-  </AppDialog>
+  </AppPage>
 </template>
 
 <style scoped>
 .picker {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  height: 100%;
   min-height: 0;
 }
 
-.head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: 18px 22px;
-  border-bottom: 1px solid var(--divider);
-}
-
-.heading {
-  flex-shrink: 0;
-  margin: 0;
-  font-size: var(--text-xl);
-  font-weight: var(--weight-medium);
+.search {
+  width: min(640px, 100%);
 }
 
 .columns {

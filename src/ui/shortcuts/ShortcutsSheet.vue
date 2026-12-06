@@ -6,7 +6,7 @@ import { COMMANDS } from '@/core/commands/COMMANDS'
 import { commandForEvent } from '@/core/commands/shortcutBindings'
 
 import AppButton from '../components/AppButton.vue'
-import AppDialog from '../components/AppDialog.vue'
+import AppPage from '../components/AppPage.vue'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useUiStateStore } from '../stores/uiStateStore'
 import ListRolesTable from './ListRolesTable.vue'
@@ -14,7 +14,7 @@ import { SHORTCUT_GROUPS } from './SHORTCUT_GROUPS'
 import { useListeningStore } from '../stores/listeningStore'
 
 /**
- * The keyboard shortcuts cheat sheet (brief decision 89): every command with its keys in effect,
+ * The keyboard shortcuts cheat sheet (brief decision 89), a full page (milestone 11 Phase 1d): every command with its keys in effect,
  * grouped by scope. "Change shortcuts…" opens Settings → Shortcuts; Esc or its own key closes it.
  */
 const settings = useSettingsStore()
@@ -53,14 +53,18 @@ function changeShortcuts(): void {
 </script>
 
 <template>
-  <AppDialog
+  <AppPage
     v-model:open="ui.shortcutsOpen"
     title="Keyboard shortcuts"
-    show-title
-    width="min(1100px, 100vw - 48px)"
+    back-testid="sheet-back"
     data-testid="shortcuts-sheet"
     @keydown="onKeyDown"
   >
+    <template #actions>
+      <AppButton variant="text" data-testid="sheet-change" @click="changeShortcuts">
+        Change shortcuts…
+      </AppButton>
+    </template>
     <div class="groups">
       <section
         v-for="group in groups"
@@ -96,18 +100,15 @@ function changeShortcuts(): void {
         <ListRolesTable />
       </section>
     </div>
-    <template #footer>
-      <AppButton variant="text" data-testid="sheet-change" @click="changeShortcuts">
-        Change shortcuts…
-      </AppButton>
-    </template>
-  </AppDialog>
+  </AppPage>
 </template>
 
 <style scoped>
 /* No horizontal scrolling at any size: two columns where there's room, else one; nothing in a
    group may force its width (min-width: 0 all the way down). */
 .groups {
+  overflow-y: auto;
+  padding: 20px 24px;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
   align-items: start;

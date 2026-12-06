@@ -6,8 +6,7 @@ import type { SettingsTabId } from '@/core/settings/SettingHome'
 import { SETTINGS_LAYOUT } from '@/core/settings/SETTINGS_LAYOUT'
 
 import AppButton from '../components/AppButton.vue'
-import AppDialog from '../components/AppDialog.vue'
-import IconButton from '../components/IconButton.vue'
+import AppPage from '../components/AppPage.vue'
 import TabbedWindow from '../components/TabbedWindow.vue'
 import { pageListCommand } from '../input/pageListCommand'
 import { useWindowKeys } from '../input/useWindowKeys'
@@ -25,8 +24,9 @@ import ShortcutsTab from './ShortcutsTab.vue'
 import { useResetWithUndo } from './useResetWithUndo'
 
 /**
- * The settings window (decision 50): everything that isn't on the playfield. Tabs with
- * nothing to show yet (General, MIDI) are left out until they have content.
+ * Settings (decision 50): everything that isn't on the playfield, on a full page that replaces
+ * the playfield (milestone 11 Phase 1d, design rule 1). Tabs with nothing to show yet (General,
+ * MIDI) are left out until they have content.
  */
 const emit = defineEmits<{ openPlayfield: [] }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -109,24 +109,18 @@ const changed = computed(() =>
 </script>
 
 <template>
-  <AppDialog
+  <AppPage
     v-model:open="open"
     title="Settings"
-    :width="colourSet === null ? '980px' : '1280px'"
-    :height="colourSet === null ? '620px' : '720px'"
+    back-label="Player"
+    back-testid="close-settings"
+    :width="colourSet === null ? '1180px' : '1400px'"
     data-testid="settings-window"
   >
-    <TabbedWindow v-model="active" title="Settings" :tabs="tabs">
+    <TabbedWindow v-model="active" title="Settings" :tabs="tabs" :show-title="false">
       <template #header>
         <header class="head">
-          <h3 class="tab-title">{{ activeTitle }}</h3>
-          <IconButton
-            icon="close"
-            label="Close settings"
-            variant="filled"
-            data-testid="close-settings"
-            @click="open = false"
-          />
+          <h2 class="tab-title">{{ activeTitle }}</h2>
         </header>
       </template>
       <template #practice><PracticeTab @navigate="open = false" /></template>
@@ -169,7 +163,7 @@ const changed = computed(() =>
         </footer>
       </template>
     </TabbedWindow>
-  </AppDialog>
+  </AppPage>
 </template>
 
 <style scoped>

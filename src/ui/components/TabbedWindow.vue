@@ -6,21 +6,26 @@ import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
  * content is the named slot of its value; `#nav-footer` sits under the tab list and `#footer`
  * under the content. `changed` shows the primary-colour dot (decision 51).
  */
-defineProps<{
-  readonly title: string
-  readonly tabs: readonly {
-    readonly value: string
+withDefaults(
+  defineProps<{
     readonly title: string
-    readonly changed?: boolean
-  }[]
-}>()
+    /** The title above the tabs; off when the page header already shows it. */
+    readonly showTitle?: boolean
+    readonly tabs: readonly {
+      readonly value: string
+      readonly title: string
+      readonly changed?: boolean
+    }[]
+  }>(),
+  { showTitle: true },
+)
 const active = defineModel<string>({ required: true })
 </script>
 
 <template>
   <TabsRoot v-model="active" orientation="vertical" class="tabbed" :unmount-on-hide="true">
     <nav class="nav">
-      <h2 class="window-title">{{ title }}</h2>
+      <h2 v-if="showTitle" class="window-title">{{ title }}</h2>
       <TabsList class="tab-list" :aria-label="title">
         <TabsTrigger
           v-for="tab in tabs"
