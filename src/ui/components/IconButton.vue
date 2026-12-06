@@ -21,8 +21,17 @@ withDefaults(
     readonly variant?: 'ghost' | 'filled' | 'outline'
     /** The key that does the same, shown in the tooltip, e.g. "Space". */
     readonly shortcut?: string
+    /** Where the tooltip goes, e.g. left of a panel's × so it covers no control. */
+    readonly tooltipSide?: 'top' | 'right' | 'bottom' | 'left'
   }>(),
-  { size: 'md', active: false, disabled: false, variant: 'ghost', shortcut: '' },
+  {
+    size: 'md',
+    active: false,
+    disabled: false,
+    variant: 'ghost',
+    shortcut: '',
+    tooltipSide: 'top',
+  },
 )
 defineEmits<{ click: [event: MouseEvent] }>()
 </script>
@@ -44,7 +53,7 @@ defineEmits<{ click: [event: MouseEvent] }>()
       </button>
     </TooltipTrigger>
     <TooltipPortal>
-      <TooltipContent v-zone-guard class="tooltip pm-fade" :side-offset="6"
+      <TooltipContent v-zone-guard class="tooltip pm-fade" :side="tooltipSide" :side-offset="6"
         >{{ label }}<span v-if="shortcut" class="tooltip-key">{{ shortcut }}</span></TooltipContent
       >
     </TooltipPortal>
