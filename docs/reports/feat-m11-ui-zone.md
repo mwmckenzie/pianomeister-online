@@ -371,3 +371,61 @@ In `docs/reports/feat-m11-ui-zone/`, at `1440-…` and `1024-…`. Canon, paused
 - [ ] Sliders: arrows, Shift+arrow and PageUp in a few sections; mm values read sensibly (0.235 mm steps, one decimal).
 - [ ] Tempo below 25 %: Tempo step 2 %, then the slider's bottom is 2 %.
 - [ ] Whether to push and open the pull request.
+
+## Round 2: the full pages as the approved mockup (2026-12-06)
+
+**Status: the shared page shell rebuilt to match the approved after shots; the fast loop and the related e2e pass.** Nothing pushed.
+
+### Done
+
+- **No container:** the page's content sits straight on the dimmed, blurred, frozen scene. The dim and blur are the mockup's: 80 % dark and a 12 px blur. The width is the mockup's (Settings 980 px, 1280 with the colour editor; the picker 1180; shortcuts 1100), with 32 px above and below.
+  - `AppPage` is now the dialog chrome only: the backdrop, the frozen scene, Esc, the focus trap.
+  - `PageLayout` is the layout: an optional side column, then a header (the title, the page's own controls, a round × at the top right), the body, and a footer under a 1 px divider.
+- **Settings:** `TabbedWindow` now renders its tabs as `PageLayout`'s side column, with the divider beside it and the changed-tab dots kept. The header shows the active tab's title (2xl, as in the mockup).
+  - The footer appears only on tabs that have one, as before.
+  - The × is `close-settings`.
+- **Picker:** the title, the search across the header and the ×; a divider under the header; the actions in the footer.
+- **Shortcuts:** the title and × in the header; "Change shortcuts…" in the footer.
+- **× and Esc** both close the page and return to where you came from; focus goes back to what opened it.
+- **CLAUDE.md, Reports:** when building from an approved mockup or prototype, the report shows the build and the mockup side by side at the same size and calls out every difference.
+- **Roadmap, Phase 1e:** the same shell, × included, for Library, Bookmarks, Playlists, Stats, Review hands, the benchmark page and About. The loop editor moves onto it too and drops its card and pills.
+
+### Build beside the mockup, 1440 × 900
+
+Same state for both: Minuet, played 3 s, paused, the page opened.
+
+| Approved after shot                                               | Build                                                      |
+| ----------------------------------------------------------------- | ---------------------------------------------------------- |
+| ![Settings, mockup](../milestones/m11-phase1d/after/settings.png) | ![Settings, build](feat-m11-ui-zone/round2/settings.png)   |
+| ![Picker, mockup](../milestones/m11-phase1d/after/picker.png)     | ![Picker, build](feat-m11-ui-zone/round2/picker.png)       |
+| (no mockup for the shortcuts page)                                | ![Shortcuts, build](feat-m11-ui-zone/round2/shortcuts.png) |
+
+**Differences, measured by a pixel diff of each pair:**
+
+| Page     | Pixels off by more than 8 levels | By more than 48 |
+| -------- | -------------------------------- | --------------- |
+| Settings | 10 830 (0.8 %)                   | 0               |
+| Picker   | 779 (0.06 %)                     | 0               |
+
+- Every remaining difference is in the blurred scene behind, which is a slightly different frame each run. Not one pixel of the page's own content differs visibly.
+- **One fix to get there:** the first build placed Settings' content column 1 px to the right, because the divider sat outside the 220 px tab column. It is now drawn inside the column, as in the prototype.
+- **Shortcuts page:** there was no mockup, so it follows the shell's rules: the title and × in the header, the two-column list, a divider, and "Change shortcuts…" on the right.
+
+### Decisions not in the instructions
+
+- **What gets focus when a page opens:** the first control that isn't the ×, so the ×'s tooltip doesn't show on open. Without this the shortcuts page opened on the × with "Close" showing. The picker still moves focus to its search.
+- **With glass blur set to 0** (Appearance), the page's dim rises to 92 % with no blur, since there's no blur to soften the scene; `@settings glass blur 0` checks it. At the default it is the mockup's 80 % with a 12 px blur.
+- **Test ids:** Settings' × keeps `close-settings`; the picker's is `picker-close`, the shortcuts page's `sheet-close`.
+
+### Results
+
+- **Fast loop:** passes, 2.0 min.
+- **Unit tests** (`src/ui`, `src/core/settings`): 162 passed.
+- **Related e2e** (chromium): settings, picker, shortcuts, shortcuts layout, the zone check, long names, colours, hands, profiles, backup, welcome. 64 passed, 1 failed: `@colours the piano roll follows an edited set` failed once under the parallel run, then passed 3 of 3 on its own.
+- **Round 1's screenshots** of Settings, the picker and the shortcuts sheet (`1440-…`, `1024-…`) show the first shell. The ones above replace them.
+
+**Review**
+
+- [ ] The side-by-side shots above.
+- [ ] × and Esc on each page: back to where you came from.
+- [ ] Whether to push and open the pull request.

@@ -343,9 +343,10 @@ Fine: the loop editor (a full page that replaces the playfield: you're editing, 
 
 #### Phase 1e: All pages on the shared page shell _(after Phase 1d is merged; a plan first)_
 
-Phase 1d builds one full-page shell (layout, header with back, title and tabs, panel styling, the frozen and blurred scene, Esc and focus handling) and uses it for Settings, the song picker and the shortcuts sheet. Phase 1e moves every other page onto it:
+Phase 1d builds one full-page shell and uses it for Settings, the song picker and the shortcuts sheet: no container, the content straight on the dimmed, blurred, frozen scene; columns parted by 1 px dividers only; a header with the title, the page's own controls and a round × at the top right (× and Esc return to where you came from); a footer under a divider. Phase 1e moves every other page onto it, × close included:
 
-- Library, Bookmarks, Playlists, Stats, Review hands, the loop editor, the benchmark page, About.
+- Library, Bookmarks, Playlists, Stats, Review hands, the benchmark page, About.
+- **The loop editor:** onto the same shell, dropping its card and its pills.
 - **Home / Welcome:** aligned in style (type, spacing, panel styling, header and back), but it may keep its own layout over the scene. The 1e plan lists exactly what aligning means for it.
 
 #### Phase 3: Quality levels: cheaper note heads for Lite and Minimal
