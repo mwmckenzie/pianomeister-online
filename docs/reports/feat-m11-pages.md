@@ -65,17 +65,17 @@ Prototype (approved) left, build right, both at 1440 × 900 with the same data: 
 
 **Every difference from the prototypes** (checked by eye on each sheet; no pixel diff, since the prototypes were restyled pages and the changes below are intended):
 
-| Page | Differences | Why |
-| --- | --- | --- |
-| Library | tabs at 22 px with an underline; no box around the list, no header band; selected row marked by a left accent bar; details buttons in two columns | review items 1, 2, 6 |
-| Bookmarks | tabs; "Pre-roll sound" label; Pre-roll sound and Metronome as label-above blocks | items 1, 5 |
-| Playlists | tabs; "⋯" standard button; Look as label + standard select | items 1, 9 |
-| Stats | dividers on one six-column grid (the bottom row's dividers now under the top ones) | item 8 |
-| Loop editor | header on the page frame (title from 20 px to 142 px from the left at 1440); app checkboxes; title 22 px | items 3, 7 |
-| Review hands | voices without cards; select on one line, left-aligned; side column 320 px | item 4 |
-| Benchmark | none beyond the frame's × position | — |
-| About | × at the frame's corner instead of the 980 px content's | item 3 |
-| Welcome | none | — |
+| Page         | Differences                                                                                                                                       | Why                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| Library      | tabs at 22 px with an underline; no box around the list, no header band; selected row marked by a left accent bar; details buttons in two columns | review items 1, 2, 6 |
+| Bookmarks    | tabs; "Pre-roll sound" label; Pre-roll sound and Metronome as label-above blocks                                                                  | items 1, 5           |
+| Playlists    | tabs; "⋯" standard button; Look as label + standard select                                                                                        | items 1, 9           |
+| Stats        | dividers on one six-column grid (the bottom row's dividers now under the top ones)                                                                | item 8               |
+| Loop editor  | header on the page frame (title from 20 px to 142 px from the left at 1440); app checkboxes; title 22 px                                          | items 3, 7           |
+| Review hands | voices without cards; select on one line, left-aligned; side column 320 px                                                                        | item 4               |
+| Benchmark    | none beyond the frame's × position                                                                                                                | —                    |
+| About        | × at the frame's corner instead of the 980 px content's                                                                                           | item 3               |
+| Welcome      | none                                                                                                                                              | —                    |
 
 ### Decisions not in the instructions
 
@@ -92,3 +92,32 @@ Prototype (approved) left, build right, both at 1440 × 900 with the same data: 
 - **Updated e2e:** the old buttons' test ids (`back-to-player`, `home-link`), the backdrop's (`page-backdrop`), accessible names instead of `aria-label`s, the method label, the loop editor's × going back to the bookmark manager.
 - **Unit:** `goBack.spec.ts` (2).
 - **"Note names on and off" flake:** its own commit; 8 of 8.
+
+### Full validation
+
+| Check                                            | Result                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`                                  | 142 files, 1040 tests pass; lint 0 errors, the 4 warnings already on main (`e2e/culling.spec.ts`)                                                                                                                                                                       |
+| `test:e2e:affected`                              | 240 of 240 passed (4.2 min), after the fixes below; then `@library` again after the Library fix, 38 of 38                                                                                                                                                               |
+| Long pixel cases (`PERF_FULL=1`, pixels + exact) | first run: the Canon cases timed out (below); after the fix 21 of 24: every software-WebGL case 0 px; three GPU cases over their noise, see below                                                                                                                       |
+| Floor (`--preset=floor`, median ms, two runs)    | idle 58.3, 58.3; normal 66.7, 66.6; dense 233.4, 233.3 (fix branch: 58.3, 66.7, 233–242)                                                                                                                                                                                |
+| Standard suite, strong (120 Hz)                  | 84 of 84 cells at the screen's rate; engine CPU median 0.50 ms (fix branch 0.50)                                                                                                                                                                                        |
+| Standard suite, weak-cpu (120 Hz)                | 82 of 84 at the screen's rate; engine CPU median 2.30 ms (fix branch 2.20; main measured 2.50 the same day). The two: Study crossfade at Off and Low, one or three frames in a thousand dropped (p95 16.6 ms); the fix branch had the same in Study crossfade at Medium |
+
+**Found by validation and fixed**
+
+- **The first affected run, 10 failures:** six were tests of the old markup (`aria-label`s, the backdrop's test id, the method label, the bookmark manager's test id now on the page's content, the loop editor's × going back to the bookmark manager). Two were mine: `vZoneGuard` cleared its mark on pointer-leave while the button kept focus, so a name showed over the protected zone at 1024 × 768; and a zone-hidden text lost the button's name (base.css's `visibility: hidden !important`). Both fixed; the hover text now stays the accessible name with opacity 0.
+- **The long pixel cases hung:** at 640 × 360 (the pixels project) the Library's header overflowed onto the song rows, so the row click waited until the test's 10-minute limit. Only the rows scroll now; the list clips its header and keeps three rows' height (`fix(ui): the Library's list stays clickable…`).
+
+**Open: three GPU pixel cases**
+
+- **"dense chords, study" and "dense chords, classic"** (`@pixels`, the fast loop's set): culled and whole song differ by 10 and 12 px (level 3) at bar 9, against 0 px of noise, every run. **The same on main's build today**, so not this branch; they passed in #43's full validation on the same code. To investigate on its own (GPU state, or the transparent layers' sort at equal `renderOrder`).
+- **"Canon, study, flattest tilt"** (`@full-pixels`): 12 px once; 0 px on the repeat (a flake).
+
+### Review
+
+- [ ] The nine side-by-side sheets, and the × measured in one spot.
+- [ ] The tabs as the title; × leaving all three tabs at once.
+- [ ] The right column's text: at rest, hovered, off and on (`hud/`).
+- [ ] The loop editor opened from the bookmark manager closes back to it.
+- [ ] The open GPU pixel cases (on main too).
