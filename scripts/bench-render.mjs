@@ -6,6 +6,9 @@
 //   --throttle=4     CPU throttle of the page's main thread (not of the GPU process)
 //   --cores=2        this many processor cores for the browser
 //   --size=1600x900  window
+//   --preset=floor        the Floor, for comparisons: --no-gpu --throttle=4 --size=1280x720, no core limit
+//   --preset=floor-2core  --no-gpu --cores=2 --size=1280x720: not for comparisons (on a hybrid CPU the
+//                         two cores may be efficiency cores; 4-5x slower than the Floor, 2026-12-06)
 //   --compare=<file> prints the difference   --out=<file>
 //   --idle           main-thread and process time: playing, paused, Home
 //   --trace          a 10 s Chrome trace of Canon playing (unminified build), summed up
@@ -20,7 +23,30 @@ import { benchServer } from './benchServer.mjs'
 import { traceSummary } from './traceSummary.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const args = process.argv.slice(2)
+/**
+ * Named settings, so a run can't drift from the one it's compared with. Phases 1a-1d's Floor was
+ * the `floor` preset; a 2-core run on 2026-12-06 came out 4-5x slower on the same build.
+ */
+const PRESETS = {
+  floor: { args: ['--no-gpu', '--throttle=4', '--size=1280x720'], says: 'no core limit' },
+  'floor-2core': {
+    args: ['--no-gpu', '--cores=2', '--size=1280x720'],
+    says: '2 cores, not for comparisons',
+  },
+}
+const given = process.argv.slice(2)
+const presetName = given.find((a) => a.startsWith('--preset='))?.slice(9)
+const preset = presetName === undefined ? null : PRESETS[presetName]
+if (presetName !== undefined && preset === undefined) {
+  throw new Error(`No preset ${presetName}: ${Object.keys(PRESETS).join(', ')}`)
+}
+const presetKeys = new Set(preset?.args.map((a) => a.replace(/=.*/, '')) ?? [])
+if (presetName === 'floor' && given.some((a) => a.startsWith('--cores='))) {
+  throw new Error('The floor preset has no core limit: use --preset=floor-2core')
+}
+const clashing = given.filter((a) => presetKeys.has(a.replace(/=.*/, '')))
+if (clashing.length > 0) throw new Error(`--preset=${presetName} sets ${clashing.join(', ')}`)
+const args = [...given, ...(preset?.args ?? [])]
 const option = (name, fallback) =>
   args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback
 const flag = (name) => args.includes(`--${name}`)
@@ -32,7 +58,7 @@ const throttle = Number(option('throttle', '1'))
 const cores = Number(option('cores', '0'))
 const [width, height] = option('size', '1600x900').split('x').map(Number)
 const headed = flag('gpu') || flag('no-gpu')
-const label = option('label', headed ? 'local' : 'headless')
+const label = option('label', presetName ?? (headed ? 'local' : 'headless'))
 const out = `${root}test-results/bench`
 mkdirSync(out, { recursive: true })
 
@@ -65,6 +91,7 @@ async function limitBrowser(set) {
   }
 }
 
+if (preset !== null) console.log(`Preset ${presetName}: ${preset.args.join(' ')}, ${preset.says}`)
 const server = await benchServer({ named: flag('trace') })
 if (cores > 0) affinity(process.pid, true)
 const browser = await chromium.launch({
@@ -125,6 +152,7 @@ async function bench(page, slow) {
   const { run, error } = await result.jsonValue()
   if (error) throw new Error(error)
   const limits = [
+    preset !== null && `preset ${presetName} (${preset.says})`,
     throttle > 1 && `CPU ${throttle}×`,
     cores > 0 && `${cores} cores`,
     flag('no-gpu') && '--disable-gpu',

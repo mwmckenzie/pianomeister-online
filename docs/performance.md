@@ -4,23 +4,24 @@ Milestone 11. The benchmark is at `#/bench` (Settings → About → Benchmark). 
 
 ## On this machine
 
-| Command                                          | Does                                                    |
-| ------------------------------------------------ | ------------------------------------------------------- |
-| `npm run bench:render`                           | Smoke, headless (software WebGL), on a production build |
-| `npm run bench:render -- --gpu --suite=standard` | Chrome with the real GPU                                |
-| `npm run bench:render -- --no-gpu --throttle=4`  | Chrome without a GPU, CPU 4×                            |
-| `npm run bench:render -- --no-gpu --cores=2`     | the same on 2 cores (the Floor, see below)              |
-| `npm run bench:render -- --gpu --idle`           | main thread and processes: playing, paused, Home        |
-| `npm run bench:render -- --gpu --trace`          | a 10 s trace of Canon, summed up                        |
-| `node scripts/bench-trace.mjs <trace.json[.gz]>` | sums up a trace saved in DevTools                       |
-| `node scripts/bench-compare.mjs a.json b.json`   | runs side by side (`--metric=cpu`, `--strip=docs/perf`) |
+| Command                                          | Does                                                                              |
+| ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `npm run bench:render`                           | Smoke, headless (software WebGL), on a production build                           |
+| `npm run bench:render -- --gpu --suite=standard` | Chrome with the real GPU                                                          |
+| `npm run bench:render -- --preset=floor`         | **the Floor**: `--no-gpu --throttle=4 --size=1280x720`, no core limit (see below) |
+| `npm run bench:render -- --preset=floor-2core`   | `--no-gpu --cores=2 --size=1280x720`: not for comparisons                         |
+| `npm run bench:render -- --gpu --idle`           | main thread and processes: playing, paused, Home                                  |
+| `npm run bench:render -- --gpu --trace`          | a 10 s trace of Canon, summed up                                                  |
+| `node scripts/bench-trace.mjs <trace.json[.gz]>` | sums up a trace saved in DevTools                                                 |
+| `node scripts/bench-compare.mjs a.json b.json`   | runs side by side (`--metric=cpu`, `--strip=docs/perf`)                           |
 
 All options are at the top of `scripts/bench-render.mjs`. `?perf=1` or Ctrl+Alt+P shows the perf overlay.
 
 **Notes**
 
 - Only production builds are comparable (`npm run build`, `npm run preview`); a dev run is flagged.
-- DevTools' CPU throttle slows the page's main thread. It doesn't slow the GPU process, where software WebGL draws, so limiting the cores is the better Floor.
+- **The Floor is `--preset=floor`, always:** no GPU, CPU 4×, 1280 × 720, no core limit, as in Phases 1a–1d. The preset fixes these, refuses a clashing option, and says it in the output and the run's notes, so runs can't drift.
+- **The 2-core variant (`--preset=floor-2core`) is not for comparisons.** DevTools' CPU throttle slows only the page's main thread, not the GPU process where software WebGL draws, so limiting cores looked like a better Floor. On a hybrid CPU, though, the two pinned cores may be efficiency cores. On 2026-12-06, main's smoke ran at about 300 ms a frame at idle with 2 cores at 1600 × 900, against 67 ms with the preset.
 - Keep the window in front and don't resize it. A disturbed cell is measured again and the run flagged.
 - "Dropped" is longer than 1.5 frames of the screen's rate, judged at 60 Hz on faster screens.
 
@@ -34,7 +35,7 @@ All options are at the top of `scripts/bench-render.mjs`. `?perf=1` or Ctrl+Alt+
 - **One exact case** (`--project=exact`): two frames of Canon on software WebGL, where not one pixel may differ.
 - **The smoke benchmark**, strong and weak-cpu only, with the PC left alone.
 
-**Full validation, once, before a pull request:** `PERF_FULL=1 npx playwright test --project=pixels --project=exact` (the long pixel cases), the Floor and the standard suite.
+**Full validation, once, before a pull request:** `PERF_FULL=1 npx playwright test --project=pixels --project=exact` (the long pixel cases), the Floor (`--preset=floor`, twice) and the standard suite.
 
 Never put seconds-per-frame rendering into the fast loop. On software WebGL a benchmark cell is 10 frames, whatever they take (at most 2 minutes); its percentiles are rough.
 
