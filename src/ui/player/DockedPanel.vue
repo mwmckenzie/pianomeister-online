@@ -12,8 +12,9 @@ import { dockedPanelOwner } from './dockedPanelOwner'
  * as for the playfield panel; one docked panel at a time, and never with the playfield panel.
  *
  * It keeps a popover's manners: the trigger (slot `trigger`, given `open`) toggles it, focus
- * moves in when it opens and back to the trigger when it closes, and Esc or a press outside it
- * closes it.
+ * moves in when it opens and back to the trigger when it closes, and Esc closes it. Unlike a
+ * popover, a press outside leaves it open: closing would reflow the playfield under the pointer,
+ * so a click on the timeline or the highway would land somewhere else.
  */
 defineOptions({ inheritAttrs: false })
 const props = defineProps<{ readonly label: string }>()
@@ -52,29 +53,28 @@ function close(): void {
   if (!open.value) return
   open.value = false
   const button = trigger.value?.querySelector<HTMLElement>('button')
-  // Back to the trigger only if focus was still in the panel (not taken by a click elsewhere).
-  if (panel.value?.contains(document.activeElement) === true) button?.focus()
+  // Back to the trigger if focus was in the panel or lost with a button it disabled.
+  const focus = document.activeElement
+  if (focus === null || focus === document.body || panel.value?.contains(focus) === true)
+    button?.focus()
 }
 
+/**
+ * Esc closes it wherever focus is, as a popover's did, unless a dialog or a popup (a select
+ * list, a menu) is open above it: that one takes the Esc.
+ */
 function onKeyDown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || event.defaultPrevented) return
+  if (!open.value || event.key !== 'Escape' || event.defaultPrevented) return
+  if (document.querySelector('[role="dialog"][data-state="open"]') !== null) return
+  if (document.querySelector('[data-reka-popper-content-wrapper] > [data-state="open"]') !== null)
+    return
   event.preventDefault()
-  event.stopPropagation()
   close()
 }
+document.addEventListener('keydown', onKeyDown)
 
-/** A press outside the panel and its trigger closes it, as a popover's does. */
-function onPointerDown(event: PointerEvent): void {
-  if (!open.value) return
-  const target = event.target as Node | null
-  if (target === null || panel.value?.contains(target) || trigger.value?.contains(target)) return
-  // A select list or menu opened from inside the panel lives in a portal.
-  if ((target as Element).closest?.('[data-reka-popper-content-wrapper]') != null) return
-  close()
-}
-window.addEventListener('pointerdown', onPointerDown, true)
 onBeforeUnmount(() => {
-  window.removeEventListener('pointerdown', onPointerDown, true)
+  document.removeEventListener('keydown', onKeyDown)
   if (dockedPanelOwner.value === owner) dockedPanelOwner.value = null
 })
 </script>
@@ -93,7 +93,6 @@ onBeforeUnmount(() => {
       tabindex="-1"
       data-docked-panel
       v-bind="$attrs"
-      @keydown="onKeyDown"
     >
       <header class="head">
         <h2 class="title">{{ label }}</h2>
