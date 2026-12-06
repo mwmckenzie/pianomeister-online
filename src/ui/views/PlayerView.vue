@@ -1913,16 +1913,16 @@ ${customHint}`
 
 /* Welcome's backdrop (m7-7 decision 12, QGWelcomeA): the scene blurred and dimmed, scaled a
    little so the blur shows no soft edges; of the HUD only the app menu stays. */
+/* The pages' blur and dim (Phase 1e): 12 px and 80 %, as under AppPage and RoutePage. */
 .player.welcome .canvas {
-  filter: blur(9px) saturate(120%);
-  opacity: 0.9;
+  filter: blur(12px);
   scale: 1.04;
 }
 
 .welcome-dim {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 30% 40%, rgb(5 7 15 / 45%), rgb(5 7 15 / 82%));
+  background: rgb(5 7 15 / 80%);
   pointer-events: none;
 }
 

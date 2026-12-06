@@ -111,8 +111,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
 </template>
 
 <style scoped>
-/* Positions and sizes from QGWelcomeA (1280 × 720). */
+/*
+ * Positions and sizes from QGWelcomeA (1280 × 720), aligned to the page frame since milestone
+ * 11 Phase 1e: the left column starts at a page's content edge (clear of the icon menu), the
+ * right one ends at it, the profile chip sits where a page's × is. No cards: the right column
+ * is parted from the scene by a divider, its sections by dividers.
+ */
 .welcome {
+  --welcome-left: max(96px, var(--page-frame-x) + 22px);
+  --welcome-right: calc(var(--page-frame-x) + 22px);
+
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -127,7 +135,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
 
 .greeting {
   top: 70px;
-  left: 96px;
+  left: var(--welcome-left);
   text-shadow: 0 1px 10px rgb(0 0 0 / 85%);
 }
 
@@ -149,32 +157,38 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
 }
 
 .profile {
-  top: 28px;
-  right: 32px;
+  top: calc(var(--page-frame-y) + 18px);
+  right: var(--welcome-right);
 }
 
 .resume {
   top: 200px;
-  left: 96px;
+  left: var(--welcome-left);
 }
 
 .cards {
   top: 100px;
-  right: 32px;
+  right: var(--welcome-right);
+  bottom: var(--page-frame-y);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  padding-left: 24px;
+  box-shadow: inset 1px 0 0 var(--divider);
+}
+
+.cards > :deep(* + *) {
+  border-top: 1px solid var(--divider);
 }
 
 .highlight {
-  right: 360px;
+  right: calc(var(--welcome-right) + 300px + 48px);
   bottom: 118px;
-  left: 96px;
+  left: var(--welcome-left);
 }
 
 .next {
-  right: 32px;
+  right: calc(var(--welcome-right) + 300px + 48px);
   bottom: 48px;
-  left: 96px;
+  left: var(--welcome-left);
 }
 </style>

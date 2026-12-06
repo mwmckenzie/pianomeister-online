@@ -41,7 +41,7 @@ const bars = computed(() =>
 </script>
 
 <template>
-  <section class="card glass" aria-labelledby="week-heading" data-testid="week-card">
+  <section class="card" aria-labelledby="week-heading" data-testid="week-card">
     <header class="head">
       <h2 id="week-heading" class="section-caps">This week</h2>
       <RouterLink :to="{ name: 'stats' }" class="more" data-testid="see-all-stats"
@@ -75,8 +75,7 @@ const bars = computed(() =>
   flex-direction: column;
   gap: 10px;
   width: 300px;
-  padding: 18px 20px;
-  border-radius: 18px;
+  padding: 18px 0;
 }
 
 .head {

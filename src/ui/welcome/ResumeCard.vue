@@ -102,7 +102,7 @@ defineExpose({ resume })
 </script>
 
 <template>
-  <section class="resume glass" aria-labelledby="resume-heading" data-testid="resume-card">
+  <section class="resume" aria-labelledby="resume-heading" data-testid="resume-card">
     <h2 id="resume-heading" class="section-caps cap">
       {{ song && !fresh ? 'Pick up where you left off' : 'Start practising' }}
     </h2>
@@ -168,8 +168,7 @@ defineExpose({ resume })
   gap: 14px;
   width: 520px;
   max-width: 100%;
-  padding: 22px 24px;
-  border-radius: 18px;
+  padding: 0;
 }
 
 .cap {

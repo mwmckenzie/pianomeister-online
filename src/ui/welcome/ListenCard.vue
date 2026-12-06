@@ -53,7 +53,7 @@ onMounted(() => {
 <template>
   <section
     v-if="shown.length > 0"
-    class="card glass"
+    class="card"
     aria-labelledby="listen-heading"
     data-testid="listen-card"
   >
@@ -89,8 +89,7 @@ onMounted(() => {
   flex-direction: column;
   gap: 10px;
   width: 300px;
-  padding: 16px 20px;
-  border-radius: 18px;
+  padding: 18px 0;
 }
 
 .head {
