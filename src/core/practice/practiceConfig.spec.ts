@@ -248,16 +248,19 @@ describe('editBookmark', () => {
 })
 
 describe('tempoSliderRange', () => {
-  it('keeps 100% on the grid for every step, inside 25–200%', () => {
-    expect(tempoSliderRange(5)).toEqual({ min: 25, max: 200, step: 5 })
-    expect(tempoSliderRange(1)).toEqual({ min: 25, max: 200, step: 1 })
-    expect(tempoSliderRange(3)).toEqual({ min: 25, max: 199, step: 3 })
-    expect(tempoSliderRange(4)).toEqual({ min: 28, max: 200, step: 4 })
-    expect(tempoSliderRange(7)).toEqual({ min: 30, max: 198, step: 7 })
+  it('keeps 100% on the grid for every step, from one step up to 200%', () => {
+    expect(tempoSliderRange(5)).toEqual({ min: 5, max: 200, step: 5 })
+    expect(tempoSliderRange(2)).toEqual({ min: 2, max: 200, step: 2 })
+    expect(tempoSliderRange(1)).toEqual({ min: 1, max: 200, step: 1 })
+    expect(tempoSliderRange(3)).toEqual({ min: 4, max: 199, step: 3 })
+    expect(tempoSliderRange(4)).toEqual({ min: 4, max: 200, step: 4 })
+    expect(tempoSliderRange(7)).toEqual({ min: 9, max: 198, step: 7 })
     for (let step = 1; step <= 10; step++) {
       const { min, max } = tempoSliderRange(step)
       expect((100 - min) % step).toBe(0)
-      expect(min).toBeGreaterThanOrEqual(25)
+      // Never 0: at least one step, and less than two.
+      expect(min).toBeGreaterThanOrEqual(step)
+      expect(min).toBeLessThan(2 * step)
       expect(max).toBeLessThanOrEqual(200)
     }
   })

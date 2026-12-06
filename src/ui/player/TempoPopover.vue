@@ -12,7 +12,7 @@ import HudToggle from './HudToggle.vue'
 
 /**
  * The HUD's tempo row: "85%" in the primary colour while the tempo isn't 100%, then the tempo
- * icon, which opens the tempo slider (25–200% of the song's tempo, brief decision 60). Tempo is
+ * icon, which opens the tempo slider (one tempo step to 200% of the song’s tempo, brief decision 81). Tempo is
  * practice state, not a setting, so it resets to 100% by button.
  */
 const props = defineProps<{

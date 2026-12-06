@@ -177,9 +177,11 @@ describe('Transport', () => {
     expect(transport.position).toBeCloseTo(3.5, 9)
   })
 
-  it('clamps tempo to 25–200%', () => {
-    transport.setTempoPercent(10)
-    expect(transport.tempoPercent).toBe(25)
+  it('clamps tempo to 1–200%', () => {
+    transport.setTempoPercent(2)
+    expect(transport.tempoPercent).toBe(2)
+    transport.setTempoPercent(0)
+    expect(transport.tempoPercent).toBe(1)
     transport.setTempoPercent(500)
     expect(transport.tempoPercent).toBe(200)
   })

@@ -58,7 +58,8 @@ function toBookmark(v: Rec): Bookmark | null {
     ...(typeof v.autoName === 'boolean' ? { autoName: v.autoName } : {}),
     config: {
       loop: { startBar, endBar },
-      tempoPercent: Math.min(200, Math.max(25, c.tempoPercent)),
+      // One percent up: the tempo slider goes down to one tempo step (milestone 11 Phase 1d).
+      tempoPercent: Math.min(200, Math.max(1, c.tempoPercent)),
       handAudio: { right: right as HandAudio, left: left as HandAudio },
       preRollBeats: Math.min(16, c.preRollBeats),
       preRollMode: c.preRollMode,
