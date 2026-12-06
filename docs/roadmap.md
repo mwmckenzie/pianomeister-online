@@ -91,6 +91,7 @@ Known items:
 - **Two flaky GPU frame-equality tests** (milestone 11 Phase 1b report, round 1). Both compare two GPU frames for byte equality, and the GPU doesn't draw a frame the same way twice. Fix them in a change of their own: compare within measured noise, as `e2e/culling.spec.ts` does, or render these checks on software WebGL.
   - `@looks note names on and off` (`visualPolish`): failed 1 in 10 runs with the new heads and 6 in 20 with the old ones.
   - `@player what rest leaves on screen is what a later frame would show`: failed once, then passed 13 times in a row.
+- `@colours the piano roll follows an edited set` (milestone 11 Phase 1d): a flake under parallel load. The roll's screenshot doesn't come back equal to the one before within the poll; it failed 3 times in about 6 parallel runs and passed every time alone. It probably compares while the roll is still redrawing; wait for its draw count to settle.
 - `@hands songs from an older version are detected in the background; own hands stay` (milestone 11 Phase 1c report, round 1): waited 10 s for 3 detections and saw 1 under the full affected run's load, then passed 17 times in a row. Investigate whether the background detection is starved under load or the wait is too short.
 
 ### Relink a missing playlist song _(done when there is time)_
@@ -319,7 +320,7 @@ A built-in, repeatable performance test that can be run on any device (PC, lapto
 
 A correctness bug, confirmed in Phase 0 (plain Chrome): with the tab hidden more than about 12 s before a song's end, the next song is never prepared (`ListeningController` runs from the HUD's animation frames, which stop in a hidden tab). Playback stops at the end and stays stopped when the tab is shown again. Hidden later than that, once the next song is prepared, it plays on. Fix: drive it from a timer the hidden tab keeps. The e2e test is in `e2e/playlists.spec.ts`, marked `test.fail()`; remove that mark with the fix.
 
-#### Phase 1: Protected-zone fixes
+#### Phase 1: Protected-zone fixes _(Phase 1d, branch `feat/m11-ui-zone`; plan `docs/milestones/m11-phase1d-plan.md`)_
 
 Brief decision 131. Found by reading the code, then checked on screen at 1440 × 900, 1024 × 768 and 768 × 1024 (Phase 0). **Seen at all three sizes:** toasts, settings window, song picker, shortcuts sheet. **Seen at 1024 and 768:** the HUD columns over the highway's far half, and the tooltips of the right-hand column and of the app menu reaching over its sides. **Not violations on screen:** the Play tooltip (above its button) and the look menu (inside the panel); the panel narrows the playfield at all three sizes. **Not seen yet:** the small dialogs, the tempo, loop and profile popovers, the panel's other menus and the overview strip; check them when they are fixed.
 
@@ -340,6 +341,16 @@ Fine: the loop editor (a full page that replaces the playfield: you're editing, 
 #### Phase 1: Parse MIDI once ✅ _(done in Phase 1c: report `docs/reports/feat-m11-perf-hud.md`)_
 
 `parseMidi` reads the file twice (raw events for the notes, @tonejs/midi for tempo, meter and title). Read tempo, meter and title from the raw events too and drop @tonejs/midi from `parseMidi`, comparing the result with `main` on every bundled song and fixture. The extra read was measured and accepted in milestone 10.5 (report, round 2).
+
+#### Phase 1e: All pages on the shared page shell _(after Phase 1d is merged; a plan first)_
+
+Phase 1d builds one full-page shell and uses it for Settings, the song picker and the shortcuts sheet: no container, the content straight on the dimmed, blurred, frozen scene; columns parted by 1 px dividers only; a header with the title, the page's own controls and a round × at the top right; a footer under a divider. It also sets the Esc rule: Esc closes only the topmost layer (tooltip, dialog, side panel, page), one per press. Phase 1e moves every remaining page onto the shell, with × close and the Esc rule:
+
+- **Library**, and its Bookmarks and Playlists tabs, restyled to match.
+- **Stats.**
+- **The loop editor:** drop its Home button, its card and its pills.
+- **Review hands**, **the benchmark page**, **About**.
+- **Home / Welcome:** aligned in style (type, spacing, header), but it may keep its own layout over the scene. The 1e plan lists exactly what aligning means for it.
 
 #### Phase 3: Quality levels: cheaper note heads for Lite and Minimal
 

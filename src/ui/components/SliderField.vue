@@ -28,16 +28,62 @@ const props = defineProps<{
   readonly endLabel?: string
   /** 'log': the thumb moves per ratio, not per unit (the value stays the real one). */
   readonly scale?: 'log'
+  /** Shift+arrow moves by this (the step before milestone 11 Phase 1d made it finer). */
+  readonly coarseStep?: number
 }>()
 const emit = defineEmits<{ 'update:modelValue': [value: number] }>()
 
-const range = computed(() => ({ min: props.min, max: props.max, step: props.step }))
+const range = computed(() => ({
+  min: props.min,
+  max: props.max,
+  step: props.step,
+  coarseStep: props.coarseStep,
+}))
 const log = computed(() => props.scale === 'log')
 const clamped = computed(() => Math.min(props.max, Math.max(props.min, props.modelValue)))
 // A log slider runs Reka on positions 0..LOG_SLIDER_STEPS; a linear one on the value itself.
 const value = computed(() => [
   log.value ? logSliderPosition(clamped.value, range.value) : clamped.value,
 ])
+/** Shift+arrow on a log slider: positions moved (of LOG_SLIDER_STEPS), as one used to be. */
+const SHIFT_POSITIONS = 5
+/** PageUp/PageDown: ten of the old steps, as before the steps got finer. */
+const PAGE = 10
+
+const ARROWS: Readonly<Record<string, 1 | -1>> = {
+  ArrowRight: 1,
+  ArrowUp: 1,
+  ArrowLeft: -1,
+  ArrowDown: -1,
+}
+const PAGES: Readonly<Record<string, 1 | -1>> = { PageUp: 1, PageDown: -1 }
+
+/**
+ * Milestone 11 Phase 1d: arrows move the finer step (Reka's own handling); Shift+arrow moves
+ * the old, coarse step and PageUp/PageDown ten of them, so both travel as far as before. A
+ * log slider moves 5 and 50 positions.
+ */
+function onKeyDown(event: KeyboardEvent): void {
+  const arrow = event.shiftKey ? ARROWS[event.key] : undefined
+  const page = PAGES[event.key]
+  let direction = arrow ?? page
+  if (direction === undefined || props.disabled) return
+  if (props.coarseStep === undefined && !log.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (props.inverted && (event.key === 'ArrowLeft' || event.key === 'ArrowRight'))
+    direction = direction === 1 ? -1 : 1
+  const times = page === undefined ? 1 : PAGE
+  if (log.value) {
+    const from = value.value[0] ?? 0
+    const to = from + direction * SHIFT_POSITIONS * times
+    update([Math.min(LOG_SLIDER_STEPS, Math.max(0, to))])
+    return
+  }
+  const delta = direction * times * (props.coarseStep as number)
+  const next = snapToStep(clamped.value + delta, range.value)
+  if (next !== props.modelValue) emit('update:modelValue', next)
+}
 
 function update(next: number[] | undefined): void {
   const raw = next?.[0]
@@ -67,6 +113,7 @@ function update(next: number[] | undefined): void {
       :disabled="disabled"
       :inverted="inverted"
       @update:model-value="update"
+      @keydown.capture="onKeyDown"
     >
       <SliderTrack class="track">
         <SliderRange class="range" />

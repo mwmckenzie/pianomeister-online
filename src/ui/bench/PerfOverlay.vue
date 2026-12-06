@@ -113,8 +113,9 @@ onBeforeUnmount(() => {
 .perf {
   position: fixed;
   z-index: 60;
-  bottom: 8px;
-  left: 8px;
+  /* A corner off the protected zone, so screenshots and runs stay clean (milestone 11 Phase 1d). */
+  top: 8px;
+  right: 8px;
   border-radius: 8px;
   background: rgb(5 7 15 / 80%);
   pointer-events: none;

@@ -81,9 +81,11 @@ test('@shortcuts a second key, removing keys, and a command with none', async ({
   await record(page, 'toggleLoop', 'Control+Shift+KeyK')
   await expect(row(page, 'toggleLoop').getByTestId('shortcut-key')).toHaveText(['Ctrl+Shift+K'])
   await page.keyboard.press('Escape')
-  // Home no longer stops; the loop key works.
+  // Home no longer stops; the loop key works. No range chosen yet, so it opens Playback options
+  // at Loop (milestone 11 Phase 1d).
   await page.keyboard.press('Control+Shift+KeyK')
-  await expect(page.getByTestId('toggle-loop')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('playback-panel')).toBeVisible()
+  await expect(page.locator('[data-section="loop"] :focus')).toHaveCount(1)
   expect(errors).toEqual([])
 })
 
@@ -264,9 +266,12 @@ test('@shortcuts hints and tooltips show the new key; a rebound list key still t
   await record(page, 'openPicker', 'j')
   await record(page, 'playPause', 'Control+KeyK')
   await record(page, 'listNext', 'n')
-  await page.keyboard.press('Escape')
+  // By its ×: a tooltip in Settings would take an Esc first (the Esc rule, milestone 11 Phase 1d).
+  await page.getByTestId('close-settings').click()
+  await expect(page.getByTestId('settings-window')).toBeHidden()
   await expect(page.getByTestId('open-picker')).toHaveAttribute('aria-label', 'Change song (J)')
-  await page.getByTestId('play-pause').hover()
+  // Focus opens the tooltip at once; a hover sometimes left Next bar's tooltip showing instead.
+  await page.getByTestId('play-pause').focus()
   await expect(page.getByRole('tooltip')).toContainText('Ctrl+K')
 
   // The picker opens with J; "n" in its search is text, not Next in list.

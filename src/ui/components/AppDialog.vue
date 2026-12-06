@@ -11,11 +11,14 @@ import {
 import { commandForEvent } from '@/core/commands/shortcutBindings'
 
 import { keyCapture } from '../input/keyCapture'
+import { layers } from '../input/layers'
 import { useSettingsStore } from '../stores/settingsStore'
 
 /**
- * A centred glass dialog (Reka Dialog): focus is trapped while open, Esc and the backdrop close
- * it, and focus returns to what opened it.
+ * A glass dialog (Reka Dialog): focus is trapped while open, Esc and the backdrop close it, and
+ * focus returns to what opened it. A small one (`showTitle`) is anchored at the top, centred,
+ * in the band above the protected zone (design rule 1, milestone 11 Phase 1d); `page` fills the
+ * window for `AppPage`.
  *
  * With `showTitle` it lays itself out like the picker and settings window: a padded title, the
  * default slot as the body, and the `footer` slot as a right-aligned button row (`.dialog-text`
@@ -30,25 +33,27 @@ withDefaults(
     readonly showTitle?: boolean
     readonly width?: string
     readonly height?: string
+    /** The whole window, for `AppPage` (its layout brings the width). */
+    readonly page?: boolean
   }>(),
-  { description: undefined, showTitle: false, width: '1200px', height: 'auto' },
+  { description: undefined, showTitle: false, width: '1200px', height: 'auto', page: false },
 )
 const open = defineModel<boolean>('open', { required: true })
 const settings = useSettingsStore()
 
 /**
- * Esc from anywhere inside closes the dialog. Reka's own Esc handling only acts when the dialog
- * is the top layer, and tooltips opened by keyboard focus inside it can leave it thinking it
- * isn't. While a popup is open above it (popover, select list, combo box; tooltips excluded),
- * Esc belongs to that popup: Reka closes it at the document, after this handler has run.
+ * The Esc rule (milestone 11 Phase 1d): Esc closes only the topmost layer, one per press. A
+ * tooltip, select list or dialog above this one takes it (Reka closes it); this dialog closes
+ * only while it is the topmost open layer. Reka alone can't be left to it: a tooltip that has
+ * closed stays in its layer stack and would keep the dialog from ever being "highest".
  */
 function onKeyDown(event: KeyboardEvent): void {
   if (keyCapture.value || event.defaultPrevented) return
   if (commandForEvent(settings.bindings, 'dialogs', event) !== 'closeDialog') return
-  const popupOpen = document.querySelector(
-    '[data-reka-popper-content-wrapper] > [data-state="open"]',
-  )
-  if (popupOpen === null) open.value = false
+  if (!layers.isTop(event.currentTarget as Element)) return
+  // Handled: a side panel or the player under it doesn't take the same press.
+  event.preventDefault()
+  open.value = false
 }
 
 /** While Shortcuts records a key, Esc only cancels the recording (decision 84). */
@@ -60,9 +65,10 @@ function onEscape(event: KeyboardEvent): void {
 <template>
   <DialogRoot v-model:open="open">
     <DialogPortal>
-      <DialogOverlay class="dialog-overlay pm-fade" />
+      <DialogOverlay class="dialog-overlay pm-fade" :class="{ page }" />
       <DialogContent
-        class="dialog-content glass pm-animated"
+        class="dialog-content pm-animated"
+        :class="page ? 'page' : ['glass', { titled: showTitle }]"
         :style="{ '--dialog-width': width, '--dialog-height': height }"
         v-bind="$attrs"
         @keydown="onKeyDown"
@@ -77,7 +83,9 @@ function onEscape(event: KeyboardEvent): void {
           <footer v-if="$slots.footer" class="dialog-footer"><slot name="footer" /></footer>
         </template>
         <template v-else>
-          <DialogTitle class="visually-hidden">{{ title }}</DialogTitle>
+          <!-- A page shows its title in its own header: this one only names the dialog, so it
+               isn't a second heading. -->
+          <DialogTitle :as="page ? 'span' : 'h2'" class="visually-hidden">{{ title }}</DialogTitle>
           <DialogDescription class="visually-hidden">{{ description ?? title }}</DialogDescription>
           <slot />
         </template>
@@ -107,6 +115,36 @@ function onEscape(event: KeyboardEvent): void {
   overflow: hidden;
   border-radius: var(--radius-lg);
   translate: -50% -50%;
+}
+
+/* Small dialogs: in the top band, never centred over the near highway or the keyboard. */
+.dialog-content.titled {
+  top: 24px;
+  translate: -50% 0;
+}
+
+/* AppPage: the scene, frozen by the player, blurred and dimmed as under the loop editor. */
+.dialog-overlay.page {
+  background: rgb(5 7 15 / 80%);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+:root[data-glass-blur='0'] .dialog-overlay.page {
+  /* No blur to soften the scene: dim it further so the page reads. */
+  background: rgb(5 7 15 / 92%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.dialog-content.page {
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+  translate: none;
 }
 
 .dialog-content:focus {

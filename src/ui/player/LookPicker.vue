@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 
 import type { Look } from '@/core/looks/Look'
 import { lookFileName } from '@/core/looks/lookFileName'
@@ -76,6 +76,12 @@ const naming = ref<'new' | 'rename' | null>(null)
 const name = ref('')
 const nameInput = ref<HTMLInputElement | null>(null)
 const menuOpen = ref(false)
+/** The playfield panel: the look menu flips or shifts inside it, never over the highway. */
+const pickerEl = useTemplateRef<HTMLElement>('picker')
+const panel = ref<Element | null>(null)
+onMounted(
+  () => (panel.value = pickerEl.value?.closest('[data-testid="playfield-sidebar"]') ?? null),
+)
 const fileInput = ref<HTMLInputElement | null>(null)
 
 const now = () => new Date().toISOString()
@@ -213,7 +219,7 @@ function remove(): void {
 </script>
 
 <template>
-  <section class="look-picker" aria-label="Look" data-testid="look-picker">
+  <section ref="picker" class="look-picker" aria-label="Look" data-testid="look-picker">
     <div class="row">
       <span class="label">Look</span>
       <SelectField
@@ -228,6 +234,7 @@ function remove(): void {
         side="bottom"
         align="end"
         label="Look actions"
+        :boundary="panel"
         class="look-menu-popover"
       >
         <template #trigger>

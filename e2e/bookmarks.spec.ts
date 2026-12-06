@@ -34,7 +34,7 @@ async function openPlayer(page: Page): Promise<void> {
 }
 
 async function setTempo(page: Page, steps: number): Promise<void> {
-  await page.getByTestId('open-tempo').click()
+  await page.getByTestId('open-playback').click()
   const slider = page.getByTestId('tempo-slider').getByRole('slider')
   await slider.focus()
   for (let i = 0; i < Math.abs(steps); i++)
@@ -151,11 +151,8 @@ test('@bookmarks the save toast: Rename opens the manager on the name, Undo remo
   const errors = watchErrors(page)
   await openPlayer(page)
   await setLoopBars(page, 5, 8)
-  // The loop popover's button is the same one-click save.
-  await expect(page.getByTestId('save-bookmark')).toHaveText('Save as bookmark')
   const name = await saveAsBookmark(page)
   expect(name).toBe('Bars 5–8 · 100% · both hands · no pre-roll')
-  // (Esc would close the toast along with the popover.)
   await page.getByTestId('toast-rename').click()
   await expect(page.getByTestId('bookmark-manager')).toBeVisible()
   await expect(page.getByTestId('bookmark-name')).toBeFocused()
@@ -178,7 +175,7 @@ test('@bookmarks the save toast: Rename opens the manager on the name, Undo remo
     'Bars 9–12 · 100% · both hands · no pre-roll',
   )
   await expect(page.getByTestId('loop-value')).toHaveText('bars 9–12')
-  await page.getByTestId('open-loop').click()
+  await page.getByTestId('open-playback').click()
   await expect(page.getByTestId('back-to-name')).toHaveText('Bridge')
   await expect.poll(async () => (await readStore(page, 'bookmarks')).length).toBe(1)
   expect(errors).toEqual([])
@@ -233,7 +230,7 @@ test('@bookmarks player changes to a loaded bookmark: the line shows the setup, 
     'Bars 17–32 · 75% · both hands · no pre-roll\nDoesn’t match a bookmark · press B to save it',
   )
   // No notes any more; the tempo reset still goes to the bookmark's 85%.
-  await page.getByTestId('open-tempo').click()
+  await page.getByTestId('open-playback').click()
   await expect(page.getByTestId('tempo-reset')).toHaveText('Reset to 85%')
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('temporary-note')).toHaveCount(0)
@@ -262,7 +259,7 @@ test('@bookmarks player changes to a loaded bookmark: the line shows the setup, 
   expect(saved?.config.handAudio).toEqual({ right: 'on', left: 'on' })
 
   // "Back to <name>" drops them all, and is gone once the setup matches.
-  await page.getByTestId('open-loop').click()
+  await page.getByTestId('open-playback').click()
   await expect(page.getByTestId('back-to-name')).toHaveText(B_SECTION)
   await page.getByTestId('back-to-loaded').click()
   await expect(page.getByTestId('hud-bookmark')).toHaveText(B_SECTION)
@@ -524,7 +521,7 @@ test('@bookmarks the metronome is part of a bookmark: temporary in the player, a
     (await page.evaluate(() => localStorage.getItem('pianomeister.settings'))) ?? '{}',
   ) as { settings?: { audio?: { metronomeMode?: string } } }
   expect(stored.settings?.audio?.metronomeMode ?? 'off').toBe('off')
-  await page.getByTestId('open-loop').click()
+  await page.getByTestId('open-playback').click()
   await page.getByTestId('back-to-loaded').click()
   await expect(page.getByTestId('toggle-metronome')).toHaveAttribute('aria-pressed', 'false')
   await expect(page.getByTestId('hud-bookmark')).toHaveText(B_SECTION)

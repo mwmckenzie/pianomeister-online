@@ -15,7 +15,8 @@ import type { TransportSong } from './TransportSong'
 import type { TransportState } from './TransportState'
 import { loopSeekBar } from './loopSeekBar'
 
-const MIN_TEMPO_PERCENT = 25
+/** Above 0; the tempo slider's own bottom is one tempo step (milestone 11 Phase 1d). */
+const MIN_TEMPO_PERCENT = 1
 const MAX_TEMPO_PERCENT = 200
 // Guards segmentsBetween against pathological tiny loops; real windows span one or two wraps.
 const MAX_SEGMENTS = 64

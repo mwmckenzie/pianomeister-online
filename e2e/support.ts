@@ -133,7 +133,7 @@ export async function readStore<T>(page: Page, name: string): Promise<T[]> {
 
 /** Sets the loop in the open player to bars `from`–`to` (and turns it on). */
 export async function setLoopBars(page: Page, from: number, to: number): Promise<void> {
-  await page.getByTestId('open-loop').click()
+  await page.getByTestId('open-playback').click()
   await page.getByTestId('loop-from').fill(String(from))
   await page.getByTestId('loop-from').press('Enter')
   await page.getByTestId('loop-to').fill(String(to))
@@ -143,13 +143,11 @@ export async function setLoopBars(page: Page, from: number, to: number): Promise
 }
 
 /**
- * "Save as bookmark": the loop popover's button when it's open, else the HUD icon. One click,
- * auto-named (brief decision 69); resolves to the name the HUD then shows.
+ * "Save as bookmark": the HUD icon (Playback options has no button for it, milestone 11 Phase
+ * 1d). One click, auto-named (brief decision 69); resolves to the name the HUD then shows.
  */
 export async function saveAsBookmark(page: Page): Promise<string> {
-  const inPopover = page.getByTestId('save-bookmark')
-  if (await inPopover.isVisible()) await inPopover.click()
-  else await page.getByTestId('save-bookmark-icon').click()
+  await page.getByTestId('save-bookmark-icon').click()
   await expect(page.getByTestId('toast').filter({ hasText: /^Saved “/ })).toBeVisible()
   const name = page.getByTestId('hud-bookmark')
   await expect(name).toBeVisible()

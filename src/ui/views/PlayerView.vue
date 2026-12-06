@@ -48,16 +48,18 @@ import { usePlaylistStore } from '../stores/playlistStore'
 import { useStatsStore } from '../stores/statsStore'
 import { playerActionsKey } from '../player/playerActionsKey'
 import HudToggle from '../player/HudToggle.vue'
-import LoopPopover from '../player/LoopPopover.vue'
+import PlaybackPanel from '../player/PlaybackPanel.vue'
+import type { PlaybackSection } from '../player/PlaybackSection'
 import PlayerTimeline from '../player/PlayerTimeline.vue'
 import type { Playhead } from '../player/Playhead'
 import { hudTextDue } from '../player/hudTextDue'
 import { sameFields } from '../player/sameFields'
 import PlayfieldSidebar from '../player/PlayfieldSidebar.vue'
 import type { RenderStatus } from '../player/RenderStatus'
-import TempoPopover from '../player/TempoPopover.vue'
 import { useIdleHide } from '../player/useIdleHide'
 import ProfileMenu from '../player/ProfileMenu.vue'
+import { protectedZone } from '../zone/protectedZone'
+import { layers } from '../input/layers'
 import { useLoopNudge } from '../player/useLoopNudge'
 import { useSaveBookmark } from '../player/useSaveBookmark'
 import { overviewHostKey } from '../overview/overviewHostKey'
@@ -130,16 +132,18 @@ const pickerOpen = ref(false)
 const pickerLoaded = ref(false)
 const settingsOpen = ref(false)
 const settingsLoaded = ref(false)
-const tempoOpen = ref(false)
-const loopOpen = ref(false)
+/** Playback options (milestone 11 Phase 1d): one docked panel, opened from the right column. */
+const playbackOpen = ref(false)
+const playbackPanel = useTemplateRef<{ showSection: (section: PlaybackSection) => void }>(
+  'playbackPanel',
+)
 // Before Home opens on a new session (milestone 9.2 D): plain dialogs and popovers close.
 watch(
   () => ui.closeOverlays,
   () => {
     pickerOpen.value = false
     settingsOpen.value = false
-    tempoOpen.value = false
-    loopOpen.value = false
+    playbackOpen.value = false
   },
 )
 
@@ -151,6 +155,17 @@ const tempoPercent = computed({
 const loop = computed(() => practice.current.loop)
 /** What the loop button turns on: the last loop set (bars 1–4 until then). */
 const loopDraft = shallowRef<LoopRange>({ startBar: 1, endBar: 4 })
+/**
+ * Whether this song has a range to loop: a loop was on (the loaded bookmark's too) or bars were
+ * chosen. Until then the loop icon opens Playback options at Loop (milestone 11 Phase 1d).
+ */
+const loopChosen = ref(false)
+watch(
+  () => practice.current.loop,
+  (on) => {
+    if (on !== null) loopChosen.value = true
+  },
+)
 
 /*
  * What the HUD shows, in parts. Each is written only when it changes, so only what reads it
@@ -203,8 +218,7 @@ const controlsHidden = useIdleHide(
     !focusInSidebar.value &&
     !pickerOpen.value &&
     !settingsOpen.value &&
-    !tempoOpen.value &&
-    !loopOpen.value,
+    !playbackOpen.value,
 )
 
 /** Tracks focus within the playfield panel (focusout to a child is followed by a focusin). */
@@ -415,6 +429,7 @@ function showSong(
     })
   }
   loopDraft.value = loop.value ?? { startBar: map.firstBar, endBar: Math.min(map.barCount, 4) }
+  if (!sameEntry) resetPlaybackMemory()
   applyPractice()
   void library.setLastOpened(songId, bookmarkId).then((saved) => {
     if (!saved) showError(library.error)
@@ -622,6 +637,11 @@ function setLoop(range: LoopRange | null): void {
 }
 
 function toggleLoop(): void {
+  // Nothing to loop yet in this song: the panel's Loop section, to choose the bars.
+  if (loop.value === null && !loopChosen.value && loopNudge.pending.value === null) {
+    playbackPanel.value?.showSection('loop')
+    return
+  }
   const pending = loopNudge.pending.value
   if (pending !== null) {
     // Nudges still waiting show the loop as on, so the button turns it off; their range becomes
@@ -647,7 +667,6 @@ const shownLoop = computed(() => loopNudge.pending.value ?? loop.value)
 
 function backToStart(): void {
   session?.transport.stop()
-  loopOpen.value = false
 }
 
 function seekBar(bar: number): void {
@@ -843,7 +862,22 @@ const onEditor = computed(() => route.name === 'editor')
 const onBench = computed(() => route.name === 'bench')
 /** A still backdrop: no render loop behind Welcome or the editor (weak tablets; m7-7 round 2). */
 const frozen = computed(() => onWelcome.value || onEditor.value)
-watch(frozen, (still) => engine?.setFrozen(still))
+/**
+ * Under a full page (Settings, the song picker, the shortcuts sheet) the scene is still too,
+ * but the playfield panel stays mounted, so focus can return to what opened the page.
+ */
+const underPage = computed(() => ui.openPages.size > 0)
+const sceneStill = computed(() => frozen.value || underPage.value)
+watch(sceneStill, (still) => engine?.setFrozen(still))
+
+/**
+ * The protected zone (design rule 1) while the playfield is showing for practice; none under
+ * Home, the editor, the benchmark or a full page, and none while listening (the exception).
+ */
+function zoneNow() {
+  if (sceneStill.value || onBench.value || listening.active) return null
+  return engine?.protectedZone() ?? null
+}
 watch(onWelcome, (welcome) => {
   if (!welcome) return
   if (session?.transport.state === 'playing') session.transport.pause()
@@ -1036,6 +1070,52 @@ function stepTempo(direction: -1 | 1): void {
   tempoPercent.value = Math.min(range.max, Math.max(range.min, next))
 }
 
+/**
+ * The right column's toggles (milestone 11 Phase 1d) remember what they bring back: the last
+ * tempo other than 100% (a loaded bookmark's included) and the last pre-roll beats above 0.
+ * With nothing to bring back they open Playback options at their section. Forgotten when
+ * another song or bookmark loads.
+ */
+const chosenTempo = ref<number | null>(null)
+const chosenPreRoll = ref<number | null>(null)
+watch(
+  () => practice.current.tempoPercent,
+  (tempo) => {
+    if (tempo !== 100) chosenTempo.value = tempo
+  },
+  { immediate: true },
+)
+watch(
+  () => practice.current.preRollBeats,
+  (beats) => {
+    if (beats > 0) chosenPreRoll.value = beats
+  },
+  { immediate: true },
+)
+
+function resetPlaybackMemory(): void {
+  const { tempoPercent: tempo, preRollBeats: beats, loop: on } = practice.current
+  chosenTempo.value = tempo === 100 ? null : tempo
+  chosenPreRoll.value = beats > 0 ? beats : null
+  loopChosen.value = on !== null
+}
+
+/** The chosen practice tempo ↔ 100%. */
+function toggleTempo(): void {
+  if (tempoPercent.value !== 100) tempoPercent.value = 100
+  else if (chosenTempo.value !== null) tempoPercent.value = chosenTempo.value
+  else playbackPanel.value?.showSection('tempo')
+}
+
+/** Count-in on (the last beats) ↔ off. */
+function togglePreRoll(): void {
+  if (practice.current.preRollBeats > 0) practice.setPreRollBeats(0)
+  else if (chosenPreRoll.value !== null) practice.setPreRollBeats(chosenPreRoll.value)
+  else playbackPanel.value?.showSection('preRoll')
+}
+
+const preRollBeats = computed(() => practice.current.preRollBeats)
+
 /** What each player command does; its keys come from the shortcuts (decisions 80, 88). */
 const PLAYER_ACTIONS: Readonly<Partial<Record<CommandId, () => void>>> = {
   playPause: togglePlay,
@@ -1054,6 +1134,7 @@ const PLAYER_ACTIONS: Readonly<Partial<Record<CommandId, () => void>>> = {
   tempoUp: () => stepTempo(1),
   tempoReset: () => (tempoPercent.value = 100),
   toggleLoop,
+  togglePlaybackOptions: () => (playbackOpen.value = !playbackOpen.value),
   loopStartEarlier: () => loopNudge.nudge('start', -1),
   loopStartLater: () => loopNudge.nudge('start', 1),
   loopEndEarlier: () => loopNudge.nudge('end', -1),
@@ -1082,7 +1163,8 @@ function onKeyDown(event: KeyboardEvent): void {
     onListeningKey(event)
     return
   }
-  if (waitingToPlay.value && event.key === 'Escape') {
+  // The Esc rule: an open tooltip or menu takes Esc first.
+  if (waitingToPlay.value && event.key === 'Escape' && !layers.anyOpen()) {
     event.preventDefault()
     cancelWaitToPlay()
     return
@@ -1132,7 +1214,7 @@ function releaseBench(): void {
   session?.setMuted(false)
   engine?.seedEffects(null)
   engine?.setReducedMotion(reducedMotion.value)
-  engine?.setFrozen(frozen.value)
+  engine?.setFrozen(sceneStill.value)
   settingsStore.endBench()
   statsStore.trackingSuspended = false
   benching = false
@@ -1265,6 +1347,8 @@ onMounted(() => {
       pianomeisterParticles: () => engine?.particleStats(),
       pianomeisterLabels: labels,
       pianomeisterNoteColors: () => engine?.noteColorHexes() ?? null,
+      // Design rule 1 (milestone 11 Phase 1d): the zone on screen, whatever is showing.
+      pianomeisterZone: () => engine?.protectedZone() ?? null,
     })
   }
   if (route.query.capture === '1') {
@@ -1298,7 +1382,8 @@ onMounted(() => {
   engine.setTimeSource(() => session?.audibleTick() ?? 0)
   if (canvas.value !== null) {
     engine.mount(canvas.value)
-    engine.setFrozen(frozen.value)
+    engine.setFrozen(sceneStill.value)
+    protectedZone.setSource(zoneNow)
     resizeObserver = new ResizeObserver(() => engine?.resize())
     resizeObserver.observe(canvas.value)
   }
@@ -1321,6 +1406,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   unmounted = true
+  protectedZone.setSource(null)
   if (benching) {
     releaseBench()
     // The benchmark's song isn't the player's: the bar is already remembered.
@@ -1618,26 +1704,71 @@ ${customHint}`
               />
             </div>
             <div class="toggles">
-              <LoopPopover
-                v-model:open="loopOpen"
-                :loop="shownLoop"
-                :draft="loopDraft"
-                :first-bar="firstBar"
-                :last-bar="lastBar"
-                @update:draft="loopDraft = $event"
-                @toggle="toggleLoop"
-                @set="setLoop"
-                @clear="setLoop(null)"
-                @nudge="loopNudge.nudge"
-                @to-start="backToStart"
-                @save-bookmark="saveAsBookmark"
-                @revert="practice.backToLoaded()"
+              <HudToggle
+                icon="playbackOptions"
+                :on="playbackOpen"
+                hint="Playback options"
+                :shortcut="shortcutLabel('togglePlaybackOptions')"
+                :aria-label="`Playback options (${shortcutLabel('togglePlaybackOptions')})`"
+                :aria-expanded="playbackOpen"
+                data-testid="open-playback"
+                @click="playbackOpen = !playbackOpen"
               />
-              <TempoPopover
-                v-model:open="tempoOpen"
-                v-model:tempo-percent="tempoPercent"
-                :current-bpm="hudText.currentBpm"
-              />
+              <div class="hud-row">
+                <span v-if="shownLoop" class="value loop" data-testid="loop-value">{{
+                  shownLoop.startBar === shownLoop.endBar
+                    ? `bar ${shownLoop.startBar}`
+                    : `bars ${shownLoop.startBar}–${shownLoop.endBar}`
+                }}</span>
+                <HudToggle
+                  icon="loop"
+                  tone="secondary"
+                  :on="shownLoop !== null"
+                  hint="Loop"
+                  :aria-label="
+                    shownLoop
+                      ? `Loop bars ${shownLoop.startBar}–${shownLoop.endBar}: on`
+                      : 'Loop: off'
+                  "
+                  :aria-pressed="shownLoop !== null"
+                  data-testid="toggle-loop"
+                  @click="toggleLoop"
+                />
+              </div>
+              <div class="hud-row">
+                <span v-if="tempoPercent !== 100" class="value" data-testid="tempo-value"
+                  >{{ tempoPercent }}%</span
+                >
+                <HudToggle
+                  icon="tempo"
+                  :on="tempoPercent !== 100"
+                  hint="Tempo"
+                  :aria-label="
+                    tempoPercent !== 100
+                      ? `Tempo ${tempoPercent}%: back to 100%`
+                      : 'Tempo 100%: to the practice tempo'
+                  "
+                  :aria-pressed="tempoPercent !== 100"
+                  data-testid="toggle-tempo"
+                  @click="toggleTempo"
+                />
+              </div>
+              <div class="hud-row">
+                <span v-if="preRollBeats > 0" class="value" data-testid="pre-roll-value"
+                  >{{ preRollBeats }} {{ preRollBeats === 1 ? 'beat' : 'beats' }}</span
+                >
+                <HudToggle
+                  icon="countIn"
+                  :on="preRollBeats > 0"
+                  hint="Pre-roll"
+                  :aria-label="
+                    preRollBeats > 0 ? `Pre-roll ${preRollBeats} beats: on` : 'Pre-roll: off'
+                  "
+                  :aria-pressed="preRollBeats > 0"
+                  data-testid="toggle-pre-roll"
+                  @click="togglePreRoll"
+                />
+              </div>
               <div class="hud-row">
                 <span v-if="metronomeMode === 'preRoll'" class="value" data-testid="metronome-value"
                   >pre-roll</span
@@ -1695,6 +1826,24 @@ ${customHint}`
         @focusout="trackSidebarFocus($event)"
       />
     </Transition>
+    <!-- Tempo, loop and profile open here, beside the playfield (DockedPanel). -->
+    <div id="player-dock" class="dock" />
+    <PlaybackPanel
+      ref="playbackPanel"
+      v-model:open="playbackOpen"
+      v-model:tempo-percent="tempoPercent"
+      v-model:metronome-on-mode="lastMetronomeMode"
+      :current-bpm="hudText.currentBpm"
+      :loop="shownLoop"
+      :draft="loopDraft"
+      :first-bar="firstBar"
+      :last-bar="lastBar"
+      @update:draft="((loopDraft = $event), (loopChosen = true))"
+      @set="setLoop"
+      @clear="setLoop(null)"
+      @nudge="loopNudge.nudge"
+      @revert="practice.backToLoaded()"
+    />
 
     <SongPicker
       v-if="pickerLoaded"
@@ -1717,12 +1866,23 @@ ${customHint}`
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  /* The playfield, then the playfield panel or a docked panel (never both). */
+  grid-template-columns: minmax(0, 1fr) auto auto;
   /* One row exactly the viewport tall: the sidebar scrolls inside it instead of stretching the
      row (and the canvas) to its content height. */
   grid-template-rows: minmax(0, 1fr);
   overflow: hidden;
   background: var(--bg);
+}
+
+.dock {
+  grid-row: 1;
+  grid-column: 3;
+  min-height: 0;
+}
+
+.dock:empty {
+  display: none;
 }
 
 .stage {
@@ -1900,6 +2060,10 @@ ${customHint}`
   color: var(--primary);
   font-size: var(--text-sm);
   text-shadow: var(--text-shadow-hud);
+}
+
+.hud-row .value.loop {
+  color: var(--secondary);
 }
 
 .title {

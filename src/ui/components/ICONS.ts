@@ -28,6 +28,13 @@ export const ICONS = {
   sliders: {
     d: 'M5 7.5h8M17 7.5h2M5 16.5h3M12 16.5h7M15 5.5v4M10 14.5v4',
   },
+  /** Playback options (milestone 11 Phase 1d): a play triangle over a slider bar, unlike `sliders`. */
+  playbackOptions: { d: 'M9 3.5v10l8-5zM4 19.5h16M8 17v5' },
+  /** Pre-roll: three count-in beats leading into a bar line, unlike the metronome. */
+  countIn: {
+    d: 'M19 5v14',
+    fill: 'M3.6 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M8.6 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M13.6 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0',
+  },
   close: { d: 'M6.5 6.5l11 11M17.5 6.5l-11 11' },
   reset: { d: 'M5.5 12a6.5 6.5 0 1 0 1.9-4.6M5.5 4.5v3.2h3.2' },
   chevronRight: { d: 'M10 6.5l5.5 5.5-5.5 5.5' },

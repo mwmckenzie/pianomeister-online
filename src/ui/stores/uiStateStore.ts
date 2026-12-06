@@ -106,6 +106,18 @@ export const useUiStateStore = defineStore('uiState', () => {
   }
   /** Bumped to close plain menus, dialogs and the settings window (before Home opens). */
   const closeOverlays = ref(0)
+  /**
+   * Full pages open now (`AppPage`: Settings, the song picker, the shortcuts sheet), by name.
+   * The player freezes its scene under them, as under the loop editor (milestone 11 Phase 1d).
+   */
+  const openPages = ref<ReadonlySet<string>>(new Set())
+  function setPageOpen(name: string, on: boolean): void {
+    if (openPages.value.has(name) === on) return
+    const next = new Set(openPages.value)
+    if (on) next.add(name)
+    else next.delete(name)
+    openPages.value = next
+  }
 
   return {
     sidebarOpen,
@@ -118,5 +130,7 @@ export const useUiStateStore = defineStore('uiState', () => {
     unsavedWork,
     setUnsaved,
     closeOverlays,
+    openPages,
+    setPageOpen,
   }
 })

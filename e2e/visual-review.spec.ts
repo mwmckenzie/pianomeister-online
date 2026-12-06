@@ -323,7 +323,7 @@ for (const viewport of M6_VIEWPORTS) {
 
       test(`@visual m6 loop popover ${suffix}`, async ({ page }) => {
         await showBar(page, 18)
-        await page.getByTestId('open-loop').click()
+        await page.getByTestId('open-playback').click()
         await page.getByTestId('loop-from').fill('17')
         await page.getByTestId('loop-to').fill('32')
         await page.getByTestId('loop-to').press('Enter')
@@ -388,7 +388,7 @@ for (const viewport of M6_VIEWPORTS) {
       })
 
       test(`@visual m7 loop popover bookmark ${suffix}`, async ({ page }) => {
-        await page.getByTestId('open-loop').click()
+        await page.getByTestId('open-playback').click()
         await page.getByTestId('loop-to').fill('28')
         await page.getByTestId('loop-to').press('Enter')
         await expect(page.getByTestId('back-to-name')).toHaveText('B section')
@@ -398,7 +398,7 @@ for (const viewport of M6_VIEWPORTS) {
 
       test(`@visual m7.6 player custom setup ${suffix}`, async ({ page }) => {
         // A tempo change: the line shows the setup itself, plain and dim, with no icon.
-        await page.getByTestId('open-tempo').click()
+        await page.getByTestId('open-playback').click()
         const slider = page.getByTestId('tempo-slider').getByRole('slider')
         await slider.focus()
         await slider.press('ArrowLeft')
@@ -558,7 +558,7 @@ for (const viewport of M6_VIEWPORTS) {
     })
 
     test(`@visual m7.5 loop popover nudges ${suffix}`, async ({ page }) => {
-      await page.getByTestId('open-loop').click()
+      await page.getByTestId('open-playback').click()
       await page.getByTestId('loop-to-up').click()
       await expect(page.getByTestId('loop-value')).toHaveText('bars 1–5')
       await settle(page, 30)
@@ -645,7 +645,7 @@ for (const viewport of M6_VIEWPORTS) {
       })
       await expect(page.getByTestId('hud-bookmark')).toHaveText(name)
       await page.keyboard.press('-')
-      await page.getByTestId('open-loop').click()
+      await page.getByTestId('open-playback').click()
       await expect(page.getByTestId('back-to-name')).toHaveText(name)
       await settle(page, 30)
       await shoot(page, `m7-6-loop-popover-long-name-${suffix}`)

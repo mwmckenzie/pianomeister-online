@@ -113,6 +113,13 @@ export const COMMANDS = [
     scope: 'player',
   },
   {
+    id: 'togglePlaybackOptions',
+    label: 'Playback options',
+    description: 'Open or close the panel with tempo, loop, pre-roll and metronome',
+    keys: [charKey('c')],
+    scope: 'player',
+  },
+  {
     id: 'toggleLoop',
     label: 'Loop on/off',
     description: 'Turn the loop on (the last range) or off',

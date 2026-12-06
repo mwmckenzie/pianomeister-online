@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppIcon from '../components/AppIcon.vue'
 import type { IconName } from '../components/IconName'
+import { vZoneGuard } from '../zone/vZoneGuard'
 
 /**
  * A toggle icon in the HUD's right column (loop, tempo, save bookmark): dim grey when off, in
@@ -22,7 +23,7 @@ withDefaults(
 
 <template>
   <button type="button" class="hud-toggle" :class="[tone, { on }]">
-    <span v-if="hint" class="hint" aria-hidden="true"
+    <span v-if="hint" v-zone-guard="'hover'" class="hint" aria-hidden="true"
       >{{ hint }}<span v-if="shortcut" class="key">{{ shortcut }}</span></span
     >
     <AppIcon :name="icon" :size="20" />

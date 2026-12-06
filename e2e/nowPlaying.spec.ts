@@ -55,7 +55,7 @@ test('@bookmarks Full song shows the bookmark icon; a tempo key makes it a custo
   await expect(page.getByTestId('hud-entry-icon')).toBeHidden()
   await expect(entry).not.toHaveCSS('color', 'rgb(126, 224, 195)')
 
-  await page.getByTestId('open-loop').click()
+  await page.getByTestId('open-playback').click()
   await expect(page.getByTestId('back-to-name')).toHaveText('Full song')
   await page.getByTestId('back-to-loaded').click()
   await expect(page.getByTestId('hud-full-song')).toBeVisible()

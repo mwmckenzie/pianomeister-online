@@ -1,11 +1,12 @@
-/** Tempo limits (brief decision 60). */
-const MIN_TEMPO = 25
+/** The tempo's top (brief decision 60). */
 const MAX_TEMPO = 200
 
 /**
  * The tempo slider's range for a step (the Practice tab's tempo step, brief decision 81): the
- * slider snaps to min + k × step, so the range is anchored at 100% — 100% is always reachable,
- * and the ends are the furthest steps from it inside 25–200% (e.g. 28–200% for a step of 4).
+ * slider snaps to min + k × step, so the range is anchored at 100%, always reachable. The top is
+ * the furthest step inside 200%; the bottom is one step (milestone 11 Phase 1d, superseding the
+ * 25% floor): exactly the step when it divides 100 (2% for 2%), else the lowest stop above it
+ * (4% for 3%), so the tempo never reaches 0.
  */
 export function tempoSliderRange(step: number): {
   readonly min: number
@@ -14,7 +15,7 @@ export function tempoSliderRange(step: number): {
 } {
   const s = Math.max(1, Math.round(step))
   return {
-    min: 100 - s * Math.floor((100 - MIN_TEMPO) / s),
+    min: 100 - s * Math.floor((100 - s) / s),
     max: 100 + s * Math.floor((MAX_TEMPO - 100) / s),
     step: s,
   }

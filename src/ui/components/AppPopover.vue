@@ -11,8 +11,10 @@ withDefaults(
     readonly side?: 'top' | 'bottom' | 'left' | 'right'
     readonly align?: 'start' | 'center' | 'end'
     readonly label: string
+    /** Kept inside this element (the playfield panel's menus stay in the panel, design rule 1). */
+    readonly boundary?: Element | null
   }>(),
-  { side: 'top', align: 'center' },
+  { side: 'top', align: 'center', boundary: null },
 )
 const open = defineModel<boolean>('open', { default: false })
 </script>
@@ -29,6 +31,7 @@ const open = defineModel<boolean>('open', { default: false })
         :align="align"
         :side-offset="10"
         :collision-padding="16"
+        :collision-boundary="boundary ?? []"
         :aria-label="label"
         v-bind="$attrs"
       >

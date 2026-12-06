@@ -21,7 +21,7 @@ async function openSettings(page: Page, tab: string) {
 const cssVar = (page: Page, name: string) =>
   page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name)
 
-test('@settings @smoke Esc closes the settings window, focus is trapped and returns to the opener', async ({
+test('@settings @smoke Esc closes the settings page after its tooltip, focus is trapped and returns to the opener', async ({
   page,
 }) => {
   const errors = watchErrors(page)
@@ -31,7 +31,13 @@ test('@settings @smoke Esc closes the settings window, focus is trapped and retu
     await page.keyboard.press('Tab')
     expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true)
   }
-  // One Esc closes the window, even with focus on a control whose tooltip is showing.
+  // Esc closes the topmost layer only (milestone 11 Phase 1d): the × focused shows its
+  // tooltip, so the first Esc closes that, the second the page.
+  await page.getByTestId('close-settings').focus()
+  await expect(page.locator('.tooltip:not([data-state="closed"])')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.tooltip:not([data-state="closed"])')).toBeHidden()
+  await expect(dialog).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(page.getByTestId('open-all-settings')).toBeFocused()
@@ -120,9 +126,30 @@ test('@settings glass blur 0 keeps panels opaque enough to read', async ({ page 
   await openSettings(page, 'appearance')
   await nudge(page, 'appearance.blur', 'Home')
   await expect(page.locator('html')).toHaveAttribute('data-glass-blur', '0')
+  // A full page (milestone 11 Phase 1d) sits on the dimmed scene: with no blur, the dim is it.
   const background = await page
-    .getByTestId('settings-window')
+    .locator('.dialog-overlay.page')
     .evaluate((el) => getComputedStyle(el).backgroundColor)
   const alpha = Number(/[\d.]+\)$/.exec(background)?.[0].replace(')', '') ?? '1')
   expect(alpha).toBeGreaterThanOrEqual(0.9)
+})
+
+test('@settings arrow keys move a slider by the finer step, Shift+arrow by the old one', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openSettings(page, 'audio')
+  // Steps of 0.2% (1% before milestone 11 Phase 1d); Shift moves the old 1%.
+  await nudge(page, 'audio.leftVolume', 'Home')
+  await nudge(page, 'audio.leftVolume', 'ArrowRight', 3)
+  await expect(shownValue(page, 'audio.leftVolume')).toHaveText('0.6%')
+  await nudge(page, 'audio.leftVolume', 'Shift+ArrowRight', 2)
+  await expect(shownValue(page, 'audio.leftVolume')).toHaveText('2.6%')
+  await nudge(page, 'audio.leftVolume', 'Shift+ArrowLeft')
+  await expect(shownValue(page, 'audio.leftVolume')).toHaveText('1.6%')
+  // A whole-only setting keeps its step: pre-roll moves a beat at a time.
+  await page.getByTestId('tab-practice').click()
+  await nudge(page, 'practice.preRollBeats', 'Home')
+  await expect(shownValue(page, 'practice.preRollBeats')).toHaveText('0 beats')
+  expect(errors).toEqual([])
 })
