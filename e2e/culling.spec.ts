@@ -22,6 +22,14 @@ const DENSE_SHORT = fileURLToPath(new URL('../test-fixtures/midi/dense-short.mid
 /** Pixels over the measured noise that don't count. */
 const NOISE_MARGIN = 24
 /**
+ * The GPU's one-draw refill effect (2026-12-07, docs/performance.md "The refill effect",
+ * docs/reports/fix-m11-gpu-pixels.md): the first frame drawn right after a culling window's
+ * buffer is refilled may differ from the whole song at black-head and outline edges, by at
+ * most a few levels; drawn again it matches. Capped tightly over the run's redraw noise, and
+ * only that first draw.
+ */
+const REFILL_CAP = { pixels: 48, level: 3 }
+/**
  * Software WebGL draws a frame the same way every time (noise 0 px in every Phase 1a case), so
  * one redraw shows its noise is still 0; the GPU keeps 20. More only cost time: 2.6 h in Phase 1a.
  */
@@ -45,7 +53,10 @@ interface Result {
   readonly frames: number
   /** The whole song against itself: the same first frame drawn again. */
   readonly noise: Difference
+  /** Only the notes in view, the same frame drawn again (no refill since): culling itself. */
   readonly culled: Difference
+  /** The first culled draw, right after its window's buffers were refilled. */
+  readonly refill: Difference
   /** With the window cut short at one edge: the comparison must notice. */
   readonly near: Difference | null
   readonly far: Difference | null
@@ -105,6 +116,7 @@ async function compare(
       }
       let noise = none
       let culled = none
+      let refill = none
       let near = canFail ? none : null
       let far = canFail ? none : null
       let frames = 0
@@ -123,6 +135,9 @@ async function compare(
         // One to settle what the last picture left behind.
         first(false)
         const full = first(false)
+        // Culled twice: the first draw may follow a refill of the window's buffers (the GPU's
+        // refill effect); the second, with the same windows, refills nothing.
+        refill = worse(refill, difference(full, first(true), name))
         culled = worse(culled, difference(full, first(true), name))
         for (let i = 0; i < redraws; i++) noise = worse(noise, difference(full, first(false), name))
         if (near !== null) near = worse(near, difference(full, first(true, 'near'), name))
@@ -152,7 +167,7 @@ async function compare(
         }
       }
       api.cull(true)
-      return { frames, noise, culled, near, far, distinct: hashes.size }
+      return { frames, noise, culled, refill, near, far, distinct: hashes.size }
     },
     { steps, canFail, redraws },
   )
@@ -207,6 +222,8 @@ function report(name: string, r: Result): void {
   console.log(
     `[culling] ${name}: ${r.frames} frames; noise ${text(r.noise)}; culled ${text(r.culled)}${
       r.culled.pixels > 0 ? ` (${r.culled.where})` : ''
+    }; first after a refill ${text(r.refill)}${
+      r.refill.pixels > 0 ? ` (${r.refill.where})` : ''
     }; broken near ${text(r.near)}; broken far ${text(r.far)}`,
   )
 }
@@ -222,6 +239,20 @@ function check(name: string, result: Result, exact: boolean): void {
   if (exact) expect(noise, 'the same frames drawn twice').toMatchObject({ pixels: 0, level: 0 })
   expect(culled.pixels, culled.where).toBeLessThanOrEqual(limit.pixels)
   expect(culled.level, culled.where).toBeLessThanOrEqual(limit.level)
+  // Software WebGL has no refill effect. On the GPU it stays within its cap over the run's own
+  // redraw noise (a noisy first frame, level 9 at times, is noise, not refill).
+  const refillCap = exact
+    ? { pixels: 0, level: 0 }
+    : {
+        pixels: result.noise.pixels + REFILL_CAP.pixels,
+        level: Math.max(result.noise.level, REFILL_CAP.level),
+      }
+  expect(result.refill.pixels, `first after a refill: ${result.refill.where}`).toBeLessThanOrEqual(
+    refillCap.pixels,
+  )
+  expect(result.refill.level, `first after a refill: ${result.refill.where}`).toBeLessThanOrEqual(
+    refillCap.level,
+  )
   for (const broken of [result.near, result.far]) {
     if (broken === null) continue
     expect(broken.pixels).toBeGreaterThan(Math.max(50, limit.pixels * 5))
