@@ -132,7 +132,7 @@ test('@player @smoke the playfield sidebar opens with P, applies changes live, a
     .toBeLessThan(fullWidth - 300)
 
   await openSidebarSection(page, 'camera')
-  await nudge(page, 'camera.tiltDeg', 'ArrowRight', 3)
+  await nudge(page, 'camera.tiltDeg', 'Shift+ArrowRight', 3)
   await expect(shownValue(page, 'camera.tiltDeg')).toHaveText('38°')
   await expect
     .poll(async () =>
@@ -203,7 +203,7 @@ test('@player a changed setting lights its reset icon, and reset restores the de
   await expect(reset).toHaveAttribute('data-changed', 'false')
   await expect(page.getByTestId('accordion-camera').locator('.dot')).toHaveCount(0)
 
-  await nudge(page, 'camera.tiltDeg', 'ArrowLeft', 5)
+  await nudge(page, 'camera.tiltDeg', 'Shift+ArrowLeft', 5)
   await expect(shownValue(page, 'camera.tiltDeg')).toHaveText('30°')
   await expect(reset).toHaveAttribute('data-changed', 'true')
   await expect(page.getByTestId('accordion-camera').locator('.dot')).toHaveCount(1)
@@ -219,8 +219,8 @@ test('@player section reset applies at once with Undo; a newer reset replaces th
   const errors = watchErrors(page)
   await page.goto('./#/')
   await openSidebarSection(page, 'camera')
-  await nudge(page, 'camera.tiltDeg', 'ArrowRight', 2)
-  await nudge(page, 'camera.pan', 'ArrowRight', 4)
+  await nudge(page, 'camera.tiltDeg', 'Shift+ArrowRight', 2)
+  await nudge(page, 'camera.pan', 'Shift+ArrowRight', 4)
   await expect(shownValue(page, 'camera.pan')).toHaveText('2.0')
 
   await page.getByTestId('reset-section-camera').click()
@@ -234,14 +234,14 @@ test('@player section reset applies at once with Undo; a newer reset replaces th
 
   // Reset camera, then keyboard: only the keyboard reset can be undone.
   await openSidebarSection(page, 'keyboard')
-  await nudge(page, 'keyboard.gap', 'ArrowRight', 2)
+  await nudge(page, 'keyboard.gap', 'Shift+ArrowRight', 2)
   await openSidebarSection(page, 'camera')
   await page.getByTestId('reset-section-camera').click()
   await openSidebarSection(page, 'keyboard')
   await page.getByRole('button', { name: 'Reset keyboard to grand piano' }).click()
   await expect(page.getByTestId('toast-undo')).toHaveCount(1)
   await page.getByTestId('toast-undo').click()
-  await expect(shownValue(page, 'keyboard.gap')).toHaveText('1.9 mm')
+  await expect(shownValue(page, 'keyboard.gap')).toHaveText('1.88 mm')
   await openSidebarSection(page, 'camera')
   await expect(shownValue(page, 'camera.tiltDeg')).toHaveText('35°')
   expect(errors).toEqual([])
@@ -258,7 +258,7 @@ test('@player visual-clarity and render settings apply, persist, and show the re
   await segment(page, 'render.antialias', 'SMAA')
   await openSidebarSection(page, 'keyboard')
   await segment(page, 'keyboard.edgeProfile', 'Rounded')
-  await nudge(page, 'keyboard.gap', 'ArrowRight', 6)
+  await nudge(page, 'keyboard.gap', 'Shift+ArrowRight', 6)
   await openSidebarSection(page, 'notes')
   await nudge(page, 'notes.sustainCenterTransparency', 'Home')
   await setting(page, 'notes.heads3d').getByRole('checkbox').uncheck()
@@ -285,7 +285,7 @@ test('@player visual-clarity and render settings apply, persist, and show the re
   }
   await openSidebarSection(page, 'keyboard')
   await page.getByRole('button', { name: 'Reset keyboard to grand piano' }).click()
-  await expect(shownValue(page, 'keyboard.gap')).toHaveText('1.4 mm')
+  await expect(shownValue(page, 'keyboard.gap')).toHaveText('1.41 mm')
   await expect(
     page.getByTestId('setting-keyboard-edgeProfile-control').getByText('Chamfer'),
   ).toHaveAttribute('data-state', 'on')
@@ -317,7 +317,7 @@ test.describe('stored v1 settings', () => {
     ).toHaveAttribute('data-state', 'on')
     // The next change saves as the current version.
     await openSidebarSection(page, 'camera')
-    await nudge(page, 'camera.tiltDeg', 'ArrowRight')
+    await nudge(page, 'camera.tiltDeg', 'Shift+ArrowRight')
     await expect
       .poll(async () =>
         JSON.parse(
@@ -344,12 +344,12 @@ test('@player keyboard limits: lowering the black keys clamps their press depth,
   await expect(height).toHaveAttribute('aria-valuemax', '0.6')
   await nudge(page, 'keyboard.blackHeight', 'End')
   await expect(height).toHaveAttribute('aria-valuenow', '0.6')
-  // The limit (0.52) is off the 0.05 grid: End lands on the last step under it.
+  // The limit (0.52) is on the 0.01 grid (milestone 11 Phase 1d): End lands on it.
   await nudge(page, 'keyboard.pressDepthBlack', 'End')
-  await expect(depth).toHaveAttribute('aria-valuenow', '0.5')
+  await expect(depth).toHaveAttribute('aria-valuenow', '0.52')
   // Lower the black keys to 0.25: a pressed key must stay 0.08 above the white tops.
   // Seven 0.05 steps (going via Home would clamp the depth to 0 on the way).
-  await nudge(page, 'keyboard.blackHeight', 'ArrowLeft', 7)
+  await nudge(page, 'keyboard.blackHeight', 'Shift+ArrowLeft', 7)
   await expect(height).toHaveAttribute('aria-valuenow', '0.25')
   await expect(depth).toHaveAttribute('aria-valuenow', '0.17')
   await expect(depth).toHaveAttribute('aria-valuemax', '0.17')
@@ -419,7 +419,7 @@ test('@player while playing, idle controls fade out and any activity brings them
   await page.getByTestId('open-all-settings').click()
   await page.getByTestId('tab-appearance').click()
   // On by default, after 3 s; 2 s here.
-  await nudge(page, 'appearance.hideControlsAfter', 'ArrowLeft', 2)
+  await nudge(page, 'appearance.hideControlsAfter', 'Shift+ArrowLeft', 2)
   await expect(shownValue(page, 'appearance.hideControlsAfter')).toHaveText('2 s')
   await expect(resetButton(page, 'appearance.hideControlsAfter')).toHaveAttribute(
     'data-changed',
@@ -759,7 +759,7 @@ test.describe('stored v3 settings', () => {
       'data-disabled',
       'true',
     )
-    await nudge(page, 'appearance.hideControlsAfter', 'ArrowRight')
+    await nudge(page, 'appearance.hideControlsAfter', 'Shift+ArrowRight')
     await expect(shownValue(page, 'appearance.hideControlsAfter')).toHaveText('3.5 s')
     await resetButton(page, 'appearance.hideControlsAfter').click()
     await expect(shownValue(page, 'appearance.hideControlsAfter')).toHaveText('3 s')

@@ -585,7 +585,7 @@ test('@looks log sliders step through the dense low end; a limited size says why
   await expect(glow).toHaveText('0.30×')
   // Near the low end many slider positions snap to one step: each key press still moves on.
   await nudge(page, 'lines.bordersGlow', 'ArrowLeft')
-  await expect(glow).toHaveText('0.25×')
+  await expect(glow).toHaveText('0.29×')
   await nudge(page, 'lines.bordersGlow', 'Home')
   await expect(glow).toHaveText('0.00×')
   await nudge(page, 'lines.bordersGlow', 'ArrowRight')
