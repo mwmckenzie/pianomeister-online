@@ -333,3 +333,17 @@ The registry's 133 number settings.
 3. **Tempo, loop and profile:** a side panel docked at the right edge, with the playfield reflowing (recommended)? Or popovers kept in the top band, accepting that the loop popover can't fit at 1024 × 768? And look dialogs inside the playfield panel?
 4. **Song sliders:** keep the minimums as recommended (tempo 25 %, pre-roll 0, crossfade 0)? Or apply one step to pre-roll and/or crossfade?
 5. **Whole-only values:** keep them whole?
+
+## Answers (2026-12-06)
+
+1. **The top band:** the reading is right. Everything taller than a toast leaves it.
+2. **The zone's shape:** the trapezoid.
+3. **Tempo, loop and profile:** they open in a panel docked at the right edge, and the playfield reflows. The look dialogs open inside the playfield panel.
+4. **Tempo:**
+   - The minimum is exactly one tempo step (2 % for a 2 % step). Decision 60's 25 % floor is superseded; the brief notes it.
+   - Where the step doesn't divide 100, the grid stays anchored at 100 %. The bottom is then the lowest stop above one step: 3 % → 4 %, 6 % → 10 %, 7 % → 9 %, 8 % → 12 %, 9 % → 10 %.
+   - Pre-roll and crossfade keep 0 (it means off).
+5. **Whole-only values** stay whole.
+6. **Addition: one shared full-page shell** (`AppPage`): layout, a header with back, title and tabs, panel styling, the frozen and blurred scene, and Esc and focus handling, designed for every page. In this branch only Settings, the picker and the shortcuts sheet use it. The other pages move in Phase 1e (roadmap).
+
+The full-page Settings, the picker and the top toast were approved from the screenshots.
