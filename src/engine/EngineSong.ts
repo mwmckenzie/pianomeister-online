@@ -17,4 +17,9 @@ export interface EngineSong {
    * crossfade band fades the ending song's).
    */
   readonly handCages: Readonly<Record<Hand, readonly (HandCage & { readonly deck?: number })[]>>
+  /**
+   * Rolling cages are planned for this song (milestone 11.5) and arrive with setRollingCages;
+   * without it (a playlist timeline, for now) the Rolling style draws By bar.
+   */
+  readonly rolling?: boolean
 }

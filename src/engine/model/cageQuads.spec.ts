@@ -12,6 +12,11 @@ describe('cageQuads', () => {
       {
         x0: 0,
         x1: 52,
+        // Upright sides, all of it the position (By bar has no reached part), a plain cage.
+        x0End: 0,
+        x1End: 52,
+        inner: [-2, 54, -2, 54],
+        kind: 'cage',
         startTick: 0,
         endTick: 480,
         openStart: false,

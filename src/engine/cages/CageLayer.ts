@@ -11,7 +11,7 @@ import {
 } from 'three'
 
 import { GlowTwin } from '../GlowTwin'
-import { cageQuads } from '../model/cageQuads'
+import { type CageQuad, cageQuads } from '../model/cageQuads'
 import type { CageRegion } from '../model/CageRegion'
 import { FILL_ID } from '../notes/noteStyle'
 import { NOTE_FILL_GLSL } from '../notes/NOTE_FILL_GLSL'
@@ -29,12 +29,19 @@ ${TIME_GLSL}
 uniform float uY;
 uniform float uBorderOn;
 uniform float uBorderWidth;
-attribute vec4 aRect;  // x0, x1, start tick, end tick
-attribute vec2 aOpen;  // start open, end open
-attribute vec2 aSpan;  // the region's start and end ticks (pieces of one region share it)
-attribute vec2 aKind;  // carried (0/1), deck
+attribute vec4 aRect;    // x0, x1 at the start; start tick, end tick
+attribute vec2 aRectEnd; // x0, x1 at the end (sloped sides: rolling outlines, ribbons)
+attribute vec4 aInner;   // the comfortable position's x0, x1 at the start, then at the end
+attribute vec2 aOpen;    // start open, end open
+attribute vec2 aSpan;    // the region's start and end ticks (pieces of one region share it)
+attribute vec3 aKind;    // carried (0/1), deck, kind (0 cage, 1 move ribbon, 2 shared keys)
 varying float vX;
 varying float vWidth;
+varying float vCosL;
+varying float vCosR;
+varying float vInLo;
+varying float vInHi;
+varying float vKind;
 varying float vTick;
 varying float vStart;
 varying float vEnd;
@@ -50,9 +57,22 @@ void main() {
   float lo = max(max(aRect.z - padTicks * (1.0 - aOpen.x), uTick), uClipLo);
   float hi = max(lo, min(min(aRect.w + padTicks * (1.0 - aOpen.y), uTick + 1.5 * uLookAheadTicks), uClipHi));
   float tick = mix(lo, hi, position.y);
-  float x = mix(aRect.x - pad, aRect.y + pad, position.x);
-  vX = x - aRect.x;
-  vWidth = aRect.y - aRect.x;
+  // The sides at this tick, linear along the piece (beyond its ends too, for the border's pad),
+  // and how much a slope narrows the horizontal distance to them, so borders keep their width.
+  float f = (tick - aRect.z) / max(aRect.w - aRect.z, 1e-6);
+  float zLength = max((aRect.w - aRect.z) * uUnitsPerTick, 1e-6);
+  float slopeL = (aRectEnd.x - aRect.x) / zLength;
+  float slopeR = (aRectEnd.y - aRect.y) / zLength;
+  vCosL = inversesqrt(1.0 + slopeL * slopeL);
+  vCosR = inversesqrt(1.0 + slopeR * slopeR);
+  float left = mix(aRect.x, aRectEnd.x, f);
+  float right = mix(aRect.y, aRectEnd.y, f);
+  float x = mix(left - pad / vCosL, right + pad / vCosR, position.x);
+  vX = x - left;
+  vWidth = right - left;
+  vInLo = x - mix(aInner.x, aInner.z, f);
+  vInHi = mix(aInner.y, aInner.w, f) - x;
+  vKind = aKind.z;
   vTick = tick;
   vStart = aSpan.x;
   vEnd = aSpan.y;
@@ -81,8 +101,17 @@ uniform vec4 uStripeB;
 uniform vec2 uStripeOpacity;
 uniform vec4 uStripeShape;
 uniform float uCarried;
+uniform float uReached;
+uniform float uMoveOpacity;
+uniform float uShowMoves;
+uniform float uShowOverlaps;
 varying float vX;
 varying float vWidth;
+varying float vCosL;
+varying float vCosR;
+varying float vInLo;
+varying float vInHi;
+varying float vKind;
 varying float vTick;
 varying float vStart;
 varying float vEnd;
@@ -91,6 +120,9 @@ varying float vEndEdge;
 varying float vCarried;
 varying float vDeck;
 void main() {
+  bool ribbon = vKind > 0.5 && vKind < 1.5;
+  bool shared = vKind > 1.5;
+  if ((ribbon && uShowMoves < 0.5) || (shared && uShowOverlaps < 0.5)) discard;
   // Rest bars at the "Carried bars" strength; the ending song fades through a playlist crossfade.
   float strength = mix(1.0, uCarried, vCarried) * bandStrength(vDeck, vTick);
   float haze = hazeAlpha(vTick) * (1.0 - loopDim(vTick)) * strength;
@@ -98,7 +130,7 @@ void main() {
   float len = (vEnd - vStart) * uUnitsPerTick;
   // Signed distance inside the cage's outline (world units; negative outside), rounded at the
   // corners.
-  float dx = min(vX, vWidth - vX);
+  float dx = min(vX * vCosL, (vWidth - vX) * vCosR);
   float dz = min(mix(1e3, along, vStartEdge), mix(1e3, len - along, vEndEdge));
   float inside = min(dx, dz);
   if (uRadius > 0.0 && dx < uRadius && dz < uRadius) {
@@ -117,7 +149,25 @@ void main() {
   float u = vX / max(vWidth, 1e-4) * 2.0 - 1.0;
   Stripes st = Stripes(uStripeA, uStripeB, uStripeOpacity, uStripeShape);
   Fill f = noteFill(uCageFill, uFillColor, u, 0.5 * vWidth, along, len, 0.0, max(inside, 0.0), st);
-  float fillAlpha = mix(uFillOpacity, 1.0, f.keep) * f.alpha * within;
+  // A rolling outline (milestone 11.5): its comfortable position at the full fill, the reached
+  // rest lighter, through a soft edge (no line of its own); ribbons at the move opacity, with a
+  // dashed border.
+  float comfort = smoothstep(-0.6, 0.6, min(vInLo, vInHi));
+  float share = ribbon ? uMoveOpacity : mix(uReached, 1.0, comfort);
+  if (ribbon) border *= uMoveOpacity * step(0.45, fract(along / 0.5));
+  float fillAlpha = mix(uFillOpacity * share, 1.0, f.keep) * f.alpha * within;
+  if (shared) {
+    // Keys both hands share: a neutral hatch over both cages, never a glow.
+#ifdef GLOW_PASS
+    discard;
+#else
+    float hatch = step(0.55, fract((vX + along) / 0.35));
+    float a = 0.45 * hatch * within * haze;
+    if (a <= 0.002) discard;
+    gl_FragColor = vec4(vec3(0.78, 0.81, 0.86), a);
+    return;
+#endif
+  }
 #ifdef GLOW_PASS
   float glow = (border * uBorderGlow + f.emission * fillAlpha) * shape * haze;
   if (glow <= 0.002) discard;
@@ -148,7 +198,7 @@ export class CageLayer {
     options: { readonly y: number; readonly renderOrder: number },
   ) {
     this.mesh = new Mesh(
-      geometry(regions),
+      geometry(cageQuads(regions)),
       new ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: FRAGMENT,
@@ -169,6 +219,10 @@ export class CageLayer {
           uStripeOpacity: { value: new Vector2(1, 1) },
           uStripeShape: { value: new Vector4(1, 0.5, Math.PI / 4, 0) },
           uCarried: { value: 0.5 },
+          uReached: { value: 0.5 },
+          uMoveOpacity: { value: 0.5 },
+          uShowMoves: { value: 1 },
+          uShowOverlaps: { value: 1 },
         },
         transparent: true,
         depthWrite: false,
@@ -189,9 +243,26 @@ export class CageLayer {
 
   /** Replaces the regions (cheap: one instance buffer). */
   setRegions(regions: readonly CageRegion[]): void {
+    this.setQuads(cageQuads(regions))
+  }
+
+  /** Replaces the instances with ready quads (rolling cages, milestone 11.5). */
+  setQuads(quads: readonly CageQuad[]): void {
     const old = this.mesh.geometry
-    this.mesh.geometry = geometry(regions)
+    this.mesh.geometry = geometry(quads)
     old.dispose()
+  }
+
+  /** Rolling cages' move ribbons and shared keys (milestone 11.5): uniforms, never a rebuild. */
+  setRolling(options: {
+    readonly showMoves: boolean
+    readonly moveOpacity: number
+    readonly showOverlaps: boolean
+  }): void {
+    const u = this.mesh.material.uniforms
+    if (u.uShowMoves) u.uShowMoves.value = options.showMoves ? 1 : 0
+    if (u.uMoveOpacity) u.uMoveOpacity.value = options.moveOpacity
+    if (u.uShowOverlaps) u.uShowOverlaps.value = options.showOverlaps ? 1 : 0
   }
 
   /** Strength of carried (rest) bars, 0–1: a uniform, so the setting never rebuilds. */
@@ -225,42 +296,26 @@ export class CageLayer {
   }
 }
 
-function geometry(regions: readonly CageRegion[]): InstancedBufferGeometry {
-  const quads = cageQuads(regions)
+function geometry(quads: readonly CageQuad[]): InstancedBufferGeometry {
   const g = new InstancedBufferGeometry()
   g.setAttribute(
     'position',
     new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3),
   )
   g.setIndex([0, 1, 2, 0, 2, 3])
-  g.setAttribute(
-    'aRect',
-    new InstancedBufferAttribute(
-      new Float32Array(quads.flatMap((q) => [q.x0, q.x1, q.startTick, q.endTick])),
-      4,
-    ),
-  )
-  g.setAttribute(
-    'aOpen',
-    new InstancedBufferAttribute(
-      new Float32Array(quads.flatMap((q) => [q.openStart ? 1 : 0, q.openEnd ? 1 : 0])),
-      2,
-    ),
-  )
-  g.setAttribute(
-    'aSpan',
-    new InstancedBufferAttribute(
-      new Float32Array(quads.flatMap((q) => [q.spanStart, q.spanEnd])),
-      2,
-    ),
-  )
-  g.setAttribute(
-    'aKind',
-    new InstancedBufferAttribute(
-      new Float32Array(quads.flatMap((q) => [q.carried ? 1 : 0, q.deck])),
-      2,
-    ),
-  )
+  const attribute = (name: string, size: number, values: (q: CageQuad) => readonly number[]) =>
+    g.setAttribute(
+      name,
+      new InstancedBufferAttribute(new Float32Array(quads.flatMap(values)), size),
+    )
+  attribute('aRect', 4, (q) => [q.x0, q.x1, q.startTick, q.endTick])
+  attribute('aRectEnd', 2, (q) => [q.x0End, q.x1End])
+  attribute('aInner', 4, (q) => q.inner)
+  attribute('aOpen', 2, (q) => [q.openStart ? 1 : 0, q.openEnd ? 1 : 0])
+  attribute('aSpan', 2, (q) => [q.spanStart, q.spanEnd])
+  attribute('aKind', 3, (q) => [q.carried ? 1 : 0, q.deck, KIND[q.kind]])
   g.instanceCount = quads.length
   return g
 }
+
+const KIND = { cage: 0, ribbon: 1, shared: 2 } as const

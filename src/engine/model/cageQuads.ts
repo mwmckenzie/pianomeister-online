@@ -2,10 +2,24 @@ import type { CageRegion } from './CageRegion'
 import { keyLayout } from './keyLayout'
 import { KEYBOARD } from './KEYBOARD'
 
-/** One cage instance in highway coordinates: x in world units, time in ticks. */
+/**
+ * One cage instance in highway coordinates: x in world units, time in ticks. Its sides may
+ * slope (a rolling outline's slices and move ribbons, milestone 11.5): `x0`/`x1` at the start,
+ * `x0End`/`x1End` at the end.
+ */
 export interface CageQuad {
   readonly x0: number
   readonly x1: number
+  readonly x0End: number
+  readonly x1End: number
+  /**
+   * The comfortable position inside a rolling outline, at the start and the end (x0, x1, x0End,
+   * x1End): a soft tint, the rest of the outline lighter. Beyond the quad's sides when the
+   * whole quad is the position (By bar, ribbons).
+   */
+  readonly inner: readonly [number, number, number, number]
+  /** A cage, a move ribbon, or keys both hands share (a neutral hatch). */
+  readonly kind: 'cage' | 'ribbon' | 'shared'
   readonly startTick: number
   readonly endTick: number
   readonly openStart: boolean
@@ -15,6 +29,9 @@ export interface CageQuad {
   readonly carried: boolean
   readonly deck: number
 }
+
+/** How far beyond a quad its tint reaches when all of it is the position (past the soft edge). */
+const WIDE = 2
 
 /**
  * Regions as highway quads (brief decision 115). A key range spans from the left edge of its
@@ -42,6 +59,10 @@ export function cageQuads(regions: readonly CageRegion[]): readonly CageQuad[] {
     out.push({
       x0,
       x1,
+      x0End: x0,
+      x1End: x1,
+      inner: [x0 - WIDE, x1 + WIDE, x0 - WIDE, x1 + WIDE],
+      kind: 'cage',
       startTick: r.startTick,
       endTick: r.endTick,
       openStart: r.openStart ?? false,

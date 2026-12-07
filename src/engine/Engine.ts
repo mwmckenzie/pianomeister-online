@@ -9,6 +9,8 @@ import {
 } from 'three'
 
 import { mulberry32 } from '@/core/bench/mulberry32'
+import type { RollingCages } from '@/core/cages/rolling/RollingCages'
+import type { Hand } from '@/core/hands/Hand'
 import { EMPTY_COLOUR_SETS } from '@/core/color/EMPTY_COLOUR_SETS'
 import type { NoteColourSets } from '@/core/color/NoteColourSets'
 import { notePaletteColors } from '@/core/color/notePaletteColors'
@@ -21,7 +23,9 @@ import type { CrossfadeBand } from '@/core/playlists/CrossfadeBand'
 import type { BarMap } from '@/core/timing/BarMap'
 import type { ProtectedZone } from '@/core/zone/ProtectedZone'
 import { CageLayer } from './cages/CageLayer'
+import { type CageQuad, cageQuads } from './model/cageQuads'
 import { handCageRegions } from './model/handCageRegions'
+import { rollingCageQuads } from './model/rollingCageQuads'
 import { createTimeUniforms } from './createTimeUniforms'
 import { NowLineEffects } from './effects/NowLineEffects'
 import { PLAYFIELD_ORDER as ORDER } from './PLAYFIELD_ORDER'
@@ -90,6 +94,18 @@ interface SongParts {
   readonly pedals: CageLayer
   /** Each hand's cages (milestone 10); visibility is set per frame from the settings. */
   readonly handCages: { readonly right: CageLayer; readonly left: CageLayer }
+  /**
+   * Both cage styles' instances (milestone 11.5), so switching the style swaps a buffer and
+   * rebuilds nothing else: By bar's from the song, Rolling's once the plan arrives (none until
+   * then). `planned`: Rolling is planned for this song (not yet for a playlist timeline, which
+   * keeps By bar).
+   */
+  readonly cageStyles: {
+    readonly byBar: Readonly<Record<Hand, readonly CageQuad[]>>
+    rolling: Readonly<Record<Hand, readonly CageQuad[]>> | null
+    readonly planned: boolean
+    shown: 'byBar' | 'rolling' | 'none'
+  }
   readonly sustains: { readonly white: SustainLayer; readonly black: SustainLayer }
   readonly heads: { readonly white: HeadLayer; readonly black: HeadLayer }
   /** Raised black-lane sustains (milestone 9.2), shown instead of the flat ones when on. */
@@ -363,6 +379,15 @@ export class Engine {
         this.noteStyle,
         { y: 0.003, renderOrder: ORDER.pedalCages },
       ),
+      cageStyles: {
+        byBar: {
+          right: cageQuads(handCageRegions(song.handCages.right)),
+          left: cageQuads(handCageRegions(song.handCages.left)),
+        },
+        rolling: null,
+        planned: song.rolling === true,
+        shown: 'byBar',
+      },
       // Just above the pedal cage, so the two never z-fight.
       handCages: {
         right: new CageLayer(handCageRegions(song.handCages.right), this.time, this.noteStyle, {
@@ -456,6 +481,7 @@ export class Engine {
     readonly right: { readonly count: number; readonly visible: boolean }
     readonly left: { readonly count: number; readonly visible: boolean }
     readonly order: { readonly pedal: number; readonly cages: number; readonly notes: number }
+    readonly style: 'byBar' | 'rolling' | 'none'
   } | null {
     const song = this.song
     if (song === null) return null
@@ -466,6 +492,7 @@ export class Engine {
     return {
       right: info(song.handCages.right),
       left: info(song.handCages.left),
+      style: song.cageStyles.shown,
       order: {
         pedal: song.pedals.mesh.renderOrder,
         cages: song.handCages.right.mesh.renderOrder,
@@ -475,14 +502,65 @@ export class Engine {
   }
 
   /**
+   * A song's rolling hand cages (milestone 11.5), planned in the hands worker; drawn while the
+   * Cage style is Rolling. Null drops them (a new plan on its way).
+   */
+  setRollingCages(plan: RollingCages | null): void {
+    const song = this.song
+    if (song === null || !song.cageStyles.planned) return
+    const barMap = this.barMap
+    const beat = (tick: number) =>
+      barMap === null
+        ? song.ppq
+        : barMap.ticksPerBeat(Math.max(barMap.firstBar, barMap.tickToPosition(tick).bar))
+    song.cageStyles.rolling =
+      plan === null
+        ? null
+        : {
+            right: rollingCageQuads(plan, 'right', beat),
+            left: rollingCageQuads(plan, 'left', beat),
+          }
+    // Swap now if Rolling is showing (or waiting), and give the glow twins the new buffers.
+    song.cageStyles.shown = 'none'
+    this.applyHandCages(song, this.settings)
+    this.syncGlow()
+    this.invalidate()
+  }
+
+  /**
    * The hand cages' visibility and style (milestone 10), read at render time from the settings:
    * the toggles never rebuild anything.
    */
   private applyHandCages(song: SongParts, settings: PlayerSettings): void {
     const cages = settings.handCages
     const { appearance } = settings
+    const styles = song.cageStyles
+    // Rolling draws no cages until its plan arrives: never a visible swap of styles.
+    const wanted =
+      cages.style === 'rolling' && styles.planned
+        ? styles.rolling === null
+          ? 'none'
+          : 'rolling'
+        : 'byBar'
+    if (wanted !== styles.shown) {
+      styles.shown = wanted
+      for (const hand of ['right', 'left'] as const) {
+        const quads =
+          wanted === 'byBar'
+            ? styles.byBar[hand]
+            : wanted === 'rolling'
+              ? styles.rolling?.[hand]
+              : []
+        song.handCages[hand].setQuads(quads ?? [])
+      }
+    }
     for (const hand of ['right', 'left'] as const) {
       const layer = song.handCages[hand]
+      layer.setRolling({
+        showMoves: cages.showMoves,
+        moveOpacity: cages.moveOpacity,
+        showOverlaps: cages.showOverlaps,
+      })
       const color = lineColor(cages[`${hand}Color`], cages[`${hand}Custom`], appearance)
       layer.mesh.visible = cages.show && cages[hand] && layer.mesh.geometry.instanceCount > 0
       layer.setCarried(cages.carried)
