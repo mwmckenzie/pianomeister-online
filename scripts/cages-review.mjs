@@ -1,0 +1,417 @@
+// npm run cages:review -- [--local=<folder>] [--widest=<n>] [<file>:<from>-<to> ...]
+// The milestone 11.5 review sheet: passages drawn top-down, By bar against Rolling, with each
+// hand's stats, through the app's own code (MIDI import, hands, both cage styles). No WebGL.
+//   - the bundled songs and fixtures below are always in it;
+//   - `<file>:<from>-<to>` adds bars of a local file (resolved against --local);
+//   - `--widest=<n>` adds the n files of --local with the widest By-bar cages (files with
+//     right/left track names only: their hands are known for certain).
+// Writes test-results/cages-review/index.html; with --docs also one SVG per bundled or fixture
+// passage to docs/milestones/m11-5/review/. Local passages are never written outside
+// test-results: never commit them. Not part of `npm run check`.
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { basename, isAbsolute, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { runnerImport } from 'vite'
+
+const root = fileURLToPath(new URL('..', import.meta.url))
+const args = process.argv.slice(2)
+const option = (name) =>
+  args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? null
+const local = option('local')
+const widest = Number(option('widest') ?? 0)
+const docs = args.includes('--docs')
+const load = async (path) =>
+  (await runnerImport(path, { configFile: false, root, logLevel: 'error' })).module
+
+const { parseMidi } = await load('/src/core/song/parseMidi.ts')
+const { readMidiFile } = await load('/src/core/midi/readMidiFile.ts')
+const { extractNotes } = await load('/src/core/hands/extractNotes.ts')
+const { computeVoiceStats } = await load('/src/core/hands/computeVoiceStats.ts')
+const { detectSongHands } = await load('/src/core/hands/detectSongHands.ts')
+const { assignmentHandOf } = await load('/src/core/hands/assignmentHandOf.ts')
+const { SPLIT_ALGORITHMS } = await load('/src/core/hands/SPLIT_ALGORITHMS.ts')
+const { BarMap } = await load('/src/core/timing/BarMap.ts')
+const { TempoMap } = await load('/src/core/timing/TempoMap.ts')
+const { computeHandCages } = await load('/src/core/cages/computeHandCages.ts')
+const { planRollingCages } = await load('/src/core/cages/rolling/planRollingCages.ts')
+const { cageStats } = await load('/src/core/cages/rolling/cageStats.ts')
+const { DEFAULT_ROLLING_SETTINGS } = await load(
+  '/src/core/cages/rolling/DEFAULT_ROLLING_SETTINGS.ts',
+)
+
+const SETTINGS = DEFAULT_ROLLING_SETTINGS
+/** The repo's passages (bars inclusive). */
+const BUILT_IN = [
+  {
+    id: 'mockup',
+    file: 'test-fixtures/midi/rolling-demo.mid',
+    bars: [1, 3],
+    why: 'The mockup’s passage: early ribbon, one move not two, L waits for R',
+  },
+  {
+    id: 'minuet-a',
+    file: 'public/songs/minuet-in-g.mid',
+    bars: [1, 16],
+    why: 'A melody mostly within a fifth',
+  },
+  {
+    id: 'minuet-b',
+    file: 'public/songs/minuet-in-g.mid',
+    bars: [17, 32],
+    why: 'Runs leaving a fifth: moves, ideally in free time',
+  },
+  {
+    id: 'canon-ground',
+    file: 'public/songs/canon-in-d.mid',
+    bars: [1, 12],
+    why: 'The ground bass: octave leaps',
+  },
+  {
+    id: 'canon-fast',
+    file: 'public/songs/canon-in-d.mid',
+    bars: [45, 56],
+    why: 'Fast right-hand runs over more than an octave',
+  },
+  {
+    id: 'invention',
+    file: 'public/songs/invention-1.mid',
+    bars: [1, 8],
+    why: 'Two voices close together: overlaps and the delay rule',
+  },
+  {
+    id: 'cages-demo',
+    file: 'test-fixtures/midi/cages-demo.mid',
+    bars: [1, 14],
+    why: 'Milestone 10’s fixture: a mid-bar shift',
+  },
+  {
+    id: 'dense',
+    file: 'test-fixtures/midi/dense-short.mid',
+    bars: [1, 12],
+    why: 'Wide chords: stretched states',
+  },
+]
+
+/** Hands from right/left track names (a file's truth), or null. */
+function namedHands(bytes) {
+  const file = readMidiFile(bytes)
+  const byTrack = new Map()
+  for (const { track, trackName } of computeVoiceStats(file, extractNotes(file))) {
+    if (/right|rechts/i.test(trackName)) byTrack.set(track, 'right')
+    else if (/left|links/i.test(trackName)) byTrack.set(track, 'left')
+  }
+  if (new Set(byTrack.values()).size < 2) return null
+  return (note) => byTrack.get(note.track) ?? null
+}
+
+/** A song with its hands, maps and both cage styles. */
+function prepare(path) {
+  const bytes = new Uint8Array(readFileSync(path))
+  const song = parseMidi(bytes, { fileName: basename(path) })
+  const named = namedHands(bytes)
+  const handOf =
+    named ??
+    assignmentHandOf(song.noteIds, detectSongHands(bytes, SPLIT_ALGORITHMS[0].id).resolved.hands) ??
+    (() => null)
+  const tempoMap = new TempoMap(song.ppq, song.tempoEvents)
+  const barMap = BarMap.fromSong(song, null)
+  const started = performance.now()
+  const rolling = planRollingCages(song.notes, handOf, { tempoMap, barMap }, SETTINGS)
+  const ms = performance.now() - started
+  const byBar = computeHandCages(song.notes, barMap, handOf)
+  return {
+    song,
+    handOf,
+    barMap,
+    rolling,
+    byBar,
+    ms,
+    hands: named === null ? 'detected' : 'track names',
+  }
+}
+
+const COLOR = { right: '#6FA8FF', left: '#F0A35E' }
+const KEY_W = 9
+const BEAT_H = 22
+
+/** One style's drawing of a passage: time up, keys across. */
+function drawing(p, from, to, lowKey, highKey, style) {
+  const { song, handOf, barMap } = p
+  const t0 = barMap.barStartTick(from)
+  const t1 = barMap.barEndTick(to)
+  const tpb = barMap.ticksPerBeat(from)
+  const width = (highKey - lowKey + 1) * KEY_W
+  const height = Math.round(((t1 - t0) / tpb) * BEAT_H)
+  const x = (midi) => (midi - lowKey) * KEY_W
+  const y = (tick) => height - ((Math.min(Math.max(tick, t0), t1) - t0) / tpb) * BEAT_H
+  const out = []
+  // Bars and beats.
+  for (let bar = from; bar <= to; bar++) {
+    const ty = y(barMap.barStartTick(bar))
+    out.push(
+      `<line x1="0" y1="${ty}" x2="${width}" y2="${ty}" stroke="#fff" stroke-opacity="0.18"/>`,
+    )
+    out.push(`<text x="3" y="${ty - 3}" font-size="9" fill="#6F7A96">${bar}</text>`)
+  }
+  // Cages.
+  const clip = (s, e) => e > t0 && s < t1
+  if (style === 'byBar') {
+    for (const hand of ['right', 'left']) {
+      for (const c of p.byBar[hand]) {
+        if (!clip(c.startTick, c.endTick)) continue
+        const op = c.carried ? 0.05 : 0.1
+        out.push(
+          `<rect x="${x(c.low)}" y="${y(c.endTick)}" width="${(c.high - c.low + 1) * KEY_W}" height="${y(c.startTick) - y(c.endTick)}" rx="3" fill="${COLOR[hand]}" fill-opacity="${op}" stroke="${COLOR[hand]}" stroke-width="1.5" stroke-opacity="${c.carried ? 0.5 : 1}"/>`,
+        )
+      }
+    }
+  } else {
+    const r = p.rolling
+    for (const m of r.moves) {
+      if (!clip(m.start, Math.max(m.end, m.start + tpb / 8))) continue
+      const end = Math.max(m.end, m.start + tpb / 8)
+      const start = m.end > m.start ? m.start : m.end - tpb / 8
+      const pts = [
+        [x(m.from.lo), y(start)],
+        [x(m.from.hi + 1), y(start)],
+        [x(m.to.hi + 1), y(end)],
+        [x(m.to.lo), y(end)],
+      ]
+      out.push(
+        `<polygon points="${pts.map((q) => q.join(',')).join(' ')}" fill="${COLOR[m.hand]}" fill-opacity="0.22" stroke="${COLOR[m.hand]}" stroke-width="1" stroke-dasharray="3 3"/>`,
+      )
+    }
+    for (const c of r.positions) {
+      if (!clip(c.start, c.end)) continue
+      const rect = `x="${x(c.lo)}" y="${y(c.end)}" width="${(c.hi - c.lo + 1) * KEY_W}" height="${y(c.start) - y(c.end)}"`
+      out.push(
+        `<rect ${rect} rx="3" fill="${COLOR[c.hand]}" fill-opacity="0.1" stroke="${COLOR[c.hand]}" stroke-width="1.5"/>`,
+      )
+      if (c.stretched) {
+        out.push(
+          `<rect x="${x(c.lo) + 3}" y="${y(c.end) + 3}" width="${(c.hi - c.lo + 1) * KEY_W - 6}" height="${Math.max(0, y(c.start) - y(c.end) - 6)}" rx="2" fill="none" stroke="${COLOR[c.hand]}" stroke-width="0.8"/>`,
+        )
+      }
+    }
+    for (const rest of r.rests) {
+      if (!clip(rest.start, rest.end)) continue
+      const c = r.positions.find(
+        (q) => q.hand === rest.hand && q.start <= rest.start && q.end >= rest.end,
+      )
+      if (c === undefined) continue
+      out.push(
+        `<rect x="${x(c.lo)}" y="${y(rest.end)}" width="${(c.hi - c.lo + 1) * KEY_W}" height="${y(rest.start) - y(rest.end)}" fill="#070A14" fill-opacity="0.45"/>`,
+      )
+    }
+    for (const o of r.overlaps) {
+      if (!clip(o.start, o.end)) continue
+      out.push(
+        `<rect x="${x(o.lo)}" y="${y(o.end)}" width="${(o.hi - o.lo + 1) * KEY_W}" height="${y(o.start) - y(o.end)}" fill="url(#hatch)"/>`,
+      )
+    }
+  }
+  // Notes.
+  for (const n of song.notes) {
+    const hand = handOf(n)
+    if (hand === null || !clip(n.startTick, n.endTick)) continue
+    out.push(
+      `<rect x="${x(n.midi) + 1.5}" y="${y(n.endTick) + 1}" width="${KEY_W - 3}" height="${Math.max(2, y(n.startTick) - y(n.endTick) - 2)}" rx="2" fill="${COLOR[hand]}" fill-opacity="0.85"/>`,
+    )
+  }
+  // Keyboard.
+  const black = new Set([1, 3, 6, 8, 10])
+  for (let k = lowKey; k <= highKey; k++) {
+    out.push(
+      `<rect x="${x(k) + 0.5}" y="${height + 2}" width="${KEY_W - 1}" height="16" rx="1" fill="${black.has(k % 12) ? '#1A2034' : '#E6E9EF'}"/>`,
+    )
+    if (k % 12 === 0) {
+      out.push(
+        `<text x="${x(k) + 1}" y="${height + 30}" font-size="8" fill="#6F7A96">C${k / 12 - 1}</text>`,
+      )
+    }
+  }
+  return {
+    svg:
+      `<svg width="${width}" height="${height + 34}" viewBox="0 0 ${width} ${height + 34}" xmlns="http://www.w3.org/2000/svg" style="background:#0A0F1E;border-radius:8px">` +
+      `<defs><pattern id="hatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#C8CEDC" fill-opacity="0.08"/><line x1="0" y1="0" x2="0" y2="6" stroke="#C8CEDC" stroke-opacity="0.55" stroke-width="2"/></pattern></defs>` +
+      out.join('') +
+      '</svg>',
+    width,
+  }
+}
+
+/** Both styles' stats per hand, inside the passage. */
+function stats(p, from, to) {
+  const t0 = p.barMap.barStartTick(from)
+  const t1 = p.barMap.barEndTick(to)
+  const cut = (s) => ({ ...s, start: Math.max(s.start, t0), end: Math.min(s.end, t1) })
+  const inside = (s) => s.end > t0 && s.start < t1
+  const rows = []
+  for (const hand of ['right', 'left']) {
+    const bars = p.byBar[hand]
+      .map((c) => ({ lo: c.low, hi: c.high, start: c.startTick, end: c.endTick }))
+      .filter(inside)
+      .map(cut)
+    const positions = p.rolling.positions.filter((c) => c.hand === hand && inside(c)).map(cut)
+    const moves = p.rolling.moves.filter((m) => m.hand === hand && m.end > t0 && m.start < t1)
+    rows.push({
+      hand,
+      byBar: bars.length === 0 ? null : cageStats(bars, null, p.barMap, SETTINGS.comfortSpan),
+      rolling:
+        positions.length === 0 ? null : cageStats(positions, moves, p.barMap, SETTINGS.comfortSpan),
+      overlaps: p.rolling.overlaps.filter((o) => o.end > t0 && o.start < t1).length,
+    })
+  }
+  return rows
+}
+
+const pct = (v) => `${Math.round(v * 100)} %`
+function statsTable(rows) {
+  const cell = (s, f) => (s === null ? '–' : f(s))
+  const line = (label, f) =>
+    `<tr><th>${label}</th>${rows.map((r) => `<td>${cell(r.byBar, f)}</td><td>${cell(r.rolling, f)}</td>`).join('')}</tr>`
+  return (
+    `<table><tr><th></th>${rows.map((r) => `<th colspan="2">${r.hand === 'right' ? 'Right' : 'Left'} hand</th>`).join('')}</tr>` +
+    `<tr><th></th>${rows.map(() => '<th>By bar</th><th>Rolling</th>').join('')}</tr>` +
+    line('Average width', (s) => s.averageWidth.toFixed(1)) +
+    line(`Time above ${SETTINGS.comfortSpan}`, (s) => pct(s.aboveComfort)) +
+    line('Moves per bar', (s) => s.movesPerBar.toFixed(2)) +
+    line('Longest stretch > 10 (beats)', (s) => s.longestStretchBeats.toFixed(1)) +
+    line('Moves in free time', (s) => (s.freeMoves === null ? '–' : pct(s.freeMoves))) +
+    `<tr><th>Marked overlaps</th>${rows.map((r) => `<td>–</td><td>${r.overlaps}</td>`).join('')}</tr></table>`
+  )
+}
+
+/** One passage's section: the two drawings side by side, then the stats. */
+function section(entry, p) {
+  const [from, to] = entry.bars
+  const t0 = p.barMap.barStartTick(from)
+  const t1 = p.barMap.barEndTick(to)
+  const pitches = p.song.notes
+    .filter((n) => p.handOf(n) !== null && n.endTick > t0 && n.startTick < t1)
+    .map((n) => n.midi)
+  const lowKey = Math.max(21, Math.min(...pitches) - 4)
+  const highKey = Math.min(108, Math.max(...pitches) + 4)
+  const byBar = drawing(p, from, to, lowKey, highKey, 'byBar')
+  const rolling = drawing(p, from, to, lowKey, highKey, 'rolling')
+  return {
+    html:
+      `<section><h2>${entry.title}</h2><p class="why">${entry.why} · bars ${from}–${to} · hands from ${p.hands} · plan ${p.ms.toFixed(0)} ms (whole song)</p>` +
+      `<div class="pair"><figure><figcaption>By bar</figcaption>${byBar.svg}</figure><figure><figcaption>Rolling</figcaption>${rolling.svg}</figure></div>` +
+      statsTable(stats(p, from, to)) +
+      '</section>',
+    svgs: { byBar: byBar.svg, rolling: rolling.svg },
+  }
+}
+
+const resolveLocal = (file) => (isAbsolute(file) || local === null ? file : join(local, file))
+const passages = BUILT_IN.map((b) => ({
+  ...b,
+  title: `${b.id} · ${basename(b.file)}`,
+  path: join(root, b.file),
+  local: false,
+}))
+for (const arg of args.filter((a) => !a.startsWith('--'))) {
+  const match = /^(.*):(\d+)-(\d+)$/.exec(arg)
+  if (match === null) {
+    console.error(`Not <file>:<from>-<to>: ${arg}`)
+    process.exit(1)
+  }
+  const [, file, from, to] = match
+  passages.push({
+    id: basename(file),
+    title: basename(file),
+    why: 'Local passage',
+    path: resolveLocal(file),
+    bars: [Number(from), Number(to)],
+    local: true,
+  })
+}
+if (widest > 0 && local !== null) {
+  // The files with the widest By-bar cages, both hands, weighted by time.
+  const ranked = []
+  for (const name of readdirSync(local)) {
+    if (!/\.midi?$/i.test(name)) continue
+    try {
+      const bytes = new Uint8Array(readFileSync(join(local, name)))
+      const song = parseMidi(bytes, { fileName: name })
+      const handOf = namedHands(bytes)
+      if (handOf === null) continue
+      const barMap = BarMap.fromSong(song, null)
+      const cages = computeHandCages(song.notes, barMap, handOf)
+      const all = [...cages.right, ...cages.left].filter((c) => !c.carried)
+      const total = all.reduce((s, c) => s + (c.endTick - c.startTick), 0)
+      if (total === 0) continue
+      const width =
+        all.reduce((s, c) => s + (c.high - c.low) * (c.endTick - c.startTick), 0) / total
+      // The 8 bars where the cages are widest.
+      const perBar = new Map()
+      for (const c of all)
+        perBar.set(c.barIndex, Math.max(perBar.get(c.barIndex) ?? 0, c.high - c.low))
+      let best = 1
+      let bestSum = -1
+      for (const bar of perBar.keys()) {
+        let sum = 0
+        for (let b = bar; b < bar + 8; b++) sum += perBar.get(b) ?? 0
+        if (sum > bestSum) {
+          bestSum = sum
+          best = bar
+        }
+      }
+      ranked.push({ name, width, bar: best })
+    } catch {
+      // An unreadable file: skipped.
+    }
+  }
+  ranked.sort((a, b) => b.width - a.width)
+  for (const r of ranked.slice(0, widest)) {
+    passages.push({
+      id: r.name,
+      title: r.name,
+      why: `Widest By-bar cages of the folder (average ${r.width.toFixed(1)} semitones); its widest 8 bars`,
+      path: join(local, r.name),
+      bars: [r.bar, r.bar + 7],
+      local: true,
+    })
+  }
+}
+
+const out = join(root, 'test-results', 'cages-review')
+mkdirSync(out, { recursive: true })
+const docsDir = join(root, 'docs', 'milestones', 'm11-5', 'review')
+if (docs) mkdirSync(docsDir, { recursive: true })
+const sections = []
+const cache = new Map()
+for (const entry of passages) {
+  if (!existsSync(entry.path)) {
+    console.error(`Missing: ${entry.path}`)
+    continue
+  }
+  const p = cache.get(entry.path) ?? prepare(entry.path)
+  cache.set(entry.path, p)
+  const last = p.barMap.barCount
+  entry.bars = [Math.min(entry.bars[0], last), Math.min(entry.bars[1], last)]
+  const s = section(entry, p)
+  sections.push(s.html)
+  if (docs && !entry.local) {
+    writeFileSync(join(docsDir, `${entry.id}-by-bar.svg`), s.svgs.byBar)
+    writeFileSync(join(docsDir, `${entry.id}-rolling.svg`), s.svgs.rolling)
+  }
+  console.log(
+    `${entry.title}: bars ${entry.bars[0]}–${entry.bars[1]}, ${p.hands}, plan ${p.ms.toFixed(0)} ms`,
+  )
+}
+writeFileSync(
+  join(out, 'index.html'),
+  `<!doctype html><html><head><meta charset="utf-8"><title>Rolling cages review</title><style>
+body{margin:0;padding:24px;background:#05070F;color:#E8ECF6;font:13px 'Inter Tight',system-ui,sans-serif}
+h1{font-size:20px;font-weight:500} h2{font-size:16px;font-weight:500;margin:28px 0 4px}
+.why{color:#A7B0C6;margin:0 0 10px} .pair{display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap}
+figure{margin:0} figcaption{color:#A7B0C6;margin-bottom:6px}
+table{border-collapse:collapse;margin-top:10px} th,td{padding:3px 10px;text-align:right;border-bottom:1px solid #1d2438}
+th:first-child{text-align:left;color:#A7B0C6;font-weight:400}
+</style></head><body><h1>Rolling hand cages: review sheet</h1>
+<p class="why">Settings: comfortable span ${SETTINGS.comfortSpan}, maximum stretch ${SETTINGS.maxStretch}, balance ${SETTINGS.balance}, minimum width ${SETTINGS.minWidth}. Dashed bands are move ribbons; a double edge is a stretched position; a hatch marks shared keys; a darker part of a cage is a rest.</p>
+${sections.join('\n')}</body></html>`,
+)
+console.log(`\n${join(out, 'index.html')}`)
