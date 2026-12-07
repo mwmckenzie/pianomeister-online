@@ -29,15 +29,25 @@ const { TempoMap } = await load('/src/core/timing/TempoMap.ts')
 const { computeHandCages } = await load('/src/core/cages/computeHandCages.ts')
 const { planRollingCages } = await load('/src/core/cages/rolling/planRollingCages.ts')
 const { cageStats } = await load('/src/core/cages/rolling/cageStats.ts')
+const { drawnSpans } = await load('/src/core/cages/rolling/drawnSpans.ts')
 const { DEFAULT_ROLLING_SETTINGS: S } = await load(
   '/src/core/cages/rolling/DEFAULT_ROLLING_SETTINGS.ts',
 )
 
-const KEYS = ['averageWidth', 'aboveComfort', 'movesPerBar', 'longestStretchBeats', 'freeMoves']
+const KEYS = [
+  'averageWidth',
+  'aboveComfort',
+  'movesPerBar',
+  'glidesPerBar',
+  'longestStretchBeats',
+  'freeMoves',
+]
 const sums = { byBar: {}, rolling: {} }
 const counts = { byBar: 0, rolling: 0 }
 const files = []
 let overlaps = 0
+let wrong = 0
+let notesTotal = 0
 let ms = 0
 for (const name of readdirSync(folder).sort()) {
   if (files.length >= limit) break
@@ -64,8 +74,15 @@ for (const name of readdirSync(folder).sort()) {
     const took = performance.now() - started
     ms += took
     overlaps += rolling.overlaps.length
+    wrong += rolling.likelyWrongHand.length
+    notesTotal += song.notes.filter((n) => handOf(n) !== null).length
     const byBar = computeHandCages(song.notes, barMap, handOf)
-    const row = { name, ms: Math.round(took), overlaps: rolling.overlaps.length }
+    const row = {
+      name,
+      ms: Math.round(took),
+      overlaps: rolling.overlaps.length,
+      likelyWrongHand: rolling.likelyWrongHand.length,
+    }
     for (const hand of ['right', 'left']) {
       const bars = byBar[hand].map((c) => ({
         lo: c.low,
@@ -73,7 +90,7 @@ for (const name of readdirSync(folder).sort()) {
         start: c.startTick,
         end: c.endTick,
       }))
-      const positions = rolling.positions.filter((p) => p.hand === hand)
+      const positions = drawnSpans(rolling, hand)
       if (bars.length === 0 || positions.length === 0) continue
       const a = cageStats(bars, null, barMap, S.comfortSpan)
       const b = cageStats(
@@ -104,6 +121,9 @@ for (const k of KEYS) {
   const a = k === 'freeMoves' ? '–' : fmt(k, mean('byBar', k))
   console.log(`${k.padEnd(22)}${a.padStart(10)}${fmt(k, mean('rolling', k)).padStart(10)}`)
 }
+console.log(
+  `likely wrong hand: ${wrong} notes of ${notesTotal} (${((wrong / Math.max(1, notesTotal)) * 100).toFixed(2)} %)`,
+)
 console.log(
   `marked overlaps: ${overlaps} in all; planner ${ms.toFixed(0)} ms in all, ${(ms / Math.max(1, files.length)).toFixed(0)} ms a file`,
 )

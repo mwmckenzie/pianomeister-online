@@ -35,6 +35,7 @@ const { TempoMap } = await load('/src/core/timing/TempoMap.ts')
 const { computeHandCages } = await load('/src/core/cages/computeHandCages.ts')
 const { planRollingCages } = await load('/src/core/cages/rolling/planRollingCages.ts')
 const { cageStats } = await load('/src/core/cages/rolling/cageStats.ts')
+const { drawnSpans } = await load('/src/core/cages/rolling/drawnSpans.ts')
 const { DEFAULT_ROLLING_SETTINGS } = await load(
   '/src/core/cages/rolling/DEFAULT_ROLLING_SETTINGS.ts',
 )
@@ -183,6 +184,19 @@ function drawing(p, from, to, lowKey, highKey, style) {
     }
     for (const c of r.positions) {
       if (!clip(c.start, c.end)) continue
+      if (c.toLo !== undefined) {
+        // A glide piece: sloped from its keys at the start to its keys at the end.
+        const pts = [
+          [x(c.lo), y(c.start)],
+          [x(c.hi + 1), y(c.start)],
+          [x(c.toHi + 1), y(c.end)],
+          [x(c.toLo), y(c.end)],
+        ]
+        out.push(
+          `<polygon points="${pts.map((q) => q.join(',')).join(' ')}" fill="${COLOR[c.hand]}" fill-opacity="0.1" stroke="${COLOR[c.hand]}" stroke-width="1.5" stroke-linejoin="round"/>`,
+        )
+        continue
+      }
       const rect = `x="${x(c.lo)}" y="${y(c.end)}" width="${(c.hi - c.lo + 1) * KEY_W}" height="${y(c.start) - y(c.end)}"`
       out.push(
         `<rect ${rect} rx="3" fill="${COLOR[c.hand]}" fill-opacity="0.1" stroke="${COLOR[c.hand]}" stroke-width="1.5"/>`,
@@ -193,10 +207,26 @@ function drawing(p, from, to, lowKey, highKey, style) {
         )
       }
     }
+    for (const reach of r.reaches) {
+      if (!clip(reach.start, reach.end)) continue
+      const box = `x="${x(reach.lo)}" y="${y(reach.end)}" width="${(reach.hi - reach.lo + 1) * KEY_W}" height="${Math.max(1, y(reach.start) - y(reach.end))}"`
+      out.push(
+        `<rect ${box} rx="2" fill="${COLOR[reach.hand]}" fill-opacity="0.1" stroke="${COLOR[reach.hand]}" stroke-width="1" stroke-opacity="0.8"/>`,
+      )
+      if (reach.hi - reach.lo > SETTINGS.maxStretch) {
+        out.push(
+          `<rect x="${x(reach.lo) + 2}" y="${y(reach.end) + 2}" width="${(reach.hi - reach.lo + 1) * KEY_W - 4}" height="${Math.max(0, y(reach.start) - y(reach.end) - 4)}" rx="1" fill="none" stroke="${COLOR[reach.hand]}" stroke-width="0.8"/>`,
+        )
+      }
+    }
     for (const rest of r.rests) {
       if (!clip(rest.start, rest.end)) continue
       const c = r.positions.find(
-        (q) => q.hand === rest.hand && q.start <= rest.start && q.end >= rest.end,
+        (q) =>
+          q.hand === rest.hand &&
+          q.start <= rest.start &&
+          q.end >= rest.end &&
+          q.toLo === undefined,
       )
       if (c === undefined) continue
       out.push(
@@ -210,12 +240,14 @@ function drawing(p, from, to, lowKey, highKey, style) {
       )
     }
   }
-  // Notes.
+  // Notes; those likely in the wrong hand ringed in red (Rolling only: they come from its plan).
+  const wrong = new Set(style === 'rolling' ? p.rolling.likelyWrongHand : [])
   for (const n of song.notes) {
     const hand = handOf(n)
     if (hand === null || !clip(n.startTick, n.endTick)) continue
+    const ring = wrong.has(n.id) ? ' stroke="#FF4D4D" stroke-width="2"' : ''
     out.push(
-      `<rect x="${x(n.midi) + 1.5}" y="${y(n.endTick) + 1}" width="${KEY_W - 3}" height="${Math.max(2, y(n.startTick) - y(n.endTick) - 2)}" rx="2" fill="${COLOR[hand]}" fill-opacity="0.85"/>`,
+      `<rect x="${x(n.midi) + 1.5}" y="${y(n.endTick) + 1}" width="${KEY_W - 3}" height="${Math.max(2, y(n.startTick) - y(n.endTick) - 2)}" rx="2" fill="${COLOR[hand]}" fill-opacity="0.85"${ring}/>`,
     )
   }
   // Keyboard.
@@ -252,7 +284,7 @@ function stats(p, from, to) {
       .map((c) => ({ lo: c.low, hi: c.high, start: c.startTick, end: c.endTick }))
       .filter(inside)
       .map(cut)
-    const positions = p.rolling.positions.filter((c) => c.hand === hand && inside(c)).map(cut)
+    const positions = drawnSpans(p.rolling, hand).filter(inside).map(cut)
     const moves = p.rolling.moves.filter((m) => m.hand === hand && m.end > t0 && m.start < t1)
     rows.push({
       hand,
@@ -260,6 +292,13 @@ function stats(p, from, to) {
       rolling:
         positions.length === 0 ? null : cageStats(positions, moves, p.barMap, SETTINGS.comfortSpan),
       overlaps: p.rolling.overlaps.filter((o) => o.end > t0 && o.start < t1).length,
+      wrong: p.song.notes.filter(
+        (n) =>
+          p.handOf(n) === hand &&
+          n.startTick >= t0 &&
+          n.startTick < t1 &&
+          p.rolling.likelyWrongHand.includes(n.id),
+      ).length,
     })
   }
   return rows
@@ -276,9 +315,11 @@ function statsTable(rows) {
     line('Average width', (s) => s.averageWidth.toFixed(1)) +
     line(`Time above ${SETTINGS.comfortSpan}`, (s) => pct(s.aboveComfort)) +
     line('Moves per bar', (s) => s.movesPerBar.toFixed(2)) +
-    line('Longest stretch > 10 (beats)', (s) => s.longestStretchBeats.toFixed(1)) +
+    line('Glides per bar', (s) => s.glidesPerBar.toFixed(2)) +
+    line('Longest time > 10 (beats)', (s) => s.longestStretchBeats.toFixed(1)) +
     line('Moves in free time', (s) => (s.freeMoves === null ? '–' : pct(s.freeMoves))) +
-    `<tr><th>Marked overlaps</th>${rows.map((r) => `<td>–</td><td>${r.overlaps}</td>`).join('')}</tr></table>`
+    `<tr><th>Marked overlaps</th>${rows.map((r) => `<td>–</td><td>${r.overlaps}</td>`).join('')}</tr>` +
+    `<tr><th>Likely wrong hand (red)</th>${rows.map((r) => `<td>–</td><td>${r.wrong}</td>`).join('')}</tr></table>`
   )
 }
 
@@ -411,7 +452,7 @@ figure{margin:0} figcaption{color:#A7B0C6;margin-bottom:6px}
 table{border-collapse:collapse;margin-top:10px} th,td{padding:3px 10px;text-align:right;border-bottom:1px solid #1d2438}
 th:first-child{text-align:left;color:#A7B0C6;font-weight:400}
 </style></head><body><h1>Rolling hand cages: review sheet</h1>
-<p class="why">Settings: comfortable span ${SETTINGS.comfortSpan}, maximum stretch ${SETTINGS.maxStretch}, balance ${SETTINGS.balance}, minimum width ${SETTINGS.minWidth}. Dashed bands are move ribbons; a double edge is a stretched position; a hatch marks shared keys; a darker part of a cage is a rest.</p>
+<p class="why">Settings: comfortable span ${SETTINGS.comfortSpan}, maximum stretch ${SETTINGS.maxStretch}, balance ${SETTINGS.balance}, minimum width ${SETTINGS.minWidth}. Cages are the hands’ positions; a thinner box is a brief reach beyond one. Dashed bands are move ribbons; sloped shapes are glides; a double edge is a stretched position; a hatch marks shared keys; a darker part of a cage is a rest (a cage ends a bar into a longer one); a red ring marks a note likely in the wrong hand.</p>
 ${sections.join('\n')}</body></html>`,
 )
 console.log(`\n${join(out, 'index.html')}`)
