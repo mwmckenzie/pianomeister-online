@@ -117,3 +117,44 @@ Commit: `f22fcc4` (presizing), `b69305b` (CLAUDE.md). Not pushed.
 1. **Refill one frame early:** fill a window's next buffer a frame before it's drawn, e.g. double-buffer each slot and swap, so no mesh draws a buffer in the frame it was refilled. This targets exactly what step 1 shows. It's more memory per slot (two buffers) and a little more code in `InstanceWindow`.
 2. **Measure the refill effect as noise, in a documented way:** compare the culled frame drawn right after a refill with the same frame drawn again unchanged (the "again" draw above). That isolates the GPU's refill effect from culling; correctness is then "again vs the whole song at 0 px". It needs a change to the test, which you ruled out for this round.
 3. **Accept that the black sustains could go back above the white heads in decision 132's layer 9** (the old order hid these edges). That reverses part of an approved design decision, so I don't recommend it.
+
+## Round 3, 2026-12-07: the experiment, option 2
+
+**Validated commit: `ea76b16`** (clean tree; `vite build` empties `dist/` first).
+
+### The experiment
+
+After any window refill, the engine drew one throwaway frame off-screen before the real one (temporary code, reverted).
+
+- **Result:** dense chords, 10 runs each, 14 of 20 passed. The loop-step difference stayed, up to level 3, 16–52 px. It doesn't disappear, so, per your instructions, option 2.
+
+### Option 2, as built (`e2e/culling.spec.ts`, `docs/performance.md`)
+
+- **Culling itself:** every culled frame is drawn twice. The second draw, with the same windows and so no refill, must match the whole song at the existing limits (noise + 24 px; level at most max(noise level, 1)).
+- **The first draw after a refill:** checked separately against `REFILL_CAP` = 3 levels, 48 px. Software WebGL must be 0.
+- **Can it fail?** Capped at level 2, dense chords, study fails at its loop step (bar 10). The near and far broken windows still have to exceed five times the culling limit.
+
+**One interpretation of mine, for your OK:** the refill cap sits **over the run's own redraw noise** (level ≤ max(noise level, 3); pixels ≤ noise pixels + 48), not as an absolute.
+
+- **Why:** on some runs the GPU's redraw noise alone reaches level 9 at Canon classic's first step (bar 4). There the refill draw equals the noise exactly: 20 px, level 9, in both. An absolute cap failed on noise, not on a refill.
+- **Effect:** when the noise is low, which is when a cap matters, this is the plain 3 levels and 48 px.
+- **If you'd rather have the cap absolute:** it's one line, but the long Canon cases will then fail on noisy runs.
+
+### Results on `ea76b16`
+
+| Check                                              | Result                                                                                                                                               |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`                                    | 1043 tests pass                                                                                                                                      |
+| Fast loop                                          | engine units, GPU pixels, exact (software, 0 px), smoke on strong and weak-cpu: all ok, 2.1 min                                                      |
+| Pixels project with the long cases (`PERF_FULL=1`) | 15 of 15                                                                                                                                             |
+| Dense chords, study and classic, 10 runs each      | 20 of 20. Drawn again: 0 px in 19 of 20 (one run 9 px at level 3, inside its noise limit). First after a refill: 14–19 px, level 3, at the loop step |
+
+**Earlier runs of the same code, for the record:**
+
+- **Full pixels project, 3 × 15, twice:** 44 of 45 (the failure a network error, `ERR_NETWORK_CHANGED`, not pixels), then 45 of 45.
+- **One earlier round of 45, with the cap already over noise:** one refill-cap failure, at a "play" step of a case I didn't capture. Not seen again in 120 runs since. If it comes back, its numbers will be in the failure message.
+
+### Kept from round 2
+
+- **Presizing:** no window buffer grows while playing.
+- **CLAUDE.md:** the clean-build validation rule.
