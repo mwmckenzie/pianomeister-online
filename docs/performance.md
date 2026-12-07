@@ -49,6 +49,15 @@ Decided after Phase 1a (2026-11-26), applied in Phase 1b (`SOFTWARE_REDRAWS` in 
 - **Expected effect:** the software-WebGL long cases drop from hours to minutes; the whole full validation should fit in under an hour.
 - **Checked (Phase 1b):** the 9 software-WebGL cases took 6.1 min, every one at 0 px.
 
+### The refill effect (GPU pixel cases, 2026-12-07)
+
+The culling pixel cases (`e2e/culling.spec.ts`) check each culled frame twice. Evidence: `docs/reports/fix-m11-gpu-pixels.md`.
+
+- **Culling itself:** the culled frame drawn a second time, with the same windows, so nothing is refilled. It must match the whole song within the measured redraw noise plus the margin, as before (level at most the noise's, or 1).
+- **The first draw after a refill:** on the GPU (RTX 4090, ANGLE D3D11), the first frame drawn right after a window's buffer is refilled can differ from the whole song at black-head and outline edges. It was 14–19 px at level 3 in 20 runs; drawn again, it matches. Off-screen warm-up draws, a frame's delay, static buffers and releasing old buffers later didn't remove it, so it is checked against its own cap over the run's measured redraw noise: **level at most the noise's or 3, pixels at most the noise's plus 48.** Over the noise, because the GPU's redraw noise alone reaches level 9 on some runs' first frames (Canon classic, bar 4). When the noise is low, which is when a cap matters, that is the plain 3 levels and 48 px. On software WebGL it must be 0.
+- **Can it fail?** Capped at level 2, the dense case fails at its loop step. The near and far broken windows still have to exceed five times the culling limit.
+- **No other tolerance changed.** Window buffers are sized at a song load or a look-ahead change, so none grows while playing (`Engine.presizeWindows`).
+
 ## The Floor by hand
 
 ```powershell

@@ -100,4 +100,26 @@ describe('NoteSpans', () => {
     expect(spans.range({ from: 9000, to: 9900 }).count).toBe(0)
     expect(new NoteSpans([], false).range({ from: 0, to: 100 }).count).toBe(0)
   })
+
+  it('finds the largest range any playhead gives (milestone 11: buffers sized once)', () => {
+    const rand = mulberry32(11)
+    for (let song = 0; song < 40; song++) {
+      const notes = Array.from({ length: 1 + Math.floor(rand() * 120) }, () => {
+        const start = Math.floor(rand() * 4000)
+        return span(start, start + 1 + Math.floor(rand() * 900))
+      }).sort((a, b) => a.startTick - b.startTick)
+      for (const descending of [false, true]) {
+        const spans = new NoteSpans(descending ? [...notes].reverse() : notes, descending)
+        const [before, after] = [Math.floor(rand() * 600), 200 + Math.floor(rand() * 2000)]
+        // Brute force: whole ticks and the halves between them, across the song and beyond (with
+        // whole-tick notes and margins the count is constant between whole ticks; the playhead
+        // is anywhere between them while playing).
+        let most = 0
+        for (let tick = -3000; tick <= 7000; tick += 0.5) {
+          most = Math.max(most, spans.range({ from: tick - before, to: tick + after }).count)
+        }
+        expect(spans.largestRange(before, after)).toBe(most)
+      }
+    }
+  })
 })

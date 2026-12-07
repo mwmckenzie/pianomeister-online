@@ -119,6 +119,34 @@ export class InstanceWindow {
     return s.geometry
   }
 
+  /** The most instances a window from `before` ticks behind the playhead to `after` ahead needs. */
+  largestWindow(before: number, after: number): number {
+    return this.spans.largestRange(before, after)
+  }
+
+  /**
+   * Builds the layer's slot and `repeats` loop repeats' slots for at least `capacity` instances
+   * now, at a song load or a look-ahead change (milestone 11): the first frame drawn from a
+   * freshly built buffer differs from the whole song by a few levels at black-head edges (the
+   * GPU pixel tests, `docs/reports/fix-m11-gpu-pixels.md`), so none is built while playing.
+   * A slot already big enough is kept.
+   */
+  presize(capacity: number, repeats: number): void {
+    for (let slot = 0; slot <= repeats; slot++) {
+      const old = this.slots.get(slot)
+      if (old !== undefined && old.data.count >= capacity) continue
+      this.slots.set(slot, this.build(capacity))
+      if (old !== undefined) release(old.geometry)
+    }
+    // The layer's own geometry may be new: the next update picks it.
+    this.same = null
+  }
+
+  /** Slots built so far and their sizes (tests). */
+  capacities(): ReadonlyMap<number, number> {
+    return new Map([...this.slots].map(([slot, s]) => [slot, s.data.count]))
+  }
+
   /** Takes changes made after this frame's windows were chosen (label placement). */
   refresh(): void {
     for (const s of this.slots.values()) if (s.version !== this.version) this.fill(s)
