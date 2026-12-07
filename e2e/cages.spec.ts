@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
-import { choose, openSidebarSection, setting, watchErrors } from './support'
+import { choose, openSidebarSection, segment, setting, watchErrors } from './support'
 
 /**
  * Milestone 10: hand cages. Each hand's keys per bar on the highway, from the song's hand
@@ -12,6 +12,7 @@ interface CageInfo {
   right: { count: number; visible: boolean }
   left: { count: number; visible: boolean }
   order: { pedal: number; cages: number; notes: number }
+  style: 'byBar' | 'rolling' | 'none'
 }
 
 const cages = (page: Page) =>
@@ -65,6 +66,36 @@ test('@cages the global and per-hand toggles apply at once, without rebuilding',
   await page.reload()
   await expect.poll(async () => (await cages(page))?.right.visible).toBe(false)
   expect((await cages(page))?.left.visible).toBe(true)
+})
+
+test('@cages Rolling: drawn once its plan arrives; switching style swaps only the cages', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  // Seeded settings are from before milestone 11.5: they keep By bar.
+  await openPlayer(page)
+  const byBar = await cages(page)
+  expect(byBar?.style).toBe('byBar')
+  await openSidebarSection(page, 'cages')
+  await expect(setting(page, 'handCages.comfortSpan')).toBeHidden()
+  await segment(page, 'handCages.style', 'Rolling')
+  // The plan comes from the hands worker.
+  await expect.poll(async () => (await cages(page))?.style).toBe('rolling')
+  const rolling = await cages(page)
+  expect(rolling?.right.visible).toBe(true)
+  expect(rolling?.left.count).toBeGreaterThan(0)
+  // Rolling's own settings show with it.
+  await expect(setting(page, 'handCages.comfortSpan')).toBeVisible()
+  await expect(setting(page, 'handCages.showMoves')).toBeVisible()
+  await segment(page, 'handCages.style', 'By bar')
+  await expect.poll(async () => (await cages(page))?.style).toBe('byBar')
+  const back = await cages(page)
+  expect([back?.right.count, back?.left.count]).toEqual([byBar?.right.count, byBar?.left.count])
+  // Stored: Rolling again after a reload.
+  await segment(page, 'handCages.style', 'Rolling')
+  await page.reload()
+  await expect.poll(async () => (await cages(page))?.style).toBe('rolling')
+  expect(errors).toEqual([])
 })
 
 test('@cages @library a change of hand assignment in the Library updates the cages', async ({
