@@ -30,6 +30,9 @@ const { computeHandCages } = await load('/src/core/cages/computeHandCages.ts')
 const { planRollingCages } = await load('/src/core/cages/rolling/planRollingCages.ts')
 const { cageStats } = await load('/src/core/cages/rolling/cageStats.ts')
 const { drawnSpans } = await load('/src/core/cages/rolling/drawnSpans.ts')
+const { outlineSpans } = await load('/src/core/cages/rolling/outlineSpans.ts')
+const { outlineMoves } = await load('/src/core/cages/rolling/outlineMoves.ts')
+const { notesOutsideCage } = await load('/src/core/cages/rolling/notesOutsideCage.ts')
 const { DEFAULT_ROLLING_SETTINGS: S } = await load(
   '/src/core/cages/rolling/DEFAULT_ROLLING_SETTINGS.ts',
 )
@@ -42,8 +45,22 @@ const KEYS = [
   'longestStretchBeats',
   'freeMoves',
 ]
-const sums = { byBar: {}, rolling: {} }
-const counts = { byBar: 0, rolling: 0 }
+/** Moves as spans, for the containment check: a note may be inside a ribbon. */
+const ribbons = (moves) =>
+  moves
+    .filter((m) => m.end > m.start)
+    .map((m) => ({
+      lo: m.from.lo,
+      hi: m.from.hi,
+      toLo: m.to.lo,
+      toHi: m.to.hi,
+      start: m.start,
+      end: m.end,
+    }))
+const sums = { byBar: {}, rolling: {}, simplified: {} }
+const counts = { byBar: 0, rolling: 0, simplified: 0 }
+const outside = { rolling: 0, simplified: 0 }
+const outsideFiles = { rolling: [], simplified: [] }
 const files = []
 let overlaps = 0
 let wrong = 0
@@ -99,13 +116,32 @@ for (const name of readdirSync(folder).sort()) {
         barMap,
         S.comfortSpan,
       )
-      row[hand] = { byBar: a, rolling: b }
+      const handMoves = rolling.moves.filter((m) => m.hand === hand)
+      const outlined = rolling.outlines.filter((o) => o.hand === hand).flatMap(outlineSpans)
+      const c = cageStats(outlined, handMoves, barMap, S.comfortSpan)
+      row[hand] = { byBar: a, rolling: b, simplified: c }
       for (const k of KEYS) {
         if (a[k] !== null) sums.byBar[k] = (sums.byBar[k] ?? 0) + a[k]
         sums.rolling[k] = (sums.rolling[k] ?? 0) + b[k]
+        sums.simplified[k] = (sums.simplified[k] ?? 0) + c[k]
       }
       counts.byBar++
       counts.rolling++
+      counts.simplified++
+      // The hard rule: every note inside its hand's drawn cage until the hand lets go.
+      const letGo = new Map(rolling.pedalHolds.map((h) => [h.id, h.from]))
+      const until = (n) => letGo.get(n.id) ?? Infinity
+      const mine = song.notes.filter((n) => handOf(n) === hand)
+      const simplifiedMoves = outlineMoves(rolling.outlines, handMoves)
+      for (const [style, spans, ms] of [
+        ['rolling', positions, handMoves],
+        ['simplified', outlined, simplifiedMoves],
+      ]) {
+        const out = notesOutsideCage(mine, [...spans, ...ribbons(ms)], until)
+        outside[style] += out.length
+        row[hand][`${style}Outside`] = out.map((n) => n.id)
+        if (out.length > 0) outsideFiles[style].push(`${name} ${hand} ${out.length}`)
+      }
     }
     files.push(row)
   } catch (e) {
@@ -116,10 +152,20 @@ const mean = (style, k) => (sums[style][k] ?? 0) / Math.max(1, counts[style])
 const fmt = (k, v) =>
   k === 'aboveComfort' || k === 'freeMoves' ? `${(v * 100).toFixed(0)} %` : v.toFixed(2)
 console.log(`${files.length} files with named hands; ${counts.rolling} hands; mean per hand:`)
-console.log(`${''.padEnd(22)}${'By bar'.padStart(10)}${'Rolling'.padStart(10)}`)
+console.log(
+  `${''.padEnd(22)}${'By bar'.padStart(10)}${'Rolling'.padStart(10)}${'Simplified'.padStart(12)}`,
+)
 for (const k of KEYS) {
   const a = k === 'freeMoves' ? '–' : fmt(k, mean('byBar', k))
-  console.log(`${k.padEnd(22)}${a.padStart(10)}${fmt(k, mean('rolling', k)).padStart(10)}`)
+  console.log(
+    `${k.padEnd(22)}${a.padStart(10)}${fmt(k, mean('rolling', k)).padStart(10)}${fmt(k, mean('simplified', k)).padStart(12)}`,
+  )
+}
+console.log(
+  `notes outside their cage: Rolling ${outside.rolling}, simplified ${outside.simplified}`,
+)
+for (const style of ['rolling', 'simplified']) {
+  for (const line of outsideFiles[style].slice(0, 8)) console.log(`  ${style}: ${line}`)
 }
 console.log(
   `likely wrong hand: ${wrong} notes of ${notesTotal} (${((wrong / Math.max(1, notesTotal)) * 100).toFixed(2)} %)`,

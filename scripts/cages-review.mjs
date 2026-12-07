@@ -36,6 +36,9 @@ const { computeHandCages } = await load('/src/core/cages/computeHandCages.ts')
 const { planRollingCages } = await load('/src/core/cages/rolling/planRollingCages.ts')
 const { cageStats } = await load('/src/core/cages/rolling/cageStats.ts')
 const { drawnSpans } = await load('/src/core/cages/rolling/drawnSpans.ts')
+const { outlineSpans } = await load('/src/core/cages/rolling/outlineSpans.ts')
+const { outlineMoves } = await load('/src/core/cages/rolling/outlineMoves.ts')
+const { notesOutsideCage } = await load('/src/core/cages/rolling/notesOutsideCage.ts')
 const { DEFAULT_ROLLING_SETTINGS } = await load(
   '/src/core/cages/rolling/DEFAULT_ROLLING_SETTINGS.ts',
 )
@@ -166,6 +169,67 @@ function drawing(p, from, to, lowKey, highKey, style) {
         )
       }
     }
+  } else if (style === 'simplified') {
+    const r = p.rolling
+    const ribbon = (m) => {
+      const end = Math.max(m.end, m.start + tpb / 8)
+      const start = m.end > m.start ? m.start : m.end - tpb / 8
+      const pts = [
+        [x(m.from.lo), y(start)],
+        [x(m.from.hi + 1), y(start)],
+        [x(m.to.hi + 1), y(end)],
+        [x(m.to.lo), y(end)],
+      ]
+      return `<polygon points="${pts.map((q) => q.join(',')).join(' ')}" fill="${COLOR[m.hand]}" fill-opacity="0.18" stroke="${COLOR[m.hand]}" stroke-width="1" stroke-dasharray="3 3"/>`
+    }
+    for (const m of outlineMoves(r.outlines, r.moves)) {
+      if (clip(m.start - tpb / 8, m.end)) out.push(ribbon(m))
+    }
+    for (const o of r.outlines) {
+      if (!clip(o.start, o.end)) continue
+      // The reached part: the whole outline in a lighter fill.
+      const pts = [
+        ...o.lo.map((q) => [x(q.key), y(q.tick)]),
+        ...[...o.hi].reverse().map((q) => [x(q.key + 1), y(q.tick)]),
+      ]
+      out.push(
+        `<polygon points="${pts.map((q) => q.join(',')).join(' ')}" fill="${COLOR[o.hand]}" fill-opacity="0.07"/>`,
+      )
+      // The comfortable part: the positions in the normal fill, with no lines of their own.
+      for (const c of r.positions) {
+        if (c.hand !== o.hand || c.start < o.start || c.end > o.end || !clip(c.start, c.end))
+          continue
+        const q = [
+          [x(c.lo), y(c.start)],
+          [x(c.hi + 1), y(c.start)],
+          [x((c.toHi ?? c.hi) + 1), y(c.end)],
+          [x(c.toLo ?? c.lo), y(c.end)],
+        ]
+        out.push(
+          `<polygon points="${q.map((v) => v.join(',')).join(' ')}" fill="${COLOR[c.hand]}" fill-opacity="0.16"/>`,
+        )
+      }
+      for (const rest of r.rests) {
+        if (rest.hand !== o.hand || rest.start < o.start || rest.end > o.end) continue
+        if (!clip(rest.start, rest.end)) continue
+        const c = r.positions.find(
+          (q) => q.hand === rest.hand && q.start <= rest.start && q.end >= rest.end,
+        )
+        if (c === undefined) continue
+        out.push(
+          `<rect x="${x(c.lo)}" y="${y(rest.end)}" width="${(c.hi - c.lo + 1) * KEY_W}" height="${y(rest.start) - y(rest.end)}" fill="#070A14" fill-opacity="0.35"/>`,
+        )
+      }
+      out.push(
+        `<polygon points="${pts.map((q) => q.join(',')).join(' ')}" fill="none" stroke="${COLOR[o.hand]}" stroke-width="1.5" stroke-linejoin="round"/>`,
+      )
+    }
+    for (const o of r.overlaps) {
+      if (!clip(o.start, o.end)) continue
+      out.push(
+        `<rect x="${x(o.lo)}" y="${y(o.end)}" width="${(o.hi - o.lo + 1) * KEY_W}" height="${y(o.start) - y(o.end)}" fill="url(#hatch)"/>`,
+      )
+    }
   } else {
     const r = p.rolling
     for (const m of r.moves) {
@@ -241,13 +305,23 @@ function drawing(p, from, to, lowKey, highKey, style) {
     }
   }
   // Notes; those likely in the wrong hand ringed in red (Rolling only: they come from its plan).
-  const wrong = new Set(style === 'rolling' ? p.rolling.likelyWrongHand : [])
+  const wrong = new Set(style === 'byBar' ? [] : p.rolling.likelyWrongHand)
+  // Simplified: a note's tail after its hand lets go (held by the pedal) is drawn faint.
+  const letGo = new Map(
+    style === 'simplified' ? p.rolling.pedalHolds.map((h) => [h.id, h.from]) : [],
+  )
   for (const n of song.notes) {
     const hand = handOf(n)
     if (hand === null || !clip(n.startTick, n.endTick)) continue
     const ring = wrong.has(n.id) ? ' stroke="#FF4D4D" stroke-width="2"' : ''
+    const held = Math.min(n.endTick, letGo.get(n.id) ?? Infinity)
+    if (held < n.endTick) {
+      out.push(
+        `<rect x="${x(n.midi) + 2.5}" y="${y(n.endTick) + 1}" width="${KEY_W - 5}" height="${Math.max(1, y(held) - y(n.endTick) - 1)}" rx="2" fill="none" stroke="${COLOR[hand]}" stroke-opacity="0.6" stroke-dasharray="2 2"/>`,
+      )
+    }
     out.push(
-      `<rect x="${x(n.midi) + 1.5}" y="${y(n.endTick) + 1}" width="${KEY_W - 3}" height="${Math.max(2, y(n.startTick) - y(n.endTick) - 2)}" rx="2" fill="${COLOR[hand]}" fill-opacity="0.85"${ring}/>`,
+      `<rect x="${x(n.midi) + 1.5}" y="${y(held) + 1}" width="${KEY_W - 3}" height="${Math.max(2, y(n.startTick) - y(held) - 2)}" rx="2" fill="${COLOR[hand]}" fill-opacity="0.85"${ring}/>`,
     )
   }
   // Keyboard.
@@ -286,8 +360,47 @@ function stats(p, from, to) {
       .map(cut)
     const positions = drawnSpans(p.rolling, hand).filter(inside).map(cut)
     const moves = p.rolling.moves.filter((m) => m.hand === hand && m.end > t0 && m.start < t1)
+    const outlined = p.rolling.outlines
+      .filter((o) => o.hand === hand)
+      .flatMap(outlineSpans)
+      .filter(inside)
+      .map(cut)
+    // The hard rule, over the passage's notes and the whole drawn cage (ribbons included).
+    const letGo = new Map(p.rolling.pedalHolds.map((h) => [h.id, h.from]))
+    const until = (n) => letGo.get(n.id) ?? Infinity
+    const mine = p.song.notes.filter(
+      (n) => p.handOf(n) === hand && n.startTick < t1 && n.endTick > t0,
+    )
+    const ribbons = (ms) =>
+      ms
+        .filter((m) => m.hand === hand && m.end > m.start)
+        .map((m) => ({
+          lo: m.from.lo,
+          hi: m.from.hi,
+          toLo: m.to.lo,
+          toHi: m.to.hi,
+          start: m.start,
+          end: m.end,
+        }))
     rows.push({
       hand,
+      simplified:
+        outlined.length === 0 ? null : cageStats(outlined, moves, p.barMap, SETTINGS.comfortSpan),
+      outside: {
+        rolling: notesOutsideCage(
+          mine,
+          [...drawnSpans(p.rolling, hand), ...ribbons(p.rolling.moves)],
+          until,
+        ).length,
+        simplified: notesOutsideCage(
+          mine,
+          [
+            ...p.rolling.outlines.filter((o) => o.hand === hand).flatMap(outlineSpans),
+            ...ribbons(outlineMoves(p.rolling.outlines, p.rolling.moves)),
+          ],
+          until,
+        ).length,
+      },
       byBar: bars.length === 0 ? null : cageStats(bars, null, p.barMap, SETTINGS.comfortSpan),
       rolling:
         positions.length === 0 ? null : cageStats(positions, moves, p.barMap, SETTINGS.comfortSpan),
@@ -307,19 +420,23 @@ function stats(p, from, to) {
 const pct = (v) => `${Math.round(v * 100)} %`
 function statsTable(rows) {
   const cell = (s, f) => (s === null ? '–' : f(s))
-  const line = (label, f) =>
-    `<tr><th>${label}</th>${rows.map((r) => `<td>${cell(r.byBar, f)}</td><td>${cell(r.rolling, f)}</td>`).join('')}</tr>`
+  // Simplified draws the same plan: its moves, glides and timing are Rolling's.
+  const line = (label, f, own = true) =>
+    `<tr><th>${label}</th>${rows.map((r) => `<td>${cell(r.byBar, f)}</td><td>${cell(r.rolling, f)}</td><td>${own ? cell(r.simplified, f) : cell(r.rolling, f)}</td>`).join('')}</tr>`
+  const same = (label, f) =>
+    `<tr><th>${label}</th>${rows.map((r) => `<td>–</td><td>${f(r)}</td><td>${f(r)}</td>`).join('')}</tr>`
   return (
-    `<table><tr><th></th>${rows.map((r) => `<th colspan="2">${r.hand === 'right' ? 'Right' : 'Left'} hand</th>`).join('')}</tr>` +
-    `<tr><th></th>${rows.map(() => '<th>By bar</th><th>Rolling</th>').join('')}</tr>` +
+    `<table><tr><th></th>${rows.map((r) => `<th colspan="3">${r.hand === 'right' ? 'Right' : 'Left'} hand</th>`).join('')}</tr>` +
+    `<tr><th></th>${rows.map(() => '<th>By bar</th><th>Rolling</th><th>Simplified</th>').join('')}</tr>` +
     line('Average width', (s) => s.averageWidth.toFixed(1)) +
     line(`Time above ${SETTINGS.comfortSpan}`, (s) => pct(s.aboveComfort)) +
-    line('Moves per bar', (s) => s.movesPerBar.toFixed(2)) +
-    line('Glides per bar', (s) => s.glidesPerBar.toFixed(2)) +
+    line('Moves per bar', (s) => s.movesPerBar.toFixed(2), false) +
+    line('Glides per bar', (s) => s.glidesPerBar.toFixed(2), false) +
     line('Longest time > 10 (beats)', (s) => s.longestStretchBeats.toFixed(1)) +
-    line('Moves in free time', (s) => (s.freeMoves === null ? '–' : pct(s.freeMoves))) +
-    `<tr><th>Marked overlaps</th>${rows.map((r) => `<td>–</td><td>${r.overlaps}</td>`).join('')}</tr>` +
-    `<tr><th>Likely wrong hand (red)</th>${rows.map((r) => `<td>–</td><td>${r.wrong}</td>`).join('')}</tr></table>`
+    line('Moves in free time', (s) => (s.freeMoves === null ? '–' : pct(s.freeMoves)), false) +
+    same('Marked overlaps', (r) => r.overlaps) +
+    same('Likely wrong hand (red)', (r) => r.wrong) +
+    `<tr><th>Notes outside their cage</th>${rows.map((r) => `<td>–</td><td>${r.outside.rolling}</td><td>${r.outside.simplified}</td>`).join('')}</tr></table>`
   )
 }
 
@@ -335,13 +452,14 @@ function section(entry, p) {
   const highKey = Math.min(108, Math.max(...pitches) + 4)
   const byBar = drawing(p, from, to, lowKey, highKey, 'byBar')
   const rolling = drawing(p, from, to, lowKey, highKey, 'rolling')
+  const simplified = drawing(p, from, to, lowKey, highKey, 'simplified')
   return {
     html:
       `<section><h2>${entry.title}</h2><p class="why">${entry.why} · bars ${from}–${to} · hands from ${p.hands} · plan ${p.ms.toFixed(0)} ms (whole song)</p>` +
-      `<div class="pair"><figure><figcaption>By bar</figcaption>${byBar.svg}</figure><figure><figcaption>Rolling</figcaption>${rolling.svg}</figure></div>` +
+      `<div class="pair"><figure><figcaption>By bar</figcaption>${byBar.svg}</figure><figure><figcaption>Rolling</figcaption>${rolling.svg}</figure><figure><figcaption>Rolling, simplified</figcaption>${simplified.svg}</figure></div>` +
       statsTable(stats(p, from, to)) +
       '</section>',
-    svgs: { byBar: byBar.svg, rolling: rolling.svg },
+    svgs: { byBar: byBar.svg, rolling: rolling.svg, simplified: simplified.svg },
   }
 }
 
@@ -437,6 +555,7 @@ for (const entry of passages) {
   if (docs && !entry.local) {
     writeFileSync(join(docsDir, `${entry.id}-by-bar.svg`), s.svgs.byBar)
     writeFileSync(join(docsDir, `${entry.id}-rolling.svg`), s.svgs.rolling)
+    writeFileSync(join(docsDir, `${entry.id}-simplified.svg`), s.svgs.simplified)
   }
   console.log(
     `${entry.title}: bars ${entry.bars[0]}–${entry.bars[1]}, ${p.hands}, plan ${p.ms.toFixed(0)} ms`,
@@ -452,7 +571,7 @@ figure{margin:0} figcaption{color:#A7B0C6;margin-bottom:6px}
 table{border-collapse:collapse;margin-top:10px} th,td{padding:3px 10px;text-align:right;border-bottom:1px solid #1d2438}
 th:first-child{text-align:left;color:#A7B0C6;font-weight:400}
 </style></head><body><h1>Rolling hand cages: review sheet</h1>
-<p class="why">Settings: comfortable span ${SETTINGS.comfortSpan}, maximum stretch ${SETTINGS.maxStretch}, balance ${SETTINGS.balance}, minimum width ${SETTINGS.minWidth}. Cages are the hands’ positions; a thinner box is a brief reach beyond one. Dashed bands are move ribbons; sloped shapes are glides; a double edge is a stretched position; a hatch marks shared keys; a darker part of a cage is a rest (a cage ends a bar into a longer one); a red ring marks a note likely in the wrong hand.</p>
+<p class="why">Settings: comfortable span ${SETTINGS.comfortSpan}, maximum stretch ${SETTINGS.maxStretch}, balance ${SETTINGS.balance}, minimum width ${SETTINGS.minWidth}. Cages are the hands’ positions; a thinner box is a brief reach beyond one. Dashed bands are move ribbons; sloped shapes are glides; a double edge is a stretched position; a hatch marks shared keys; a darker part of a cage is a rest (a cage ends a bar into a longer one); a red ring marks a note likely in the wrong hand. Rolling, simplified: one outline per hand between moves; the comfortable position in the normal fill, the reached part lighter; a dashed tail is a note held by the pedal after the hand let go.</p>
 ${sections.join('\n')}</body></html>`,
 )
 console.log(`\n${join(out, 'index.html')}`)
