@@ -15,8 +15,10 @@ const group = (low: number, high: number, extra: Partial<OnsetGroup> = {}): Onse
   high,
   onsets: [],
   held: [],
+  released: [],
   holdBeats: 1,
   freeBeats: 0.25,
+  sinceBeats: 2,
   ...extra,
 })
 
@@ -31,6 +33,7 @@ describe('planHand', () => {
         return group(low, low + Math.floor(rand() * 6), {
           holdBeats: 0.5 + rand() * 3,
           freeBeats: rand() < 0.4 ? 0 : rand(),
+          sinceBeats: rand() * 2,
         })
       })
       const options = groups.map((g) => candidateWindows(g, settings))

@@ -5,7 +5,9 @@ export interface HandCageStats {
   /** Share of the time (0–1) wider than the comfortable span. */
   readonly aboveComfort: number
   readonly movesPerBar: number
-  /** The longest time (beats) one cage is held wider than 10 semitones. */
+  /** Glide pieces (sloped, review round 2) per bar: a run's continuous shape, not moves. */
+  readonly glidesPerBar: number
+  /** The longest continuous time (beats) wider than 10 semitones, touching cages joined. */
   readonly longestStretchBeats: number
   /** Share of moves (0–1) made in free time (with length); null for By bar. */
   readonly freeMoves: number | null

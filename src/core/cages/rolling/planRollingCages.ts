@@ -3,8 +3,10 @@ import type { Note } from '../../song/Note'
 import type { BarMap } from '../../timing/BarMap'
 import type { TempoMap } from '../../timing/TempoMap'
 import { handPositions } from './handPositions'
-import { handRests } from './handRests'
+import type { HandTime } from './HandTime'
+import { likelyWrongHand } from './likelyWrongHand'
 import { normalizeRollingSettings } from './normalizeRollingSettings'
+import type { OnsetGroup } from './OnsetGroup'
 import { onsetGroups } from './onsetGroups'
 import { planHand } from './planHand'
 import type { PlannerNote } from './PlannerNote'
@@ -17,9 +19,9 @@ const HANDS: readonly Hand[] = ['right', 'left']
 /**
  * A song's rolling hand cages (milestone 11.5, docs/milestones/m11-5.md): each hand planned
  * over its whole passage (natural shapes, efficient moves), its moves timed from when it is
- * free, then the hands kept apart. Pure; the hand comes only from `handOf` (hidden notes have
- * none). With a `region` (a loop) only its notes are planned, cut at its end: the plan inside a
- * loop never depends on notes outside it.
+ * free, then the hands kept apart, and the notes likely in the wrong hand found. Pure; the hand
+ * comes only from `handOf` (hidden notes have none). With a `region` (a loop) only its notes
+ * are planned, cut at its end: the plan inside a loop never depends on notes outside it.
  */
 export function planRollingCages<N extends Note>(
   notes: readonly N[],
@@ -30,9 +32,13 @@ export function planRollingCages<N extends Note>(
 ): RollingCages {
   const s = normalizeRollingSettings(settings)
   const { tempoMap, barMap } = maps
+  const barAt = (tick: number) => Math.max(barMap.firstBar, barMap.tickToPosition(tick).bar)
+  const time: HandTime = {
+    beat: (tick) => barMap.ticksPerBeat(barAt(tick)),
+    bar: (tick) => barMap.barEndTick(barAt(tick)) - barMap.barStartTick(barAt(tick)),
+  }
   const seconds = (tick: number) => tempoMap.tickToSeconds(tick)
-  const beats = (from: number, to: number) =>
-    (to - from) / barMap.ticksPerBeat(Math.max(barMap.firstBar, barMap.tickToPosition(from).bar))
+  const beats = (from: number, to: number) => (to - from) / time.beat(from)
   const byHand: Record<Hand, PlannerNote[]> = { right: [], left: [] }
   for (const note of notes) {
     const hand = handOf(note)
@@ -44,25 +50,24 @@ export function planRollingCages<N extends Note>(
       continue
     }
     const endTick = region === null ? note.endTick : Math.min(note.endTick, region.endTick)
-    byHand[hand].push({ midi: note.midi, startTick: note.startTick, endTick })
+    byHand[hand].push({ midi: note.midi, startTick: note.startTick, endTick, id: note.id })
   }
+  const groups = {} as Record<Hand, OnsetGroup[]>
   const planned = HANDS.map((hand) => {
-    const groups = onsetGroups(byHand[hand], seconds, beats)
-    return handPositions(hand, groups, planHand(groups, s).windows, s.maxStretch)
+    groups[hand] = onsetGroups(byHand[hand], seconds, beats, s.maxStretch)
+    return handPositions(hand, groups[hand], planHand(groups[hand], s).windows, s.maxStretch, time)
   })
+  const rests = planned.flatMap((p) => p.rests)
   const resolved = resolveOverlaps(
     planned.flatMap((p) => p.positions),
     planned.flatMap((p) => p.moves),
     byHand,
+    rests,
   )
   return {
     ...resolved,
-    rests: HANDS.flatMap((hand) =>
-      handRests(
-        resolved.positions.filter((p) => p.hand === hand),
-        byHand[hand],
-        barMap,
-      ),
-    ),
+    rests,
+    reaches: planned.flatMap((p) => p.reaches),
+    likelyWrongHand: likelyWrongHand(groups, resolved.positions, rests, s),
   }
 }

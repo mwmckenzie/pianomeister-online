@@ -7,6 +7,7 @@ import type { Note } from '../../song/Note'
 import { BarMap } from '../../timing/BarMap'
 import { TempoMap } from '../../timing/TempoMap'
 import { DEFAULT_ROLLING_SETTINGS } from './DEFAULT_ROLLING_SETTINGS'
+import { drawnSpans } from './drawnSpans'
 import { planRollingCages } from './planRollingCages'
 import type { RollingSettings } from './RollingSettings'
 
@@ -76,23 +77,17 @@ const MOCKUP: readonly Note[] = [
 ]
 
 describe('planRollingCages', () => {
-  it('plans the mockup’s passage as drawn: early ribbons, one move not two, L waits for R', () => {
+  it('plans the mockup’s passage: moves early in free time, R moves at most once, no overlap', () => {
+    // Since review round 2 (leaning towards stretching) the right hand may keep one position
+    // and reach (the passage is 10 semitones wide); the mockup's rules still hold.
     const cages = plan(MOCKUP, {}, 3)
-    expect(positionsOf(cages, 'left')).toEqual([
-      [48, 55, 0, 3.5],
-      [57, 64, 4, 6.5],
-      [64, 69, 7, 12],
-    ])
-    expect(movesOf(cages, 'left')).toEqual([
-      [3.5, 4],
-      [6.5, 7],
-    ])
-    expect(positionsOf(cages, 'right')).toEqual([
-      [67, 72, 0, 6],
-      [72, 77, 6.5, 12],
-    ])
-    expect(movesOf(cages, 'right')).toEqual([[6, 6.5]])
+    expect(movesOf(cages, 'right').length).toBeLessThanOrEqual(1)
+    expect(cages.moves.every((m) => m.end > m.start)).toBe(true)
+    // The left hand's first move, as drawn: free after E3's release, at A3's onset.
+    expect(movesOf(cages, 'left')[0]).toEqual([3.5, 4])
+    expect(positionsOf(cages, 'left')[0]).toEqual([48, 55, 0, 3.5])
     expect(cages.overlaps).toEqual([])
+    expect(cages.positions.every((p) => p.hi - p.lo >= 5)).toBe(true)
   })
 
   it('holds one comfortable cage over a long passage within a fifth, not a 12-semitone box', () => {
@@ -108,19 +103,75 @@ describe('planRollingCages', () => {
       R(72, 4, 5),
       ...[64, 62, 60, 62].map((m, i) => R(m, 5 + i, 6 + i)),
     ]
-    const right = plan(notes).positions
+    const cages = plan(notes)
+    const right = drawnSpans(cages, 'right')
     const wide = right.filter((p) => p.hi - p.lo >= 12)
     expect(wide).toHaveLength(1)
     expect(((wide[0]?.end ?? 0) - (wide[0]?.start ?? 0)) / BEAT).toBeLessThanOrEqual(1)
     expect(right.every((p) => p.hi - p.lo >= 5)).toBe(true)
   })
 
-  it('moves rather than holding a stretch over 10 semitones when free time allows', () => {
-    // C4 and C5 alternating, with a rest between: each a short note.
-    const notes = Array.from({ length: 8 }, (_, i) => R(i % 2 === 0 ? 60 : 72, i, i + 0.5))
+  it('reaches briefly rather than moving: two small moves never beat one reach', () => {
+    // C4 for a beat, C5 for half a beat, back: the hand reaches up an octave and returns.
+    const notes = [R(60, 0, 1), R(62, 1, 2), R(72, 2, 2.5), R(64, 3, 4), R(62, 4, 5)]
     const cages = plan(notes)
-    expect(cages.positions.filter((p) => p.hi - p.lo > 10)).toEqual([])
-    expect(cages.moves.length).toBeGreaterThan(0)
+    expect(cages.moves).toEqual([])
+    // The reach lasts its note, not more.
+    const wide = drawnSpans(cages, 'right').filter((p) => p.hi - p.lo >= 10)
+    expect(wide.map((p) => (p.end - p.start) / BEAT)).toEqual([0.5])
+  })
+
+  it('moves rather than holding a wide shape for bars, when free time allows', () => {
+    // A bar around C4, a bar around C5, a bar around C4: each with a rest before the change.
+    const bar = (root: number, from: number) =>
+      [0, 2, 4, 2].map((d, i) => R(root + d, from + i, from + i + 0.5))
+    const cages = plan([...bar(60, 0), ...bar(72, 4), ...bar(60, 8)])
+    expect(cages.moves.length).toBe(2)
+    expect(cages.positions.every((p) => p.hi - p.lo <= 7)).toBe(true)
+  })
+
+  it('glides with a long legato run instead of moving: sloped pieces, no ribbons', () => {
+    const run = Array.from({ length: 24 }, (_, i) =>
+      R(60 + Math.round(i * 1.75), i / 4, (i + 1) / 4),
+    )
+    const cages = plan(run)
+    expect(cages.moves).toEqual([])
+    expect(cages.positions.some((p) => p.toLo !== undefined)).toBe(true)
+  })
+
+  it('lets go of a held note it can’t reach with the new notes (the pedal holds it)', () => {
+    // C2 held for two bars while the hand plays around C4: no stretched cage.
+    const notes = [
+      R(36, 0, 8),
+      ...[60, 62, 64, 62, 60, 62, 64, 65].map((m, i) => R(m, 1 + i * 0.5, 1.5 + i * 0.5)),
+    ]
+    const cages = plan(notes)
+    expect(cages.positions.filter((p) => p.stretched)).toEqual([])
+    expect(Math.max(...cages.positions.map((p) => Math.max(p.hi, p.toHi ?? 0)))).toBeLessThan(72)
+  })
+
+  it('never counts a resting hand as an overlap', () => {
+    // The right hand plays, then rests; the left hand's run climbs into its keys meanwhile.
+    const notes = [
+      R(67, 0, 1),
+      R(69, 1, 2),
+      ...[55, 57, 59, 60, 62, 64, 65, 67].map((m, i) => L(m, 2 + i * 0.25, 2.25 + i * 0.25)),
+    ]
+    expect(plan(notes).overlaps).toEqual([])
+  })
+
+  it('finds a note likely in the wrong hand: beyond the stretch, comfortable for the other', () => {
+    const wrong = { ...R(50, 2, 3), id: 'wrong' }
+    const notes = [
+      R(72, 0, 4),
+      R(76, 2, 3),
+      wrong,
+      L(48, 0, 1),
+      L(52, 1, 2),
+      L(48, 2, 3),
+      L(52, 3, 4),
+    ]
+    expect(plan(notes).likelyWrongHand).toEqual(['wrong'])
   })
 
   it('makes one well-placed move for a run, not one per note', () => {
@@ -130,10 +181,14 @@ describe('planRollingCages', () => {
   })
 
   it('moves the plan the expected way at both ends of the balance', () => {
-    const notes = Array.from({ length: 16 }, (_, i) => R(i % 2 === 0 ? 60 : 70, i / 2, (i + 1) / 2))
+    // A bar around C4, a bar around G♯4, again, each note followed by a rest.
+    const bar = (root: number, from: number) =>
+      [0, 2, 4, 2].map((d, i) => R(root + d, from + i, from + i + 0.5))
+    const notes = [...bar(60, 0), ...bar(68, 4), ...bar(60, 8), ...bar(68, 12)]
     const moving = plan(notes, { balance: 0 })
     const stretching = plan(notes, { balance: 1 })
-    const widest = (c: ReturnType<typeof plan>) => Math.max(...c.positions.map((p) => p.hi - p.lo))
+    const widest = (c: ReturnType<typeof plan>) =>
+      Math.max(...drawnSpans(c, 'right').map((p) => p.hi - p.lo))
     expect(moving.moves.length).toBeGreaterThan(stretching.moves.length)
     expect(widest(stretching)).toBeGreaterThan(widest(moving))
   })
@@ -169,20 +224,21 @@ describe('planRollingCages', () => {
     expect(positionsOf(plan(notes), 'right')).toEqual([[60, 65, 0, 4]])
   })
 
-  it('draws a chord wider than the stretch at exactly its span, marked stretched', () => {
+  it('draws a chord wider than the stretch at exactly its span, for that chord only', () => {
     const notes = [R(60, 0, 1), R(64, 1, 2), R(48, 2, 3), R(52, 2, 3), R(67, 2, 3), R(64, 3, 4)]
-    const stretched = plan(notes).positions.filter((p) => p.stretched)
-    expect(stretched.map((p) => [p.lo, p.hi])).toEqual([[48, 67]])
+    const wide = drawnSpans(plan(notes), 'right').filter((p) => p.hi - p.lo > 12)
+    expect(wide.map((p) => [p.lo, p.hi])).toEqual([[48, 67]])
   })
 
-  it('stops after the hand’s last note, and keeps the cage over a rest', () => {
+  it('stops after the hand’s last note; a rest over a bar ends the cage a bar in', () => {
     const notes = [R(60, 0, 1), R(64, 1, 2), R(62, 8, 9)]
     const cages = plan(notes)
-    const [only, ...more] = cages.positions
-    expect(more).toEqual([])
-    expect([only?.hi && only.hi - only.lo, only?.start, (only?.end ?? 0) / BEAT]).toEqual([5, 0, 9])
-    expect((only?.lo ?? 99) <= 60 && (only?.hi ?? 0) >= 64).toBe(true)
-    expect(cages.rests.map((r) => [r.start / BEAT, r.end / BEAT])).toEqual([[4, 8]])
+    expect(cages.positions.map((p) => [p.start / BEAT, p.end / BEAT])).toEqual([
+      [0, 6],
+      [8, 9],
+    ])
+    expect(cages.rests.map((r) => [r.start / BEAT, r.end / BEAT])).toEqual([[2, 6]])
+    expect(cages.moves).toEqual([])
   })
 
   it('plans a loop region on its own: notes outside it change nothing inside', () => {

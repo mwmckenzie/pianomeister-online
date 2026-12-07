@@ -48,4 +48,24 @@ describe('cageStats', () => {
     expect(stats.movesPerBar).toBeCloseTo(1 / 3)
     expect(stats.freeMoves).toBeNull()
   })
+
+  it('joins touching cages for the longest stretch, so By bar and Rolling are measured alike', () => {
+    const stats = cageStats(
+      [span(60, 72, 0, 4), span(60, 72, 4, 8), span(60, 65, 8, 12), span(60, 72, 12, 14)],
+      null,
+      bars,
+      7,
+    )
+    expect(stats.longestStretchBeats).toBe(8)
+  })
+
+  it('counts glide pieces per bar', () => {
+    const stats = cageStats(
+      [{ ...span(60, 65, 0, 2), toLo: 62, toHi: 67 }, span(62, 67, 2, 8)],
+      [],
+      bars,
+      7,
+    )
+    expect(stats.glidesPerBar).toBe(0.5)
+  })
 })

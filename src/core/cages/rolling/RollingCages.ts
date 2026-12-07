@@ -1,6 +1,7 @@
 import type { CageOverlap } from './CageOverlap'
 import type { HandMove } from './HandMove'
 import type { HandPosition } from './HandPosition'
+import type { HandReach } from './HandReach'
 import type { HandRest } from './HandRest'
 
 /** A song's rolling hand cages (milestone 11.5): both hands, in time order per hand. */
@@ -9,4 +10,11 @@ export interface RollingCages {
   readonly moves: readonly HandMove[]
   readonly overlaps: readonly CageOverlap[]
   readonly rests: readonly HandRest[]
+  /** Where a hand's cage widens briefly to reach notes beyond its position. */
+  readonly reaches: readonly HandReach[]
+  /**
+   * Ids of notes that force their hand beyond the maximum stretch while the other hand could
+   * take them within its comfortable span (review round 2): likely in the wrong hand.
+   */
+  readonly likelyWrongHand: readonly string[]
 }

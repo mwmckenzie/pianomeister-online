@@ -1,9 +1,11 @@
 import type { HandWindow } from './HandWindow'
 
 /**
- * Whether going from `a` to `b` is the hand changing shape, not moving (milestone 11.5): one
- * edge stays (a finger reaches or closes) or the centre stays (the hand spreads or closes).
+ * Whether going from position `a` to `b` is the hand spreading or closing in place, not moving
+ * (milestone 11.5): its centre stays exactly, both edges spreading or closing alike (a
+ * half-semitone shift a group would let the hand walk without moving). Reaching beyond the
+ * position is the cage stretching (reachWindow), not a change of position.
  */
 export function isReshape(a: HandWindow, b: HandWindow): boolean {
-  return a.lo === b.lo || a.hi === b.hi || a.lo + a.hi === b.lo + b.hi
+  return a.lo + a.hi === b.lo + b.hi
 }
