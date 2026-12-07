@@ -1,3 +1,5 @@
+import type { CagePlanInput } from '@/core/cages/rolling/CagePlanInput'
+import type { RollingCages } from '@/core/cages/rolling/RollingCages'
 import type { HandExportOptions } from '@/core/hands/applyHandAssignment'
 import type { CachedHands } from '@/core/hands/CachedHands'
 import type { DetectedHands } from '@/core/hands/DetectedHands'
@@ -17,8 +19,9 @@ export type HandsRequest =
       readonly settings: HandSettings
       readonly options: HandExportOptions
     }
+  | { readonly kind: 'cages'; readonly input: CagePlanInput }
 
-export type HandsResult = DetectedHands | CachedHands | HandReview | Uint8Array
+export type HandsResult = DetectedHands | CachedHands | HandReview | Uint8Array | RollingCages
 
 export type HandsReply =
   | { readonly id: number; readonly result: HandsResult }
