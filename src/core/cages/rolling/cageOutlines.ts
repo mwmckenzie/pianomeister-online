@@ -12,6 +12,8 @@ import type { PlannerNote } from './PlannerNote'
 const clampKey = (midi: number) => Math.min(PIANO_HIGH, Math.max(PIANO_LOW, midi))
 const endOf = (note: PlannerNote) => Math.max(note.endTick, note.startTick + 1)
 const EPSILON = 1e-6
+/** Beats an edge may come in for before going out again and still be held out. */
+const HOLD = 2
 
 /**
  * What one edge must stay outside of, over a stretch of time where the same things sound: `a`
@@ -34,14 +36,15 @@ const needAt = (e: Need, t: number) =>
   e.y === e.x ? Math.min(e.a, e.b) : e.a + ((e.b - e.a) * (t - e.x)) / (e.y - e.x)
 
 /**
- * A hand's cage drawn as one outline per stretch between moves (milestone 11.5, review round
- * 3, "Rolling, simplified"):
+ * A hand's cage drawn as one outline per stretch between moves (milestone 11.5, review rounds
+ * 3 and 4, "Rolling, simplified"):
  * - it encloses the positions, the reaches and every note while the hand holds it (until it
  *   lets go: `until`), so a reach is a bulge of the outline, not a box of its own;
  * - each edge holds one value a beat (`beatTicks`), the widest that beat needs, joined to the
- *   next by a short slope; a beat that comes in between two that are further out stays out
- *   (out and back within a beat is held wide); where the hand glides, the edge follows the
- *   glide in a straight line from beat to beat;
+ *   next by a short slope, gliding beats too (round 4: ramps drawn through a run spiked where a
+ *   reach landed on a beat line; as steps a beat long, every slope is monotonic);
+ * - an edge that would come in and go out again within HOLD beats stays out (round 4: a ground
+ *   bass in eighths otherwise notches in and out every beat);
  * - smoothing only ever moves an edge out: a final pass pushes out any part of a line that
  *   would cut a note, so no note is ever outside (the hard rule).
  */
@@ -121,38 +124,28 @@ export function cageOutlines(
         b: -Math.max(...atY.map((k) => k.hi)),
       })
     }
-    const grid = [start, ...time.beatTicks(start, end).filter((t) => t > start && t < end), end]
-    const glides = piece.filter((p) => p.toLo !== undefined)
-    const ramp = grid.slice(1).map((b, k) => {
-      const a = grid[k] as number
-      const overlap = glides.reduce(
-        (sum, p) => sum + Math.max(0, Math.min(b, p.end) - Math.max(a, p.start)),
-        0,
-      )
-      return overlap * 2 >= b - a
-    })
-    const lo = edge(lows, grid, ramp, time.beat)
-    const hi = edge(highs, grid, ramp, time.beat).map((p) => ({ tick: p.tick, key: -p.key }))
+    // A part beat under half a beat at either end joins its neighbour, so an edge doesn't step
+    // just after the outline starts or just before it ends (review round 4).
+    const lines = time.beatTicks(start, end).filter((t) => t > start && t < end)
+    if (lines.length > 0 && (lines[0] as number) - start < time.beat(start) / 2) lines.shift()
+    const lastLine = lines[lines.length - 1]
+    if (lastLine !== undefined && end - lastLine < time.beat(lastLine) / 2) lines.pop()
+    const grid = [start, ...lines, end]
+    const lo = edge(lows, grid, time.beat)
+    const hi = edge(highs, grid, time.beat).map((p) => ({ tick: p.tick, key: -p.key }))
     return { hand, start, end, lo, hi }
   })
 }
 
-/** One edge, as a low edge: plateaus a beat long, ramps where gliding, pushed out to fit. */
+/** One edge, as a low edge: plateaus a beat long, held out over short dips, pushed out to fit. */
 function edge(
   needs: readonly Need[],
   grid: readonly number[],
-  ramp: readonly boolean[],
   beat: (tick: number) => number,
 ): OutlinePoint[] {
   const minOver = (t0: number, t1: number) => {
     let v = Infinity
     for (const e of needs) if (e.y > t0 && e.x < t1) v = Math.min(v, e.a, e.b)
-    return v
-  }
-  /** The need at an instant (both sides of it). */
-  const at = (t: number) => {
-    let v = Infinity
-    for (const e of needs) if (e.x <= t && t <= e.y) v = Math.min(v, needAt(e, t))
     return v
   }
   const n = grid.length - 1
@@ -161,37 +154,19 @@ function edge(
   const margin = grid.map((t, k) =>
     k === 0 || k === n ? 0 : Math.min(beat(t) / 8, len(k - 1) / 4, len(k) / 4),
   )
-  const raw = grid
+  const value = grid
     .slice(0, n)
     .map((t, k) =>
       minOver(t - (margin[k] as number), (grid[k + 1] as number) + (margin[k + 1] as number)),
     )
-  // Out and back within a beat: a beat further in than both its neighbours stays out.
-  const value = raw.map((v, k) => {
-    const before = raw[k - 1]
-    const after = raw[k + 1]
-    if (before === undefined || after === undefined || ramp[k] || ramp[k - 1] || ramp[k + 1])
-      return v
-    return v > before && v > after ? Math.max(before, after) : v
-  })
+  holdOut(value)
   let points: OutlinePoint[] = []
   for (let k = 0; k < n; k++) {
-    const a = grid[k] as number
-    const b = grid[k + 1] as number
-    if (ramp[k]) {
-      // Each corner takes the widest need near its beat line, so one note there isn't a spike.
-      const near = (t: number, m: number) => Math.min(at(t), minOver(t - m, t + m))
-      points.push(
-        { tick: a, key: near(a, margin[k] as number) },
-        { tick: b, key: near(b, margin[k + 1] as number) },
-      )
-    } else {
-      const v = value[k] as number
-      points.push(
-        { tick: a + (margin[k] as number), key: v },
-        { tick: b - (margin[k + 1] as number), key: v },
-      )
-    }
+    const v = value[k] as number
+    points.push(
+      { tick: (grid[k] as number) + (margin[k] as number), key: v },
+      { tick: (grid[k + 1] as number) - (margin[k + 1] as number), key: v },
+    )
   }
   // One point per tick, and none in the middle of a flat stretch.
   points = points.filter((p, i) => {
@@ -226,4 +201,31 @@ function edge(
     tick: p.tick,
     key: Math.floor(p.key - (out[i] as number) + EPSILON),
   }))
+}
+
+/**
+ * Holds an edge (low-edge values, one a beat) out over dips: beats further in than the beats
+ * either side, for at most HOLD beats, move out to the nearer of those two. The outline's ends
+ * count as out, so an edge never comes in for its first or last HOLD beats and a short stay in
+ * a position is a box (review round 4: Canon's ground bass stepped inside each half-bar). Only
+ * ever out.
+ */
+function holdOut(value: number[]): void {
+  const n = value.length
+  const at = (i: number) => (i < 0 || i >= n ? -Infinity : (value[i] as number))
+  for (let changed = true; changed;) {
+    changed = false
+    for (let i = -1; i < n; i++) {
+      for (let j = i + 2; j <= Math.min(n, i + HOLD + 1); j++) {
+        // Both ends the outline's: the whole stay held at its widest.
+        const fill = i < 0 && j >= n ? Math.min(...value) : Math.max(at(i), at(j))
+        for (let k = Math.max(0, i + 1); k < Math.min(n, j); k++) {
+          if ((value[k] as number) > fill) {
+            value[k] = fill
+            changed = true
+          }
+        }
+      }
+    }
+  }
 }
