@@ -119,9 +119,9 @@ describe('handPositions', () => {
     })
   })
 
-  it('glides with a run: sloped pieces from each last onset to the next, no ribbons', () => {
+  it('glides with a fast run: sloped pieces from each last onset to the next, no ribbons', () => {
     const out = run(
-      [n(60, 0, 0.5), n(62, 0.5, 1), n(64, 1, 1.5), n(65, 1.5, 2)],
+      [n(60, 0, 0.25), n(62, 0.25, 0.5), n(64, 0.5, 0.75), n(65, 0.75, 1)],
       [
         [60, 65],
         [60, 65],
@@ -131,14 +131,26 @@ describe('handPositions', () => {
     )
     expect(out).toEqual({
       positions: [
-        [60, 65, 0, 0.5],
-        [60, 65, 0.5, 1, 62, 67],
-        [62, 67, 1, 2],
+        [60, 65, 0, 0.25],
+        [60, 65, 0.25, 0.5, 62, 67],
+        [62, 67, 0.5, 1],
       ],
       moves: [],
       rests: [],
       reaches: [],
     })
+  })
+
+  it('moves, not glides, when the onsets are half a beat apart (a slower line)', () => {
+    const out = run(
+      [n(60, 0, 0.5), n(64, 0.5, 1)],
+      [
+        [60, 65],
+        [62, 67],
+      ],
+    )
+    expect(out.moves).toHaveLength(1)
+    expect(out.positions.every((p) => p.length === 4)).toBe(true)
   })
 
   it('merges a piece shorter than 1/8 beat into a neighbour', () => {

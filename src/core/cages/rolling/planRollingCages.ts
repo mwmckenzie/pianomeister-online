@@ -2,17 +2,20 @@ import type { Hand } from '../../hands/Hand'
 import type { Note } from '../../song/Note'
 import type { BarMap } from '../../timing/BarMap'
 import type { TempoMap } from '../../timing/TempoMap'
+import { cageOutlines } from './cageOutlines'
 import { handPositions } from './handPositions'
 import type { HandTime } from './HandTime'
 import { likelyWrongHand } from './likelyWrongHand'
 import { normalizeRollingSettings } from './normalizeRollingSettings'
 import type { OnsetGroup } from './OnsetGroup'
+import type { PedalHold } from './PedalHold'
 import { onsetGroups } from './onsetGroups'
 import { planHand } from './planHand'
 import type { PlannerNote } from './PlannerNote'
 import { resolveOverlaps } from './resolveOverlaps'
 import type { RollingCages } from './RollingCages'
 import type { RollingSettings } from './RollingSettings'
+import { strideJumps } from './strideJumps'
 
 const HANDS: readonly Hand[] = ['right', 'left']
 
@@ -55,8 +58,22 @@ export function planRollingCages<N extends Note>(
   const groups = {} as Record<Hand, OnsetGroup[]>
   const planned = HANDS.map((hand) => {
     groups[hand] = onsetGroups(byHand[hand], seconds, beats, s.maxStretch)
-    return handPositions(hand, groups[hand], planHand(groups[hand], s).windows, s.maxStretch, time)
+    const windows = strideJumps(groups[hand], planHand(groups[hand], s).windows, s)
+    return handPositions(hand, groups[hand], windows, s.maxStretch, time)
   })
+  // When the hand lets go of each note it can't keep (the pedal holds the rest of it).
+  const letGo = new Map<PlannerNote, number>()
+  const pedalHolds: PedalHold[] = []
+  for (const hand of HANDS) {
+    for (const group of groups[hand]) {
+      for (const n of group.released) {
+        if (letGo.has(n)) continue
+        letGo.set(n, group.tick)
+        pedalHolds.push({ hand, id: n.id ?? '', midi: n.midi, from: group.tick, end: n.endTick })
+      }
+    }
+  }
+  const until = (n: PlannerNote) => letGo.get(n) ?? Infinity
   const rests = planned.flatMap((p) => p.rests)
   const resolved = resolveOverlaps(
     planned.flatMap((p) => p.positions),
@@ -64,10 +81,19 @@ export function planRollingCages<N extends Note>(
     byHand,
     rests,
   )
+  const reaches = planned.flatMap((p) => p.reaches)
+  const beatTicks = (from: number, to: number) => barMap.beatTicksBetween(from, to)
   return {
     ...resolved,
     rests,
-    reaches: planned.flatMap((p) => p.reaches),
+    reaches,
+    pedalHolds,
+    outlines: HANDS.flatMap((hand) =>
+      cageOutlines(hand, resolved.positions, resolved.moves, reaches, byHand[hand], until, {
+        beat: time.beat,
+        beatTicks,
+      }),
+    ),
     likelyWrongHand: likelyWrongHand(groups, resolved.positions, rests, s),
   }
 }

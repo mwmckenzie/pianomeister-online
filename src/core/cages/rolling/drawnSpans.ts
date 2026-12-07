@@ -1,24 +1,15 @@
 import type { Hand } from '../../hands/Hand'
+import type { CageSpan } from './CageSpan'
 import type { RollingCages } from './RollingCages'
-
-/** A piece of a hand's cage as drawn: flat, or sloped (`toLo`/`toHi` at its end). */
-interface Span {
-  readonly lo: number
-  readonly hi: number
-  readonly start: number
-  readonly end: number
-  readonly toLo?: number
-  readonly toHi?: number
-}
 
 /**
  * One hand's cage as drawn (milestone 11.5, review round 2): its positions, with the time of
  * each reach drawn at the reach's keys instead, in time order. The stats are taken from this,
  * so they match the drawing.
  */
-export function drawnSpans(cages: RollingCages, hand: Hand): Span[] {
+export function drawnSpans(cages: RollingCages, hand: Hand): CageSpan[] {
   const reaches = cages.reaches.filter((r) => r.hand === hand)
-  const out: Span[] = []
+  const out: CageSpan[] = []
   for (const p of cages.positions.filter((q) => q.hand === hand)) {
     const inside = reaches.filter((r) => r.start < p.end && r.end > p.start)
     // A glide piece keeps its slope; its rare reaches are drawn over it.

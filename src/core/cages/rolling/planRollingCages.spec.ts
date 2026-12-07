@@ -1,14 +1,21 @@
 // @vitest-environment node
+import { readdirSync, readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import { mulberry32 } from '../../bench/mulberry32'
 import type { Hand } from '../../hands/Hand'
 import type { Note } from '../../song/Note'
+import { parseMidi } from '../../song/parseMidi'
 import { BarMap } from '../../timing/BarMap'
 import { TempoMap } from '../../timing/TempoMap'
 import { DEFAULT_ROLLING_SETTINGS } from './DEFAULT_ROLLING_SETTINGS'
 import { drawnSpans } from './drawnSpans'
+import { notesOutsideCage } from './notesOutsideCage'
+import { outlineMoves } from './outlineMoves'
+import { outlineSpans } from './outlineSpans'
 import { planRollingCages } from './planRollingCages'
+import type { RollingCages } from './RollingCages'
 import type { RollingSettings } from './RollingSettings'
 
 const PPQ = 480
@@ -49,6 +56,45 @@ const positionsOf = (cages: ReturnType<typeof plan>, hand: Hand) =>
     .map((p) => [p.lo, p.hi, p.start / BEAT, p.end / BEAT])
 const movesOf = (cages: ReturnType<typeof plan>, hand: Hand) =>
   cages.moves.filter((m) => m.hand === hand).map((m) => [m.start / BEAT, m.end / BEAT])
+
+/**
+ * The hard rule (review round 3): the notes of each hand outside its simplified cage as drawn
+ * (outlines and ribbons), each checked until its hand lets go of it.
+ */
+const outside = <N extends Note>(
+  notes: readonly N[],
+  handOfNote: (n: N) => Hand | null,
+  cages: RollingCages,
+) => {
+  const letGo = new Map(cages.pedalHolds.map((h) => [h.id, h.from]))
+  return (['right', 'left'] as const).flatMap((hand) => {
+    const spans = [
+      ...cages.outlines.filter((o) => o.hand === hand).flatMap(outlineSpans),
+      ...outlineMoves(cages.outlines, cages.moves)
+        .filter((m) => m.hand === hand && m.end > m.start)
+        .map((m) => ({
+          lo: m.from.lo,
+          hi: m.from.hi,
+          toLo: m.to.lo,
+          toHi: m.to.hi,
+          start: m.start,
+          end: m.end,
+        })),
+    ]
+    return notesOutsideCage(
+      notes.filter((n) => handOfNote(n) === hand),
+      spans,
+      (n) => letGo.get(n.id) ?? Infinity,
+    )
+  })
+}
+/** Every .mid in a repo folder, read from disk. */
+const folder = (path: string) => {
+  const url = new URL(`../../../../${path}/`, import.meta.url)
+  return readdirSync(url)
+    .filter((f) => f.endsWith('.mid'))
+    .map((f) => [`${path}/${f}`, new Uint8Array(readFileSync(new URL(f, url)))] as const)
+}
 
 /** The mockup's passage (docs/design/m11-5): three bars of 4/4, both hands. */
 const MOCKUP: readonly Note[] = [
@@ -253,5 +299,54 @@ describe('planRollingCages', () => {
   it('ignores hidden notes', () => {
     const shown = [R(60, 0, 1), R(64, 1, 2)]
     expect(plan([...shown, note(100, 0, 2, 9)])).toEqual(plan(shown))
+  })
+  it('lets the pedal hold a note the hand can’t keep, from when it lets go', () => {
+    // C3 held under C5 and D5: an octave and more away, so the hand lets go at C5's onset.
+    const cages = plan([R(48, 0, 4), R(72, 1, 2), R(74, 2, 3)])
+    expect(cages.pedalHolds).toEqual([
+      { hand: 'right', id: '0:48:0', midi: 48, from: BEAT, end: 4 * BEAT },
+    ])
+  })
+
+  it('keeps every note inside its hand’s simplified cage: random passages', () => {
+    const random = mulberry32(115)
+    for (let c = 0; c < 40; c++) {
+      const notes: Note[] = []
+      for (const channel of [0, 1]) {
+        let at = 0
+        let key = channel === 0 ? 67 : 48
+        for (let i = 0; i < 40; i++) {
+          at += [0, 0.25, 0.5, 1, 2][Math.floor(random() * 5)] as number
+          key = Math.min(100, Math.max(28, key + Math.round((random() - 0.5) * 14)))
+          const length = [0.25, 0.5, 1, 3][Math.floor(random() * 4)] as number
+          notes.push(note(key, at, at + length, channel))
+        }
+      }
+      const cages = plan(notes, {}, 64)
+      expect(outside(notes, handOf, cages).map((n) => n.id)).toEqual([])
+    }
+  })
+
+  it('keeps every note inside its hand’s simplified cage: every bundled song and fixture', () => {
+    const files = [...folder('public/songs'), ...folder('test-fixtures/midi')]
+    expect(files.length).toBeGreaterThan(5)
+    for (const [name, bytes] of files) {
+      const song = parseMidi(bytes, { fileName: name })
+      // Hands by channel parity: any split will do, the rule holds for every split.
+      const byChannel = (n: Note): Hand => (n.channel % 2 === 0 ? 'right' : 'left')
+      const cages = planRollingCages(
+        song.notes,
+        byChannel,
+        {
+          tempoMap: new TempoMap(song.ppq, song.tempoEvents),
+          barMap: BarMap.fromSong(song, null),
+        },
+        DEFAULT_ROLLING_SETTINGS,
+      )
+      expect({ name, outside: outside(song.notes, byChannel, cages).length }).toEqual({
+        name,
+        outside: 0,
+      })
+    }
   })
 })

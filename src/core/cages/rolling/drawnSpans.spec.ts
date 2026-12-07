@@ -11,6 +11,8 @@ const cages = (extra: Partial<RollingCages>): RollingCages => ({
   rests: [],
   reaches: [],
   likelyWrongHand: [],
+  pedalHolds: [],
+  outlines: [],
   ...extra,
 })
 

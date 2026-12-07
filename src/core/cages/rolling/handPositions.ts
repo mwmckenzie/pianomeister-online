@@ -88,10 +88,19 @@ export function handPositions(
           previous.end = start
         }
       } else if (kind === 'move') {
+        // Every note the hand still holds in the old position, including those held over
+        // from earlier ones, keeps it there.
         const blocking = before.groups
-          .flatMap((g) => g.onsets)
+          .flatMap((g) => [...g.onsets, ...g.held])
           .filter((n) => !(endOf(n) > start && covers(run.window, n.midi)))
-        const release = Math.max(previous.start, ...blocking.map(endOf))
+        // The notes just played in the old position are played there: the hand can't leave
+        // before the first of them is released (or moves under legato at the next onset).
+        const lastPlayed = (before.groups[before.groups.length - 1] as OnsetGroup).onsets
+        const release = Math.max(
+          previous.start,
+          Math.min(...lastPlayed.map(endOf)),
+          ...blocking.map(endOf),
+        )
         const moveStart = Math.min(release, start)
         previous.end = moveStart
         moves.push({ start: moveStart, end: start })
