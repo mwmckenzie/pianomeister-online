@@ -81,7 +81,7 @@ const files = [...folder('public/songs'), ...folder('test-fixtures/midi'), ...sy
 describe('parseMidi: one read, the same result as the @tonejs/midi parser', () => {
   it('covers every bundled song and fixture', () => {
     expect(files.filter(([n]) => n.startsWith('public/songs')).length).toBe(3)
-    expect(files.filter(([n]) => n.startsWith('test-fixtures')).length).toBe(8)
+    expect(files.filter(([n]) => n.startsWith('test-fixtures')).length).toBe(9)
   })
 
   it.each(files)('%s', (name, bytes) => {
