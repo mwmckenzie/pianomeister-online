@@ -101,3 +101,73 @@ Plan approved with answers 1–10. Built: the planner (core, unit-tested), the r
 
 - [ ] `docs/milestones/m11-5/review/*-sheet.png` (repo passages) and `test-results/cages-review/index.html` (with your local passages, after running the command).
 - [ ] The five questions.
+
+## Round 3, 2026-12-08: review round 2 built, sheets re-run
+
+Your verdict (8 points) is recorded in `docs/milestones/m11-5.md` → "Review decisions (round 2)", with the pedal hold (point 8). The roadmap has "Cage-informed hand split" as a follow-up (point 7).
+
+### How the planner changed
+
+- **Positions are comfortable shapes; reaches are separate.** The plan tracks the hand's **position**, `minWidth` to `comfortSpan` wide. Where a group's notes lie beyond it, the cage **reaches** for that group only (`HandReach`, drawn as a brief widening).
+  - **Why:** in my first try the cage was the position stretched to every note. The cage then changed shape with every note, and the hand could inch along by alternating reshapes (widen on one side, close on the other) without ever moving. A reshape now keeps the centre exactly, and changing the position is a glide or a move.
+- **Weights (point 1)** (`ROLLING_COSTS.ts`): comfort 0.25 per semitone² above the comfortable span, plus reach 0.5 per semitone beyond the position, per beat held; move 20 + 0.5 per semitone, ×0.5 free, ×1.2 legato.
+  - **Brief reach vs move:** an octave reached for one beat costs about 8.8, against at least 11 for a free move, so two small moves never beat one reach.
+  - **Held shapes:** a wide shape held for a bar costs more than a move. A gap of a beat or less counts as held (the hand doesn't relax between quick reaches).
+- **Held notes (point 2):** a held note that can't fit with the onsets within the maximum stretch is "released" (`OnsetGroup.released`) and doesn't constrain the cage or keep the hand from being free.
+- **Rests (point 3):** a silence of a beat or more inside a cage is a rest (Carried strength). After one bar of rest the cage ends, and no move is drawn across the gap. A resting hand never counts as an overlap.
+- **Short pieces (point 4):** shorter than 1/8 beat, they merge into a neighbour in the plan: two glide pieces into one slope, otherwise one flat cage over both.
+- **Glides (point 5):** a step where each edge moves ≤ 3 semitones and onsets are ≤ 1 beat apart is a glide, a sloped piece with no ribbon.
+  - **Cost:** 3 per semitone per beat between onsets, so fast runs glide and slower lines move. The first try, a flat glide cost, let the hand inch along by glides too.
+- **Wrong hand (point 7):** `likelyWrongHand` finds onsets that push their hand beyond the stretch while the other hand, playing (not resting) there, could take them within its comfortable span.
+  - **Review hands:** `reviewSongHands` adds them to the uncertain notes, so each is one click from a flip.
+  - **Detection** is unchanged.
+- **Stats:** taken from the cage as drawn (`drawnSpans`: positions, with each reach's time at its keys).
+  - **The longest stretch** is now the longest continuous time wider than 10 semitones, with touching cages joined.
+  - **Why that changed:** the old "longest single cage" capped By bar at one bar, since its cages end at bar lines, so it wasn't comparable.
+
+### Corpus before and after (`bench:cages`, 215 files with named hands, mean per hand)
+
+"Before" is round 1's planner, re-measured with the same fixed stat.
+
+|                                                | By bar | Rolling, round 1 | Rolling, now         |
+| ---------------------------------------------- | ------ | ---------------- | -------------------- |
+| Average width                                  | 14.04  | 8.43             | 7.89                 |
+| Time above the comfortable span                | 78 %   | 48 %             | 42 %                 |
+| Moves per bar                                  | 0.85   | 1.44             | 0.22                 |
+| Glides per bar                                 | –      | –                | 1.40                 |
+| Longest continuous time > 10 semitones (beats) | 112.82 | 13.43            | 7.09                 |
+| Moves in free time                             | –      | 47 %             | 73 %                 |
+| Marked overlaps (all files)                    | –      | 5234             | 1408                 |
+| Likely wrong hand                              | –      | –                | 137 notes of 553,351 |
+| Planner, per file                              | –      | 402 ms           | 328 ms               |
+
+**Against your targets:**
+
+- **Canon's left hand:** 0 moves a bar (target ≤ 2). It glides along the bass (2.4 glide pieces a bar) and reaches at each leap.
+- **Corpus moves:** 0.22 moves a bar, plus 1.40 glide pieces; together about 1.6 changes of shape a bar, against your target of ≈ 1 move a bar. Whether glides count towards that target is your call (question 2).
+- **Longest stretch:** 7.1 beats, against By bar's 112.8 measured the same way: no worse.
+
+### The sheets
+
+- **Repo passages:** `docs/milestones/m11-5/review/*-sheet.png`.
+- **Yours:** run `npm run cages:review -- --local=C:\Users\Matt\Music\midi --widest=2 "9725s_maple_leaf_rag_(nc)smythe.mid:1-8" "maple-leaf-rag-scott-joplin-easy-piano.mid:1-8" "liz_et_trans5.mid:64-72"`; the output stays in `test-results/`.
+- **What's new in the drawing:**
+  - cages are positions;
+  - a thin box is a brief reach;
+  - sloped shapes are glides;
+  - a red ring is a note likely in the wrong hand.
+
+**What I see:**
+
+- **The mockup:** the left hand's first move as drawn, then one position with brief reaches. The right hand keeps one position (the passage is 10 semitones wide) with reaches and one small glide, so the drawing differs from the mockup's two right-hand positions. The test now checks the mockup's rules, not its exact shapes (question 1).
+- **Liszt trans5, bars 64–72 (point 5's test):** the left hand's run is one continuous sloped shape. Overlaps fell from 49 to 14. 8 notes in the crossing at bar 68 are flagged as likely wrong hand.
+- **Dense chords (point 5's test):** the right hand is one continuous shape, each wide chord a brief reach (double edge where it's wider than the stretch).
+- **Canon's bass:** no moves; a gliding position with a reach at each leap.
+- **Maple Leaf Rag, Smythe (point 6):** the stride left hand reads as reaches from a middle position, not jumps. Rule 1 makes a one-beat reach cheaper than a move, and stride's bass-to-chord span is often within the stretch, so the two rules conflict (question 3).
+
+### Questions
+
+1. **The mockup's passage:** accept one right-hand position with reaches (the stretching lean), or should it keep the drawn two positions?
+2. **"≈ 1 move a bar":** do glide pieces count towards it? Moves alone are now 0.22 a bar.
+3. **Stride:** should reaches that alternate every beat with the other side of the hand (bass, chord, bass, chord) count as jumps (moves)? That would keep point 6 without undoing point 1.
+4. **Reaches in the drawing:** a brief widening of the cage (as in the sheet), or a lighter "reach" style?

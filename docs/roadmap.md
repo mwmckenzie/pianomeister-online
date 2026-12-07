@@ -111,6 +111,7 @@ Where the split methods of milestone 10.5 stand, measured with `npm run bench:ha
   - liz_et_trans5 bar 68: one way, all methods fail;
   - Schubert D959 and D960, and Don Juan: both ways.
 - **Benchmark folder:** a local folder (`%USERPROFILE%\Music\midi`).
+- **Cage-informed hand split** _(follow-up of milestone 11.5)_: use the rolling cage plan to improve the split itself. 11.5 only counts notes "likely in the wrong hand" (they force their hand beyond the maximum stretch while the other hand's cage could take them within its comfortable span) and marks them uncertain in Review hands; detection is unchanged.
 
 ## Backlog — idea details
 
