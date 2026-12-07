@@ -1,10 +1,12 @@
-// npm run cages:review -- [--local=<folder>] [--widest=<n>] [<file>:<from>-<to> ...]
+// npm run cages:review -- [--local=<folder>] [--widest=<n>] [--debug] [<file>:<from>-<to> ...]
 // The milestone 11.5 review sheet: passages drawn top-down, By bar against Rolling, with each
 // hand's stats, through the app's own code (MIDI import, hands, both cage styles). No WebGL.
 //   - the bundled songs and fixtures below are always in it;
 //   - `<file>:<from>-<to>` adds bars of a local file (resolved against --local);
 //   - `--widest=<n>` adds the n files of --local with the widest By-bar cages (files with
 //     right/left track names only: their hands are known for certain).
+//   - `--debug` adds the planner's pieces as they are (the detailed Rolling column): they break
+//     the hard rule, so they're for debugging only (review round 4).
 // Writes test-results/cages-review/index.html; with --docs also one SVG per bundled or fixture
 // passage to docs/milestones/m11-5/review/. Local passages are never written outside
 // test-results: never commit them. Not part of `npm run check`.
@@ -20,6 +22,7 @@ const option = (name) =>
 const local = option('local')
 const widest = Number(option('widest') ?? 0)
 const docs = args.includes('--docs')
+const debug = args.includes('--debug')
 const load = async (path) =>
   (await runnerImport(path, { configFile: false, root, logLevel: 'error' })).module
 
@@ -137,6 +140,8 @@ function prepare(path) {
 const COLOR = { right: '#6FA8FF', left: '#F0A35E' }
 const KEY_W = 9
 const BEAT_H = 22
+/** Ids for the outlines' clip paths, unique on the sheet. */
+const soft = { count: 0 }
 
 /** One style's drawing of a passage: time up, keys across. */
 function drawing(p, from, to, lowKey, highKey, style) {
@@ -187,15 +192,20 @@ function drawing(p, from, to, lowKey, highKey, style) {
     }
     for (const o of r.outlines) {
       if (!clip(o.start, o.end)) continue
-      // The reached part: the whole outline in a lighter fill.
+      // The reached part: the whole outline in the lighter fill.
       const pts = [
         ...o.lo.map((q) => [x(q.key), y(q.tick)]),
         ...[...o.hi].reverse().map((q) => [x(q.key + 1), y(q.tick)]),
       ]
       out.push(
-        `<polygon points="${pts.map((q) => q.join(',')).join(' ')}" fill="${COLOR[o.hand]}" fill-opacity="0.07"/>`,
+        `<polygon points="${pts.map((q) => q.join(',')).join(' ')}" fill="${COLOR[o.hand]}" fill-opacity="0.08"/>`,
       )
-      // The comfortable part: the positions in the normal fill, with no lines of their own.
+      // The comfortable part: a soft tint with no edge of its own, kept inside the outline, so
+      // the outline is the only line (review round 4).
+      const id = `o${(soft.count += 1)}`
+      out.push(
+        `<clipPath id="${id}"><polygon points="${pts.map((q) => q.join(',')).join(' ')}"/></clipPath><g clip-path="url(#${id})"><g filter="url(#soft)">`,
+      )
       for (const c of r.positions) {
         if (c.hand !== o.hand || c.start < o.start || c.end > o.end || !clip(c.start, c.end))
           continue
@@ -206,7 +216,7 @@ function drawing(p, from, to, lowKey, highKey, style) {
           [x(c.toLo ?? c.lo), y(c.end)],
         ]
         out.push(
-          `<polygon points="${q.map((v) => v.join(',')).join(' ')}" fill="${COLOR[c.hand]}" fill-opacity="0.16"/>`,
+          `<polygon points="${q.map((v) => v.join(',')).join(' ')}" fill="${COLOR[c.hand]}" fill-opacity="0.09"/>`,
         )
       }
       for (const rest of r.rests) {
@@ -217,9 +227,10 @@ function drawing(p, from, to, lowKey, highKey, style) {
         )
         if (c === undefined) continue
         out.push(
-          `<rect x="${x(c.lo)}" y="${y(rest.end)}" width="${(c.hi - c.lo + 1) * KEY_W}" height="${y(rest.start) - y(rest.end)}" fill="#070A14" fill-opacity="0.35"/>`,
+          `<rect x="${x(c.lo)}" y="${y(rest.end)}" width="${(c.hi - c.lo + 1) * KEY_W}" height="${y(rest.start) - y(rest.end)}" fill="#070A14" fill-opacity="0.3"/>`,
         )
       }
+      out.push('</g></g>')
       out.push(
         `<polygon points="${pts.map((q) => q.join(',')).join(' ')}" fill="none" stroke="${COLOR[o.hand]}" stroke-width="1.5" stroke-linejoin="round"/>`,
       )
@@ -339,7 +350,7 @@ function drawing(p, from, to, lowKey, highKey, style) {
   return {
     svg:
       `<svg width="${width}" height="${height + 34}" viewBox="0 0 ${width} ${height + 34}" xmlns="http://www.w3.org/2000/svg" style="background:#0A0F1E;border-radius:8px">` +
-      `<defs><pattern id="hatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#C8CEDC" fill-opacity="0.08"/><line x1="0" y1="0" x2="0" y2="6" stroke="#C8CEDC" stroke-opacity="0.55" stroke-width="2"/></pattern></defs>` +
+      `<defs><pattern id="hatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#C8CEDC" fill-opacity="0.08"/><line x1="0" y1="0" x2="0" y2="6" stroke="#C8CEDC" stroke-opacity="0.55" stroke-width="2"/></pattern><filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter></defs>` +
       out.join('') +
       '</svg>',
     width,
@@ -421,13 +432,14 @@ const pct = (v) => `${Math.round(v * 100)} %`
 function statsTable(rows) {
   const cell = (s, f) => (s === null ? '–' : f(s))
   // Simplified draws the same plan: its moves, glides and timing are Rolling's.
+  const detail = (td) => (debug ? td : '')
   const line = (label, f, own = true) =>
-    `<tr><th>${label}</th>${rows.map((r) => `<td>${cell(r.byBar, f)}</td><td>${cell(r.rolling, f)}</td><td>${own ? cell(r.simplified, f) : cell(r.rolling, f)}</td>`).join('')}</tr>`
+    `<tr><th>${label}</th>${rows.map((r) => `<td>${cell(r.byBar, f)}</td>${detail(`<td>${cell(r.rolling, f)}</td>`)}<td>${own ? cell(r.simplified, f) : cell(r.rolling, f)}</td>`).join('')}</tr>`
   const same = (label, f) =>
-    `<tr><th>${label}</th>${rows.map((r) => `<td>–</td><td>${f(r)}</td><td>${f(r)}</td>`).join('')}</tr>`
+    `<tr><th>${label}</th>${rows.map((r) => `<td>–</td>${detail(`<td>${f(r)}</td>`)}<td>${f(r)}</td>`).join('')}</tr>`
   return (
-    `<table><tr><th></th>${rows.map((r) => `<th colspan="3">${r.hand === 'right' ? 'Right' : 'Left'} hand</th>`).join('')}</tr>` +
-    `<tr><th></th>${rows.map(() => '<th>By bar</th><th>Rolling</th><th>Simplified</th>').join('')}</tr>` +
+    `<table><tr><th></th>${rows.map((r) => `<th colspan="${debug ? 3 : 2}">${r.hand === 'right' ? 'Right' : 'Left'} hand</th>`).join('')}</tr>` +
+    `<tr><th></th>${rows.map(() => `<th>By bar</th>${detail('<th>Rolling (debug)</th>')}<th>Rolling</th>`).join('')}</tr>` +
     line('Average width', (s) => s.averageWidth.toFixed(1)) +
     line(`Time above ${SETTINGS.comfortSpan}`, (s) => pct(s.aboveComfort)) +
     line('Moves per bar', (s) => s.movesPerBar.toFixed(2), false) +
@@ -436,7 +448,7 @@ function statsTable(rows) {
     line('Moves in free time', (s) => (s.freeMoves === null ? '–' : pct(s.freeMoves)), false) +
     same('Marked overlaps', (r) => r.overlaps) +
     same('Likely wrong hand (red)', (r) => r.wrong) +
-    `<tr><th>Notes outside their cage</th>${rows.map((r) => `<td>–</td><td>${r.outside.rolling}</td><td>${r.outside.simplified}</td>`).join('')}</tr></table>`
+    `<tr><th>Notes outside their cage</th>${rows.map((r) => `<td>–</td>${detail(`<td>${r.outside.rolling}</td>`)}<td>${r.outside.simplified}</td>`).join('')}</tr></table>`
   )
 }
 
@@ -451,15 +463,15 @@ function section(entry, p) {
   const lowKey = Math.max(21, Math.min(...pitches) - 4)
   const highKey = Math.min(108, Math.max(...pitches) + 4)
   const byBar = drawing(p, from, to, lowKey, highKey, 'byBar')
-  const rolling = drawing(p, from, to, lowKey, highKey, 'rolling')
+  const rolling = debug ? drawing(p, from, to, lowKey, highKey, 'rolling') : null
   const simplified = drawing(p, from, to, lowKey, highKey, 'simplified')
   return {
     html:
       `<section><h2>${entry.title}</h2><p class="why">${entry.why} · bars ${from}–${to} · hands from ${p.hands} · plan ${p.ms.toFixed(0)} ms (whole song)</p>` +
-      `<div class="pair"><figure><figcaption>By bar</figcaption>${byBar.svg}</figure><figure><figcaption>Rolling</figcaption>${rolling.svg}</figure><figure><figcaption>Rolling, simplified</figcaption>${simplified.svg}</figure></div>` +
+      `<div class="pair"><figure><figcaption>By bar</figcaption>${byBar.svg}</figure>${rolling === null ? '' : `<figure><figcaption>Rolling, planner pieces (debug)</figcaption>${rolling.svg}</figure>`}<figure><figcaption>Rolling</figcaption>${simplified.svg}</figure></div>` +
       statsTable(stats(p, from, to)) +
       '</section>',
-    svgs: { byBar: byBar.svg, rolling: rolling.svg, simplified: simplified.svg },
+    svgs: { byBar: byBar.svg, rolling: rolling?.svg ?? null, simplified: simplified.svg },
   }
 }
 
@@ -554,7 +566,8 @@ for (const entry of passages) {
   sections.push(s.html)
   if (docs && !entry.local) {
     writeFileSync(join(docsDir, `${entry.id}-by-bar.svg`), s.svgs.byBar)
-    writeFileSync(join(docsDir, `${entry.id}-rolling.svg`), s.svgs.rolling)
+    if (s.svgs.rolling !== null)
+      writeFileSync(join(docsDir, `${entry.id}-rolling.svg`), s.svgs.rolling)
     writeFileSync(join(docsDir, `${entry.id}-simplified.svg`), s.svgs.simplified)
   }
   console.log(
@@ -571,7 +584,7 @@ figure{margin:0} figcaption{color:#A7B0C6;margin-bottom:6px}
 table{border-collapse:collapse;margin-top:10px} th,td{padding:3px 10px;text-align:right;border-bottom:1px solid #1d2438}
 th:first-child{text-align:left;color:#A7B0C6;font-weight:400}
 </style></head><body><h1>Rolling hand cages: review sheet</h1>
-<p class="why">Settings: comfortable span ${SETTINGS.comfortSpan}, maximum stretch ${SETTINGS.maxStretch}, balance ${SETTINGS.balance}, minimum width ${SETTINGS.minWidth}. Cages are the hands’ positions; a thinner box is a brief reach beyond one. Dashed bands are move ribbons; sloped shapes are glides; a double edge is a stretched position; a hatch marks shared keys; a darker part of a cage is a rest (a cage ends a bar into a longer one); a red ring marks a note likely in the wrong hand. Rolling, simplified: one outline per hand between moves; the comfortable position in the normal fill, the reached part lighter; a dashed tail is a note held by the pedal after the hand let go.</p>
+<p class="why">Settings: comfortable span ${SETTINGS.comfortSpan}, maximum stretch ${SETTINGS.maxStretch}, balance ${SETTINGS.balance}, minimum width ${SETTINGS.minWidth}. Rolling: one outline per hand between moves, enclosing every note until the hand lets go; a soft tint marks the comfortable position, the rest of the outline is the reached part; a darker tint is a rest. Dashed bands are move ribbons; a hatch marks shared keys; a dashed tail is a note held by the pedal after the hand let go; a red ring marks a note likely in the wrong hand.${debug ? ' Planner pieces (debug): the positions as planned; a thinner box is a brief reach; a double edge is a stretched position. They break the hard rule.' : ''}</p>
 ${sections.join('\n')}</body></html>`,
 )
 console.log(`\n${join(out, 'index.html')}`)
