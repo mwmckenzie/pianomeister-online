@@ -15,7 +15,7 @@ import { SETTING_KEYS } from './SETTING_KEYS'
 import { defaultValue, settingDefinition } from './settingValues'
 
 /** Bump on every schema change and add a migration from the previous version. */
-export const SETTINGS_VERSION = 11
+export const SETTINGS_VERSION = 12
 
 /** The first version that stored shortcut overrides (brief decision 88). */
 const SHORTCUTS_SINCE = 5
@@ -144,6 +144,12 @@ const MIGRATIONS: Record<number, (settings: Raw) => Raw> = {
   9: (settings) => settings,
   // v11 (milestone 10.6) stores the note colour sets beside the settings; looks carry a copy.
   10: (settings) => settings,
+  // v12 (milestone 11.5) adds rolling hand cages, the new default; settings and looks stored
+  // before keep By bar, so nothing changes under anyone.
+  11: (settings) => {
+    const handCages = isRecord(settings.handCages) ? settings.handCages : {}
+    return { ...settings, handCages: { ...handCages, style: handCages.style ?? 'byBar' } }
+  },
 }
 
 /** The contact shadow's default strength before v9. */

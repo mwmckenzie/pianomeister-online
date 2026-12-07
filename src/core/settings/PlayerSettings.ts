@@ -285,6 +285,23 @@ export interface PlayerSettings {
     readonly leftStripeBalance: number
     readonly leftStripeAngle: number
     readonly leftStripeDrift: boolean
+    /**
+     * By bar (milestone 10) or Rolling (milestone 11.5: where each hand sits over time, drawn
+     * as one outline per hand between moves).
+     */
+    readonly style: 'byBar' | 'rolling'
+    // The rolling planner's settings (RollingSettings), shown with Rolling only.
+    readonly comfortSpan: number
+    readonly maxStretch: number
+    /** 0 = prefer moving, 1 = prefer stretching. */
+    readonly balance: number
+    /** Never below 5 (a cage is the hand's five fingers). */
+    readonly minWidth: number
+    readonly showMoves: boolean
+    /** Move ribbons' opacity, a share of the cage's fill (and border) opacity. */
+    readonly moveOpacity: number
+    /** Mark keys both hands share (a neutral hatch). */
+    readonly showOverlaps: boolean
   }
   readonly effects: {
     readonly enabled: boolean
