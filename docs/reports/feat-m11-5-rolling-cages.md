@@ -171,3 +171,78 @@ Your verdict (8 points) is recorded in `docs/milestones/m11-5.md` → "Review de
 2. **"≈ 1 move a bar":** do glide pieces count towards it? Moves alone are now 0.22 a bar.
 3. **Stride:** should reaches that alternate every beat with the other side of the hand (bass, chord, bass, chord) count as jumps (moves)? That would keep point 6 without undoing point 1.
 4. **Reaches in the drawing:** a brief widening of the cage (as in the sheet), or a lighter "reach" style?
+
+## Round 4, 2026-12-07: the hard rule, simplified drawing, glides and stride
+
+Your round-3 verdict is recorded in `docs/milestones/m11-5.md` → "Review decisions (round 3)", with the hard rule at the top.
+
+### What changed
+
+- **The hard rule:** `notesOutsideCage` checks that every note is inside its hand's drawn cage from its onset until its hand lets go. A pedal-held tail (round 2, point 8) is outside by design.
+  - **The check is exact:** edges are linear within a span, so each stretch of time is checked at its ends.
+  - **Unit tests:** 40 random two-hand passages, plus every bundled song and fixture (`planRollingCages.spec.ts`).
+  - **Corpus:** `bench:cages` runs the check over every file.
+- **Rolling, simplified (`cageOutlines`):** one outline per hand between moves, enclosing the position, the reaches and every held note.
+  - **Each edge holds one value a beat:** the widest that beat needs, joined to the next by a short slope (⅛ beat each side of the beat line).
+  - **Out and back:** a beat further in than both neighbours stays out.
+  - **Gliding beats:** the edge runs straight from beat line to beat line.
+  - **Edges only move out:** a last pass moves out any part of an edge that would cut a note, so containment holds by construction, not by tuning.
+  - **Move ribbons** join the outline ends (`outlineMoves`).
+  - **Pedal-held tails** are drawn dashed and faint from when the hand lets go (`RollingCages.pedalHolds`, also for the rendering step).
+- **Glides (point 2):** onsets must be **less than** ½ beat apart. Canon's bass is in eighths, exactly ½ beat apart, so with "≤ ½" it still glided; I read your example as the deciding case (question 1).
+- **Stride (point 3, `strideJumps`):** a run of at least 4 groups alternating sides on consecutive beats becomes jumps (one position per group, moves between).
+  - **Conditions for a pair:** each pair is too far apart to hold comfortably together, one of each pair is a chord, and no note is held into the next.
+  - **Sides:** the two sit either on keys of their own, or the plan reaches for them on opposite sides. That second case covers octave basses under their chord.
+- **Two planner fixes found by the containment check:**
+  - **Held-over notes:** a move now waits for notes held over from earlier groups.
+  - **Notes just played:** a move never starts before the notes just played in the old position are released (otherwise their piece had no length and the move was dropped).
+
+### Corpus (`bench:cages`, 215 files with named hands, mean per hand)
+
+|                                                | By bar | Rolling | Rolling, simplified |
+| ---------------------------------------------- | ------ | ------- | ------------------- |
+| Average width                                  | 14.04  | 8.00    | 10.92               |
+| Time above the comfortable span                | 78 %   | 45 %    | 79 %                |
+| Moves per bar                                  | 0.85   | 0.54    | 0.54 (same plan)    |
+| Glide pieces per bar                           | –      | 0.92    | –                   |
+| Longest continuous time > 10 semitones (beats) | 112.82 | 8.98    | 29.96               |
+| **Notes outside their cage**                   | –      | 10,890  | **0**               |
+
+- **Containment:** 553,351 notes, 0 outside the simplified cage. The Rolling (detail) column draws the planner's pieces as they are: glide slopes and reach boxes end while notes still sound, so it isn't fit to ship as a drawing.
+- **Moves** went from 0.22 to 0.54 a bar (slower lines no longer glide; stride jumps). Glides fell from 1.40 to 0.92.
+- **Simplified width:** the whole outline is above the comfortable span as often as By bar (79 % vs 78 %), but narrower (10.9 vs 14.0 on average) and much shorter-lived when wide (30 vs 113 beats). Holding each beat wide is what makes that number. Its comfortable part (the normal fill) is Rolling's 8.0.
+- **Planner:** 394 ms a file. Likely wrong hand: 156 notes; marked overlaps: 1,544.
+
+### The sheets
+
+- **Repo passages:** `docs/milestones/m11-5/review/*-sheet.png`, with `*-simplified.svg` next to each style's SVG.
+- **Yours:** `test-results/cages-review/index.html` (re-run with the command in round 3).
+
+**What I see:**
+
+- **Canon's ground bass:** a steady position with bulges for each leap, moving clearly about once a bar (1.25 a bar on the left, inside your ≤ 2).
+- **Liszt trans5, bars 64–72:** each hand's run is one continuous outline climbing with the notes. 8 crossing notes are flagged as likely in the wrong hand.
+- **Dense chords:** one outline per hand, bulging for each wide chord beat by beat.
+- **The mockup:** the left hand's move as drawn, the right hand one position with small bulges.
+- **Maple Leaf Rag, Smythe:**
+  - **Stride:** the opening's octave basses and chords move in steps rather than alternating, so few of them qualify as stride. The left hand makes 0.63 moves a bar.
+  - **Spikes:** a few gliding beats show a sharp triangle where a reach falls on a beat line (bars 2 and 4–5); I'll smooth those if you want ramps kept (question 3).
+
+### Questions
+
+1. **Glide threshold:** "≤ ½ beat" includes Canon's eighths exactly at ½. I used "less than ½" so Canon holds steady, as your example says. Agreed?
+2. **The detail Rolling column:** keep it on the sheet for review only (it breaks the hard rule), or drop it now that the simplified drawing exists?
+3. **Gliding beats:** keep straight ramps there (they follow runs closely, but can spike when a reach lands on a beat line), or use beat plateaus everywhere (steps with short slopes; calmer, a little wider on fast runs)?
+4. **Holding wide:** a beat holds the widest it needs for the whole beat. That's what puts the outline above the comfortable span 79 % of the time. Is this the look you want, or should a reach hold only from just before to just after itself, still at most one change a beat?
+
+### Checks
+
+- `npm run check`: pass, 1,101 unit tests (4 lint warnings, all from before this branch).
+- **Containment:** 0 notes outside the simplified cage over the random passages, the bundled songs and fixtures, and the 215-file corpus.
+
+### Review checklist
+
+- [ ] The sheets, third column: one outline per hand, bulges for reaches, the lighter reached part.
+- [ ] Canon's left hand: steady position, clear moves.
+- [ ] Liszt bars 64–72 and dense: continuous outlines.
+- [ ] The four questions.
