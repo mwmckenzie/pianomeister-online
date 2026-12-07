@@ -34,6 +34,7 @@ import { formatTime } from '../format/formatTime'
 import { isTypingTarget } from '../input/isTypingTarget'
 import { keyCapture } from '../input/keyCapture'
 import type { LoadedSong } from '../playback/LoadedSong'
+import { RollingCagePlanner } from '../playback/RollingCagePlanner'
 import type { PlaybackSession } from '../playback/PlaybackSession'
 import { attachPlayLog } from '../playback/playLog'
 import { sceneSnapshot } from '../playback/sceneSnapshot'
@@ -453,8 +454,45 @@ function showOnHighway(prepared: LoadedSong): void {
     pedalIntervals: prepared.pedalIntervals,
     endTick: prepared.song.durationTicks,
     handCages: prepared.handCages,
+    rolling: true,
   })
+  planCages()
 }
+
+const cagePlanner = new RollingCagePlanner()
+
+/** The planner's settings, as a key: a plan is for one song and these. */
+function rollingKey(): string {
+  const c = settingsStore.settings.handCages
+  return [c.comfortSpan, c.maxStretch, c.balance, c.minWidth].join()
+}
+
+/**
+ * Plans the loaded song's rolling hand cages in the worker (milestone 11.5) when they're shown;
+ * the engine draws none until the plan arrives. A plan that arrives after the song or the
+ * planner settings changed is dropped (a newer one is on its way).
+ */
+function planCages(): void {
+  const prepared = loaded.value
+  const cages = settingsStore.settings.handCages
+  if (prepared === null || !cages.show || cages.style !== 'rolling') return
+  const key = rollingKey()
+  cagePlanner
+    .plan(prepared, cages)
+    .then((plan) => {
+      if (loaded.value === prepared && rollingKey() === key) engine?.setRollingCages(plan)
+    })
+    .catch((e: unknown) => console.warn('Rolling cages could not be planned', e))
+}
+
+watch(
+  () => [
+    settingsStore.settings.handCages.show,
+    settingsStore.settings.handCages.style,
+    rollingKey(),
+  ],
+  planCages,
+)
 
 function listenerFor(playback: PlaybackSession): ListeningController {
   listener ??= new ListeningController({
