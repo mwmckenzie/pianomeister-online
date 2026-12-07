@@ -246,3 +246,72 @@ Your round-3 verdict is recorded in `docs/milestones/m11-5.md` → "Review decis
 - [ ] Canon's left hand: steady position, clear moves.
 - [ ] Liszt bars 64–72 and dense: continuous outlines.
 - [ ] The four questions.
+
+## Round 5, 2026-12-07: calmer outlines, then Rolling on the highway
+
+Your round-4 verdict, built: the outline changes (answers 1–5), the sheets and the bench re-run, then rendering behind the Cage style setting (the shapes were calm enough to go on, as you asked). Decisions are in the spec's "Review decisions (round 4)".
+
+### The outline (`cageOutlines.ts`)
+
+- **Plateaus everywhere (3):** gliding beats are drawn like any other: one value a beat, joined by short slopes. Every slope is monotonic, so no spikes (Smythe bars 2 and 4–5, Liszt).
+- **Hold wide longer (4):**
+  - **Dips:** an edge that would come in and go out again within 2 beats stays out.
+  - **Ends:** an outline's ends count as out, so an edge doesn't come in during its first or last 2 beats. A stay of 2 beats or less is a box at its widest. This one is mine: without it, Canon's ground bass still stepped inside almost every half-bar piece.
+  - **Part beats:** a part beat under ½ beat at either end of an outline joins its neighbour.
+- **Left in Canon:** most pieces are boxes now. Many still have one step a beat in, where the first beat's bass note is 2 semitones below the rest. That's one change, within "at most once a beat", so I left it.
+- **The sheet (2, 5):** By bar and Rolling only; the planner's pieces only with `--debug`. The comfortable position is a blurred tint clipped to the outline, so the outline is the only line.
+
+### Numbers (215 files, 430 hands, mean per hand)
+
+| | By bar | Rolling (outline) | Round 4 outline |
+| --- | --- | --- | --- |
+| Average width | 14.04 | 11.84 | 10.92 |
+| Time above 7 | 78 % | 81 % | 79 % |
+| Moves per bar | 0.85 | 0.54 | 0.54 |
+| Longest time > 10 (beats) | 112.82 | 37.72 | 29.96 |
+| **Notes outside their cage** | – | **0** | 0 |
+
+- **Holding wider** costs about one semitone of average width and longer wide stretches; still a third of By bar's longest.
+- **Planner:** 371 ms a file; likely wrong hand 156 notes, marked overlaps 1,544 (unchanged).
+- **Sheets:** `docs/milestones/m11-5/review/*-sheet.png` (repo passages); yours in `test-results/cages-review/index.html`.
+
+### Rendering
+
+- **Settings (`handCages`):**
+  - **Keys:** Cage style (By bar, Rolling), comfortable span, maximum stretch, prefer moving ↔ stretching, minimum width, show moves, move ribbon opacity, mark shared keys. The Rolling keys show only with Rolling.
+  - **Migration v12:** stored settings and saved looks without a style get By bar, so nothing changes for existing players. New players get Rolling, and so do Study and Blueprint when picked (Classic keeps By bar). This is your plan answer 1.
+- **The plan:** computed in a hands worker of the player's own (`RollingCagePlanner`), so it never waits behind the library's background detection. It's cached per loaded song and planner settings, so switching back costs nothing. No cages are drawn until it arrives.
+- **CageLayer:**
+  - **Shapes:** instances can have sloped sides; the border keeps its width on slopes and stays centred.
+  - **Outlines:** each outline is cut into slices at every point of its edges. Slices join with open ends, so it reads as one shape with one border.
+  - **Fill:** inside, the comfortable position is a soft tint at the full fill, and the reached part is at half. The tint eases over ⅛ beat at a reshape, so it has no edge.
+  - **Moves and shared keys:** ribbons use the move opacity with a dashed border. Shared keys are a neutral hatch drawn by the right hand's layer. Rests use Carried bars.
+- **Style switch:** both styles' instances are kept per song; switching swaps one buffer per hand and rebuilds nothing else (e2e checks it).
+- **Cost:** about 5 instances per bar per hand (Canon: 487 + 455 against By bar's 91 + 102), built in 6 ms. Drawn without culling, like By bar today.
+- **Shots:** `docs/design/m11-5/rolling.highway.jpg` (By bar and Rolling side by side in Study: the mockup, Minuet, Canon, at 35° and 85°) and `rolling.detail.jpg` (a stronger fill, larger). From `npm run test:visual -- -g "rolling cages sheet"`.
+
+### Not yet (the plan's remaining steps)
+
+- **Pedal tails:** notes the hand lets go of aren't drawn in the "held by pedal" style yet. Their tails sit outside the outline as ordinary notes.
+- **Loops:** a loop uses the song's plan; the loop's own plan (answer 6) is still to come.
+- **Playlists:** listening mode draws By bar under Rolling until per-deck plans are shifted onto the timeline (answer 10).
+- **Culling and presizing** of the cage layers, the benchmark, the pixel tests on both styles, full validation, the PR.
+- **The cross-setting rule** comfortable span ≥ minimum width: the planner normalises it, but the settings page doesn't enforce it yet.
+
+### Checks
+
+- `npm run check`: pass, 1,113 unit tests (4 lint warnings from before this branch).
+- **New tests:**
+  - the outline's holds and monotonic glide steps;
+  - the v11 → v12 migration;
+  - `planSongCages` from plain data equals the direct plan;
+  - `rollingCageQuads` (slices, slopes, the eased tint, rests, ribbons, shared keys);
+  - e2e `@cages`: switching to Rolling, the plan arriving, switching back with the same By bar cages, the style stored.
+- **E2e affected** (chromium + polish; @smoke plus @cages @library @hands @player @looks @colours @settings @bookmarks @stats @playlists @bench @loop): 210 passed, 1 failed. The failure, polish `@looks @smoke the first frame after a loop change` (a 20-pixel threshold), doesn't involve cages (the seeded settings are By bar). It passed 3 of 3 re-run alone with `--repeat-each=3`: a flake.
+
+### Review checklist
+
+- [ ] Try Rolling live: Settings ▸ Pedal & cages ▸ Cage style ▸ Rolling (or pick Study).
+- [ ] `docs/design/m11-5/rolling.highway.jpg` and `rolling.detail.jpg`.
+- [ ] Canon's left hand on the sheet: boxes with at most one step.
+- [ ] The order of what's left (pedal tails, loops, playlists, culling).
