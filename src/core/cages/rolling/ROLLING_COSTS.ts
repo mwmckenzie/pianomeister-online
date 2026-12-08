@@ -4,13 +4,18 @@
  *
  * Review round 2 (leaning towards stretching): a brief stretch to the maximum (about a beat,
  * reshaping out and back) costs clearly less than one move, so two small moves never beat one
- * reach; a stretch held for bars still loses to a move.
+ * reach.
+ *
+ * Review round 5 (look ahead, don't chase): within the maximum stretch, removing a move beats
+ * staying near the comfortable span. Holding wide costs a little per semitone and beat, linear,
+ * so a cage up to the stretch held for a bar or two costs less than a move (one cage, not two
+ * narrow ones with a step between); held for many bars it still loses to a move.
  */
 export const ROLLING_COSTS = {
-  /** Per beat held, per semitone above the comfortable span, squared. */
-  comfort: 0.25,
+  /** Per beat held, per semitone above the comfortable span. */
+  comfort: 0.15,
   /** Per semitone the cage reaches beyond the hand's position, per beat held. */
-  reach: 0.5,
+  reach: 0.2,
   /** Per semitone of width change while the hand stays (a reshape). */
   shape: 0.4,
   /** Each move. */
@@ -32,6 +37,9 @@ export const ROLLING_COSTS = {
   fit: 0.05,
   /** Per semitone of width per group: of two equal windows, the narrower. */
   width: 0.01,
-  /** How much the balance slider can scale comfort or movement each way (×4 at its ends). */
-  balanceRange: 4,
+  /**
+   * The balance slider's range: at its ends comfort and movement are scaled by its square root
+   * (×4) and its inverse, so "prefer moving" still moves now that holding wide is light.
+   */
+  balanceRange: 16,
 } as const

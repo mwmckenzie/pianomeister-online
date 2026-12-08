@@ -10,8 +10,9 @@ const middle = (g: { readonly low: number; readonly high: number }) => (g.low + 
 /**
  * What playing `group` from hand position `position` costs (milestone 11.5):
  * - comfort: the cage it stretches to (reachWindow), nothing up to the comfortable span, then
- *   quadratic, plus a little per semitone it reaches beyond the position, times the beats it
- *   is held; a brief reach is cheap, a held one dear;
+ *   a little per semitone (linear, review round 5: within the stretch a move saved is worth
+ *   more than staying narrow), plus a little per semitone it reaches beyond the position,
+ *   times the beats it is held;
  * - fit: the position's centre against what it plays, leaning a third towards the next group,
  *   so spare room points ahead (rule 4);
  * - a trace of width, so of two equal positions the narrower wins.
@@ -27,7 +28,7 @@ export function stateCost(
   const beyond = cage.hi - cage.lo - (position.hi - position.lo)
   const comfort =
     balanceScales(settings.balance).comfort *
-    (ROLLING_COSTS.comfort * over * over + ROLLING_COSTS.reach * beyond) *
+    (ROLLING_COSTS.comfort * over + ROLLING_COSTS.reach * beyond) *
     group.holdBeats
   const target = next === undefined ? middle(group) : (2 * middle(group) + middle(next)) / 3
   const fit = ROLLING_COSTS.fit * Math.abs((position.lo + position.hi) / 2 - target)

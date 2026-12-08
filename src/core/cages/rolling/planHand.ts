@@ -31,7 +31,8 @@ export function planHand(
       let bestFrom = 0
       for (let j = 0; j < before.length; j++) {
         const c =
-          (costs[j] as number) + transitionCost(before[j] as HandWindow, window, group, settings)
+          (costs[j] as number) +
+          transitionCost(before[j] as HandWindow, window, group, settings, groups[i - 1])
         if (c < best) {
           best = c
           bestFrom = j

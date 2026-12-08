@@ -11,11 +11,12 @@ const clampKey = (midi: number) => Math.min(PIANO_HIGH, Math.max(PIANO_LOW, midi
 
 /**
  * Stride (milestone 11.5, review round 3): where a hand alternates sides on consecutive beats
- * (bass, chord, bass, chord): each too far from the last to hold comfortably together, one of
- * each pair a chord, and either on keys of its own or reached for on the other side, it jumps; that's how stride is played. The plan reaches there (a reach
- * costs less than a move), so this gives each group of such a run a position of its own, and
- * the hand moves between them. A line of single notes (a ground bass) isn't stride: it keeps
- * its position and reaches.
+ * (bass, chord, bass, chord), each pair wider than the maximum stretch (review round 5: within
+ * it, one cage beats two moves; the comfortable span before), one of each pair a chord, and
+ * either on keys of its own or reached for on the other side, it jumps; that's how stride is
+ * played. The plan reaches there (a reach costs less than a move), so this gives each group of
+ * such a run a position of its own, and the hand moves between them. A line of single notes (a
+ * ground bass) isn't stride: it keeps its position and reaches.
  */
 export function strideJumps(
   groups: readonly OnsetGroup[],
@@ -44,7 +45,8 @@ export function strideJumps(
     const ra = range(a)
     const rb = range(b)
     const span = Math.max(ra.high, rb.high) - Math.min(ra.low, rb.low)
-    if (span <= settings.comfortSpan) return 0
+    // One cage within the stretch beats two moves (review round 5): only wider pairs jump.
+    if (span <= settings.maxStretch) return 0
     if (rb.low > ra.high) return 1
     if (rb.high < ra.low) return -1
     // Overlapping keys (an octave bass under its chord): a jump when the plan reaches out on

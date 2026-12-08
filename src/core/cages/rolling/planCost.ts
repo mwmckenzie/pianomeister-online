@@ -15,7 +15,8 @@ export function planCost(
     const window = windows[i] as HandWindow
     total += stateCost(window, group, groups[i + 1], settings)
     const before = windows[i - 1]
-    if (before !== undefined) total += transitionCost(before, window, group, settings)
+    if (before !== undefined)
+      total += transitionCost(before, window, group, settings, groups[i - 1])
   })
   return total
 }
