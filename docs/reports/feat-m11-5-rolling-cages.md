@@ -315,3 +315,100 @@ Your round-4 verdict, built: the outline changes (answers 1–5), the sheets and
 - [ ] `docs/design/m11-5/rolling.highway.jpg` and `rolling.detail.jpg`.
 - [ ] Canon's left hand on the sheet: boxes with at most one step.
 - [ ] The order of what's left (pedal tails, loops, playlists, culling).
+
+## Round 6, 2026-12-08: carve-out, octave ceiling, look ahead
+
+Your round-5 verdict, points 1–7 and 9, built; the rule priority is in the spec ("Review decisions (round 5)") and at the top of `cageOutlines.ts`. Point 8's list is untouched, waiting for this review.
+
+### What changed
+
+- **Carve-out (1, `carveOutlines`):**
+  - where both outlines cover a key, it goes to the hand that plays it there;
+  - keys between the hands' nearest notes are split at the middle of the gap;
+  - where notes cross, each hand stops at its own furthest note;
+  - only keys both outlines cover change hands, so an edge steps only where the hands really meet;
+  - the hatch now marks only keys both hands play (within half a beat).
+- **Octave ceiling (2):**
+  - **Drawing:** hold-wide and the minimum step widen a beat only within the stretch. A beat whose own notes span more than the stretch follows them within the beat.
+  - **Planner (`splitWideRuns`):** a stay whose notes span more than the stretch is cut into the fewest stays that fit, with moves the player sees. Cuts go where the hand is freest and the music jumps.
+  - **Hidden moves:** reaching past the stretch from one group to the next within 2 beats costs a legato move.
+- **Look ahead (3):**
+  - holding wide within the stretch now costs a little per semitone and beat, linear: this replaces the quadratic cost and round 2's "a wide shape held for bars still loses to a move";
+  - two moves within a bar, where one cage fits either side of one of them, become one (`mergeChases`). A chasing move weighs 2× an ordinary one against the holding, so "prefer moving" still moves.
+- **Minimum step (5):** 3 semitones, in `OUTLINE_RULES` with hold (2 beats), slope (⅛ beat) and the ribbon minimum.
+- **Seams (6):** already one outline. The dense notch at bar 9 is the left hand's three held notes ending at beat 31.96 and struck again at 32, not an outline seam. A new test checks that touching outlines always have a move between them.
+- **Zero-time moves (9):**
+  - a move with under ⅛ beat free has no ribbon;
+  - the old outline lasts until the new one starts (`snapShortMoves`);
+  - the later outline leaves out the border the earlier one's end draws.
+  - **Shader:** each end of a cage instance now has an x range with no border. That also gives carve steps a border along the step only.
+
+### Decisions not in the verdict (please confirm)
+
+- **Stride** jumps only where bass and chord are wider than the stretch (was the comfortable span). Under your round-5 rule, Schumann's 12-semitone oom-pah is one cage, and that removed most chase moves. Joplin's stride (wider than an octave) still jumps.
+- **Balance slider:** its ends now scale ×4 and ¼ (was ×2 and ½); otherwise "prefer moving" barely moved.
+- **"Plays it there"** between notes means its nearest notes either side, in the same outline.
+
+### Numbers (`bench:cages`, 215 files, 430 hands, mean per hand)
+
+| | By bar | Round 5 | Now |
+| --- | --- | --- | --- |
+| **Notes outside their cage** | – | 0 | **0** |
+| Average width | 14.04 | 11.84 | 10.39 |
+| Time above 7 | 78 % | 81 % | 85 % |
+| Moves per bar | 0.85 | 0.54 | **1.09** |
+| Moves in free time | – | 59 % | 36 % |
+| Longest time > 10 (beats) | 112.82 | 37.72 | 29.62 |
+| Chase moves | – | 4,207 of 34,232 (12 %) | 1,052 of 66,962 (1.6 %) |
+
+**Key-beats both outlines cover:**
+
+| Kind | Round 5 | Now |
+| --- | --- | --- |
+| Shared (hatched) | 3,933 | 639 |
+| Between crossing notes | 7,942 | 7,838 |
+| Other | 38,289 | 4.1 |
+
+**Outline time wider than 12 (beats):**
+
+| Cause | Beats |
+| --- | --- |
+| Before (all) | 72,469 |
+| Now, in all | 11,214 of 222,756 (5 %) |
+| Notes sounding together wider than 12 | 5,396 |
+| Glides | 3,414 |
+| Other | 2,404 |
+
+- **"Other" wide time:** mostly ⅛-beat slivers. Where the two edges step at slightly different moments, the push-out that keeps notes inside widens one end of a slope.
+- **Planner:** 460 ms a file (371 before).
+
+### Known issues and questions
+
+1. **Moves doubled (0.54 → 1.09 a bar)** and fewer are in free time. That's the ceiling: about 35 % of the moves (on 50 files) are the planner's new cuts. Rule 3 is above calm, so I kept them.
+   - **Clearest case:** Canon's left hand, whose figure (B2, F♯3, B3, D4) spans 15 every half bar, now moves 4 times a bar. The moves are legato, so there are no ribbons and the outlines meet. Round 5 drew one 15-wide box.
+   - **Question:** is that what you want, or should a figure the hand plays as one arpeggio be allowed past 12 (for example as a glide)?
+2. **Remaining chase moves (1.6 %)** are mostly stride runs, which are moves by your round-3 decision, and splits at the ceiling.
+3. **Busy edges:** where the hands meet or cross (Smythe bars 1–4, Liszt 67–70, Invention), as you accepted.
+4. **Invention's thin wide boxes** come from hand detection putting 55 and 59 in the right hand while it holds 74 and 79; that's not the cage rules.
+
+### Checks
+
+- `npm run check`: pass, 1,136 unit tests (+23: carve, overlaps, chase moves, ceiling splits, merges, snap, steps and joins, no ribbon without free time, the two look-ahead tests, no seams).
+- **E2e affected:** 210 passed, 1 failed (chromium + polish).
+  - **The failure:** polish "the first frame after a loop change". Bisecting showed this round causes it (round 5 passes): the test runs with Rolling, and the slower plan now always arrives after its first frame.
+  - **Fix:** the test now waits for the Rolling cages (as the review shots do). It passed 3 of 3. This also explains round 5's one-off flake.
+- **Containment:** 0 outside over the corpus, every bundled song and fixture, and the random passages.
+
+### Sheets and shots
+
+- **Repo passages:** `docs/milestones/m11-5/review/*-sheet.png`. Each now ends with a line giving key-beats by kind and chase moves.
+- **Yours:** `test-results/cages-review/index.html`, with Smythe Maple Leaf 1–8, Liszt trans5 64–72, the easy Maple Leaf and the two widest files. Not committed.
+- **Highway:** `docs/design/m11-5/rolling.highway.jpg` and `rolling.detail.jpg`.
+
+### Review checklist
+
+- [ ] Liszt 64–72 and Smythe 1–8: the carve and the hatch.
+- [ ] Canon's ground bass: the ceiling's moves (question 1).
+- [ ] Invention: the right hand's lower edge.
+- [ ] The highway shots, and Rolling live.
+- [ ] The three decisions above.
