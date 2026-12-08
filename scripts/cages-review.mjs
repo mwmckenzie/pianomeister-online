@@ -42,6 +42,9 @@ const { drawnSpans } = await load('/src/core/cages/rolling/drawnSpans.ts')
 const { outlineSpans } = await load('/src/core/cages/rolling/outlineSpans.ts')
 const { outlineMoves } = await load('/src/core/cages/rolling/outlineMoves.ts')
 const { notesOutsideCage } = await load('/src/core/cages/rolling/notesOutsideCage.ts')
+const { outlineOverlaps } = await load('/src/core/cages/rolling/outlineOverlaps.ts')
+const { chaseMoves } = await load('/src/core/cages/rolling/chaseMoves.ts')
+const { OUTLINE_RULES } = await load('/src/core/cages/rolling/OUTLINE_RULES.ts')
 const { DEFAULT_ROLLING_SETTINGS } = await load(
   '/src/core/cages/rolling/DEFAULT_ROLLING_SETTINGS.ts',
 )
@@ -177,8 +180,7 @@ function drawing(p, from, to, lowKey, highKey, style) {
   } else if (style === 'simplified') {
     const r = p.rolling
     const ribbon = (m) => {
-      const end = Math.max(m.end, m.start + tpb / 8)
-      const start = m.end > m.start ? m.start : m.end - tpb / 8
+      const { start, end } = m
       const pts = [
         [x(m.from.lo), y(start)],
         [x(m.from.hi + 1), y(start)],
@@ -187,8 +189,10 @@ function drawing(p, from, to, lowKey, highKey, style) {
       ]
       return `<polygon points="${pts.map((q) => q.join(',')).join(' ')}" fill="${COLOR[m.hand]}" fill-opacity="0.18" stroke="${COLOR[m.hand]}" stroke-width="1" stroke-dasharray="3 3"/>`
     }
+    // A move with less free time than a ribbon needs has none: the outlines meet.
     for (const m of outlineMoves(r.outlines, r.moves)) {
-      if (clip(m.start - tpb / 8, m.end)) out.push(ribbon(m))
+      if (m.end - m.start < tpb * OUTLINE_RULES.minRibbonBeats) continue
+      if (clip(m.start, m.end)) out.push(ribbon(m))
     }
     for (const o of r.outlines) {
       if (!clip(o.start, o.end)) continue
@@ -446,10 +450,38 @@ function statsTable(rows) {
     line('Glides per bar', (s) => s.glidesPerBar.toFixed(2), false) +
     line('Longest time > 10 (beats)', (s) => s.longestStretchBeats.toFixed(1)) +
     line('Moves in free time', (s) => (s.freeMoves === null ? '–' : pct(s.freeMoves)), false) +
-    same('Marked overlaps', (r) => r.overlaps) +
+    same('Shared keys (hatched)', (r) => r.overlaps) +
     same('Likely wrong hand (red)', (r) => r.wrong) +
     `<tr><th>Notes outside their cage</th>${rows.map((r) => `<td>–</td>${detail(`<td>${r.outside.rolling}</td>`)}<td>${r.outside.simplified}</td>`).join('')}</tr></table>`
   )
+}
+
+/** Where both hands' cages cover a key, and moves that chase, inside the passage (round 5). */
+function together(p, from, to) {
+  const t0 = p.barMap.barStartTick(from)
+  const t1 = p.barMap.barEndTick(to)
+  const letGo = new Map(p.rolling.pedalHolds.map((h) => [h.id, h.from]))
+  const byHand = { right: [], left: [] }
+  for (const n of p.song.notes) {
+    const hand = p.handOf(n)
+    if (hand !== null) byHand[hand].push(n)
+  }
+  const at = (t) => Math.max(p.barMap.firstBar, p.barMap.tickToPosition(t).bar)
+  const k = outlineOverlaps(
+    p.rolling.outlines,
+    byHand,
+    (n) => letGo.get(n.id) ?? Infinity,
+    (t) => p.barMap.ticksPerBeat(at(t)),
+    { start: t0, end: t1 },
+  ).keyBeats
+  const chases = chaseMoves(
+    p.rolling.moves.filter((m) => m.end >= t0 && m.end < t1),
+    byHand,
+    (t) => p.barMap.barEndTick(at(t)) - p.barMap.barStartTick(at(t)),
+    SETTINGS.maxStretch,
+  )
+  const r1 = (v) => v.toFixed(1)
+  return `<p class="why">Key-beats both cages cover: shared ${r1(k.shared)}, between crossing notes ${r1(k.crossing)}, other ${r1(k.other)} · chase moves ${chases}</p>`
 }
 
 /** One passage's section: the two drawings side by side, then the stats. */
@@ -470,6 +502,7 @@ function section(entry, p) {
       `<section><h2>${entry.title}</h2><p class="why">${entry.why} · bars ${from}–${to} · hands from ${p.hands} · plan ${p.ms.toFixed(0)} ms (whole song)</p>` +
       `<div class="pair"><figure><figcaption>By bar</figcaption>${byBar.svg}</figure>${rolling === null ? '' : `<figure><figcaption>Rolling, planner pieces (debug)</figcaption>${rolling.svg}</figure>`}<figure><figcaption>Rolling</figcaption>${simplified.svg}</figure></div>` +
       statsTable(stats(p, from, to)) +
+      together(p, from, to) +
       '</section>',
     svgs: { byBar: byBar.svg, rolling: rolling?.svg ?? null, simplified: simplified.svg },
   }
@@ -584,7 +617,7 @@ figure{margin:0} figcaption{color:#A7B0C6;margin-bottom:6px}
 table{border-collapse:collapse;margin-top:10px} th,td{padding:3px 10px;text-align:right;border-bottom:1px solid #1d2438}
 th:first-child{text-align:left;color:#A7B0C6;font-weight:400}
 </style></head><body><h1>Rolling hand cages: review sheet</h1>
-<p class="why">Settings: comfortable span ${SETTINGS.comfortSpan}, maximum stretch ${SETTINGS.maxStretch}, balance ${SETTINGS.balance}, minimum width ${SETTINGS.minWidth}. Rolling: one outline per hand between moves, enclosing every note until the hand lets go; a soft tint marks the comfortable position, the rest of the outline is the reached part; a darker tint is a rest. Dashed bands are move ribbons; a hatch marks shared keys; a dashed tail is a note held by the pedal after the hand let go; a red ring marks a note likely in the wrong hand.${debug ? ' Planner pieces (debug): the positions as planned; a thinner box is a brief reach; a double edge is a stretched position. They break the hard rule.' : ''}</p>
+<p class="why">Settings: comfortable span ${SETTINGS.comfortSpan}, maximum stretch ${SETTINGS.maxStretch}, balance ${SETTINGS.balance}, minimum width ${SETTINGS.minWidth}. Rolling: one outline per hand between moves, enclosing every note until the hand lets go; a soft tint marks the comfortable position, the rest of the outline is the reached part; a darker tint is a rest. Dashed bands are move ribbons; a hatch marks keys both hands play while their cages overlap; a move with no free time has no ribbon (the outlines meet); a dashed tail is a note held by the pedal after the hand let go; a red ring marks a note likely in the wrong hand.${debug ? ' Planner pieces (debug): the positions as planned; a thinner box is a brief reach; a double edge is a stretched position. They break the hard rule.' : ''}</p>
 ${sections.join('\n')}</body></html>`,
 )
 console.log(`\n${join(out, 'index.html')}`)

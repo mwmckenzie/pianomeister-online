@@ -33,6 +33,8 @@ const { drawnSpans } = await load('/src/core/cages/rolling/drawnSpans.ts')
 const { outlineSpans } = await load('/src/core/cages/rolling/outlineSpans.ts')
 const { outlineMoves } = await load('/src/core/cages/rolling/outlineMoves.ts')
 const { notesOutsideCage } = await load('/src/core/cages/rolling/notesOutsideCage.ts')
+const { outlineOverlaps } = await load('/src/core/cages/rolling/outlineOverlaps.ts')
+const { chaseMoves } = await load('/src/core/cages/rolling/chaseMoves.ts')
 const { DEFAULT_ROLLING_SETTINGS: S } = await load(
   '/src/core/cages/rolling/DEFAULT_ROLLING_SETTINGS.ts',
 )
@@ -63,6 +65,13 @@ const outside = { rolling: 0, simplified: 0 }
 const outsideFiles = { rolling: [], simplified: [] }
 const files = []
 let overlaps = 0
+/** Key-beats both outlines cover, by kind (review round 5: only shared should remain). */
+const keyBeats = { shared: 0, crossing: 0, other: 0 }
+let chases = 0
+let moveCount = 0
+/** Outline beats wider than the stretch: forced by notes sounding together, in a glide, other. */
+const wider = { forced: 0, glide: 0, other: 0 }
+let outlineBeats = 0
 let wrong = 0
 let notesTotal = 0
 let ms = 0
@@ -94,11 +103,59 @@ for (const name of readdirSync(folder).sort()) {
     wrong += rolling.likelyWrongHand.length
     notesTotal += song.notes.filter((n) => handOf(n) !== null).length
     const byBar = computeHandCages(song.notes, barMap, handOf)
+    const letGoAt = new Map(rolling.pedalHolds.map((h) => [h.id, h.from]))
+    const byHand = { right: [], left: [] }
+    for (const n of song.notes) {
+      const hand = handOf(n)
+      if (hand !== null) byHand[hand].push(n)
+    }
+    const beatOf = (t) =>
+      barMap.ticksPerBeat(Math.max(barMap.firstBar, barMap.tickToPosition(t).bar))
+    const barOf = (t) => {
+      const b = Math.max(barMap.firstBar, barMap.tickToPosition(t).bar)
+      return barMap.barEndTick(b) - barMap.barStartTick(b)
+    }
+    const kb = outlineOverlaps(
+      rolling.outlines,
+      byHand,
+      (n) => letGoAt.get(n.id) ?? Infinity,
+      beatOf,
+    ).keyBeats
+    for (const k of Object.keys(keyBeats)) keyBeats[k] += kb[k]
+    const chased = chaseMoves(rolling.moves, byHand, barOf, S.maxStretch)
+    chases += chased
+    moveCount += rolling.moves.length
+    // The octave ceiling: outline time wider than the maximum stretch, in beats, by cause.
+    for (const o of rolling.outlines) {
+      for (const s of outlineSpans(o)) {
+        const beats = (s.end - s.start) / beatOf(s.start)
+        outlineBeats += beats
+        if (Math.max(s.hi - s.lo, (s.toHi ?? s.hi) - (s.toLo ?? s.lo)) <= S.maxStretch) continue
+        const sounding = byHand[o.hand]
+          .filter(
+            (n) =>
+              n.startTick < s.end && Math.min(n.endTick, letGoAt.get(n.id) ?? Infinity) > s.start,
+          )
+          .map((n) => n.midi)
+        const glide = rolling.positions.some(
+          (p) => p.hand === o.hand && p.toLo !== undefined && p.start < s.end && p.end > s.start,
+        )
+        const cause =
+          sounding.length > 0 && Math.max(...sounding) - Math.min(...sounding) > S.maxStretch
+            ? 'forced'
+            : glide
+              ? 'glide'
+              : 'other'
+        wider[cause] += beats
+      }
+    }
     const row = {
       name,
       ms: Math.round(took),
       overlaps: rolling.overlaps.length,
       likelyWrongHand: rolling.likelyWrongHand.length,
+      keyBeats: kb,
+      chaseMoves: chased,
     }
     for (const hand of ['right', 'left']) {
       const bars = byBar[hand].map((c) => ({
@@ -172,6 +229,14 @@ console.log(
 )
 console.log(
   `marked overlaps: ${overlaps} in all; planner ${ms.toFixed(0)} ms in all, ${(ms / Math.max(1, files.length)).toFixed(0)} ms a file`,
+)
+const r1 = (v) => v.toFixed(1)
+console.log(
+  `key-beats both outlines cover: shared ${r1(keyBeats.shared)}, crossing ${r1(keyBeats.crossing)}, other ${r1(keyBeats.other)}`,
+)
+console.log(`chase moves: ${chases} of ${moveCount} moves`)
+console.log(
+  `outline time wider than ${S.maxStretch}: ${r1(wider.forced + wider.glide + wider.other)} of ${r1(outlineBeats)} beats (notes sounding together ${r1(wider.forced)}, glides ${r1(wider.glide)}, other ${r1(wider.other)})`,
 )
 const json = option('json')
 if (json !== null) writeFileSync(json, JSON.stringify({ settings: S, files }, null, 1))
