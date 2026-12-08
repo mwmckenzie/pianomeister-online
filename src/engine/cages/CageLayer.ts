@@ -24,6 +24,11 @@ import { TIME_GLSL } from '../timeGlsl'
 import type { TimeUniforms } from '../TimeUniforms'
 import type { CageStyle } from './CageStyle'
 
+/** Beyond any x on the highway: an end's gap from -BIG to BIG is all of it. */
+const BIG = 1e4
+/** A gap reaching past this either way covers the whole end. */
+const OPEN = (BIG / 2).toFixed(1)
+
 const VERTEX = /* glsl */ `
 ${TIME_GLSL}
 uniform float uY;
@@ -32,7 +37,7 @@ uniform float uBorderWidth;
 attribute vec4 aRect;    // x0, x1 at the start; start tick, end tick
 attribute vec2 aRectEnd; // x0, x1 at the end (sloped sides: rolling outlines, ribbons)
 attribute vec4 aInner;   // the comfortable position's x0, x1 at the start, then at the end
-attribute vec2 aOpen;    // start open, end open
+attribute vec4 aEdges;   // per end, the x range with no border: start lo, hi; end lo, hi
 attribute vec2 aSpan;    // the region's start and end ticks (pieces of one region share it)
 attribute vec3 aKind;    // carried (0/1), deck, kind (0 cage, 1 move ribbon, 2 shared keys)
 varying float vX;
@@ -49,13 +54,20 @@ varying float vStartEdge;
 varying float vEndEdge;
 varying float vCarried;
 varying float vDeck;
+varying float vXWorld;
+varying float vFromStart;
+varying float vToEnd;
+varying vec4 vEdges;
 void main() {
   // The border is centred on the outline (milestone 11 Phase 1d fix): the quad reaches half its
   // width beyond every closed edge, so the outer half has somewhere to draw.
   float pad = 0.5 * uBorderWidth * uBorderOn;
   float padTicks = pad / max(uUnitsPerTick, 1e-6);
-  float lo = max(max(aRect.z - padTicks * (1.0 - aOpen.x), uTick), uClipLo);
-  float hi = max(lo, min(min(aRect.w + padTicks * (1.0 - aOpen.y), uTick + 1.5 * uLookAheadTicks), uClipHi));
+  // An end has a border unless its gap covers all of it (BIG either way: none).
+  float startOn = 1.0 - step(aEdges.x, -${OPEN}) * step(${OPEN}, aEdges.y);
+  float endOn = 1.0 - step(aEdges.z, -${OPEN}) * step(${OPEN}, aEdges.w);
+  float lo = max(max(aRect.z - padTicks * startOn, uTick), uClipLo);
+  float hi = max(lo, min(min(aRect.w + padTicks * endOn, uTick + 1.5 * uLookAheadTicks), uClipHi));
   float tick = mix(lo, hi, position.y);
   // The sides at this tick, linear along the piece (beyond its ends too, for the border's pad),
   // and how much a slope narrows the horizontal distance to them, so borders keep their width.
@@ -79,8 +91,12 @@ void main() {
   vCarried = aKind.x;
   vDeck = aKind.y;
   // No border where the cage is cut at the now line or joins the next region.
-  vStartEdge = (1.0 - aOpen.x) * step(uTick, aRect.z);
-  vEndEdge = 1.0 - aOpen.y;
+  vStartEdge = startOn * step(uTick, aRect.z);
+  vEndEdge = endOn;
+  vXWorld = x;
+  vFromStart = (tick - aRect.z) * uUnitsPerTick;
+  vToEnd = (aRect.w - tick) * uUnitsPerTick;
+  vEdges = aEdges;
   gl_Position = projectionMatrix * viewMatrix * vec4(x, uY, tickToZ(tick), 1.0);
 }
 `
@@ -119,6 +135,10 @@ varying float vStartEdge;
 varying float vEndEdge;
 varying float vCarried;
 varying float vDeck;
+varying float vXWorld;
+varying float vFromStart;
+varying float vToEnd;
+varying vec4 vEdges;
 void main() {
   bool ribbon = vKind > 0.5 && vKind < 1.5;
   bool shared = vKind > 1.5;
@@ -128,20 +148,25 @@ void main() {
   float haze = hazeAlpha(vTick) * (1.0 - loopDim(vTick)) * strength;
   float along = (vTick - vStart) * uUnitsPerTick;
   float len = (vEnd - vStart) * uUnitsPerTick;
+  float halfWidth = 0.5 * uBorderWidth * uBorderOn;
   // Signed distance inside the cage's outline (world units; negative outside), rounded at the
-  // corners.
+  // corners. An end's border runs only outside its gap (a step, a join: milestone 11.5), a
+  // half width into it so it meets the side it turns into.
   float dx = min(vX * vCosL, (vWidth - vX) * vCosR);
-  float dz = min(mix(1e3, along, vStartEdge), mix(1e3, len - along, vEndEdge));
+  float startHere = vStartEdge * max(step(vXWorld, vEdges.x + halfWidth), step(vEdges.y - halfWidth, vXWorld));
+  float endHere = vEndEdge * max(step(vXWorld, vEdges.z + halfWidth), step(vEdges.w - halfWidth, vXWorld));
+  float dz = min(mix(1e3, vFromStart, startHere), mix(1e3, vToEnd, endHere));
   float inside = min(dx, dz);
   if (uRadius > 0.0 && dx < uRadius && dz < uRadius) {
     inside = uRadius - length(vec2(uRadius - dx, uRadius - dz));
   }
+  // The fill stops at every end with a border anywhere on it (the quad reaches past it).
+  float cut = min(mix(1e3, vFromStart, vStartEdge), mix(1e3, vToEnd, vEndEdge));
   float pixel = max(fwidth(inside), 1e-5);
   // The border is centred on the outline: half outside, half inside, so notes over the cage
   // can't hide it. The shape ends at its outer edge; the fill at the outline.
-  float halfWidth = 0.5 * uBorderWidth * uBorderOn;
   float shape = smoothstep(-halfWidth - pixel, -halfWidth + pixel, inside);
-  float within = smoothstep(-pixel, pixel, inside);
+  float within = smoothstep(-pixel, pixel, min(inside, cut));
   float border = 0.0;
   if (uBorderOn > 0.5) {
     border = 1.0 - smoothstep(halfWidth - pixel, halfWidth + pixel, abs(inside));
@@ -311,7 +336,7 @@ function geometry(quads: readonly CageQuad[]): InstancedBufferGeometry {
   attribute('aRect', 4, (q) => [q.x0, q.x1, q.startTick, q.endTick])
   attribute('aRectEnd', 2, (q) => [q.x0End, q.x1End])
   attribute('aInner', 4, (q) => q.inner)
-  attribute('aOpen', 2, (q) => [q.openStart ? 1 : 0, q.openEnd ? 1 : 0])
+  attribute('aEdges', 4, (q) => [...gap(q.startGap, q.openStart), ...gap(q.endGap, q.openEnd)])
   attribute('aSpan', 2, (q) => [q.spanStart, q.spanEnd])
   attribute('aKind', 3, (q) => [q.carried ? 1 : 0, q.deck, KIND[q.kind]])
   g.instanceCount = quads.length
@@ -319,3 +344,8 @@ function geometry(quads: readonly CageQuad[]): InstancedBufferGeometry {
 }
 
 const KIND = { cage: 0, ribbon: 1, shared: 2 } as const
+
+/** An end's x range with no border: all of it when open, none when closed. */
+function gap(range: readonly [number, number] | undefined, open: boolean): readonly number[] {
+  return range ?? (open ? [-BIG, BIG] : [BIG, BIG])
+}

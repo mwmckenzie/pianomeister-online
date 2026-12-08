@@ -24,6 +24,14 @@ export interface CageQuad {
   readonly endTick: number
   readonly openStart: boolean
   readonly openEnd: boolean
+  /**
+   * Where only part of an end has a border (milestone 11.5, review round 5): the x range of
+   * the start (or end) with none; outside it the end is closed, whatever openStart says. A step
+   * in a rolling outline draws its border along the step only; an outline meeting the one
+   * before it leaves out the boundary that one's end already draws.
+   */
+  readonly startGap?: readonly [number, number]
+  readonly endGap?: readonly [number, number]
   readonly spanStart: number
   readonly spanEnd: number
   readonly carried: boolean

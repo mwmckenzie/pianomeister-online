@@ -1,10 +1,15 @@
+import { OUTLINE_RULES } from '@/core/cages/rolling/OUTLINE_RULES'
 import { outlineMoves } from '@/core/cages/rolling/outlineMoves'
+import type { CageOutline } from '@/core/cages/rolling/CageOutline'
 import type { RollingCages } from '@/core/cages/rolling/RollingCages'
 import type { Hand } from '@/core/hands/Hand'
 
 import type { CageQuad } from './cageQuads'
 import { keyLayout } from './keyLayout'
 import { KEYBOARD } from './KEYBOARD'
+
+/** Beyond any x on the highway: a gap reaching it covers that side of an end. */
+const FAR = 1e4
 
 /** A point of an edge: x in world units at a tick. */
 interface EdgePoint {
@@ -41,8 +46,10 @@ function xAt(edge: readonly EdgePoint[], tick: number, after: boolean): number {
  *   edges, its comfortable position and its rests: slices join with open ends, so the outline
  *   is one shape with one border; the position is a soft tint inside it, changing over an
  *   eighth of a beat either side of a reshape so it has no edge of its own (review round 4);
- * - **move ribbons** from the end of the outline a hand leaves to the start of the next, at
- *   least an eighth of a beat long, ending at the new outline's start;
+ *   where an edge steps (the carve-out, review round 5), the step has a border of its own;
+ * - **move ribbons** from the end of the outline a hand leaves to the start of the next, only
+ *   with OUTLINE_RULES.minRibbonBeats of free time or more: with less, the outlines meet and
+ *   the later one leaves out the boundary the earlier one's end draws (one border);
  * - **keys both hands share** (with the right hand: drawn over both cages).
  */
 export function rollingCageQuads(
@@ -61,10 +68,12 @@ export function rollingCageQuads(
   const out: CageQuad[] = []
   const positions = plan.positions.filter((p) => p.hand === hand).sort((a, b) => a.start - b.start)
   const rests = plan.rests.filter((r) => r.hand === hand)
-  for (const o of plan.outlines) {
-    if (o.hand !== hand || !(o.end > o.start)) continue
-    const lo = o.lo.map((p) => ({ tick: p.tick, x: left(p.key) }))
-    const hi = o.hi.map((p) => ({ tick: p.tick, x: right(p.key) }))
+  const loX = (o: CageOutline) => o.lo.map((p) => ({ tick: p.tick, x: left(p.key) }))
+  const hiX = (o: CageOutline) => o.hi.map((p) => ({ tick: p.tick, x: right(p.key) }))
+  const mine = plan.outlines.filter((o) => o.hand === hand && o.end > o.start)
+  for (const o of mine) {
+    const lo = loX(o)
+    const hi = hiX(o)
     // The comfortable position's edges, eased over an eighth of a beat at each reshape.
     const inLo: EdgePoint[] = []
     const inHi: EdgePoint[] = []
@@ -85,10 +94,33 @@ export function rollingCageQuads(
       ...rests.flatMap((r) => [r.start, r.end]),
     ].filter((t) => t >= o.start && t <= o.end)
     const ticks = [...new Set(cuts)].sort((a, b) => a - b)
+    // The outline this one meets at its start, if any: its end draws the shared boundary.
+    const before = mine.find((p) => p.end === o.start)
+    const slices: { gapStart?: [number, number]; gapEnd?: [number, number] }[] = []
+    for (let i = 1; i < ticks.length; i++) {
+      const t = ticks[i - 1] as number
+      const slice: { gapStart?: [number, number]; gapEnd?: [number, number] } = {}
+      if (i === 1) {
+        if (before !== undefined) {
+          slice.gapStart = [xAt(loX(before), t, false), xAt(hiX(before), t, false)]
+        }
+      } else {
+        // A step at the cut: the border runs along it, drawn by whichever side is wider.
+        const a = xAt(lo, t, false)
+        const b = xAt(lo, t, true)
+        const c = xAt(hi, t, false)
+        const d = xAt(hi, t, true)
+        const previous = slices[slices.length - 1] as (typeof slices)[number]
+        if (b < a || d > c) slice.gapStart = [b < a ? a : -FAR, d > c ? c : FAR]
+        if (a < b || c > d) previous.gapEnd = [a < b ? b : -FAR, c > d ? d : FAR]
+      }
+      slices.push(slice)
+    }
     for (let i = 1; i < ticks.length; i++) {
       const a = ticks[i - 1] as number
       const b = ticks[i] as number
       const middle = (a + b) / 2
+      const { gapStart, gapEnd } = slices[i - 1] ?? {}
       const tint = (edge: readonly EdgePoint[], t: number, after: boolean, wide: number) =>
         edge.length === 0 ? wide : xAt(edge, t, after)
       out.push({
@@ -107,6 +139,8 @@ export function rollingCageQuads(
         endTick: b,
         openStart: a !== o.start,
         openEnd: b !== o.end,
+        ...(gapStart === undefined ? {} : { startGap: gapStart }),
+        ...(gapEnd === undefined ? {} : { endGap: gapEnd }),
         spanStart: o.start,
         spanEnd: o.end,
         carried: rests.some((r) => r.start <= middle && r.end > middle),
@@ -115,8 +149,8 @@ export function rollingCageQuads(
     }
   }
   for (const m of outlineMoves(plan.outlines, plan.moves)) {
-    if (m.hand !== hand) continue
-    const start = Math.min(m.start, m.end - beat(m.end) / 8)
+    if (m.hand !== hand || m.end - m.start < beat(m.end) * OUTLINE_RULES.minRibbonBeats) continue
+    const start = m.start
     const quad = {
       x0: left(m.from.lo),
       x1: right(m.from.hi),

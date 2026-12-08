@@ -116,6 +116,80 @@ describe('rollingCageQuads', () => {
     })
   })
 
+  it('draws no ribbon for a move with no free time; the outlines meet with one border', () => {
+    const box = (lo: number, hi: number, start: number, end: number) => ({
+      hand: 'right' as const,
+      start,
+      end,
+      lo: [
+        { tick: start, key: lo },
+        { tick: end, key: lo },
+      ],
+      hi: [
+        { tick: start, key: hi },
+        { tick: end, key: hi },
+      ],
+    })
+    const meeting: RollingCages = {
+      ...plan,
+      positions: [],
+      rests: [],
+      overlaps: [],
+      outlines: [box(60, 67, 0, 2 * BEAT), box(64, 72, 2 * BEAT, 4 * BEAT)],
+      moves: [
+        {
+          hand: 'right',
+          from: { lo: 60, hi: 67 },
+          to: { lo: 64, hi: 72 },
+          start: 2 * BEAT,
+          end: 2 * BEAT,
+        },
+      ],
+    }
+    const out = rollingCageQuads(meeting, 'right', () => BEAT)
+    expect(out.filter((q) => q.kind === 'ribbon')).toEqual([])
+    const first = out.find((q) => q.startTick === 0)
+    const second = out.find((q) => q.startTick === 2 * BEAT)
+    // The first outline's end is closed in full; the second leaves that stretch out.
+    expect(first).toMatchObject({ openEnd: false })
+    expect(first?.endGap).toBeUndefined()
+    expect(second).toMatchObject({ openStart: false, startGap: [left(60), right(67)] })
+  })
+
+  it('borders a step of an edge along the step only, on the wider side', () => {
+    const stepped: RollingCages = {
+      ...plan,
+      positions: [],
+      rests: [],
+      overlaps: [],
+      moves: [],
+      outlines: [
+        {
+          hand: 'right',
+          start: 0,
+          end: 2 * BEAT,
+          lo: [
+            { tick: 0, key: 64 },
+            { tick: BEAT, key: 64 },
+            { tick: BEAT, key: 60 },
+            { tick: 2 * BEAT, key: 60 },
+          ],
+          hi: [
+            { tick: 0, key: 72 },
+            { tick: BEAT, key: 72 },
+            { tick: BEAT, key: 69 },
+            { tick: 2 * BEAT, key: 69 },
+          ],
+        },
+      ],
+    }
+    const [a, b] = rollingCageQuads(stepped, 'right', () => BEAT)
+    // Low edge out at beat 1 (60 from 64): the later slice draws it; high edge in (69 from 72):
+    // the earlier one does.
+    expect(b?.startGap).toEqual([left(64), 1e4])
+    expect(a?.endGap).toEqual([-1e4, right(69)])
+  })
+
   it('draws shared keys with the right hand only', () => {
     expect(quads.filter((q) => q.kind === 'shared')).toHaveLength(1)
     expect(rollingCageQuads(plan, 'left', () => BEAT)).toEqual([])
