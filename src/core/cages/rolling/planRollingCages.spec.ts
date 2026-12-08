@@ -350,7 +350,7 @@ describe('planRollingCages', () => {
     }
   })
 
-  it('keeps every note inside its hand’s simplified cage: every bundled song and fixture', () => {
+  it('keeps every note inside its hand’s simplified cage, with no seams: every bundled song and fixture', () => {
     const files = [...folder('public/songs'), ...folder('test-fixtures/midi')]
     expect(files.length).toBeGreaterThan(5)
     for (const [name, bytes] of files) {
@@ -370,6 +370,13 @@ describe('planRollingCages', () => {
         name,
         outside: 0,
       })
+      // No seams (review round 5): outlines of a hand that touch have a move between them.
+      const seams = cages.outlines.filter(
+        (o) =>
+          cages.outlines.some((p) => p.hand === o.hand && p.end === o.start) &&
+          !cages.moves.some((m) => m.hand === o.hand && m.end === o.start),
+      )
+      expect({ name, seams: seams.length }).toEqual({ name, seams: 0 })
     }
-  })
+  }, 30_000)
 })

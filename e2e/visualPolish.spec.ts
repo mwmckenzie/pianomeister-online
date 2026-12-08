@@ -659,7 +659,18 @@ test('@looks @smoke the first frame after a loop change shows it: no stale or fl
   page,
 }) => {
   const errors = watchErrors(page)
-  await openPlayer(page, '?capture=1')
+  await openPlayer(page, '?capture=1&stats=1')
+  // Rolling cages come from a worker: the frames compared must all have them.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as unknown as { pianomeisterCages: () => { style: string } | null }
+          ).pianomeisterCages()?.style ?? null,
+      ),
+    )
+    .toBe('rolling')
   await page.evaluate(() =>
     (window as unknown as { pianomeisterCapture: Capture }).pianomeisterCapture.start(1),
   )
