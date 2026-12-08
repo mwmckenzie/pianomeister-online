@@ -176,6 +176,29 @@ describe('planRollingCages', () => {
     expect(cages.positions.every((p) => p.hi - p.lo <= 7)).toBe(true)
   })
 
+  it('covers two phrases that fit in the stretch together with one cage, not two', () => {
+    // A bar around C4–E4, a bar around G4–B4: 11 semitones together, too wide for 7.
+    const a = [60, 62, 64, 62].map((m, i) => R(m, i, i + 1))
+    const b = [67, 69, 71, 69].map((m, i) => R(m, 4 + i, 5 + i))
+    const cages = plan([...a, ...b])
+    expect(cages.moves).toEqual([])
+    expect(cages.outlines.filter((o) => o.hand === 'right')).toHaveLength(1)
+  })
+
+  it('moves to where the passage after the move needs no further move', () => {
+    // A bar around C3, then two half bars that fit one octave together (C4–E4, then G4–B♭4):
+    // one move, landing where it covers both, not one move per half bar.
+    const before = [48, 50, 52, 50].map((m, i) => R(m, i, i + 1))
+    const first = [60, 62, 64, 62].map((m, i) => R(m, 4 + i / 2, 4.5 + i / 2))
+    const second = [67, 69, 70, 69].map((m, i) => R(m, 6 + i / 2, 6.5 + i / 2))
+    const cages = plan([...before, ...first, ...second])
+    expect(cages.moves).toHaveLength(1)
+    const [move] = cages.moves
+    expect(move?.to.lo).toBeLessThanOrEqual(60)
+    const last = cages.outlines[cages.outlines.length - 1]
+    expect(Math.max(...(last?.hi ?? []).map((p) => p.key))).toBeGreaterThanOrEqual(70)
+  })
+
   it('glides with a long legato run instead of moving: sloped pieces, no ribbons', () => {
     const run = Array.from({ length: 24 }, (_, i) =>
       R(60 + Math.round(i * 1.75), i / 4, (i + 1) / 4),

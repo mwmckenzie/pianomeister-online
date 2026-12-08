@@ -3,18 +3,23 @@ import type { Note } from '../../song/Note'
 import type { BarMap } from '../../timing/BarMap'
 import type { TempoMap } from '../../timing/TempoMap'
 import { cageOutlines } from './cageOutlines'
+import { carveOutlines } from './carveOutlines'
 import { handPositions } from './handPositions'
 import type { HandTime } from './HandTime'
 import { likelyWrongHand } from './likelyWrongHand'
+import { mergeChases } from './mergeChases'
 import { normalizeRollingSettings } from './normalizeRollingSettings'
 import type { OnsetGroup } from './OnsetGroup'
 import type { PedalHold } from './PedalHold'
 import { onsetGroups } from './onsetGroups'
+import { outlineOverlaps } from './outlineOverlaps'
 import { planHand } from './planHand'
 import type { PlannerNote } from './PlannerNote'
 import { resolveOverlaps } from './resolveOverlaps'
 import type { RollingCages } from './RollingCages'
 import type { RollingSettings } from './RollingSettings'
+import { snapShortMoves } from './snapShortMoves'
+import { splitWideRuns } from './splitWideRuns'
 import { strideJumps } from './strideJumps'
 
 const HANDS: readonly Hand[] = ['right', 'left']
@@ -22,7 +27,8 @@ const HANDS: readonly Hand[] = ['right', 'left']
 /**
  * A song's rolling hand cages (milestone 11.5, docs/milestones/m11-5.md): each hand planned
  * over its whole passage (natural shapes, efficient moves), its moves timed from when it is
- * free, then the hands kept apart, and the notes likely in the wrong hand found. Pure; the hand
+ * free, then the hands kept apart, and the notes likely in the wrong hand found. The outlines
+ * follow the rules in cageOutlines' order: containment, the carve-out, the octave ceiling, calm. Pure; the hand
  * comes only from `handOf` (hidden notes have none). With a `region` (a loop) only its notes
  * are planned, cut at its end: the plan inside a loop never depends on notes outside it.
  */
@@ -58,7 +64,17 @@ export function planRollingCages<N extends Note>(
   const groups = {} as Record<Hand, OnsetGroup[]>
   const planned = HANDS.map((hand) => {
     groups[hand] = onsetGroups(byHand[hand], seconds, beats, s.maxStretch)
-    const windows = strideJumps(groups[hand], planHand(groups[hand], s).windows, s)
+    const searched = planHand(groups[hand], s).windows
+    const strided = strideJumps(groups[hand], searched, s)
+    // Stride groups get windows of their own (new objects): they keep their jumps.
+    const stride = new Set(strided.flatMap((w, k) => (w === searched[k] ? [] : [k])))
+    const windows = mergeChases(
+      groups[hand],
+      splitWideRuns(groups[hand], strided, s),
+      stride,
+      s,
+      time.bar,
+    )
     return handPositions(hand, groups[hand], windows, s.maxStretch, time)
   })
   // When the hand lets go of each note it can't keep (the pedal holds the rest of it).
@@ -81,19 +97,35 @@ export function planRollingCages<N extends Note>(
     byHand,
     rests,
   )
+  const { positions, moves } = snapShortMoves(resolved.positions, resolved.moves, time.beat)
   const reaches = planned.flatMap((p) => p.reaches)
   const beatTicks = (from: number, to: number) => barMap.beatTicksBetween(from, to)
+  // Each hand's outline on its own (rules 1, 3 and 4), then carved where the hands meet (2).
+  const outlines = carveOutlines(
+    HANDS.flatMap((hand) =>
+      cageOutlines(
+        hand,
+        positions,
+        moves,
+        reaches,
+        byHand[hand],
+        until,
+        { beat: time.beat, beatTicks },
+        s.maxStretch,
+      ),
+    ),
+    byHand,
+    until,
+  )
   return {
-    ...resolved,
+    positions,
+    moves,
+    // Hatched: only keys both hands play while their outlines overlap (review round 5).
+    overlaps: outlineOverlaps(outlines, byHand, until, time.beat).shared,
     rests,
     reaches,
     pedalHolds,
-    outlines: HANDS.flatMap((hand) =>
-      cageOutlines(hand, resolved.positions, resolved.moves, reaches, byHand[hand], until, {
-        beat: time.beat,
-        beatTicks,
-      }),
-    ),
-    likelyWrongHand: likelyWrongHand(groups, resolved.positions, rests, s),
+    outlines,
+    likelyWrongHand: likelyWrongHand(groups, positions, rests, s),
   }
 }

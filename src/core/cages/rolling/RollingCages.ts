@@ -10,6 +10,10 @@ import type { PedalHold } from './PedalHold'
 export interface RollingCages {
   readonly positions: readonly HandPosition[]
   readonly moves: readonly HandMove[]
+  /**
+   * Keys both hands play while their outlines overlap (review round 5): drawn shared. Other
+   * keys both outlines cover are between crossing notes.
+   */
   readonly overlaps: readonly CageOverlap[]
   readonly rests: readonly HandRest[]
   /** Where a hand's cage widens briefly to reach notes beyond its position. */
