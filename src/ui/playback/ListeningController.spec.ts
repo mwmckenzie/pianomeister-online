@@ -3,6 +3,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { BUILT_IN_LOOKS } from '@/core/looks/BUILT_IN_LOOKS'
 import type { Playlist } from '@/core/playlists/Playlist'
 import { DEFAULT_SETTINGS } from '@/core/settings/DEFAULT_SETTINGS'
+import type { PlayerSettings } from '@/core/settings/PlayerSettings'
+import { withSetting } from '@/core/settings/settingValues'
+import type { Stage } from '@/core/stages/Stage'
+import { captureStage } from '@/core/stages/stageValues'
 
 import {
   ListeningController,
@@ -39,7 +43,7 @@ function opened(songId: string, seconds: number) {
 const ENTRY = { facts: { durationSeconds: 60 }, title: '', composer: '' }
 
 /** The controller over a transport that only holds a position; song b's load waits for `release`. */
-function setUp(crossfade = 2, lookB: string | null = null) {
+function setUp(crossfade = 2, lookB: string | null = null, stages: readonly Stage[] = []) {
   const clock = { now: 0 }
   const overlay = vi.fn<(s: unknown) => void>()
   const preview = vi.fn<(s: unknown) => void>()
@@ -86,6 +90,7 @@ function setUp(crossfade = 2, lookB: string | null = null) {
     openSong,
     entry: () => ENTRY,
     looks: () => BUILT_IN_LOOKS,
+    stages: () => stages,
     deviceClass: 'desktop',
     ownSettings: () => DEFAULT_SETTINGS,
     setOverlay: overlay,
@@ -110,6 +115,7 @@ function setUp(crossfade = 2, lookB: string | null = null) {
     profileId: 'default',
     name: 'P',
     lookId: null,
+    stageId: null,
     entries: ['a', 'b', 'c'].map((songId) => ({
       songId,
       lookId: songId === 'b' ? lookB : null,
@@ -292,6 +298,32 @@ describe('ListeningController in a hidden tab (no frames)', () => {
     t.listener.advance()
     await vi.waitFor(() => expect(t.listener.debugState().parts).toHaveLength(2))
     expect(t.listener.debugState().parts[1]?.songId).toBe('c')
+  })
+
+  it('the playlist’s stage is on at the start and stays across a seam (milestone 11.6)', async () => {
+    const sofa = captureStage(withSetting(DEFAULT_SETTINGS, 'camera.tiltDeg', 62), 'sofa', 'Sofa')
+    const t = setUp(2, 'builtin:neon', [sofa])
+    t.release()
+    await t.listener.start({ ...t.playlist, stageId: 'sofa' }, 0)
+    const shown = () => t.overlay.mock.lastCall?.[0] as PlayerSettings
+    expect(shown().camera.tiltDeg).toBe(62)
+    await t.listener.seekToBar(SEEK_BAR_29)
+    t.transport.position = 58.6
+    t.listener.advance()
+    t.clock.now = 60_000
+    t.listener.frame()
+    // Song b has its own look (Neon): the look changed, the stage didn't.
+    expect(shown().camera.tiltDeg).toBe(62)
+  })
+
+  it('a missing stage plays with the player’s own', async () => {
+    const t = setUp()
+    t.release()
+    await t.listener.start({ ...t.playlist, stageId: 'gone' }, 0)
+    const shown = t.overlay.mock.lastCall?.[0] as PlayerSettings | undefined
+    expect(shown?.camera.tiltDeg ?? DEFAULT_SETTINGS.camera.tiltDeg).toBe(
+      DEFAULT_SETTINGS.camera.tiltDeg,
+    )
   })
 
   it('a look that changed across a seam is there at the first frame after', async () => {

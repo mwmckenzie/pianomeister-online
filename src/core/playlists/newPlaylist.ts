@@ -18,6 +18,7 @@ export function newPlaylist(
     profileId,
     name: uniqueLookName(name, new Set(taken.map((p) => p.name.toLowerCase()))),
     lookId: null,
+    stageId: null,
     entries: songIds.map((songId) => ({ songId, lookId: null })),
     shuffle: false,
     repeat: 'playlist',

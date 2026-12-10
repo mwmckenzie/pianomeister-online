@@ -9,6 +9,7 @@ export function resolvePlaylist(
   playlist: Playlist,
   songs: ReadonlyMap<string, { readonly durationSec: number }>,
   lookIds: ReadonlySet<string>,
+  stageIds: ReadonlySet<string> = new Set(),
 ): ResolvedPlaylist {
   const check = (id: string | null) =>
     id === null
@@ -31,5 +32,18 @@ export function resolvePlaylist(
       durationSec: song?.durationSec ?? 0,
     }
   })
-  return { lookId: own.id, lookMissing: own.missing, entries, durationSec }
+  const stage =
+    playlist.stageId === null
+      ? { id: null, missing: false }
+      : stageIds.has(playlist.stageId)
+        ? { id: playlist.stageId, missing: false }
+        : { id: null, missing: true }
+  return {
+    lookId: own.id,
+    lookMissing: own.missing,
+    stageId: stage.id,
+    stageMissing: stage.missing,
+    entries,
+    durationSec,
+  }
 }

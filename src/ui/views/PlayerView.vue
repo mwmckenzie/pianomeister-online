@@ -577,6 +577,7 @@ function listenerFor(playback: PlaybackSession): ListeningController {
     openSong: (songId) => library.openSong(songId),
     entry: (songId) => library.entries.find((e) => e.songId === songId),
     looks: () => allLooks(settingsStore.looks),
+    stages: () => settingsStore.stages.saved,
     deviceClass: settingsStore.deviceClass,
     ownSettings: () => settingsStore.ownSettings(),
     setOverlay: (next) => settingsStore.setOverlay(next),

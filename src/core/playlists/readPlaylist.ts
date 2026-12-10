@@ -27,6 +27,8 @@ export function readPlaylist(raw: unknown, now = new Date().toISOString()): Play
     profileId,
     name,
     lookId: typeof raw.lookId === 'string' ? raw.lookId : null,
+    // Before milestone 11.6 there was none.
+    stageId: typeof raw.stageId === 'string' ? raw.stageId : null,
     entries,
     shuffle: raw.shuffle === true,
     repeat,

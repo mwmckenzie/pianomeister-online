@@ -13,6 +13,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import type { Look } from '@/core/looks/Look'
 import { lookSwatch } from '@/core/looks/lookSwatch'
+import { isCustomised } from '@/core/looks/effectiveLook'
 import { allLooks } from '@/core/looks/lookValues'
 import type { Playlist } from '@/core/playlists/Playlist'
 import type { PlaylistRepeat } from '@/core/playlists/PlaylistRepeat'
@@ -62,6 +63,8 @@ const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
 
 const CURRENT = '__current'
 const PLAYLIST_LOOK = '__playlist'
+/** A look or stage the playlist names that isn't here (deleted, or another device). */
+const MISSING = '__missing'
 
 const selectedId = ref<string | null>(null)
 const selectedRow = ref(0)
@@ -85,7 +88,27 @@ function lookOf(id: string | null): Look | null {
   return id === null ? null : (looksById.value.get(id) ?? null)
 }
 function lookName(id: string | null): string {
-  return lookOf(id)?.name ?? 'Current look'
+  return id === null ? 'Current look' : (lookOf(id)?.name ?? 'Missing look')
+}
+/** The select value for a look reference: none, the look, or Missing (plan answer 6). */
+function lookValue(id: string | null, none: string): string {
+  return id === null ? none : lookOf(id) === null ? MISSING : id
+}
+
+const stagesById = computed(() => new Map(settings.stages.saved.map((s) => [s.id, s])))
+/** The playlist's stage by name (milestone 11.6): none is "Current stage". */
+function stageName(id: string | null): string {
+  return id === null ? 'Current stage' : (stagesById.value.get(id)?.name ?? 'Missing stage')
+}
+const stageOptions = computed(() => [
+  { value: CURRENT, label: 'Current stage (no change)' },
+  ...settings.stages.saved.map((s) => ({ value: s.id, label: s.name })),
+  ...(current.value?.stageId != null && !stagesById.value.has(current.value.stageId)
+    ? [{ value: MISSING, label: 'Missing stage' }]
+    : []),
+])
+function setStage(value: string): void {
+  if (value !== MISSING) void change({ stageId: value === CURRENT ? null : value })
 }
 function swatch(id: string | null): string {
   const look = lookOf(id)
@@ -103,21 +126,26 @@ const headerMeta = computed(() =>
     : `${meta(current.value)} · crossfade ${settings.settings.audio.crossfade} s`,
 )
 
-const lookOptions = computed(() => [
-  { value: CURRENT, label: 'Current look (no change)' },
-  ...looks.value.map((l) => ({
+/** Every look, a customised built-in marked so (milestone 11.6), and Missing when needed. */
+const lookChoices = computed(() =>
+  looks.value.map((l) => ({
     value: l.id,
-    label: l.name,
+    label: isCustomised(l, settings.looks.overrides) ? `${l.name} · customised` : l.name,
     group: l.builtIn ? 'Built-in' : 'My looks',
   })),
+)
+const MISSING_LOOK = { value: MISSING, label: 'Missing look' }
+const lookOptions = computed(() => [
+  { value: CURRENT, label: 'Current look (no change)' },
+  ...lookChoices.value,
+  ...(lookValue(current.value?.lookId ?? null, CURRENT) === MISSING ? [MISSING_LOOK] : []),
 ])
 const rowLookOptions = computed(() => [
   { value: PLAYLIST_LOOK, label: `Playlist look (${lookName(current.value?.lookId ?? null)})` },
-  ...looks.value.map((l) => ({
-    value: l.id,
-    label: l.name,
-    group: l.builtIn ? 'Built-in' : 'My looks',
-  })),
+  ...lookChoices.value,
+  ...(current.value?.entries.some((e) => lookValue(e.lookId, PLAYLIST_LOOK) === MISSING)
+    ? [MISSING_LOOK]
+    : []),
 ])
 const REPEAT_OPTIONS: readonly { value: PlaylistRepeat; label: string }[] = [
   { value: 'playlist', label: 'Playlist' },
@@ -137,7 +165,7 @@ const rows = computed(() => {
       composer: song === undefined ? 'Not in this library' : song.composer || 'Unknown composer',
       missing: song === undefined,
       length: song === undefined ? '—' : formatTime(song.facts.durationSeconds),
-      look: lookOf(e.lookId) === null ? PLAYLIST_LOOK : (e.lookId ?? PLAYLIST_LOOK),
+      look: lookValue(e.lookId, PLAYLIST_LOOK),
       swatch: swatch(lookOf(e.lookId) === null ? p.lookId : e.lookId),
     }
   })
@@ -181,12 +209,12 @@ function rename(): void {
 }
 
 function setLook(value: string): void {
-  void change({ lookId: value === CURRENT ? null : value })
+  if (value !== MISSING) void change({ lookId: value === CURRENT ? null : value })
 }
 
 function setRowLook(index: number, value: string): void {
   const p = current.value
-  if (p === null) return
+  if (p === null || value === MISSING) return
   const entries = p.entries.map((e, i) =>
     i === index ? { ...e, lookId: value === PLAYLIST_LOOK ? null : value } : e,
   )
@@ -312,7 +340,11 @@ function exportOne(): void {
   const p = current.value
   if (p === null) return
   download(
-    JSON.stringify(toPlaylistFile([p], settings.looks.saved, settings.noteColourSets), null, 2),
+    JSON.stringify(
+      toPlaylistFile([p], settings.looks.saved, settings.noteColourSets, settings.stages.saved),
+      null,
+      2,
+    ),
     fileName(p.name),
   )
 }
@@ -321,7 +353,12 @@ function exportAll(): void {
   menuOpen.value = false
   download(
     JSON.stringify(
-      toPlaylistFile(store.playlists, settings.looks.saved, settings.noteColourSets),
+      toPlaylistFile(
+        store.playlists,
+        settings.looks.saved,
+        settings.noteColourSets,
+        settings.stages.saved,
+      ),
       null,
       2,
     ),
@@ -335,9 +372,23 @@ const IMPORT_ERRORS = {
   empty: 'That playlist file has no playlists in it',
 } as const
 
-/** A read file waiting on "Import its looks too" (it carries looks). */
-const pending = shallowRef<{ readonly raw: unknown; readonly lookCount: number } | null>(null)
+/** A read file waiting on "Import its looks too" (it carries looks, or a stage). */
+const pending = shallowRef<{
+  readonly raw: unknown
+  readonly lookCount: number
+  readonly stageCount: number
+} | null>(null)
 const importLooks = ref(true)
+/** "Import its looks too (2)", "Import its stage too", or both (milestone 11.6). */
+const importLabel = computed(() => {
+  const looks = pending.value?.lookCount ?? 0
+  const stages = pending.value?.stageCount ?? 0
+  const parts = [
+    ...(looks > 0 ? [`looks (${looks})`] : []),
+    ...(stages > 0 ? [stages === 1 ? 'stage' : `stages (${stages})`] : []),
+  ]
+  return `Import its ${parts.join(' and ')} too`
+})
 const importOpen = computed({
   get: () => pending.value !== null,
   set: (open: boolean) => {
@@ -352,6 +403,7 @@ async function readImport(raw: unknown, withLooks: boolean) {
     playlists: await store.all(),
     songIds: new Set(library.entries.map((e) => e.songId)),
     savedLooks: settings.looks.saved,
+    savedStages: settings.stages.saved,
     importLooks: withLooks,
     newId: () => crypto.randomUUID(),
   })
@@ -374,9 +426,9 @@ async function onFile(event: Event): Promise<void> {
     toasts.show(IMPORT_ERRORS[probe.error], 'error')
     return
   }
-  if (probe.lookCount > 0) {
+  if (probe.lookCount + probe.stageCount > 0) {
     importLooks.value = true
-    pending.value = { raw, lookCount: probe.lookCount }
+    pending.value = { raw, lookCount: probe.lookCount, stageCount: probe.stageCount }
     return
   }
   await finishImport(raw, false)
@@ -391,6 +443,9 @@ async function finishImport(raw: unknown, withLooks: boolean): Promise<void> {
   }
   if (result.looks.length > 0) {
     settings.setLooks({ ...settings.looks, saved: [...settings.looks.saved, ...result.looks] })
+  }
+  if (result.stages.length > 0) {
+    settings.setStages({ ...settings.stages, saved: [...settings.stages.saved, ...result.stages] })
   }
   if (result.playlists.length > 0) await store.addAll(result.playlists)
   const n = result.playlists.length
@@ -569,7 +624,8 @@ onMounted(async () => {
             <span class="list-meta">{{ meta(p) }}</span>
             <span class="list-look">
               <span class="dot" :style="{ background: swatch(p.lookId) }" />Look:
-              {{ lookName(p.lookId) }}
+              {{ lookName(p.lookId)
+              }}<template v-if="p.stageId !== null"> · Stage: {{ stageName(p.stageId) }}</template>
             </span>
           </button>
           <p class="note">Listening isn’t practice: nothing is logged while a playlist plays.</p>
@@ -626,13 +682,28 @@ onMounted(async () => {
               <span class="look">
                 <span class="look-label">Look</span>
                 <SelectField
-                  :model-value="
-                    lookOf(current.lookId) === null ? CURRENT : (current.lookId ?? CURRENT)
-                  "
+                  :model-value="lookValue(current.lookId, CURRENT)"
                   :options="lookOptions"
                   label="Playlist look"
                   data-testid="playlist-look"
                   @update:model-value="setLook"
+                />
+              </span>
+              <!-- The playlist's stage, right after its look (milestone 11.6, mockup QGPlaylistStage). -->
+              <span class="look">
+                <span class="look-label">Stage</span>
+                <SelectField
+                  :model-value="
+                    current.stageId === null
+                      ? CURRENT
+                      : stagesById.has(current.stageId)
+                        ? current.stageId
+                        : MISSING
+                  "
+                  :options="stageOptions"
+                  label="Playlist stage"
+                  data-testid="playlist-stage"
+                  @update:model-value="setStage"
                 />
               </span>
               <span class="spacer" />
@@ -822,11 +893,11 @@ onMounted(async () => {
     >
       <label class="check">
         <input v-model="importLooks" type="checkbox" data-testid="playlist-import-looks" />
-        Import its looks too ({{ pending?.lookCount ?? 0 }})
+        {{ importLabel }}
       </label>
       <p class="dialog-text">
-        Looks already in My looks are kept as they are. Without them, songs use the playlist’s look
-        or the current one.
+        Looks and stages already here are kept as they are. Without them, songs use the playlist’s
+        look or the current one, and the current stage.
       </p>
       <template #footer>
         <AppButton

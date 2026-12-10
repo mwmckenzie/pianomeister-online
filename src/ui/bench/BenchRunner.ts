@@ -275,6 +275,7 @@ function playlist(songs: BenchSongs, cell: BenchCell): Playlist {
     profileId: 'bench',
     name: 'Benchmark',
     lookId: null,
+    stageId: null,
     entries: [
       { songId: songs.canonId, lookId: cell.look },
       { songId: songs.inventionId, lookId: 'builtin:neon' },
