@@ -14,4 +14,9 @@ export const OUTLINE_RULES = {
    * outlines meet directly with one border between them.
    */
   minRibbonBeats: 1 / 8,
+  /**
+   * The least time the carve keeps its split point between the hands, in beats (review round
+   * 7): a shorter change of the meeting edge (a tooth) holds the neighbouring split instead.
+   */
+  splitHoldBeats: 1 / 4,
 } as const

@@ -3,6 +3,7 @@ import type { CageOutline } from './CageOutline'
 import { edgeAt } from './edgeAt'
 import type { HandWindow } from './HandWindow'
 import type { OutlinePoint } from './OutlinePoint'
+import { OUTLINE_RULES } from './OUTLINE_RULES'
 import type { PlannerNote } from './PlannerNote'
 import { playedRanges } from './playedRanges'
 
@@ -24,6 +25,7 @@ export function carveOutlines(
   outlines: readonly CageOutline[],
   notes: Readonly<Record<Hand, readonly PlannerNote[]>>,
   until: (note: PlannerNote) => number,
+  beat: (tick: number) => number,
 ): CageOutline[] {
   const right = outlines.filter((o) => o.hand === 'right')
   const left = outlines.filter((o) => o.hand === 'left')
@@ -45,6 +47,7 @@ export function carveOutlines(
   }
   // Per stretch: the highest key each hand may take (as the lower hand) or the lowest (upper).
   const n = ticks.length - 1
+  const stretches: (Stretch | null)[] = []
   const maxKey: Record<Hand, number[]> = { right: [], left: [] }
   const minKey: Record<Hand, number[]> = { right: [], left: [] }
   for (let i = 0; i < n; i++) {
@@ -54,7 +57,10 @@ export function carveOutlines(
     }
     const r = played.right[i] ?? null
     const l = played.left[i] ?? null
-    if (r === null || l === null) continue
+    if (r === null || l === null) {
+      stretches.push(null)
+      continue
+    }
     const [lower, upper]: [Hand, Hand] =
       l.hi < r.lo
         ? ['left', 'right']
@@ -70,13 +76,22 @@ export function carveOutlines(
     const y = ticks[i + 1] as number
     const lowTop = reach(lower === 'right' ? right : left, 'hi', x, y)
     const highBottom = reach(upper === 'right' ? right : left, 'lo', x, y)
-    if (lowTop === null || highBottom === null || lowTop < highBottom) continue
+    if (lowTop === null || highBottom === null || lowTop < highBottom) {
+      stretches.push(null)
+      continue
+    }
     // A gap: the keys between go half to each hand (the lower hand takes the odd one out);
     // crossing notes: each hand stops at its own furthest note.
     const split = low.hi < high.lo ? low.hi + Math.ceil((high.lo - low.hi - 1) / 2) : null
+    stretches.push({ lower, upper, low, high, split, lowTop, highBottom })
+  }
+  holdSplits(stretches, ticks, beat)
+  stretches.forEach((st, i) => {
+    if (st === null) return
+    const { lower, upper, low, high, split, lowTop, highBottom } = st
     maxKey[lower][i] = Math.max(split ?? low.hi, highBottom - 1)
     minKey[upper][i] = Math.min(split === null ? high.lo : split + 1, lowTop + 1)
-  }
+  })
   return outlines.map((o) => {
     const at = (i: number) => (ticks[i] as number) >= o.start && (ticks[i + 1] as number) <= o.end
     // Never so far that the outline closes: a bound stops at the other edge's whole key, so
@@ -118,6 +133,74 @@ export function carveOutlines(
 }
 
 const centre = (w: HandWindow) => w.lo + w.hi
+
+/** One stretch where the two outlines overlap: which hand is below, their keys, the split. */
+interface Stretch {
+  readonly lower: Hand
+  readonly upper: Hand
+  readonly low: HandWindow
+  readonly high: HandWindow
+  /** The lower hand's top key in a gap between the hands' notes; null where they cross. */
+  split: number | null
+  readonly lowTop: number
+  readonly highBottom: number
+}
+
+/**
+ * The carve holds its split point (review round 7, answer 3): a run of stretches with one split
+ * shorter than OUTLINE_RULES.splitHoldBeats takes a neighbouring run's split, the one before
+ * if it still lies between the hands' notes all through the run, else the one after. So the
+ * meeting edge doesn't tooth with every note of the other hand, and since the split only
+ * moves through keys neither hand plays, it adds no overlap.
+ */
+function holdSplits(
+  stretches: (Stretch | null)[],
+  ticks: readonly number[],
+  beat: (tick: number) => number,
+): void {
+  const fits = (v: number, from: number, to: number) => {
+    for (let i = from; i < to; i++) {
+      const st = stretches[i] as Stretch
+      if (!(st.low.hi <= v && v < st.high.lo)) return false
+    }
+    return true
+  }
+  for (let changed = true; changed;) {
+    changed = false
+    // Runs of one split, among stretches in a gap with the same lower hand.
+    const runs: { from: number; to: number; value: number }[] = []
+    for (let i = 0; i < stretches.length; i++) {
+      const st = stretches[i]
+      const last = runs[runs.length - 1]
+      if (st === null || st === undefined || st.split === null) continue
+      const before = stretches[i - 1]
+      const joined =
+        last !== undefined &&
+        last.to === i &&
+        before !== null &&
+        before !== undefined &&
+        before.lower === st.lower
+      if (joined && last.value === st.split) last.to = i + 1
+      else runs.push({ from: i, to: i + 1, value: st.split })
+    }
+    for (let k = 0; k < runs.length; k++) {
+      const run = runs[k] as (typeof runs)[number]
+      const start = ticks[run.from] as number
+      const length = (ticks[run.to] as number) - start
+      if (length >= beat(start) * OUTLINE_RULES.splitHoldBeats) continue
+      const touching = (other: (typeof runs)[number] | undefined) =>
+        other !== undefined && (other.to === run.from || other.from === run.to) ? other : undefined
+      const options = [touching(runs[k - 1]), touching(runs[k + 1])].filter(
+        (o): o is (typeof runs)[number] => o !== undefined && fits(o.value, run.from, run.to),
+      )
+      const pick = options[0]
+      if (pick === undefined) continue
+      for (let i = run.from; i < run.to; i++) (stretches[i] as Stretch).split = pick.value
+      changed = true
+      break
+    }
+  }
+}
 
 /**
  * How far one hand's outline reaches over a stretch, before any carving: its highest top

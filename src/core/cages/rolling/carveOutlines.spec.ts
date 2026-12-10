@@ -31,7 +31,7 @@ const carve = (
   right: ReturnType<typeof n>[],
   left: ReturnType<typeof n>[],
 ) => {
-  const out = carveOutlines(outlines, { right, left }, () => Infinity)
+  const out = carveOutlines(outlines, { right, left }, () => Infinity, () => 480)
   return {
     out,
     keyBeats: outlineOverlaps(
@@ -55,6 +55,26 @@ describe('carveOutlines', () => {
     expect(of(out, 'left')?.hi.map((p) => p.key)).toEqual([59, 59])
     expect(of(out, 'right')?.lo.map((p) => p.key)).toEqual([60, 60])
     expect(keyBeats).toEqual({ shared: 0, crossing: 0, other: 0 })
+  })
+
+  it('holds its split point for a quarter beat: no tooth shorter than that (review round 7)', () => {
+    // The right hand's 62 lasts only a tenth of a beat between two 64s: the split stays put.
+    const right = [n(64, 0, 1), n(62, 1, 1.1), n(64, 1.1, 4)]
+    const { out, keyBeats } = carve(
+      [box('right', 58, 67, 0, 4), box('left', 50, 63, 0, 4)],
+      right,
+      [n(55, 0, 4)],
+    )
+    expect(of(out, 'left')?.hi.map((p) => p.key)).toEqual([59, 59])
+    expect(of(out, 'right')?.lo.map((p) => p.key)).toEqual([60, 60])
+    expect(keyBeats).toEqual({ shared: 0, crossing: 0, other: 0 })
+    // Held a beat, it moves the split as before.
+    const held = carve(
+      [box('right', 58, 67, 0, 4), box('left', 50, 63, 0, 4)],
+      [n(64, 0, 1), n(62, 1, 2), n(64, 2, 4)],
+      [n(55, 0, 4)],
+    )
+    expect(new Set(of(held.out, 'left')?.hi.map((p) => p.key))).toEqual(new Set([59, 58]))
   })
 
   it('leaves only the keys between crossing notes covered by both, never cutting a note', () => {

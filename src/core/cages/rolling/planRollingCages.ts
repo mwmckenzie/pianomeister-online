@@ -128,6 +128,7 @@ export function planRollingCages<N extends Note>(
     ),
     byHand,
     until,
+    time.beat,
   ).map((o) => stepShortSlopes(o, time.beat))
   return {
     positions,
