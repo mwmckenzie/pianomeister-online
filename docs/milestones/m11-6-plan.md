@@ -279,3 +279,31 @@ Everything that uses `LOOK_KEYS` follows on its own: applying, capturing and com
 10. **Stage changes while listening:** today any look-key change while a playlist plays lasts until listening ends, and camera is a look key. Keep that for stage keys (my default), or keep camera, look-ahead and keyboard changes made during listening?
 11. **Set for all Looks on linked keys:** confirm that a Custom colour also sets its custom value, and Note colours also set the look's saved colour copy (§6).
 12. **Overrides in a backup:** the colour sets' rule, so a built-in's overrides come along only when that built-in isn't changed here? My default: yes.
+
+## 13. Answers (plan approved, 2026-12-10)
+
+1. **Library offset, reproduced by the reviewer.**
+   - **When:** every time the Library opens, or is switched to from another tab, while the selected song is further down the list (134 songs, sorted by title, e.g. Divenire selected). With the first song selected it doesn't move.
+   - **Fix:** `overflow: clip` in the shared shell. The song is still centred in the list itself.
+   - **e2e:** a library long enough to scroll, a song far down selected. Open the Library, and switch to it from Bookmarks; the × and title must not move. It must fail without the fix.
+2. **Width:** 380 px, as Playback options.
+3. **Overrides are "customised":**
+   - "Study · customised" (warning colour) for a built-in with overrides;
+   - "· modified" keeps meaning the screen differs from the look;
+   - both at once: "Study · customised · modified".
+   - The same word in the look list, the playlist selects and the `⋯` menu. "Reset to original" stays.
+4. **Keyboard:** all 11 rows in the Stage tab.
+5. **Look tab:** the open section is remembered, as today.
+6. **Missing references:** "Missing look" and "Missing stage", both playing with the current values.
+7. **Playlist files** carry the stage itself, with the looks' collision rules.
+8. **Copy/paste stage:** left out.
+9. **Old backups:** their looks' stage values are dropped.
+10. **Stage changes while listening** stay temporary, as today.
+11. **Linked keys, confirmed:** a Custom colour sets its custom value; Note colours set the look's saved colour copy.
+12. **Overrides in a backup:** the colour sets' rule.
+
+**Order:**
+
+- the page shell fix first, as its own commit with its e2e;
+- then §11's order;
+- stop for review after the sidebar rebuild (step 4), with the build next to the mockup.
