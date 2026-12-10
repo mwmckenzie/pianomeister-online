@@ -11,6 +11,11 @@ import { savedColoursOf } from '@/core/color/savedColoursOf'
 import { EMPTY_LOOKS } from '@/core/looks/EMPTY_LOOKS'
 import type { Look } from '@/core/looks/Look'
 import { LOOK_KEYS } from '@/core/looks/LOOK_KEYS'
+import { EMPTY_STAGES } from '@/core/stages/EMPTY_STAGES'
+import { migrateLooksToStages } from '@/core/stages/migrateLooksToStages'
+import type { Stage } from '@/core/stages/Stage'
+import { STAGE_KEYS } from '@/core/stages/STAGE_KEYS'
+import type { StagesState } from '@/core/stages/StagesState'
 import type { LooksState } from '@/core/looks/LooksState'
 import { withSavedColours } from '@/core/looks/withSavedColours'
 import type { CustomSetId } from '@/core/settings/CustomSetId'
@@ -29,6 +34,7 @@ import {
   loadColourSets,
   loadDeviceClass,
   loadLooks,
+  loadStages,
   loadSettings,
   loadShortcuts,
   storedSettings,
@@ -46,11 +52,20 @@ import type { SettingValue } from '@/core/settings/SettingValue'
 import { isDefaultValue, readSetting, withSetting } from '@/core/settings/settingValues'
 
 import { Looks } from '@/data/Looks'
+import { Stages } from '@/data/Stages'
 
 import { appDatabase } from './appDatabase'
 import { detectDeviceClass } from './detectDeviceClass'
 
 const STORAGE_KEY = 'pianomeister.settings'
+
+/** Under a listening overlay, what stays the user's own: the look's and the stage's keys. */
+const OVERLAID = [...LOOK_KEYS, ...STAGE_KEYS]
+
+/** The picked stage and the saved stages (milestone 11.6). */
+interface StagesList extends StagesState {
+  readonly saved: readonly Stage[]
+}
 
 interface Stored {
   readonly settings: PlayerSettings
@@ -59,6 +74,8 @@ interface Stored {
   readonly looks: LooksState
   readonly deviceClass: DeviceClass
   readonly noteColourSets: NoteColourSets
+  /** The picked stage (milestone 11.6); saved stages live in the database. */
+  readonly stages: StagesState
 }
 
 function read(): Stored {
@@ -73,6 +90,7 @@ function read(): Stored {
       looks: loadLooks(parsed),
       deviceClass,
       noteColourSets: loadColourSets(parsed),
+      stages: loadStages(parsed),
     }
   } catch {
     // Unreadable storage (private mode, corrupt JSON): fall back to defaults.
@@ -82,16 +100,19 @@ function read(): Stored {
       looks: EMPTY_LOOKS,
       deviceClass: detected,
       noteColourSets: EMPTY_COLOUR_SETS,
+      stages: EMPTY_STAGES,
     }
   }
 }
 
 function write(stored: Stored): void {
   try {
-    const { settings, shortcuts, looks, deviceClass, noteColourSets } = stored
+    const { settings, shortcuts, looks, deviceClass, noteColourSets, stages } = stored
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify(storedSettings(settings, shortcuts, looks, deviceClass, noteColourSets)),
+      JSON.stringify(
+        storedSettings(settings, shortcuts, looks, deviceClass, noteColourSets, stages),
+      ),
     )
   } catch {
     // Storage full or blocked: settings still apply for this session.
@@ -132,6 +153,8 @@ export const useSettingsStore = defineStore('settings', () => {
   const looks = shallowRef<LooksState>(stored.looks)
   /** The player's note colour sets (milestone 10.6). */
   const noteColourSets = shallowRef<NoteColourSets>(stored.noteColourSets)
+  /** The picked stage and the saved stages (milestone 11.6); saved ones arrive from the database. */
+  const stages = shallowRef<StagesList>({ active: stored.stages.active, saved: [] })
   /** Saved looks from localStorage (before milestone 9.1) still waiting to move to the database. */
   let unmoved: readonly Look[] = stored.looks.saved
   /** The device class the defaults are for (brief decision 110); fixed once stored. */
@@ -147,11 +170,14 @@ export const useSettingsStore = defineStore('settings', () => {
   const overlayBase = shallowRef<PlayerSettings | null>(null)
   const overlayActive = computed(() => overlayBase.value !== null)
 
-  /** The user's own settings: under an overlay, its look keys from before it. */
+  /**
+   * The user's own settings: under an overlay, its look and stage keys from before it (a
+   * playlist's look and stage, and changes to either while listening, are temporary).
+   */
   function ownSettings(): PlayerSettings {
     const base = overlayBase.value
     if (base === null) return settings.value
-    return restoreValues(settings.value, new Map(LOOK_KEYS.map((k) => [k, readSetting(base, k)])))
+    return restoreValues(settings.value, new Map(OVERLAID.map((k) => [k, readSetting(base, k)])))
   }
 
   /** Shows `next` (the user's settings with a look applied) without storing it. */
@@ -195,14 +221,22 @@ export const useSettingsStore = defineStore('settings', () => {
       looks: { active: looks.value.active, saved: unmoved },
       deviceClass,
       noteColourSets: noteColourSets.value,
+      stages: { active: stages.value.active },
     })
   }
-  watch([settings, shortcuts, looks, noteColourSets], persist)
+  watch([settings, shortcuts, looks, noteColourSets, stages], persist)
 
   let repository: Looks | null = null
   const savedLooks = (): Looks => (repository ??= new Looks(appDatabase()))
 
-  /** Moves looks out of localStorage (only once the database has them), then lists them all. */
+  let stageRepository: Stages | null = null
+  const savedStages = (): Stages => (stageRepository ??= new Stages(appDatabase()))
+
+  /**
+   * Moves looks out of localStorage (only once the database has them); once per database, saved
+   * looks give up their stages (milestone 11.6, the migration: what's on screen stays); then
+   * lists looks and stages.
+   */
   async function reloadLooks(): Promise<void> {
     try {
       if (unmoved.length > 0) {
@@ -210,8 +244,12 @@ export const useSettingsStore = defineStore('settings', () => {
         unmoved = []
         persist()
       }
-      const saved = await savedLooks().list()
+      await savedStages().adoptFromLooks((all) =>
+        migrateLooksToStages(all, ownSettings(), deviceClass, () => crypto.randomUUID()),
+      )
+      const [saved, savedStageList] = await Promise.all([savedLooks().list(), savedStages().list()])
       looks.value = { ...looks.value, saved }
+      stages.value = { ...stages.value, saved: savedStageList }
     } catch (error) {
       // No database (private mode, blocked storage): looks stay as read for this session.
       console.error('Looks could not be loaded', error)
@@ -396,6 +434,23 @@ export const useSettingsStore = defineStore('settings', () => {
     void Promise.all(writes).catch((error: unknown) => console.error('Looks not saved', error))
   }
 
+  /**
+   * Replaces the stages state (pick, save, rename, delete, import, and Undo of each; milestone
+   * 11.6); saved stages that changed are written to the database and removed ones deleted.
+   */
+  function setStages(next: StagesList): void {
+    const before = new Map(stages.value.saved.map((stage) => [stage.id, stage]))
+    const after = new Set(next.saved.map((stage) => stage.id))
+    stages.value = next
+    const writes = [
+      ...next.saved
+        .filter((stage) => before.get(stage.id) !== stage)
+        .map((stage) => savedStages().put(stage)),
+      ...[...before.keys()].filter((id) => !after.has(id)).map((id) => savedStages().delete(id)),
+    ]
+    void Promise.all(writes).catch((error: unknown) => console.error('Stages not saved', error))
+  }
+
   /** A detached copy for the (non-reactive) engine. */
   function snapshot(): PlayerSettings {
     return structuredClone(settings.value)
@@ -423,6 +478,8 @@ export const useSettingsStore = defineStore('settings', () => {
     replace,
     setLooks,
     reloadLooks,
+    stages,
+    setStages,
     snapshot,
     overlayActive,
     ownSettings,

@@ -7,6 +7,7 @@ import { settleBookmark } from '@/core/practice/bookmarkNames'
 import { migrateLookValues } from '@/core/settings/loadSettings'
 import { DEFAULT_PROFILE } from '@/core/profiles/DEFAULT_PROFILE'
 import type { Profile } from '@/core/profiles/Profile'
+import type { Stage } from '@/core/stages/Stage'
 import type { PlayRecord } from '@/core/stats/PlayRecord'
 import type { Session } from '@/core/stats/Session'
 
@@ -32,7 +33,7 @@ export function lastOpenedKey(profileId: string): string {
   return `lastOpened:${profileId}`
 }
 
-const SCHEMA_VERSION = 9
+const SCHEMA_VERSION = 10
 
 /** The settings version saved looks were written with before database v7 (milestone 9.1). */
 const LOOKS_STORED_AT = 8
@@ -54,6 +55,7 @@ export class PianoMeisterDb extends Dexie {
   readonly playRecords!: Table<PlayRecord, string>
   readonly looks!: Table<Look, string>
   readonly playlists!: Table<Playlist, string>
+  readonly stages!: Table<Stage, string>
 
   constructor(name = 'pianomeister') {
     super(name)
@@ -138,7 +140,11 @@ export class PianoMeisterDb extends Dexie {
     this.version(8).stores({ playlists: 'id, profileId' })
     // v9 (milestone 10.5): detected hands, per song. The profiles' channel maps stay as they are:
     // turning them into voice roles needs the files, so Library does it as songs are read.
-    this.version(SCHEMA_VERSION).stores({ handDetections: 'songId' })
+    this.version(9).stores({ handDetections: 'songId' })
+    // v10 (milestone 11.6): stages, device-wide like looks. Saved looks give up their stage
+    // keys when the settings store first starts (Stages.adoptFromLooks): that needs the
+    // settings on screen, which the database doesn't have.
+    this.version(SCHEMA_VERSION).stores({ stages: 'id, createdAt' })
     // A new database starts with the "Me" profile (brief decision 65).
     this.on('populate', (tx) => {
       void tx.table<Profile, string>('profiles').add(DEFAULT_PROFILE)
