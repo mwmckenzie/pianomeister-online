@@ -29,15 +29,22 @@ export function quietAudio(gain = 3e-5) {
     analyser.fftSize = 2048
     connect.call(node, analyser)
     const data = new Float32Array(analyser.fftSize)
-    const window_ = globalThis
-    window_.pianomeisterAudio = { context, peak: 0, stopped: false }
+    // One record for the page, across every context it makes (the player replaces its context
+    // at times): the loudest reading so far, whether the guard fired, the latest context.
+    const state = (globalThis.pianomeisterAudio ??= {
+      context,
+      peak: 0,
+      stopped: false,
+      contexts: 0,
+    })
+    state.context = context
+    state.contexts++
     setInterval(() => {
       analyser.getFloatTimeDomainData(data)
       let peak = 0
       for (const v of data) peak = Math.max(peak, Math.abs(v))
-      const state = window_.pianomeisterAudio
       state.peak = Math.max(state.peak, peak)
-      if (peak > 1e-3 && !state.stopped) {
+      if (peak > 1e-3 && context.state !== 'closed') {
         state.stopped = true
         void context.suspend()
       }
