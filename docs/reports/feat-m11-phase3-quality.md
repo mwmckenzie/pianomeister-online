@@ -145,3 +145,61 @@ The build is ready, but I suggest running it **after this review**: a change to 
 - [ ] The cold-start numbers.
 - [ ] The GPU case: Study fixed; Classic narrowed and kept.
 - [ ] Decisions 1–8; questions 1–4.
+
+## Round 2, 2026-12-10: your round-1 answers; Neon and Liquid; the build for the tablet
+
+Approved in round 1: the levels, the heads, and the Smoke, Bubbles and Crystal fallbacks; decisions 1–8 with three qualifiers. Built (`e95b4af` … `afeeeab`); not pushed.
+
+### What changed
+
+| Commit    | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `e95b4af` | **Migration (answer 1):** v14 gives a max pixel ratio still at the old default 2 the level's value (4 / 1.5 / 1.25 / 1); any other stored value stays. An untouched desktop now reads "High", not "High · modified" (unit test).                                                                                                                                                                                                                                                                                                                                                                        |
+| `f23be9b` | **Qualifier to decision 4:** functional e2e runs at Lite with frame rate 60. The idle test is back to its own bar; the frame-cap test sets Auto itself.                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `6e795e1` | **Neon at Lite (change 4a, the fill):** a saturated body and tube, a core only lightly whitened, and a fairly solid alpha however see-through the sustain is, so it no longer goes grey-white. **Liquid (change 4b):** wide, soft, low-contrast swells moving slowly, in place of the zig-zag.                                                                                                                                                                                                                                                                                                          |
+| `877a4a2` | **The fake glow along whole notes (change 4a, the halo; qualifier to decision 2):** `FakeGlow` now follows the sustain layers. One quad per note, with a halo around its head (edge glow, Neon, sounding, pulse) and along its tail for a Neon sustain, so 3D and flat heads alike glow. **Keys (answer 2):** a soft halo in each pressed key's lit colour, one instanced draw per key colour (order 6.45, under the key labels). **Compiling (qualifier to decision 8):** stopped, a frame waits (at most 4 s); while playing it never waits, and what isn't built yet is left out of that frame only. |
+| `c0454b2` | **Quality select at full width (answer 3):** under its label, as in the mockup (`SettingRow` gains `wide`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `afeeeab` | Brief (110, 132, 136) and the refreshed images.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+
+### For your look
+
+- **`docs/design/m11-phase3/fallbacks-close.jpg`**, High against Lite:
+  - **Neon** now reads saturated yellow, red and green, with a halo along the whole sustain.
+  - **Liquid** is soft, slow swells.
+  - The other three are unchanged, apart from Lite's halo around sounding heads.
+- **`levels-crystal.jpg`:** the pressed keys at Lite carry their colour with a soft halo, where they were flat white. The halo spreads less than Ultra's bloom, which also whitens the key itself. I raised it once to 1.5× the look's bloom strength.
+- **`device-tab-vs-mockup.png`:** the Quality select now spans the panel like the mockup's. Of round 1's six differences, 2–6 remain.
+
+### Checks
+
+- `npm run check`: passes, 1235 unit tests; 0 lint errors (the 4 warnings in `culling.spec.ts` were there before).
+- `npm run test:e2e:affected` (chromium + polish): **164 passed, 0 failed**, 3.7 min (7.6 min in round 1, when the tests ran capped).
+
+### The tablet session: the build is ready
+
+The commit is `afeeeab`. In `docs/performance.md`, "Another device":
+
+1. On the PC, on this branch at `afeeeab`: `npm run build`, then `npm run preview -- --host`.
+2. Tablet (Galaxy Tab S7): USB debugging on, plugged in. On the PC, `chrome://inspect/#devices` → Port forwarding → `4173` to `localhost:4173` → Enable.
+3. On the tablet, in Chrome, open `http://localhost:4173/pianomeister-online/#/bench`, pick **Standard** and run it:
+   - about 17 minutes: every level × Study, Classic, Inferno and Crystal;
+   - on the charger, screen on, nothing else open.
+4. **Download** the result and put it in `test-results/bench/` (or send it). I'll add the per-level table, which level meets the tablet's target, to the report.
+
+### Next, after your look and the tablet run
+
+3a's full validation once, on a clean build of the exact commit (recorded):
+
+- the long pixel cases on the GPU and in software, every level included;
+- the Floor, twice;
+- the standard suite on strong and weak-cpu;
+- the cold-start numbers again.
+
+Then I stop for your approval before pushing.
+
+### Review checklist
+
+- [ ] `fallbacks-close.jpg`: Neon and Liquid at Lite.
+- [ ] `levels-crystal.jpg`: the keys at Lite.
+- [ ] `device-tab-vs-mockup.png`: the full-width select.
+- [ ] The tablet run at `afeeeab`.
