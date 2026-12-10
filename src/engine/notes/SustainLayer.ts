@@ -5,8 +5,9 @@ import type { NoteInstance } from '../model/NoteInstance'
 import { TIME_GLSL } from '../timeGlsl'
 import type { TimeUniforms } from '../TimeUniforms'
 import { NOTE_FILL_GLSL } from './NOTE_FILL_GLSL'
+import { PEDAL_TAIL } from './PEDAL_TAIL'
 import type { NoteColors } from '../NoteColors'
-import { noteGeometry, recolorNotes } from './noteGeometry'
+import { noteGeometry, recolorNotes, setLetGo } from './noteGeometry'
 import { biasToward } from './HeadLayer'
 import { InstanceWindow } from './InstanceWindow'
 import type { NoteStyleUniforms } from './NoteStyleUniforms'
@@ -20,6 +21,7 @@ attribute vec3 aTicks;   // start, end, head end
 attribute vec3 aColor;
 attribute float aVelocity;
 attribute float aDeck;
+attribute float aLetGo;
 
 varying float vU;
 varying float vTick;
@@ -32,9 +34,11 @@ varying float vHalfWidth;
 varying float vStartOpen;
 varying float vSeed;
 varying float vBand;
+varying float vLetGo;
 
 void main() {
   vBand = bandStrength(aDeck, aTicks.x);
+  vLetGo = aLetGo;
   // Clip the strip to what is visible: from the now line (notes shorten into the keys as they
   // play) to 1.5 look-aheads out. With 3D heads the strip starts where the head block ends.
   float start = mix(aTicks.z, aTicks.x, uFlatHeads);
@@ -62,6 +66,7 @@ void main() {
 const FRAGMENT = /* glsl */ `
 ${TIME_GLSL}
 ${NOTE_FILL_GLSL}
+#define PEDAL_TAIL ${PEDAL_TAIL.toFixed(2)}
 uniform float uCenterOpacity;
 uniform float uEdgeOpacity;
 
@@ -76,6 +81,7 @@ varying float vHalfWidth;
 varying float vStartOpen;
 varying float vSeed;
 varying float vBand;
+varying float vLetGo;
 
 void main() {
   // Varyings are perspective-correct, so vU is the note's own lane coordinate: the gradient
@@ -97,18 +103,22 @@ void main() {
   if (head) st = Stripes(uHeadStripeA, uHeadStripeB, uHeadStripeOpacity, uHeadStripeShape);
   Fill f = noteFill(style, vColor, vU, vHalfWidth, along, len, vSeed, edge, st);
   float rim = noteEdge(edge, style);
+  // Past the hand's let-go the pedal holds the note: a lighter fill and a dashed rim.
+  float pedal = pedalTail(vTick, vLetGo);
+  rim *= mix(1.0, step(0.5, fract(along / 0.4)), pedal);
   float pulse = notePulse(vStart, vVelocity);
   float sounding = noteSounding(vStart, vEnd);
   vec3 rimColor = mix(vColor, vec3(1.0), 0.35);
   float lit = mix(opacity, 1.0, f.keep);
 #ifdef GLOW_PASS
   float glow = (rim * uEdgeIntensity + (f.emission + sounding + pulse) * f.alpha) * lit;
+  glow *= mix(1.0, PEDAL_TAIL, pedal);
   float dim = (1.0 - loopDim(vTick)) * vBand;
   glow *= haze * dim;
   if (glow <= 0.002) discard;
   gl_FragColor = vec4(mix(glowColor(f), rimColor, rim) * glow, 1.0);
 #else
-  float alpha = mix(base, 1.0, f.keep) * f.alpha;
+  float alpha = mix(base, 1.0, f.keep) * f.alpha * mix(1.0, PEDAL_TAIL, pedal);
   vec3 color = f.color;
   if (rim > 0.0) {
     color = mix(color, rimColor, rim);
@@ -185,6 +195,12 @@ export class SustainLayer {
   /** Takes the palette's current colours (after a change of note colours). */
   recolor(): void {
     recolorNotes(this.window.song, this.notes, this.colors)
+    this.window.touch()
+  }
+
+  /** Where each note's hand lets go of it (by note id; others: never): the pedal's tail. */
+  setLetGo(letGo: ReadonlyMap<string, number>): void {
+    setLetGo(this.window.song, this.notes, letGo)
     this.window.touch()
   }
 

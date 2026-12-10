@@ -103,6 +103,8 @@ interface SongParts {
   readonly cageStyles: {
     readonly byBar: Readonly<Record<Hand, readonly CageQuad[]>>
     rolling: Readonly<Record<Hand, readonly CageQuad[]>> | null
+    /** Where Rolling's hands let go of notes the pedal holds (by note id), with its plan. */
+    letGo: ReadonlyMap<string, number>
     readonly planned: boolean
     shown: 'byBar' | 'rolling' | 'none'
   }
@@ -128,6 +130,9 @@ interface SongParts {
  * everything has come to rest, then when something changes (invalidate()). requestAnimationFrame
  * stops in hidden tabs, so rendering pauses there while audio keeps playing.
  */
+/** No note let go of: every tail drawn as held by its hand. */
+const NO_LET_GO: ReadonlyMap<string, number> = new Map()
+
 export class Engine {
   private pipeline: RenderPipeline | null = null
   private readonly scene = new Scene()
@@ -385,6 +390,7 @@ export class Engine {
           left: cageQuads(handCageRegions(song.handCages.left)),
         },
         rolling: null,
+        letGo: NO_LET_GO,
         planned: song.rolling === true,
         shown: 'byBar',
       },
@@ -513,6 +519,7 @@ export class Engine {
       barMap === null
         ? song.ppq
         : barMap.ticksPerBeat(Math.max(barMap.firstBar, barMap.tickToPosition(tick).bar))
+    song.cageStyles.letGo = new Map(plan?.pedalHolds.map((h) => [h.id, h.from]) ?? [])
     song.cageStyles.rolling =
       plan === null
         ? null
@@ -552,6 +559,12 @@ export class Engine {
               ? styles.rolling?.[hand]
               : []
         song.handCages[hand].setQuads(quads ?? [])
+      }
+      // The pedal's tails (milestone 11.5) go with Rolling's cages: a note outside By bar's
+      // cages is never drawn as let go.
+      const letGo = wanted === 'rolling' ? styles.letGo : NO_LET_GO
+      for (const layer of [song.sustains.white, song.sustains.black, song.ridges]) {
+        layer.setLetGo(letGo)
       }
     }
     for (const hand of ['right', 'left'] as const) {
