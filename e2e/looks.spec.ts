@@ -4,8 +4,8 @@ import { expect, test } from './fixtures'
 
 import { BUILT_IN_LOOKS } from '../src/core/looks/BUILT_IN_LOOKS'
 import type { Look } from '../src/core/looks/Look'
-import { QUALITY_PRESETS } from '../src/core/settings/QUALITY_PRESETS'
-import type { QualityPreset } from '../src/core/settings/QualityPreset'
+import { QUALITY_LEVELS } from '../src/core/settings/QUALITY_LEVELS'
+import type { QualityLevel } from '../src/core/settings/QualityLevel'
 import {
   type Cell,
   captureWith,
@@ -37,14 +37,14 @@ const BLOOM_HEAVY = ['Neon', 'Synthwave', 'Inferno', 'Fireworks']
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
-/** A look's flat values and a quality preset as stored settings. */
-function settingsOf(look: Look, quality: QualityPreset): Settings {
+/** A look's flat values and a quality level as stored settings. */
+function settingsOf(look: Look, quality: QualityLevel): Settings {
   const out: Settings = {}
   for (const [key, value] of Object.entries(look.values)) {
     const [section, field] = key.split('.') as [string, string]
     out[section] = { ...out[section], [field]: value }
   }
-  out.render = { ...out.render, quality, ...QUALITY_PRESETS[quality] }
+  out.render = { ...out.render, quality, ...QUALITY_LEVELS[quality].cost }
   return out
 }
 
@@ -58,7 +58,7 @@ test('@visual looks: every built-in look at Off and Medium, and the all-looks sh
   const errors = watchErrors(page)
   mkdirSync(OUT, { recursive: true })
   await openSong(page, LONG_DEMO, 'Long demo')
-  const shoot = async (look: Look, quality: QualityPreset, crop?: Crop): Promise<Buffer> => {
+  const shoot = async (look: Look, quality: QualityLevel, crop?: Crop): Promise<Buffer> => {
     const { pngs } = await captureWith(page, settingsOf(look, quality), 2, [MOMENT], crop)
     return pngs[0] as Buffer
   }

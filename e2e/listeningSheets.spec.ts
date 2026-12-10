@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
-import { QUALITY_PRESETS } from '../src/core/settings/QUALITY_PRESETS'
+import { QUALITY_LEVELS } from '../src/core/settings/QUALITY_LEVELS'
 import { SETTINGS_VERSION } from '../src/core/settings/loadSettings'
 import { type Cell, type Settings, writeSheet } from './contactSheet'
 import { seedPractice, SONG_IDS } from './support'
@@ -95,14 +95,14 @@ async function pausedAt(page: Page, seconds: number): Promise<Buffer> {
   return page.screenshot()
 }
 
-const quality = (q: 'off' | 'medium') => ({ quality: q, ...QUALITY_PRESETS[q] })
+const quality = (q: 'lite' | 'high') => ({ quality: q, ...QUALITY_LEVELS[q].cost })
 
 test('@visual listening sheet: seam and band by tilt, crossfade and quality', async ({
   page,
   browser,
 }) => {
   test.setTimeout(900_000)
-  for (const q of ['off', 'medium'] as const) {
+  for (const q of ['lite', 'high'] as const) {
     const cells: Cell[] = []
     for (const tilt of [25, 35, 85]) {
       for (const crossfade of [0, 2, 8]) {
@@ -135,7 +135,7 @@ test('@visual listening sheet: HUD modes', async ({ page, browser }) => {
   test.setTimeout(300_000)
   const cells: Cell[] = []
   for (const mode of ['show', 'minimal', 'hidden'] as const) {
-    await setUp(page, { render: quality('medium'), appearance: { listeningHud: mode } })
+    await setUp(page, { render: quality('high'), appearance: { listeningHud: mode } })
     const start = await appendNext(page)
     cells.push({ label: `HUD ${mode}`, png: await pausedAt(page, start - 3) })
   }
@@ -147,7 +147,7 @@ test('@visual listening sheet: a look easing across the seam', async ({ page, br
   test.setTimeout(300_000)
   await setUp(
     page,
-    { render: quality('medium'), audio: { crossfade: 8 } },
+    { render: quality('high'), audio: { crossfade: 8 } },
     { playlist: 'builtin:classic', second: 'builtin:synthwave' },
   )
   const start = await appendNext(page)

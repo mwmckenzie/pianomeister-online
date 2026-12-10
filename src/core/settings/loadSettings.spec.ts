@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
+import { isQualityModified } from './applyQualityLevel'
 import { DEFAULT_SETTINGS } from './DEFAULT_SETTINGS'
 import { charKey } from '../commands/keyBindings'
 import { EMPTY_LOOKS } from '../looks/EMPTY_LOOKS'
@@ -282,15 +283,16 @@ describe('loadSettings', () => {
 
   it('uses the tablet defaults for values a tablet has stored nothing for', () => {
     expect(loadSettings(null, 'tablet').render).toMatchObject({
-      quality: 'low',
-      bloomResolution: 'quarter',
-      particleBudget: 1024,
-      shaderDetail: 'low',
+      quality: 'lite',
+      maxPixelRatio: 1,
+      bloomResolution: 'off',
+      particleBudget: 512,
+      shaderDetail: 'minimal',
     })
-    const partial = loadSettings(stored({ render: { quality: 'high' } }), 'tablet')
-    expect(partial.render.quality).toBe('high')
-    expect(partial.render.particleBudget).toBe(1024)
-    expect(loadSettings(null).render.quality).toBe('medium')
+    const partial = loadSettings(stored({ render: { quality: 'ultra' } }), 'tablet')
+    expect(partial.render.quality).toBe('ultra')
+    expect(partial.render.particleBudget).toBe(512)
+    expect(loadSettings(null).render.quality).toBe('high')
   })
 
   it('keeps the device class the defaults were chosen for', () => {
@@ -476,8 +478,54 @@ describe('settings v13 (milestone 11.6)', () => {
         storedSettings(DEFAULT_SETTINGS, {}, undefined, 'desktop', undefined, { active: 's1' }),
       ),
     )
-    expect(raw.version).toBe(13)
+    expect(raw.version).toBe(SETTINGS_VERSION)
     expect(loadStages(raw)).toEqual({ active: 's1' })
     expect(loadStages({ ...raw, stages: { active: 3 } })).toEqual({ active: null })
+  })
+})
+
+describe('settings v14 (milestone 11 Phase 3)', () => {
+  const v13 = (render: Record<string, unknown>) => ({ version: 13, settings: { render } })
+
+  it('maps each old preset one step up: High → Ultra, Medium → High, Low → Balanced, Off → Lite', () => {
+    const level = (quality: string) => loadSettings(v13({ quality })).render.quality
+    expect(['high', 'medium', 'low', 'off'].map(level)).toEqual([
+      'ultra',
+      'high',
+      'balanced',
+      'lite',
+    ])
+  })
+
+  it('keeps hand-changed details and a hand-set resolution as stored', () => {
+    const render = loadSettings(
+      v13({ quality: 'low', particleBudget: 3072, maxPixelRatio: 3, scaleAuto: false, scale: 0.8 }),
+    ).render
+    expect(render).toMatchObject({
+      quality: 'balanced',
+      particleBudget: 3072,
+      maxPixelRatio: 3,
+      scaleAuto: false,
+      scale: 0.8,
+    })
+  })
+
+  it("max pixel ratio left at the old default 2 takes the level's", () => {
+    const mpr = (quality: string) =>
+      loadSettings(v13({ quality, maxPixelRatio: 2 })).render.maxPixelRatio
+    expect(['high', 'medium', 'low', 'off'].map(mpr)).toEqual([4, 1.5, 1.25, 1])
+  })
+
+  it('an untouched desktop reads High, not "· modified"', () => {
+    const old = {
+      quality: 'medium',
+      bloomResolution: 'half',
+      particleBudget: 2048,
+      shaderDetail: 'medium',
+      maxPixelRatio: 2,
+    }
+    const render = loadSettings(v13(old)).render
+    expect(render).toMatchObject({ ...old, quality: 'high', maxPixelRatio: 1.5 })
+    expect(isQualityModified(render)).toBe(false)
   })
 })

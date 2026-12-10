@@ -12,7 +12,8 @@ export function percentile(values: readonly number[], p: number): number {
 
 /**
  * The frame budget: the screen's own interval, or a 60 Hz frame where the screen is faster. A
- * 120 Hz screen is judged at 60.
+ * 120 Hz screen is judged at 60. A capped level passes its cap's interval instead (33.3 ms at 30
+ * fps, milestone 11 Phase 3).
  */
 export const frameBudget = (refreshMs: number): number => Math.max(1000 / 60, refreshMs)
 

@@ -165,7 +165,14 @@ async function workSection(page: Page, section: string) {
       if (isSelect) {
         const original = (await control.textContent())?.trim() ?? ''
         await control.click()
-        const labels = (await page.getByRole('option').allTextContents()).map((t) => t.trim())
+        // An option's label without its hint (the quality levels' short lines).
+        const labels = await page.getByRole('option').evaluateAll((els) =>
+          els.map((el) => {
+            const copy = el.cloneNode(true) as HTMLElement
+            copy.querySelectorAll('.select-hint').forEach((hint) => hint.remove())
+            return copy.textContent?.trim() ?? ''
+          }),
+        )
         await page.keyboard.press('Escape')
         for (const label of [...labels, original]) await choose(page, control, label)
       } else {
@@ -211,7 +218,7 @@ test('@looks new playfield controls change what the highway shows', async ({ pag
   expect(errors).toEqual([])
 })
 
-test('@looks quality presets set their cost settings; a tweak shows "modified"', async ({
+test('@looks quality levels set their device settings; a tweak shows "modified"', async ({
   page,
 }) => {
   const errors = watchErrors(page)
@@ -219,27 +226,28 @@ test('@looks quality presets set their cost settings; a tweak shows "modified"',
   await openSidebarSection(page, 'render')
   const budget = page.getByTestId('setting-render-particleBudget-value')
   await expect(budget).toHaveText('2048')
-  await segment(page, 'render.quality', 'High')
+  const quality = page.getByTestId('setting-render-quality-control')
+  await choose(page, quality, 'Ultra')
   await expect(budget).toHaveText('4096')
   await expect(page.getByTestId('render-readout')).toContainText('bloom')
-  await segment(page, 'render.quality', 'Off')
+  await choose(page, quality, 'Lite')
   await expect(budget).toHaveText('512')
   await expect(page.getByTestId('render-readout')).not.toContainText('bloom')
-  // The line under the preset says what it sets, and "modified" once something differs.
+  // The line under the level says what it sets, and "modified" once something differs.
   await expect(page.getByTestId('quality-status')).not.toContainText('modified')
   await nudge(page, 'render.particleBudget', 'ArrowRight')
-  await expect(page.getByTestId('quality-status')).toContainText('Off · modified')
-  await segment(page, 'render.quality', 'Low')
+  await expect(page.getByTestId('quality-status')).toContainText('Lite · modified')
+  await choose(page, quality, 'Balanced')
   await expect(page.getByTestId('quality-status')).not.toContainText('modified')
   // Bloom (a look setting in Effects since milestone 11.6) is greyed out while bloom is off.
-  await segment(page, 'render.quality', 'Off')
+  await choose(page, quality, 'Lite')
   await openSidebarSection(page, 'effects')
   await expect(setting(page, 'render.bloomStrength')).toHaveAttribute('data-disabled', 'true')
   // …and says why.
   await expect(
     page
       .getByTestId('section-effects-hint')
-      .filter({ hasText: 'Needs bloom (quality Low or higher)' }),
+      .filter({ hasText: 'Needs bloom (quality Balanced or higher)' }),
   ).toBeVisible()
   await expect(page.getByTestId('setting-render-bloomStrength-hint')).toBeHidden()
   await openSidebarSection(page, 'effects')
@@ -300,10 +308,13 @@ test('@looks looks: save, rename, export, delete, import the file back, Undo; co
   const errors = watchErrors(page)
   await seed(page, {
     render: {
+      // Stored as the old Low, which v14 makes Balanced; Balanced's pixel ratio too, so it isn't
+      // "· modified".
       quality: 'low',
       bloomResolution: 'quarter',
       particleBudget: 1024,
       shaderDetail: 'low',
+      maxPixelRatio: 1.25,
     },
   })
   await openPlayer(page)
@@ -363,7 +374,7 @@ test('@looks looks: save, rename, export, delete, import the file back, Undo; co
   // Device cost was never touched by any look.
   await openSidebarSection(page, 'render')
   await expect(page.getByTestId('quality-status')).not.toContainText('modified')
-  await expect(setting(page, 'render.quality')).toContainText('Low')
+  await expect(setting(page, 'render.quality')).toContainText('Balanced')
   await page.getByTestId('sidebar-tab-look').click()
 
   // A file that isn't a look changes nothing and says so.

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
-import { QUALITY_PRESETS } from '../src/core/settings/QUALITY_PRESETS'
+import { QUALITY_LEVELS } from '../src/core/settings/QUALITY_LEVELS'
 import { frameWith, openSong } from './contactSheet'
 
 /** Cages never tint a note (NoteMask), however opaque they are. */
@@ -111,8 +111,11 @@ test('@cages notes over the pedal cage and both hand cages keep their colour', a
     frameWith(
       page,
       {
-        render: { quality: 'off', ...QUALITY_PRESETS.off },
-        effects: { enabled: false },
+        render: { quality: 'lite', ...QUALITY_LEVELS.lite.cost },
+        // No glow: at Lite a glowing head's halo (milestone 11 Phase 3) is light added over
+        // whatever lies under it, a cage included, and would count as the note's own pixels.
+        effects: { enabled: false, soundingGlow: false, pulse: false },
+        noteStyle: { edgeGlow: false },
         names: { mode: 'off' },
         // See-through sustains: opaque ones, drawn later, would hide a tint by themselves.
         notes: { sustainCenterTransparency: 0.6 },

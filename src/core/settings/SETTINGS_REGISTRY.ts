@@ -1,3 +1,4 @@
+import { QUALITY_LEVEL_TEXT } from './QUALITY_LEVEL_TEXT'
 import { SPLIT_ALGORITHMS } from '../hands/SPLIT_ALGORITHMS'
 import type { NoteFill } from './NoteFill'
 import type { PlayerSettings } from './PlayerSettings'
@@ -280,7 +281,7 @@ const cages = sidebar('cages')
 const render = sidebar('render')
 const DETAIL = 'Detail'
 const BLOOM = 'Bloom'
-const BLOOM_HINT = 'Needs bloom (quality Low or higher)'
+const BLOOM_HINT = 'Needs bloom (quality Balanced or higher)'
 const RESOLUTION = 'Resolution'
 
 /**
@@ -1269,24 +1270,39 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
 
     // Render quality (decision 48)
+    // Quality levels (milestone 11 Phase 3, brief decision 136): High on a desktop and Lite on a
+    // tablet (the Tab S4 run: Balanced drops to ~20 fps in dense passages) until Auto (3b).
     'render.quality': {
       kind: 'choice',
-      label: 'Quality preset',
-      default: 'medium',
-      tabletDefault: 'low',
+      label: 'Quality',
+      default: 'high',
+      tabletDefault: 'lite',
+      home: render,
+      control: 'select',
+      options: [
+        { value: 'ultra', label: 'Ultra', hint: QUALITY_LEVEL_TEXT.ultra.hint },
+        { value: 'high', label: 'High', hint: QUALITY_LEVEL_TEXT.high.hint },
+        { value: 'balanced', label: 'Balanced', hint: QUALITY_LEVEL_TEXT.balanced.hint },
+        { value: 'lite', label: 'Lite', hint: QUALITY_LEVEL_TEXT.lite.hint },
+        { value: 'minimal', label: 'Minimal', hint: QUALITY_LEVEL_TEXT.minimal.hint },
+      ],
+    },
+    'render.frameRate': {
+      kind: 'choice',
+      label: 'Frame rate',
+      default: 'auto',
       home: render,
       options: [
-        { value: 'off', label: 'Off' },
-        { value: 'low', label: 'Low' },
-        { value: 'medium', label: 'Medium' },
-        { value: 'high', label: 'High' },
+        { value: 'auto', label: 'Auto' },
+        { value: '60', label: '60' },
+        { value: '30', label: '30' },
       ],
     },
     'render.bloomResolution': {
       kind: 'choice',
       label: 'Bloom resolution',
       default: 'half',
-      tabletDefault: 'quarter',
+      tabletDefault: 'off',
       home: render,
       group: DETAIL,
       options: [
@@ -1299,14 +1315,14 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     'render.particleBudget': {
       ...num('Particle budget', 2048, render, [256, 4096, 256], 'none', 0),
       ...whole,
-      tabletDefault: 1024,
+      tabletDefault: 512,
       group: DETAIL,
     },
     'render.shaderDetail': {
       kind: 'choice',
       label: 'Shader detail',
       default: 'medium',
-      tabletDefault: 'low',
+      tabletDefault: 'minimal',
       home: render,
       group: DETAIL,
       options: [
@@ -1326,7 +1342,9 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       visible: (s) => !s.render.scaleAuto,
     },
     'render.maxPixelRatio': {
-      ...num('Max pixel ratio', 2, render, [1, 4, 0.25], 'times'),
+      ...num('Max pixel ratio', 1.5, render, [1, 4, 0.25], 'times'),
+      // High's on a desktop, Lite's on a tablet (QUALITY_LEVELS).
+      tabletDefault: 1,
       group: RESOLUTION,
     },
     'render.antialias': {

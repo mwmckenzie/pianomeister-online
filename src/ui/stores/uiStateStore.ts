@@ -102,6 +102,8 @@ export const useUiStateStore = defineStore('uiState', () => {
   const shortcutsOpen = ref(false)
   /** A settings tab to open when the player next can (e.g. "Change shortcuts…" elsewhere). */
   const settingsTabRequest = ref<string | null>(null)
+  /** A section of the requested tab to scroll to (the Device tab's "Motion settings…"). */
+  const settingsSectionRequest = ref<string | null>(null)
   /** The colour set to edit when Settings opens on Appearance ("Edit colours…"). */
   const colourSetRequest = ref<NoteColourSetId | null>(null)
   /**
@@ -138,6 +140,7 @@ export const useUiStateStore = defineStore('uiState', () => {
     editorHands,
     shortcutsOpen,
     settingsTabRequest,
+    settingsSectionRequest,
     colourSetRequest,
     unsavedWork,
     setUnsaved,

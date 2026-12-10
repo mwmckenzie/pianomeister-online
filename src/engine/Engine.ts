@@ -1,6 +1,7 @@
 import {
   type BufferGeometry,
   type Mesh,
+  type Material,
   type Object3D,
   PerspectiveCamera,
   Scene,
@@ -15,12 +16,16 @@ import { EMPTY_COLOUR_SETS } from '@/core/color/EMPTY_COLOUR_SETS'
 import type { NoteColourSets } from '@/core/color/NoteColourSets'
 import { notePaletteColors } from '@/core/color/notePaletteColors'
 import { DEFAULT_SETTINGS } from '@/core/settings/DEFAULT_SETTINGS'
+import { fallbackFill } from '@/core/settings/fallbackFill'
+import { frameCapMs } from '@/core/settings/frameCapMs'
+import { QUALITY_LEVELS } from '@/core/settings/QUALITY_LEVELS'
 import type { PlayerSettings } from '@/core/settings/PlayerSettings'
 import { loopRepeatCount, MAX_LOOP_REPEATS, repeatActive } from '@/core/transport/loopRepeat'
 import type { LoopWindow } from '@/core/transport/LoopWindow'
 
 import type { CrossfadeBand } from '@/core/playlists/CrossfadeBand'
 import type { BarMap } from '@/core/timing/BarMap'
+import { frameDue } from '@/core/timing/frameDue'
 import type { ProtectedZone } from '@/core/zone/ProtectedZone'
 import { CageLayer } from './cages/CageLayer'
 import { type CageQuad, cageQuads } from './model/cageQuads'
@@ -28,6 +33,7 @@ import { handCageRegions } from './model/handCageRegions'
 import { rollingCageQuads } from './model/rollingCageQuads'
 import { createTimeUniforms } from './createTimeUniforms'
 import { NowLineEffects } from './effects/NowLineEffects'
+import { FakeGlow } from './notes/FakeGlow'
 import { PLAYFIELD_ORDER as ORDER } from './PLAYFIELD_ORDER'
 import type { EngineSong } from './EngineSong'
 import type { GpuInfo } from './GpuInfo'
@@ -116,6 +122,8 @@ interface SongParts {
   /** Raised black-lane sustains (milestone 9.2), shown instead of the flat ones when on. */
   readonly ridges: HeadLayer
   readonly outline: BlackOutline
+  /** Lite's halos around glowing heads, instead of bloom (milestone 11 Phase 3). */
+  readonly fakeGlow: { readonly white: FakeGlow; readonly black: FakeGlow }
   readonly names: { readonly white: NoteNameLayer; readonly black: NoteNameLayer }
   /** The notes in the stencil buffer, so cages never draw under them. */
   readonly masks: readonly NoteMask[]
@@ -141,6 +149,12 @@ interface SongParts {
  * everything has come to rest, then when something changes (invalidate()). requestAnimationFrame
  * stops in hidden tabs, so rendering pauses there while audio keeps playing.
  */
+/** The longest a frame waits for programs compiling in the background (compileAhead). */
+const COMPILE_WAIT_MS = 4000
+
+/** The page's first frame with a song is marked once ('pm-first-frame'). */
+let firstFrameMarked = false
+
 /** No note let go of: every tail drawn as held by its hand. */
 const NO_LET_GO: LetGo = () => undefined
 
@@ -217,6 +231,14 @@ export class Engine {
   private rendered = 0
   private lastTick: number | null = null
   private lastFrameAt: number | null = null
+  /** The frame cap's interval (milestone 11 Phase 3), or null; and when a frame was last drawn. */
+  private capMs: number | null = null
+  private drawnAt: number | null = null
+  /**
+   * Materials whose programs are compiling in the background (compileAhead): a frame waits for
+   * them, except while playing.
+   */
+  private compiling: Set<Material> | null = null
   private readonly frameMs: number[] = []
   private readonly intervalMs: number[] = []
   /** Called after every drawn frame (the benchmark, the perf overlay): its timestamp and CPU ms. */
@@ -378,6 +400,10 @@ export class Engine {
       ),
     }
     const outline = new BlackOutline(black, this.time, ORDER.outline)
+    const fakeGlow = {
+      white: new FakeGlow(sustains.white, ORDER.fakeGlow),
+      black: new FakeGlow(sustains.black, ORDER.fakeGlow),
+    }
     const masked = [sustains.white, sustains.black, ridges, heads.white, heads.black]
     const masks = masked.map((layer) => {
       const mask = new NoteMask(layer.mesh, ORDER.noteMasks)
@@ -429,6 +455,7 @@ export class Engine {
       ridges,
       masks,
       outline,
+      fakeGlow,
       names,
       windows: [
         ...[...masked, outline].map((l) => ({ layer: l.window, labels: false })),
@@ -456,6 +483,8 @@ export class Engine {
       s.sustains.black.mesh,
       s.ridges.mesh,
       s.heads.black.mesh,
+      s.fakeGlow.white.mesh,
+      s.fakeGlow.black.mesh,
       ...s.masks.map((m) => m.mesh),
     )
     this.labelScene.add(s.names.white.mesh, s.names.black.mesh)
@@ -681,7 +710,7 @@ export class Engine {
       layer.mesh.visible = cages.show && cages[hand] && layer.count > 0
       layer.setCarried(cages.carried)
       layer.setStyle({
-        fill: cages[`${hand}Fill`],
+        fill: fallbackFill(cages[`${hand}Fill`], settings.render.quality),
         fillColor: color,
         fillOpacity: cages.fillOpacity,
         border: cages.border,
@@ -713,8 +742,11 @@ export class Engine {
       song.sustains.white.mesh,
       song.sustains.black.mesh,
       song.ridges.mesh,
+      ...(song.ridges.top === null ? [] : [song.ridges.top]),
       song.heads.white.mesh,
       song.heads.black.mesh,
+      song.fakeGlow.white.mesh,
+      song.fakeGlow.black.mesh,
       song.outline.mesh,
       song.pedals.mesh,
       song.handCages.right.mesh,
@@ -906,6 +938,11 @@ export class Engine {
     this.applyNoteColors(settings)
     this.effects.group.visible = settings.effects.enabled
     this.effects.setBudget(settings.render.particleBudget)
+    this.keyboard.setFakeGlow(
+      QUALITY_LEVELS[settings.render.quality].draw.glow === 'fake',
+      settings.render.bloomStrength,
+    )
+    this.capMs = frameCapMs(settings.render)
     const keyboardKey = JSON.stringify(settings.keyboard)
     if (keyboardKey !== this.keyboardKey) {
       this.keyboardKey = keyboardKey
@@ -931,7 +968,7 @@ export class Engine {
       const { pedal, appearance } = settings
       song.pedals.mesh.visible = pedal.show
       song.pedals.setStyle({
-        fill: pedal.fill,
+        fill: fallbackFill(pedal.fill, settings.render.quality),
         fillColor: pedal.fillColor,
         fillOpacity: pedal.fillOpacity,
         border: pedal.border,
@@ -975,10 +1012,18 @@ export class Engine {
       ] as const) {
         layer.mesh.visible = notes.heads3d
         layer.setLift(y, top)
-        layer.setShape(height, notes.headRounded)
+        layer.setShape(
+          height,
+          notes.headRounded,
+          QUALITY_LEVELS[settings.render.quality].draw.heads,
+        )
         layer.setSideShading(sideShading)
       }
       song.ridges.mesh.visible = ridgesOn
+      const fake = QUALITY_LEVELS[settings.render.quality].draw.glow === 'fake'
+      const tail = 1 - notes.sustainCenterTransparency
+      song.fakeGlow.white.set(fake, settings.render.bloomStrength, tail)
+      song.fakeGlow.black.set(fake, settings.render.bloomStrength, tail)
       const dimColor = srgb(settings.colors.highway)
       for (const layer of [song.heads.white, song.heads.black, song.ridges]) {
         layer.setDimColor(dimColor)
@@ -1001,7 +1046,12 @@ export class Engine {
         (pedal.show && (pedal.fillOpacity > 0 || pedal.border)) ||
         song.handCages.right.mesh.visible ||
         song.handCages.left.mesh.visible
-      for (const mask of song.masks) mask.sync(cageShown)
+      // Minimal draws cages as plain quads behind the notes: no stencil pass, no note masks.
+      const stencil = QUALITY_LEVELS[settings.render.quality].draw.cages === 'stencil'
+      for (const cage of [song.pedals, song.handCages.right, song.handCages.left]) {
+        cage.setStencil(stencil)
+      }
+      for (const mask of song.masks) mask.sync(cageShown && stencil)
     }
     if (this.pipeline !== null) {
       this.pipeline.configure(settings.render, settings.highway.vignette)
@@ -1009,7 +1059,70 @@ export class Engine {
     }
     this.placeCamera()
     this.syncGlow()
+    this.compileAhead()
     this.invalidate()
+  }
+
+  /**
+   * Compiles what the scenes now show in the background (milestone 11 Phase 3): with
+   * `KHR_parallel_shader_compile` the programs build on the driver's threads, and the next frame
+   * waits for them instead of stalling the page on the first draw (a cold first frame, a level
+   * or a look shown for the first time). Already-built programs resolve at once.
+   */
+  private compileAhead(): void {
+    const pipeline = this.pipeline
+    if (pipeline === null || this.song === null || this.capturing) return
+    const { renderer } = pipeline
+    const pending = new Set<Material>()
+    for (const scene of [this.scene, this.glowScene, this.labelScene]) {
+      for (const material of renderer.compile(scene, this.camera)) pending.add(material)
+    }
+    const started = performance.now()
+    this.compiling = pending
+    const check = () => {
+      if (this.compiling !== pending) return
+      for (const material of pending) if (this.programReady(material)) pending.delete(material)
+      // Never longer than COMPILE_WAIT_MS: a driver that can't say when it's ready draws anyway.
+      if (pending.size > 0 && performance.now() - started < COMPILE_WAIT_MS) {
+        setTimeout(check, 10)
+        return
+      }
+      this.compiling = null
+      this.invalidate()
+    }
+    check()
+  }
+
+  /** A material's program is built (always true without KHR_parallel_shader_compile). */
+  private programReady(material: Material): boolean {
+    const renderer = this.pipeline?.renderer
+    if (renderer === undefined) return true
+    const props = renderer.properties.get(material) as {
+      currentProgram?: { isReady(): boolean }
+    }
+    return props.currentProgram === undefined || props.currentProgram.isReady()
+  }
+
+  /**
+   * While playing, a frame never waits for compiling: what isn't built yet is left out of this
+   * frame only (round-1 answer 8). Returns the objects hidden, to show again after the draw.
+   */
+  private hideUnready(): Object3D[] {
+    const pending = this.compiling
+    if (pending === null) return []
+    const unready = new Set([...pending].filter((m) => !this.programReady(m)))
+    const hidden: Object3D[] = []
+    if (unready.size === 0) return hidden
+    for (const scene of [this.scene, this.glowScene, this.labelScene]) {
+      scene.traverseVisible((object) => {
+        const material = (object as Partial<Mesh>).material
+        if (material !== undefined && !Array.isArray(material) && unready.has(material)) {
+          hidden.push(object)
+        }
+      })
+    }
+    for (const object of hidden) object.visible = false
+    return hidden
   }
 
   /** Reduced motion (brief decision 54): no flicker, breathing, drift or moving particles. */
@@ -1258,10 +1371,30 @@ export class Engine {
 
   private readonly loop = (now: number): void => {
     this.frame = 0
+    // Programs still compiling (a song load, a new level or look while stopped): this frame is
+    // left out, and compileAhead asks for one when they're ready. Never while playing.
+    if (this.compiling !== null && !this.frozen && !this.playing) return
+    // Capped (Lite, Minimal, or a frame rate set by hand): a display frame that isn't due is
+    // skipped and the next one asked for. Frozen frames (tests) are never capped.
+    if (!this.frozen && !frameDue(now, this.drawnAt, this.capMs)) {
+      this.frame = requestAnimationFrame(this.loop)
+      return
+    }
+    this.drawnAt = now
+    if (!firstFrameMarked && this.song !== null) {
+      // Start-up time (milestone 11 Phase 3, the cold-start compile): once per page.
+      firstFrameMarked = true
+      queueMicrotask(() => performance.mark('pm-first-frame'))
+    }
     // Asked for before drawing, so an error in one frame doesn't stop the ones after it.
     if (!this.frozen && (this.playing || this.alwaysDraw)) this.invalidate()
     if (this.frozen) this.lastFrameAt = null
-    this.draw(now)
+    const hidden = this.frozen ? [] : this.hideUnready()
+    try {
+      this.draw(now)
+    } finally {
+      for (const object of hidden) object.visible = true
+    }
     if (this.frozen || this.frame !== 0) return
     if (this.busy()) this.invalidate()
     else this.rest()
@@ -1566,9 +1699,13 @@ export class Engine {
       song.highway.group,
       ...parts.map((p) => p.mesh),
       ...song.masks.map((m) => m.mesh),
+      song.fakeGlow.white.mesh,
+      song.fakeGlow.black.mesh,
     )
     this.labelScene.remove(song.names.white.mesh, song.names.black.mesh)
     for (const mask of song.masks) mask.dispose()
+    song.fakeGlow.white.dispose()
+    song.fakeGlow.black.dispose()
     this.loopRepeat.setSources([])
     song.highway.dispose()
     for (const part of parts) part.dispose()

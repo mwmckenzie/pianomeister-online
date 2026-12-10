@@ -29,6 +29,8 @@ export const PLAYFIELD_ORDER = {
   whiteHeads: 3.1,
   outline: 3.5,
   blackHeads: 3.7,
+  /** 11. Lite's fake glow (milestone 11 Phase 3): soft halos around glowing heads. */
+  fakeGlow: 3.8,
   /** 12. The hit line. */
   hitLine: 4,
   /** Outside the order: the debug look-ahead guides (`?guides=1`). */
@@ -36,6 +38,8 @@ export const PLAYFIELD_ORDER = {
   /** 13. The keyboard: keys, light cones, then the key labels, which move with a pressed key. */
   keys: 6,
   lightCones: 6.4,
+  /** Lite's fake glow around pressed keys (milestone 11 Phase 3). */
+  keyGlow: 6.45,
   keyLabels: 6.5,
   /** 14. Particles and effects: smoke under the sparks and the held glow. */
   smoke: 6.9,

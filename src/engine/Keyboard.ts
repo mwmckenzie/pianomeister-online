@@ -123,6 +123,41 @@ void main() {
 }
 `
 
+/** How far a pressed key's fake glow spreads past its top, in world units (Lite). */
+const KEY_GLOW_SPREAD = 0.5
+
+/**
+ * Lite's glow for pressed keys (milestone 11 Phase 3): a soft halo around the key top in its lit
+ * colour, in place of the bloom the key overlay gets at higher levels.
+ */
+const KEY_GLOW_VERTEX = /* glsl */ `
+attribute vec4 aCone; // the lit colour, intensity (shared with the light cones)
+varying vec4 vLit;
+varying vec2 vLocal;
+void main() {
+  vLit = aCone;
+  vLocal = position.xz;
+  gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
+}
+`
+
+const KEY_GLOW_FRAGMENT = /* glsl */ `
+uniform vec2 uHalf;     // the key top's half width and half length
+uniform float uSpread;
+uniform float uStrength;
+varying vec4 vLit;
+varying vec2 vLocal;
+void main() {
+  if (vLit.a <= 0.0) discard;
+  float d = length(max(abs(vLocal) - uHalf, 0.0));
+  // Half again over the look's bloom strength: bloom also whitens the key itself.
+  float a = exp(-pow(d / (uSpread * 0.5), 2.0)) * vLit.a * uStrength * 1.5;
+  if (a <= 0.002) discard;
+  vec3 bright = vLit.rgb / max(max(vLit.r, vLit.g), max(vLit.b, 1e-3));
+  gl_FragColor = vec4(bright * a, 1.0);
+}
+`
+
 const CONE_FRAGMENT = /* glsl */ `
 uniform float uStrength;
 varying vec4 vCone;
@@ -208,6 +243,8 @@ interface KeyGroup {
   readonly twin: GlowTwin
   readonly cones: InstancedMesh<BufferGeometry, ShaderMaterial>
   readonly labels: InstancedMesh<BufferGeometry, ShaderMaterial>
+  /** Lite's fake glow around pressed keys (milestone 11 Phase 3). */
+  readonly glows: InstancedMesh<BufferGeometry, ShaderMaterial>
   readonly overlay: Float32Array
   readonly pulse: Float32Array
   readonly cone: Float32Array
@@ -246,6 +283,9 @@ export class Keyboard {
   private glyphEms: Float32Array = new Float32Array(88).fill(1)
   /** Light cones need medium shader detail or more (brief decision 110). */
   private coneOn = false
+  /** Lite's fake glow around pressed keys, and its strength (the look's bloom strength). */
+  private glowOn = false
+  private readonly glowStrength = { value: 1 }
 
   constructor(
     atlas: Texture,
@@ -301,10 +341,17 @@ export class Keyboard {
     this.white = this.keyGroup(whiteKeys, this.materials[0] as ShaderMaterial)
     this.black = this.keyGroup(blackKeys, this.materials[1] as ShaderMaterial)
     for (const g of [this.white, this.black]) {
-      this.group.add(g.mesh, g.cones, g.labels)
+      this.group.add(g.mesh, g.cones, g.labels, g.glows)
     }
     this.writeLightPositions()
     this.writeMatrices()
+    this.applyVisibility()
+  }
+
+  /** Lite's fake glow around pressed keys (milestone 11 Phase 3), at the look's bloom strength. */
+  setFakeGlow(on: boolean, strength: number): void {
+    this.glowOn = on
+    this.glowStrength.value = strength
     this.applyVisibility()
   }
 
@@ -405,7 +452,7 @@ export class Keyboard {
       for (const name of ['aOverlay', 'aPulse']) {
         group.mesh.geometry.getAttribute(name).needsUpdate = true
       }
-      if (this.coneOn) group.cones.geometry.getAttribute('aCone').needsUpdate = true
+      if (this.coneOn || this.glowOn) group.cones.geometry.getAttribute('aCone').needsUpdate = true
     }
     this.writeMatrices()
   }
@@ -422,6 +469,7 @@ export class Keyboard {
     for (const g of [this.white, this.black]) {
       if (g === null) continue
       g.cones.visible = this.coneOn
+      g.glows.visible = this.glowOn
       g.labels.visible = this.namesOnKeys
     }
   }
@@ -480,7 +528,31 @@ export class Keyboard {
     labels.instanceMatrix = mesh.instanceMatrix
     labels.frustumCulled = false
     labels.renderOrder = PLAYFIELD_ORDER.keyLabels
-    return { mesh, twin, cones, labels, overlay, pulse, cone, keys }
+    const glowGeometry = plane(
+      first.width + 2 * KEY_GLOW_SPREAD,
+      first.length + 2 * KEY_GLOW_SPREAD,
+      top + 0.005,
+      0,
+    )
+    glowGeometry.setAttribute('aCone', coneGeometry.getAttribute('aCone'))
+    const glowMaterial = new ShaderMaterial({
+      vertexShader: KEY_GLOW_VERTEX,
+      fragmentShader: KEY_GLOW_FRAGMENT,
+      uniforms: {
+        uHalf: { value: [first.width / 2, first.length / 2] },
+        uSpread: { value: KEY_GLOW_SPREAD },
+        uStrength: this.glowStrength,
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      side: DoubleSide,
+    })
+    const glows = new InstancedMesh(glowGeometry, glowMaterial, keys.length)
+    glows.instanceMatrix = mesh.instanceMatrix
+    glows.frustumCulled = false
+    glows.renderOrder = PLAYFIELD_ORDER.keyGlow
+    return { mesh, twin, cones, labels, glows, overlay, pulse, cone, keys }
   }
 
   /** Each key's centre x, for the spill falloff. */
@@ -532,12 +604,14 @@ export class Keyboard {
   private disposeMeshes(): void {
     for (const group of [this.white, this.black]) {
       if (group === null) continue
-      this.group.remove(group.mesh, group.cones, group.labels)
+      this.group.remove(group.mesh, group.cones, group.labels, group.glows)
       group.mesh.geometry.dispose()
       group.mesh.dispose()
       group.twin.dispose()
       group.cones.geometry.dispose()
       group.labels.geometry.dispose()
+      group.glows.geometry.dispose()
+      group.glows.material.dispose()
     }
     this.white = null
     this.black = null

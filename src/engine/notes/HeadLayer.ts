@@ -31,6 +31,15 @@ const HEAD_EDGE_RADIUS = 0.06
  */
 const HEAD_ROUNDED_SEGMENTS = 2
 
+/**
+ * A head's shape at a quality level (milestone 11 Phase 3): rounded with 2 or 1 bevel segments
+ * (300 or 108 triangles), or a 12-triangle box whose bevel is drawn by the shader (Minimal).
+ */
+export type HeadDetail = 2 | 1 | 'box'
+
+/** A ridge's top draws just after its sides, before anything at the next layer's order. */
+const RIDGE_TOP_AFTER = 0.001
+
 const VERTEX = /* glsl */ `
 ${TIME_GLSL}
 uniform float uLift;
@@ -109,6 +118,7 @@ ${NOTE_FILL_GLSL}
 uniform float uSideShade;   // 0–1: how much darker the vertical faces are than the top
 uniform float uOpacity;     // ridges: the top's opacity, the sustain's (heads: 1)
 uniform vec3 uDimColor;     // outside the loop, blocks fade toward the highway's colour
+uniform float uShaderBevel; // Minimal's box: the bevel radius the normal bends over (0: none)
 varying vec3 vNormal;
 varying vec3 vWorld;
 varying vec3 vColor;
@@ -122,6 +132,16 @@ varying float vClipped;
 varying float vSeed;
 varying float vBand;
 varying float vLetGo;
+
+/**
+ * A box's normal bent toward each edge it nears, over the bevel's radius: the light reads it
+ * rounded with no bevel geometry. d is the distance to each pair of faces.
+ */
+vec3 bevelNormal(vec3 n, vec3 d) {
+  float r = min(uShaderBevel, 0.8 * min(vHalf.x, min(vHalf.y, vHalf.z)));
+  vec3 w = (1.0 - smoothstep(vec3(0.0), vec3(max(r, 1e-4)), d)) * (1.0 - abs(n));
+  return normalize(n + sign(vLocal) * w);
+}
 
 void main() {
   float haze = hazeAlpha(vTick);
@@ -155,6 +175,7 @@ void main() {
   gl_FragColor = vec4(mix(glowColor(f), rimColor, rim) * glow, 1.0);
 #else
   vec3 n = normalize(vNormal);
+  if (uShaderBevel > 0.0) n = bevelNormal(n, d);
   vec3 color = shade(f.color, n, normalize(cameraPosition - vWorld));
   if (rim > 0.0) color = mix(color, rimColor, rim);
   if (sounding > 0.0) color += vColor * sounding;
@@ -164,6 +185,14 @@ void main() {
   color *= 1.0 - uSideShade * side;
   // A ridge's top takes the sustain's transparency; its sides are opaque, so it reads as a block.
   float alpha = f.alpha * mix(uOpacity, 1.0, step(0.5, side));
+#ifdef RIDGE_SIDES
+  // The ridge draws in two passes (milestone 11 Phase 3): its opaque sides first, writing
+  // depth, then its translucent top without, so the two never tie in depth at an edge pixel.
+  if (side < 0.5) discard;
+#endif
+#ifdef RIDGE_TOP
+  if (side >= 0.5) discard;
+#endif
 #ifdef RIDGE
   // Past the hand's let-go the pedal holds the note (milestone 11.5): its top as light as a
   // sustain's tail, its sides half faded toward the highway's colour.
@@ -191,7 +220,11 @@ export class HeadLayer {
   /** On the glow layer the blocks occlude what's behind them. */
   readonly twin: GlowTwin<InstancedBufferGeometry>
   readonly window: InstanceWindow
+  /** A ridge's translucent top, drawn after its sides (null for heads). */
+  readonly top: Mesh<InstancedBufferGeometry, ShaderMaterial> | null = null
   private readonly notes: readonly NoteInstance[]
+  /** The bevel template drawn now (see templateKey). */
+  private shapeKey = templateKey(true, HEAD_ROUNDED_SEGMENTS)
   /** The pedal's let-go ticks, written again when the geometry is replaced. */
   private letGo: LetGo | null = null
 
@@ -207,7 +240,7 @@ export class HeadLayer {
     // Far to near: translucent heads (haze, see-through fills) blend over the farther ones.
     this.notes = [...notes].sort((a, b) => b.startTick - a.startTick)
     this.mesh = new Mesh(
-      noteGeometry(this.notes, shape(true), colors),
+      noteGeometry(this.notes, shape(true, HEAD_ROUNDED_SEGMENTS), colors),
       new ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: FRAGMENT,
@@ -219,9 +252,10 @@ export class HeadLayer {
           uRadius: { value: HEAD_EDGE_RADIUS },
           uSideShade: { value: 0 },
           uOpacity: { value: 1 },
+          uShaderBevel: { value: 0 },
           uDimColor: { value: new Color(0, 0, 0) },
         },
-        defines: ridge ? { RIDGE: '' } : {},
+        defines: ridge ? { RIDGE: '', RIDGE_SIDES: '' } : {},
         transparent: true,
         depthWrite: true,
         side: FrontSide,
@@ -231,6 +265,30 @@ export class HeadLayer {
     this.mesh.renderOrder = renderOrder
     this.twin = new GlowTwin(this.mesh, 'occluder')
     const meshes = [this.mesh, this.twin.mesh]
+    if (ridge) {
+      // The glow occluder is the whole ridge, as before.
+      delete this.twin.mesh.material.defines.RIDGE_SIDES
+      // The top: the same geometry and uniforms, drawn right after the sides without writing
+      // depth. A child, so it shows and hides with the ridge.
+      const main = this.mesh.material
+      const top = new Mesh(
+        this.mesh.geometry,
+        new ShaderMaterial({
+          vertexShader: main.vertexShader,
+          fragmentShader: main.fragmentShader,
+          uniforms: main.uniforms,
+          defines: { RIDGE: '', RIDGE_TOP: '' },
+          transparent: true,
+          depthWrite: false,
+          side: FrontSide,
+        }),
+      )
+      top.frustumCulled = false
+      top.renderOrder = renderOrder + RIDGE_TOP_AFTER
+      this.mesh.add(top)
+      this.top = top
+      meshes.push(top)
+    }
     this.window = new InstanceWindow(this.mesh.geometry, this.notes, true, meshes)
   }
 
@@ -245,6 +303,7 @@ export class HeadLayer {
   setLift(y: number, winsTies = false): void {
     this.uniform('uLift', y)
     biasToward(this.mesh.material, winsTies)
+    if (this.top !== null) biasToward(this.top.material, winsTies)
   }
 
   /** How much darker the vertical faces are than the top, 0–1. */
@@ -275,21 +334,34 @@ export class HeadLayer {
     this.window.touch()
   }
 
-  setShape(height: number, roundedEdges: boolean): void {
+  /**
+   * Height, rounded or square edges, and the level's detail: rounded heads take 2 or 1 bevel
+   * segments, or Minimal's box with the bevel in the shader.
+   */
+  setShape(
+    height: number,
+    roundedEdges: boolean,
+    detail: HeadDetail = HEAD_ROUNDED_SEGMENTS,
+  ): void {
     // Ridges keep square ends (milestone 9.2): a lower, unrounded head.
     const rounded = roundedEdges && !this.ridge
+    const geometryRounded = rounded && detail !== 'box'
+    const segments = detail === 'box' ? 1 : detail
     this.uniform('uHeight', height)
-    const wasRounded = this.mesh.geometry.getAttribute('aOffset').count === shapeCount(true)
-    if (wasRounded !== rounded) {
-      this.window.replace(noteGeometry(this.notes, shape(rounded), this.colors))
+    const key = templateKey(geometryRounded, segments)
+    if (key !== this.shapeKey) {
+      this.shapeKey = key
+      this.window.replace(noteGeometry(this.notes, shape(geometryRounded, segments), this.colors))
       if (this.letGo !== null) this.setLetGo(this.letGo)
     }
-    this.uniform('uRadius', rounded ? HEAD_EDGE_RADIUS : 0)
+    this.uniform('uRadius', geometryRounded ? HEAD_EDGE_RADIUS : 0)
+    this.uniform('uShaderBevel', rounded && detail === 'box' ? HEAD_EDGE_RADIUS : 0)
   }
 
   dispose(): void {
     this.window.dispose()
     this.mesh.material.dispose()
+    this.top?.material.dispose()
     this.twin.dispose()
   }
 
@@ -308,20 +380,20 @@ export function biasToward(material: ShaderMaterial, on: boolean): void {
   material.polygonOffsetUnits = on ? -4 : 0
 }
 
-/** A head's bevel template: rounded or square. */
-function headTemplate(rounded: boolean): BevelTemplate {
-  return buildBevelTemplate(rounded ? 'rounded' : 'none', HEAD_ROUNDED_SEGMENTS)
+/** A head's bevel template: rounded (with its segments) or square. */
+function headTemplate(rounded: boolean, segments: number): BevelTemplate {
+  return buildBevelTemplate(rounded ? 'rounded' : 'none', segments)
 }
 
-function shape(rounded: boolean): Record<string, BufferAttribute> {
-  const t = headTemplate(rounded)
+function templateKey(rounded: boolean, segments: number): string {
+  return rounded ? `rounded:${segments}` : 'none'
+}
+
+function shape(rounded: boolean, segments: number): Record<string, BufferAttribute> {
+  const t = headTemplate(rounded, segments)
   return {
     position: new BufferAttribute(t.corner.slice(), 3),
     aOffset: new BufferAttribute(t.offset.slice(), 3),
     normal: new BufferAttribute(t.normal.slice(), 3),
   }
-}
-
-function shapeCount(rounded: boolean): number {
-  return headTemplate(rounded).vertexCount
 }

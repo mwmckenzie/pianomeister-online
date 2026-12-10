@@ -1,4 +1,4 @@
-import { applyQualityPreset } from './applyQualityPreset'
+import { applyQualityLevel } from './applyQualityLevel'
 import { constrainHandCages } from './constrainHandCages'
 import { constrainKeyboard } from './constrainKeyboard'
 import type { DeviceClass } from './DeviceClass'
@@ -34,9 +34,9 @@ export function withSetting<K extends SettingKey>(
 ): PlayerSettings {
   const [section, field] = key.split('.') as [keyof PlayerSettings, string]
   const next = { ...settings, [section]: { ...settings[section], [field]: value } }
-  // Choosing a quality preset sets its cost settings (brief decision 110), however it's chosen.
+  // Choosing a quality level sets its device settings (brief decision 136), however it's chosen.
   const render =
-    key === 'render.quality' ? applyQualityPreset(next.render, next.render.quality) : next.render
+    key === 'render.quality' ? applyQualityLevel(next.render, next.render.quality) : next.render
   return {
     ...next,
     render,

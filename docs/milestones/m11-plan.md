@@ -13,7 +13,7 @@ Brief: `docs/milestones/m11-performance.md`. Branch: `feat/m11-perf-measure`. Th
 | `weak-battery` | LG Gram, battery, Best power efficiency | the Weak tier         | A 2023 chip is faster than the HD 520 in the brief. Chrome's Energy Saver can cap at 30 fps on battery: turn it off, the run flags a 30 fps cap.                                                          |
 | `weak-cpu`     | Main PC, DevTools 4× CPU                | main-thread cost only | The throttle doesn't slow the GPU, so it says nothing about GPU cost. Reported as "CPU-limited", not as the Weak tier.                                                                                    |
 | `floor`        | Main PC, `--disable-gpu`, 4× CPU        | software WebGL        | I expect the throttle to miss SwiftShader, which draws in Chrome's GPU process on a 20-thread CPU, so the Floor would look too good. I check this first, and compare with Chrome limited to 2 cores (Q4). |
-| `tablet`       | Galaxy Tab S7, Chrome                   | tablet                | Use USB port forwarding, not the LAN address (below).                                                                                                                                                     |
+| `tablet`       | Galaxy Tab S4, Chrome                   | tablet                | Use USB port forwarding, not the LAN address (below).                                                                                                                                                     |
 | `phone`        | Find X9 Ultra                           | smoke check           | Smoke suite only.                                                                                                                                                                                         |
 
 **Two changes to how you reach the tablet:**
@@ -186,7 +186,7 @@ Suite and label → Start (a click, so audio can start) → progress, remaining 
 - Masked strings ("Apple GPU", Firefox's generalised names) give `unknown` or a family, with a note.
 - Also: WebGL2 available, max texture size, timer query, half-float targets, cores, device memory (Chrome only, capped), screen × ratio, refresh rate, user agent, reduced motion.
 
-The probe uses the player's own context, so detection creates none. Unit-tested on a table of real strings (those I measured; the LG Gram's and Tab S7's join when your first files arrive). **It decides nothing in Phase 0;** the app only shows and records it.
+The probe uses the player's own context, so detection creates none. Unit-tested on a table of real strings (those I measured; the LG Gram's and Tab S4's join when your first files arrive). **It decides nothing in Phase 0;** the app only shows and records it.
 
 Privacy: everything stays on the device until you download it. The file has the GPU string and user agent, nothing about your library or profile.
 

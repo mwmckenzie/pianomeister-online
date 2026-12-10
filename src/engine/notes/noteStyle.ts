@@ -1,6 +1,7 @@
 import { Vector2, Vector4 } from 'three'
 
-import type { NoteFill } from '@/core/settings/NoteFill'
+import type { DrawnFill } from '@/core/settings/DrawnFill'
+import { fallbackFill } from '@/core/settings/fallbackFill'
 import type { PlayerSettings } from '@/core/settings/PlayerSettings'
 import { velocityScaleBounds } from '@/core/settings/velocityScaleBounds'
 
@@ -9,7 +10,7 @@ import type { StripeStyle } from './StripeStyle'
 import { writeStripes } from './writeStripes'
 
 /** Shader ids of the fill styles (NOTE_FILL_GLSL compares against these). */
-export const FILL_ID: { readonly [F in NoteFill]: number } = {
+export const FILL_ID: { readonly [F in DrawnFill]: number } = {
   solid: 0,
   gradient: 1,
   hotCore: 2,
@@ -20,6 +21,11 @@ export const FILL_ID: { readonly [F in NoteFill]: number } = {
   smoke: 7,
   bubbles: 8,
   liquid: 9,
+  smokeLite: 10,
+  liquidLite: 11,
+  crystalLite: 12,
+  bubblesLite: 13,
+  neonFlat: 14,
 }
 
 /** Smoke noise octaves per shader detail level. */
@@ -81,8 +87,9 @@ export function noteStripes(n: PlayerSettings['noteStyle'], use: 'head' | 'susta
 /** Writes the note style settings into the shared uniforms. */
 export function applyNoteStyle(u: NoteStyleUniforms, settings: PlayerSettings): void {
   const { noteStyle: n, effects: e } = settings
-  u.uHeadFill.value = FILL_ID[n.headFill]
-  u.uSustainFill.value = FILL_ID[n.sustainFill]
+  const level = settings.render.quality
+  u.uHeadFill.value = FILL_ID[fallbackFill(n.headFill, level)]
+  u.uSustainFill.value = FILL_ID[fallbackFill(n.sustainFill, level)]
   u.uGradientEnd.value = n.gradientEnd
   u.uNeonFlicker.value = n.neonFlicker ? 1 : 0
   writeStripes(u, 'uHeadStripe', noteStripes(n, 'head'))
@@ -104,13 +111,17 @@ export function applyNoteStyle(u: NoteStyleUniforms, settings: PlayerSettings): 
 }
 
 /** Fills that put something on the glow scene by themselves. */
-export const EMISSIVE_FILLS: ReadonlySet<NoteFill> = new Set([
+export const EMISSIVE_FILLS: ReadonlySet<DrawnFill> = new Set<DrawnFill>([
   'hotCore',
   'outline',
   'neon',
   'crystal',
   'bubbles',
   'liquid',
+  'liquidLite',
+  'crystalLite',
+  'bubblesLite',
+  'neonFlat',
 ])
 
 /** True when the notes put anything on the glow scene (their twins are skipped otherwise). */
@@ -120,7 +131,7 @@ export function notesEmit(settings: PlayerSettings): boolean {
     (n.edgeGlow && n.edgeIntensity > 0) ||
     (e.pulse && e.pulseAmount > 0) ||
     (e.soundingGlow && e.soundingGlowAmount > 0) ||
-    EMISSIVE_FILLS.has(n.headFill) ||
-    EMISSIVE_FILLS.has(n.sustainFill)
+    EMISSIVE_FILLS.has(fallbackFill(n.headFill, settings.render.quality)) ||
+    EMISSIVE_FILLS.has(fallbackFill(n.sustainFill, settings.render.quality))
   )
 }

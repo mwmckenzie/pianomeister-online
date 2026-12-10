@@ -31,7 +31,7 @@ describe('the playfield key partition (milestone 11.6)', () => {
       ),
     ).toBe(true)
     expect(STAGE_KEYS).toHaveLength(15)
-    expect(GLOBAL_KEYS.size).toBe(23)
+    expect(GLOBAL_KEYS.size).toBe(24)
   })
 
   it('bloom strength, radius and threshold are the look’s, in Effects', () => {
