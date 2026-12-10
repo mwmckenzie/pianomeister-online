@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
-import { watchErrors } from './support'
+import { seedPractice, SONG_IDS, watchErrors } from './support'
 
 /** The playfield panel, open on a tab. */
 async function openTab(page: Page, tab: 'stage' | 'look' | 'device'): Promise<void> {
@@ -143,5 +143,68 @@ test('@stages @looks Set for all looks sets every look, marks built-ins customis
   await page.getByTestId('look-menu').click()
   await page.getByTestId('look-reset-original').click()
   await expect(page.getByTestId('look-select')).not.toContainText('customised')
+  expect(errors).toEqual([])
+})
+
+test('@stages @playlists a playlist’s stage is on while it plays; the player’s own comes back after', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  // The test hooks (listening's play) come with ?stats=1, from the player's first mount.
+  await page.goto('./#/?stats=1')
+  await expect(page.getByTestId('hud-bars')).not.toHaveText('')
+  const now = new Date().toISOString()
+  await seedPractice(page, {
+    stages: [
+      {
+        id: 'sofa',
+        name: 'Sofa',
+        createdAt: now,
+        updatedAt: now,
+        values: { 'camera.tiltDeg': 70 },
+      },
+    ],
+    playlists: [
+      {
+        id: 'p',
+        profileId: 'default',
+        name: 'Evening set',
+        lookId: null,
+        stageId: 'sofa',
+        entries: [SONG_IDS.minuet, SONG_IDS.canon].map((songId) => ({ songId, lookId: null })),
+        shuffle: false,
+        repeat: 'off',
+        createdAt: now,
+        updatedAt: now,
+        lastPlayedAt: null,
+      },
+    ],
+  })
+  await page.reload()
+  await expect(page.getByTestId('hud-bars')).not.toHaveText('')
+  await openTab(page, 'stage')
+  await expect(shown(page, 'camera-tiltDeg')).toHaveText('35°')
+  await page.getByTestId('close-sidebar').click()
+
+  await page.waitForFunction(() => 'pianomeisterListening' in window)
+  await page.evaluate(() =>
+    (
+      window as unknown as { pianomeisterListening: { play(id: string): void } }
+    ).pianomeisterListening.play('p'),
+  )
+  await expect(page.getByTestId('listening-hud')).toBeVisible()
+  // While listening draws every frame, the panel opens by its shortcut and nothing is clicked:
+  // the Stage tab is the one remembered from before.
+  await page.keyboard.press('KeyP')
+  await expect(page.getByTestId('sidebar-tab-stage')).toHaveAttribute('aria-selected', 'true')
+  await expect(shown(page, 'camera-tiltDeg')).toHaveText('70°')
+  await page.keyboard.press('KeyP')
+
+  // Leaving listening: the player's own stage, as it was.
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('listening-hud')).toHaveCount(0)
+  await page.keyboard.press('KeyP')
+  await expect(page.getByTestId('sidebar-tab-stage')).toHaveAttribute('aria-selected', 'true')
+  await expect(shown(page, 'camera-tiltDeg')).toHaveText('35°')
   expect(errors).toEqual([])
 })

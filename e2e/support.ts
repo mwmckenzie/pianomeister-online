@@ -75,6 +75,8 @@ export interface PracticeSeed {
   readonly playRecords?: readonly object[]
   readonly appState?: readonly object[]
   readonly playlists?: readonly object[]
+  /** Saved stages (milestone 11.6). */
+  readonly stages?: readonly object[]
 }
 
 /**
