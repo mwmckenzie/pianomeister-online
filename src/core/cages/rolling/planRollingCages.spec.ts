@@ -277,17 +277,13 @@ describe('planRollingCages', () => {
     expect(plan(notes).moves.length).toBeLessThanOrEqual(1)
   })
 
-  it('moves the plan the expected way at both ends of the balance', () => {
-    // A bar around C4, a bar around G♯4, again, each note followed by a rest.
+  it('never moves within the stretch at either end of the balance (review round 6)', () => {
+    // A bar around C4, a bar around G♯4, again, each note followed by a rest: 12 together.
     const bar = (root: number, from: number) =>
       [0, 2, 4, 2].map((d, i) => R(root + d, from + i, from + i + 0.5))
     const notes = [...bar(60, 0), ...bar(68, 4), ...bar(60, 8), ...bar(68, 12)]
-    const moving = plan(notes, { balance: 0 })
-    const stretching = plan(notes, { balance: 1 })
-    const widest = (c: ReturnType<typeof plan>) =>
-      Math.max(...drawnSpans(c, 'right').map((p) => p.hi - p.lo))
-    expect(moving.moves.length).toBeGreaterThan(stretching.moves.length)
-    expect(widest(stretching)).toBeGreaterThan(widest(moving))
+    expect(plan(notes, { balance: 0 }).moves).toEqual([])
+    expect(plan(notes, { balance: 1 }).moves).toEqual([])
   })
 
   it('never draws a cage narrower than 5 semitones, under any settings', () => {
@@ -325,6 +321,68 @@ describe('planRollingCages', () => {
     const notes = [R(60, 0, 1), R(64, 1, 2), R(48, 2, 3), R(52, 2, 3), R(67, 2, 3), R(64, 3, 4)]
     const wide = drawnSpans(plan(notes), 'right').filter((p) => p.hi - p.lo > 12)
     expect(wide.map((p) => [p.lo, p.hi])).toEqual([[48, 67]])
+  })
+
+  describe('within the ceiling, no move (review round 6)', () => {
+    /** The Einaudi figure: a pinky note, then thumb and finger, a bar of eighths. */
+    const figure = (bar: number, pinky: number, held: boolean, top = 64) => [
+      L(pinky, bar * 4, bar * 4 + (held ? 3 : 0.5)),
+      ...[60, top, 60, top, 60].map((m, i) => L(m, bar * 4 + 0.5 * (i + 1), bar * 4 + 0.5 * (i + 2))),
+    ]
+    const shape = (cages: ReturnType<typeof plan>) => ({
+      moves: movesOf(cages, 'left'),
+      outlines: cages.outlines.filter((o) => o.hand === 'left').length,
+      windows: positionsOf(cages, 'left').map((p) => p.slice(0, 2)),
+    })
+
+    it('gives one outline, no move, with the pinky note held or short', () => {
+      const short = plan([...figure(0, 52, false), ...figure(1, 52, false)])
+      const held = plan([...figure(0, 52, true), ...figure(1, 52, true)])
+      for (const cages of [short, held]) {
+        expect(shape(cages).moves).toEqual([])
+        expect(shape(cages).outlines).toBe(1)
+      }
+      // The position (tint) still differs: the held note sits in it, the short one is reached
+      // (open question, report round 7).
+      expect([shape(held).windows, shape(short).windows]).toEqual([[[52, 59]], [[58, 64]]])
+    })
+
+    it('joins two cages that fit within the stretch together: no move, no ribbon', () => {
+      const notes = [
+        ...[60, 62, 64, 62, 60, 62, 64, 62].map((m, i) => L(m, i, i + 1)),
+        ...[67, 69, 72, 69, 67, 69, 72, 69].map((m, i) => L(m, 8 + i, 9 + i)),
+      ]
+      const cages = plan(notes)
+      expect(movesOf(cages, 'left')).toEqual([])
+      expect(cages.outlines.filter((o) => o.hand === 'left')).toHaveLength(1)
+    })
+
+    it('keeps the move where the two sides are wider than the stretch together', () => {
+      const notes = [
+        ...[60, 62, 64, 62, 60, 62, 64, 62].map((m, i) => L(m, i, i + 1)),
+        ...[69, 71, 74, 71, 69, 71, 74, 71].map((m, i) => L(m, 8 + i, 9 + i)),
+      ]
+      expect(movesOf(plan(notes), 'left')).toHaveLength(1)
+    })
+
+    it('moves where the figure changes, not after a short pinky note (Melodia Africana III)', () => {
+      // E3 + C4 E4 for two bars fits (12); then F3 + C4 F4 (12): E3 to F4 is 13.
+      const notes = [
+        ...figure(0, 52, false),
+        ...figure(1, 52, false),
+        ...figure(2, 53, false, 65),
+        ...figure(3, 53, false, 65),
+      ]
+      const cages = plan(notes)
+      // From the release of bar 2's last note (beat 7), before bar 3's F3.
+      expect(movesOf(cages, 'left')).toEqual([[7, 7.5]])
+    })
+
+    it('keeps the bass note’s cut in a figure wider than the stretch (Canon’s ground)', () => {
+      // B2 F#3 B3 D4, then A2 E3 A3 C#4: 15 each, so a cut in each figure stays.
+      const notes = [47, 54, 59, 62, 45, 52, 57, 61].map((m, i) => L(m, i * 0.5, i * 0.5 + 0.5))
+      expect(movesOf(plan(notes), 'left').length).toBeGreaterThanOrEqual(2)
+    })
   })
 
   it('never leaves a gap: a rest of 3 bars is one backfilled cage in the rest tint', () => {

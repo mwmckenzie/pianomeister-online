@@ -7,6 +7,7 @@ import { cageOutlines } from './cageOutlines'
 import { carveOutlines } from './carveOutlines'
 import { handPositions } from './handPositions'
 import type { HandTime } from './HandTime'
+import { joinWithinStretch } from './joinWithinStretch'
 import { likelyWrongHand } from './likelyWrongHand'
 import { mergeChases } from './mergeChases'
 import { normalizeRollingSettings } from './normalizeRollingSettings'
@@ -68,13 +69,15 @@ export function planRollingCages<N extends Note>(
     const strided = strideJumps(groups[hand], searched, s)
     // Stride groups get windows of their own (new objects): they keep their jumps.
     const stride = new Set(strided.flatMap((w, k) => (w === searched[k] ? [] : [k])))
-    const windows = mergeChases(
+    const merged = mergeChases(
       groups[hand],
       splitWideRuns(groups[hand], strided, s),
       stride,
       s,
       time.bar,
     )
+    // Within the ceiling, no move (review round 6): a move only where the notes need one.
+    const windows = joinWithinStretch(groups[hand], merged, stride, s, time.bar)
     return handPositions(hand, groups[hand], windows, s.maxStretch, time)
   })
   // When the hand lets go of each note it can't keep (the pedal holds the rest of it).
