@@ -217,3 +217,22 @@ Then: **stop for your review of the level sheets and the fallbacks**; then 3a's 
 7. **The look preview** (performance brief: "a look editor preview shows the look at the current quality, with a note when the look's effects are reduced"): out of scope, since the spec doesn't name it?
 8. **Ultra in Auto:** the probe starts at High and never picks Ultra, which stays a hand choice. Confirm?
 9. **Benchmark history:** old JSON runs keep their preset names, mapped when compared (High → Ultra, …). OK, or start new baselines per level?
+
+## 11. Answers (plan approved, 2026-12-10)
+
+1. **A level sets max pixel ratio,** and render scale 0.75 (auto off) at Minimal. A hand change afterwards shows "· modified", like the other details.
+2. **Particles at Minimal:** 256.
+3. **Anti-aliasing:** off at Minimal only; the other levels set MSAA.
+4. **Fake glow:** sounding, edge glow, or the Neon fill, confirmed.
+5. **Neon at Lite:** drawn flat, keeping its colours.
+6. **Minimal's fill mapping:** OK.
+7. **The look preview** at the current quality is out of scope; it goes to the roadmap.
+8. **Auto never picks Ultra:** confirmed.
+9. **Benchmark history:** old runs keep their preset names, with no automatic mapping; new baselines per level (Lite isn't Off any more).
+
+**Addition:**
+
+- **A tablet measurement:** the 3a report includes the Galaxy Tab S7 (Chrome) per level, using "Another device" in `docs/performance.md`.
+- **The reviewer runs the tablet session;** I say when the build is ready and what to run.
+
+**Order** as in §9. Stop for review of the level sheets and the fallbacks before 3a's full validation.
