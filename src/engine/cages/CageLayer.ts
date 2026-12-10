@@ -279,7 +279,13 @@ export class CageLayer {
     this.mesh.frustumCulled = false
     this.mesh.renderOrder = options.renderOrder
     this.twin = new GlowTwin(this.mesh, 'emitter')
-    this.window = new InstanceWindow(this.mesh.geometry, quads, false, [this.mesh, this.twin.mesh])
+    this.window = new InstanceWindow(
+      this.mesh.geometry,
+      quads,
+      false,
+      [this.mesh, this.twin.mesh],
+      'static',
+    )
   }
 
   /** All the layer's regions, in view or not. */

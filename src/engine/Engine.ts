@@ -119,7 +119,15 @@ interface SongParts {
   /** The notes in the stencil buffer, so cages never draw under them. */
   readonly masks: readonly NoteMask[]
   /** The layers that draw only the notes in view; labels reach further than their notes. */
-  readonly windows: readonly { readonly layer: InstanceWindow; readonly labels: boolean }[]
+  /**
+   * The culled layers. `clipped`: a region drawn from the clip line, not left out when it
+   * starts before it (cages): a loop repeat takes every one that overlaps its iteration.
+   */
+  readonly windows: readonly {
+    readonly layer: InstanceWindow
+    readonly labels: boolean
+    readonly clipped?: boolean
+  }[]
   readonly keyStates: KeyStates
   /** Note onsets sorted by tick, for sparks and key re-strikes. */
   readonly onsets: readonly Onset[]
@@ -422,6 +430,7 @@ export class Engine {
         ...[pedals, handCages.right, handCages.left].map((l) => ({
           layer: l.window,
           labels: false,
+          clipped: true,
         })),
         { layer: names.white.window, labels: true },
         { layer: names.black.window, labels: true },
@@ -701,9 +710,18 @@ export class Engine {
   private copyWindow(layer: InstanceWindow, tick: number, window: LoopWindow): TickWindow | null {
     const song = this.song
     if (song === null || !this.culling) return null
-    const labels = song.windows.some((w) => w.layer === layer && w.labels)
+    const entry = song.windows.find((w) => w.layer === layer)
+    const labels = entry?.labels === true
     const view = this.ticksInView(song, tick, labels)
     const reach = labels ? song.names.white.reachTicks(this.time.uUnitsPerTick.value) : 0
+    // A cage starting before the iteration is clipped to it, not left out (milestone 11.5); a
+    // beat either side takes in a border's outer half drawn past a region's end.
+    if (entry?.clipped === true) {
+      return {
+        from: Math.max(view.from, window.preStartTick - song.ppq),
+        to: Math.min(view.to, window.endTick + song.ppq),
+      }
+    }
     return {
       from: view.from,
       to: Math.min(view.to, window.endTick + reach),
