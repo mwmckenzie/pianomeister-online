@@ -122,7 +122,7 @@ test('@visual sheet fallbacks: every fill at High, Balanced, Lite and Minimal', 
   }
   await writeSheet(
     browser,
-    `${OUT}/fallbacks.png`,
+    'docs/design/m11-phase3/fallbacks.jpg',
     'Fill fallbacks (milestone 11 Phase 3) — each fill at High (its own), Balanced, Lite and Minimal; edge glow off',
     cells,
     4,
@@ -147,7 +147,7 @@ test('@visual sheet fallbacks close: the five changed fills, High against Lite',
   }
   await writeSheet(
     browser,
-    `${OUT}/fallbacks-close.png`,
+    'docs/design/m11-phase3/fallbacks-close.jpg',
     'Fill fallbacks, close: each changed fill at High (its own) and Lite (its fallback)',
     cells,
     2,
@@ -176,7 +176,7 @@ test('@visual sheet heads: 2 segments (High), 1 segment (Lite), box (Minimal)', 
   }
   await writeSheet(
     browser,
-    `${OUT}/heads.png`,
+    'docs/design/m11-phase3/heads.jpg',
     'Heads by level: 2 bevel segments (High), 1 (Lite), a box bevelled in the shader (Minimal)',
     cells,
     3,
