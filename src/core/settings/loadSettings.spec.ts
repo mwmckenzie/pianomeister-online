@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
+import { isQualityModified } from './applyQualityLevel'
 import { DEFAULT_SETTINGS } from './DEFAULT_SETTINGS'
 import { charKey } from '../commands/keyBindings'
 import { EMPTY_LOOKS } from '../looks/EMPTY_LOOKS'
@@ -495,27 +496,35 @@ describe('settings v14 (milestone 11 Phase 3)', () => {
     ])
   })
 
-  it('keeps hand-changed details and the resolution as stored', () => {
+  it('keeps hand-changed details and a hand-set resolution as stored', () => {
     const render = loadSettings(
-      v13({ quality: 'low', particleBudget: 3072, maxPixelRatio: 2, scaleAuto: false, scale: 0.8 }),
+      v13({ quality: 'low', particleBudget: 3072, maxPixelRatio: 3, scaleAuto: false, scale: 0.8 }),
     ).render
     expect(render).toMatchObject({
       quality: 'balanced',
       particleBudget: 3072,
-      maxPixelRatio: 2,
+      maxPixelRatio: 3,
       scaleAuto: false,
       scale: 0.8,
     })
   })
 
-  it("an untouched desktop's details are High's (only max pixel ratio differs, so · modified)", () => {
+  it("max pixel ratio left at the old default 2 takes the level's", () => {
+    const mpr = (quality: string) =>
+      loadSettings(v13({ quality, maxPixelRatio: 2 })).render.maxPixelRatio
+    expect(['high', 'medium', 'low', 'off'].map(mpr)).toEqual([4, 1.5, 1.25, 1])
+  })
+
+  it('an untouched desktop reads High, not "· modified"', () => {
     const old = {
       quality: 'medium',
       bloomResolution: 'half',
       particleBudget: 2048,
       shaderDetail: 'medium',
+      maxPixelRatio: 2,
     }
     const render = loadSettings(v13(old)).render
-    expect(render).toMatchObject({ ...old, quality: 'high' })
+    expect(render).toMatchObject({ ...old, quality: 'high', maxPixelRatio: 1.5 })
+    expect(isQualityModified(render)).toBe(false)
   })
 })

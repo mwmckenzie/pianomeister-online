@@ -14,6 +14,8 @@ import { constrainKeyboard } from './constrainKeyboard'
 import { defaultSettings } from './DEFAULT_SETTINGS'
 import type { DeviceClass } from './DeviceClass'
 import type { PlayerSettings } from './PlayerSettings'
+import { QUALITY_LEVELS } from './QUALITY_LEVELS'
+import type { QualityLevel } from './QualityLevel'
 import { SETTING_KEYS } from './SETTING_KEYS'
 import { defaultValue, settingDefinition } from './settingValues'
 
@@ -158,19 +160,32 @@ const MIGRATIONS: Record<number, (settings: Raw) => Raw> = {
   12: (settings) => settings,
   // v14 (milestone 11 Phase 3): the quality presets become levels, one step up the names
   // (High → Ultra, Medium → High, Low → Balanced, Off → Lite), so each keeps what it drew. A
-  // hand-changed detail stays, and shows "⟨Level⟩ · modified"; resolution isn't touched, so
-  // nobody's resolution changes on upgrade (plan §2).
+  // hand-changed detail stays, and shows "⟨Level⟩ · modified". Max pixel ratio left at the old
+  // default 2 takes the level's, so nobody who never touched it reads "· modified"; any other
+  // stored value stays (round-1 answer 1).
   13: (settings) => {
     if (!isRecord(settings.render)) return settings
     const level = OLD_QUALITY[String(settings.render.quality)]
-    return level === undefined
-      ? settings
-      : { ...settings, render: { ...settings.render, quality: level } }
+    if (level === undefined) return settings
+    const { maxPixelRatio } = settings.render
+    return {
+      ...settings,
+      render: {
+        ...settings.render,
+        quality: level,
+        ...(maxPixelRatio === OLD_MAX_PIXEL_RATIO
+          ? { maxPixelRatio: QUALITY_LEVELS[level].cost.maxPixelRatio }
+          : {}),
+      },
+    }
   },
 }
 
+/** Max pixel ratio's default before v14. */
+const OLD_MAX_PIXEL_RATIO = 2
+
 /** The quality presets before v14 and the level each became. */
-const OLD_QUALITY: Readonly<Record<string, string>> = {
+const OLD_QUALITY: Readonly<Record<string, QualityLevel>> = {
   high: 'ultra',
   medium: 'high',
   low: 'balanced',
