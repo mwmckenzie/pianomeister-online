@@ -19,7 +19,14 @@ if (folder === undefined) {
 }
 const limit = Number(option('limit') ?? Infinity)
 const load = async (path) =>
-  (await runnerImport(path, { configFile: false, root, logLevel: 'error' })).module
+  (
+    await runnerImport(path, {
+      configFile: false,
+      root,
+      logLevel: 'error',
+      resolve: { alias: { '@': `${root}src` } },
+    })
+  ).module
 const { parseMidi } = await load('/src/core/song/parseMidi.ts')
 const { readMidiFile } = await load('/src/core/midi/readMidiFile.ts')
 const { extractNotes } = await load('/src/core/hands/extractNotes.ts')
@@ -35,6 +42,10 @@ const { outlineMoves } = await load('/src/core/cages/rolling/outlineMoves.ts')
 const { notesOutsideCage } = await load('/src/core/cages/rolling/notesOutsideCage.ts')
 const { outlineOverlaps } = await load('/src/core/cages/rolling/outlineOverlaps.ts')
 const { chaseMoves } = await load('/src/core/cages/rolling/chaseMoves.ts')
+const { edgeAt } = await load('/src/core/cages/rolling/edgeAt.ts')
+const { rollingCageQuads } = await load('/src/engine/model/rollingCageQuads.ts')
+const { rollingBorderFaults } = await load('/src/engine/model/rollingBorderFaults.ts')
+const { KEYBOARD } = await load('/src/engine/model/KEYBOARD.ts')
 const { DEFAULT_ROLLING_SETTINGS: S } = await load(
   '/src/core/cages/rolling/DEFAULT_ROLLING_SETTINGS.ts',
 )
@@ -59,6 +70,35 @@ const ribbons = (moves) =>
       start: m.start,
       end: m.end,
     }))
+/**
+ * Sides where the two hands' drawn cages touch (the same x within half a black key) without
+ * both borders inset (review round 6, as rollingCageQuads.spec checks).
+ */
+function bare(rolling, beat) {
+  const of = (hand) => rollingCageQuads(rolling, hand, beat).filter((q) => q.kind === 'cage')
+  const at = (q, t, side) => {
+    const f = (t - q.startTick) / (q.endTick - q.startTick)
+    return side === 0 ? q.x0 + (q.x0End - q.x0) * f : q.x1 + (q.x1End - q.x1) * f
+  }
+  const near = KEYBOARD.blackWidth / 2 + 1e-6
+  const lefts = of('left').sort((a, b) => a.startTick - b.startTick)
+  let count = 0
+  for (const r of of('right')) {
+    for (const l of lefts) {
+      if (l.startTick >= r.endTick) break
+      const from = Math.max(r.startTick, l.startTick)
+      const to = Math.min(r.endTick, l.endTick)
+      if (to <= from) continue
+      const m = (from + to) / 2
+      if (Math.abs(at(r, m, 0) - at(l, m, 1)) <= near && (r.inset?.[0] !== 1 || l.inset?.[1] !== 1))
+        count++
+      if (Math.abs(at(l, m, 0) - at(r, m, 1)) <= near && (l.inset?.[0] !== 1 || r.inset?.[1] !== 1))
+        count++
+    }
+  }
+  return count
+}
+
 const sums = { byBar: {}, rolling: {}, simplified: {} }
 const counts = { byBar: 0, rolling: 0, simplified: 0 }
 const outside = { rolling: 0, simplified: 0 }
@@ -72,6 +112,14 @@ let moveCount = 0
 /** Outline beats wider than the stretch: forced by notes sounding together, in a glide, other. */
 const wider = { forced: 0, glide: 0, other: 0 }
 let outlineBeats = 0
+/** Review round 6: time with no cage and no ribbon between a hand's outlines (beats). */
+let gapBeats = 0
+/** Corners where an outline is under one key wide, or off a whole key. */
+let narrow = 0
+let fractional = 0
+/** Border faults of the drawn outlines by kind, and touching sides without both borders. */
+const faults = { missing: 0, extra: 0, pinch: 0, narrow: 0 }
+let bareTouches = 0
 let wrong = 0
 let notesTotal = 0
 let ms = 0
@@ -149,6 +197,29 @@ for (const name of readdirSync(folder).sort()) {
         wider[cause] += beats
       }
     }
+    // Review round 6: no gaps, every piece at least a key, borders closed and both shown.
+    for (const hand of ['right', 'left']) {
+      const mine = rolling.outlines.filter((o) => o.hand === hand).sort((a, b) => a.start - b.start)
+      for (let i = 1; i < mine.length; i++) {
+        const a = mine[i - 1]
+        const b = mine[i]
+        const ribbon = rolling.moves.some(
+          (m) => m.hand === hand && m.start === a.end && m.end === b.start,
+        )
+        if (b.start > a.end && !ribbon) gapBeats += (b.start - a.end) / beatOf(a.end)
+      }
+      for (const o of mine) {
+        fractional += [...o.lo, ...o.hi].filter((p) => !Number.isInteger(p.key)).length
+        for (const t of [...o.lo, ...o.hi].map((p) => p.tick)) {
+          for (const after of [false, true]) {
+            if (edgeAt(o.hi, t, after) < edgeAt(o.lo, t, after)) narrow++
+          }
+        }
+      }
+      const quads = rollingCageQuads(rolling, hand, beatOf)
+      for (const f of rollingBorderFaults(quads, KEYBOARD.blackWidth)) faults[f.kind]++
+    }
+    bareTouches += bare(rolling, beatOf)
     const row = {
       name,
       ms: Math.round(took),
@@ -237,6 +308,12 @@ console.log(
 console.log(`chase moves: ${chases} of ${moveCount} moves`)
 console.log(
   `outline time wider than ${S.maxStretch}: ${r1(wider.forced + wider.glide + wider.other)} of ${r1(outlineBeats)} beats (notes sounding together ${r1(wider.forced)}, glides ${r1(wider.glide)}, other ${r1(wider.other)})`,
+)
+console.log(
+  `gap time between a hand's cages: ${r1(gapBeats)} beats; corners under one key wide: ${narrow}, off a whole key: ${fractional}`,
+)
+console.log(
+  `drawn borders: missing ${faults.missing}, extra ${faults.extra}, pinched ${faults.pinch}, pieces under one key ${faults.narrow}; touching sides without both borders ${bareTouches}`,
 )
 const json = option('json')
 if (json !== null) writeFileSync(json, JSON.stringify({ settings: S, files }, null, 1))
