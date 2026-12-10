@@ -412,3 +412,157 @@ Your round-5 verdict, points 1–7 and 9, built; the rule priority is in the spe
 - [ ] Invention: the right hand's lower edge.
 - [ ] The highway shots, and Rolling live.
 - [ ] The three decisions above.
+
+## Round 7, 2026-12-10: no gaps, no move within the ceiling, outlines drawn closed
+
+Your round-6 verdict, points 1–6. The decisions are in the spec ("Review decisions (round 6)"). Stopped for your review of the sheets and shots before the remaining list.
+
+### What changed
+
+- **No disappearing cages (1, `backfillCages`, replaces `snapShortMoves`):**
+  - a cage ends at its hand's release and is never carried over a rest;
+  - a ribbon runs from the release for at most ½ beat, with none under ⅛ beat (the outlines meet, as before);
+  - the next cage is backfilled from the ribbon's end, and each hand's first cage from the song's (or loop's) start;
+  - rests are tinted over their whole length;
+  - round 3's "a bar of rest, then the cage ends" is gone from `handPositions`.
+- **Within the ceiling, no move (2, `joinWithinStretch`, after `mergeChases`):**
+  - **Chains:** a hand's stays joined by moves form a chain (a glide or stride ends one). A chain is cut again into the fewest parts whose notes fit within the stretch, where that removes moves. A check rejects any change that would add a move elsewhere (a glide at a chain's end becoming a move).
+  - **One-note boxes:** a box (a stay under a beat, with a move either side) before a figure it fits with for a bar or more joins the figure, and the move goes to where the figure changes.
+  - **Window:** a joined part's position is costed as a hand frame (each note counts as in the hand until the part ends).
+- **Outlines as drawn (3):**
+  - **a–b, slivers (`stepShortSlopes`):** where a beat's notes are wider than the stretch, the outline follows them within the beat. A note ending a tick before the next begins left cells a tick long, so the steps were drawn as slopes a fraction of a tick long. Slopes under 1/32 beat are now steps, placed to keep the outline out. The shader also floors a side's slope cosine.
+  - **c, fractions (`carveOutlines`):** the carve's bounds came from the other hand's edge where it slopes, and it cut corners part-way along slopes (keys like 79.5). Drawn, those rounded to a piece under a key. Bounds and corners are now whole keys, rounded outwards.
+  - **One shape (`connectSteps`):** where a carve left the keys before and after a step sharing none (a hand reaching over the other's), the higher part comes down to touch the lower one.
+  - **e, inset borders:** where the hands' cages touch (the same x within half a black key, or crossed), each hand's side and step borders are inset half a border width onto its own side. Slices are cut where touching starts or stops.
+  - **Checker:** `rollingBorderFaults` checks quads the way the layer draws them.
+- **(5) History:** `OUTLINE_RULES.ts` is folded into the look-ahead commit (now `86d97ba`). Every commit on the branch passes `vue-tsc --build --force`, all 28 before this round and the 7 this round. The old tip is kept as the branch `backup/m11-5-before-round7` (local, not pushed); delete it when you're happy.
+- **Tooling:** `bench:cages` reports gap time, corners under a key or off whole keys, border faults by kind, and touching sides without both borders. The review shots get `@visual … local passages` (with `LOCAL_MIDI=<folder>`, written to `test-results/` only).
+
+**Commits this round:**
+
+- `37f041f` backfill;
+- `ed68f34` no move within the ceiling;
+- `491f685` whole-key carve and `connectSteps`;
+- `e354732` inset borders and the border checker;
+- `84e94ef` bench;
+- `33b604e` local shots;
+- `e5a8d19` steps, not slivers;
+- plus the docs commit.
+
+### Cause of 3a and 3b (your question)
+
+Partly confirmed.
+
+- **What I checked:** I rendered Inisheer from the round-6 build and this one and pixel-diffed them. Bars 20–22 were identical until the sliver fix, so this round's earlier changes didn't touch it.
+- **The cause:** the near-flat "slopes" a tick long. They have no gap ranges (they aren't steps), so neither the sliver nor the wider slice beside it bordered the step.
+- **Where round 6 comes in:** its change (open ends with no-border ranges) is what makes the slices either side rely on a true step for their border. With a sliver there, nothing draws it.
+- **Bug 3b:** the same slivers have sides at near-zero cosine, and their padding (divided by it) reached across the highway.
+
+The crops compare the same frame (bar 20 and bar 33, 85°) from the round-6 build and this one:
+
+| | Round 6 | Round 7 |
+| --- | --- | --- |
+| Inisheer 20–22, left hand | `test-results/cages-review/round7-crops/inisheer-20-22-round6.png` | `…/inisheer-20-22-round7.png` |
+| Inisheer 33–34, carve | `…/inisheer-33-34-round6.png` | `…/inisheer-33-34-round7.png` |
+
+- **Bars 20–22:** the wide slice at bar 21's downbeat (E2 to G3) and the G3 bulge at 21:2 now have their step and side borders.
+- **Bars 33–34:** the staircase shows both hands' borders side by side (3e). Two short near-horizontal lines remain: they're ⅛-beat slopes the carve cuts short, and they keep their borders.
+
+### 3d: short carve teeth
+
+They remain.
+
+- **Why there are teeth:** where there's a gap between the hands' notes, the carve splits it at its middle. Each time the other hand's notes change, the middle moves, and both outlines step together. That's the busy edge you accepted in round 5.
+- **Why some are shorter than any note:** a split change lands next to one of an outline's own ⅛-beat slope corners. The carve cuts time at those corners too, as well as at note boundaries. Example: Inisheer 33:3.88–33:4.00, where the left hand's top edge is a 0.05-beat tooth.
+- **A fix, if you want one:** a calm rule for the carve, holding a bound for at least ¼ beat or until the next note boundary (taking the side that keeps each hand's own notes inside). I haven't built it: you asked for a report first.
+
+### Numbers (`bench:cages`, 215 files, 430 hands)
+
+| | Round 6 | Now |
+| --- | --- | --- |
+| Moves per bar (mean per hand) | 1.09 | 1.09 |
+| Moves in all | 66,962 | 67,264 |
+| **Moves removed by point 2** | – | **311** (67,575 with the pass off) |
+| Moves in free time | 36 % | 37 % |
+| Chase moves | 1,052 (1.6 %) | 954 (1.4 %) |
+| **Gap time between a hand's cages** | – | **0 beats** |
+| **Pieces under one key** (outlines; drawn) | – | **0; 0** |
+| Corners off a whole key | some (e.g. 79.5) | 0 |
+| Drawn borders: missing, extra, pinched | – | 0, 0, 0 |
+| Touching sides without both borders | – | 0 |
+| **Notes outside their cage** | 0 | **0** |
+| Planner | 460 ms a file | 671 ms a file |
+
+**Key-beats both outlines cover:**
+
+| Kind | Round 6 | Now |
+| --- | --- | --- |
+| Shared (hatched) | 639 | 714 |
+| Between crossing notes | 7,838 | 9,187 |
+| Other | 4.1 | 311 |
+
+- **Moves didn't drop overall:**
+  - point 2 removes 311;
+  - backfill adds back about 600 moves across rests longer than a bar, which round 3's rest cut used to drop.
+  - Most planner moves already span more than 12, so the Einaudi kind is rare.
+- **"Other" overlap, 4 → 311 key-beats:** `connectSteps` brings that back. Without it, 234 outlines fall into pieces (pinches). With it, 0 do, but the reaching hand takes back about 300 key-beats from between crossing hands. See question 2.
+- **Planner time** rose by about 45 %, mostly `joinWithinStretch`'s chains on long files. I'll check it with the culling and benchmark work.
+
+### Canon's left hand
+
+- **Bundled `canon-in-d.mid`:** identical to round 6 (all 352 outlines, all 351 moves). The canon-ground sheet changed only in the right hand: one move joined.
+- **Your local Pachelbel:** the opening ground is unchanged. From about bar 25, 15 outlines differ and there is 1 move fewer: two cages that fit within 12 together are now one.
+
+### Sheets and shots
+
+- **Sheets:** the repo passages are in `docs/milestones/m11-5/review/*-sheet.png`. Your local ones are in `test-results/cages-review/index.html` (also `local/sheet-09…16-sheet.png`): Canon ground 1–8, Smythe 1–8, Liszt 64–72, Melodia 46–54, 109–113 and 140–146, Inisheer 19–23 and 32–35.
+- **Highway (repo):** `docs/design/m11-5/rolling.highway.jpg` and `rolling.detail.jpg`.
+- **Highway (yours):** `test-results/cages-review/rolling.local.jpg`, with each frame in `local-frames/`. Inisheer bars 20 and 33 and Melodia bars 140 and 143, each at 35° and 85°. I trimmed it from 20 frames to 8: the first run hung. Its song step waited forever for a title the library shows differently, with no action timeout. Steps now time out after 15 s.
+
+### Decisions not in the verdict (please confirm)
+
+- **Rests** of a beat or more stay tinted, as since round 2, now for their whole length. The verdict names only rests over a bar.
+- **Point 2 as built:** moves are removed only where the notes either side fit within the stretch together.
+  - The Melodia case (bars 139–143) didn't qualify directly: E3 plus the following four bars span 13, because of the F-figure.
+  - So a one-note box before a figure it fits with for a bar or more joins the figure, and the move goes to where the figure changes.
+- **`connectSteps`:** keeping an outline one shape outranks the last few key-beats of carve-out.
+- **Inset borders** apply wherever the hands' cages touch, not only along carved edges. Adjacent keys meet at the same edge either way.
+
+### Known issues and questions
+
+1. **Held vs short pinky note:** both now give one outline and no move. The position (the soft tint) still differs: held, the note sits in it (52–59); short, it's reached (58–64). Making them identical means the planner treating a released note as still in the hand, which changes every plan. Do you want that?
+2. **"Other" overlap from `connectSteps`** (311 key-beats): keep it (one shape wins), or let a carved outline fall into separate closed pieces (0 overlap, but a cage in two parts with no move)?
+3. **3d's teeth:** build the carve's hold rule above, or leave them?
+4. **Balance slider:** within the stretch it no longer changes the number of moves (point 2 is a hard rule). It still changes widths, and moves past the stretch. The unit test now checks "no move within the stretch at either end".
+
+### Checks
+
+- `npm run check`: pass, 1,154 unit tests in 168 files. The 4 lint warnings predate the branch.
+- **New tests:**
+  - **Backfill and gaps:**
+    - no gap between a hand's cages, and no cage time after its last note (random passages, every bundled song and fixture);
+    - a 3-bar rest is one backfilled cage in the rest tint;
+    - a ribbon lasts at most ½ beat;
+    - the first cage starts at the song's start;
+    - `backfillCages`' own spec.
+  - **Within the ceiling:**
+    - held or short pinky note: one outline, no move;
+    - two cages within 12 are joined, and a move stays past 12;
+    - the Melodia move lands at the figure change;
+    - Canon's figure keeps its cut;
+    - the balance test, rewritten.
+  - **Outlines and borders:**
+    - whole-key corners, no piece under a key, no edge slope under 1/32 beat;
+    - borders closed, no pinches, no pieces under a key, and touching sides inset on both hands (every bundled song, fixture and random passage);
+    - specs for `connectSteps` and `stepShortSlopes`, and for the checker itself.
+  - **Can-fail:** the whole-key, sliver and inset checks each fail with their fix taken out (shown before committing).
+- **E2e affected** (chromium + polish; @smoke plus @cages @library @looks @hands @player @colours @settings @bookmarks @stats @playlists @bench @loop): 211 passed, 0 failed, 0 flaky (4.1 min).
+
+### Review checklist
+
+- [ ] Melodia 140–146 and 109–113 sheets: the pinky note inside the figure's cage, with the move at the figure change.
+- [ ] Melodia 46–54: no gap at bar 50; the ribbon, then the backfilled cage in the rest tint.
+- [ ] Inisheer crops, round 6 against round 7 (3a, b, e), and the local highway sheet.
+- [ ] Inisheer 32–35 sheet: the teeth (3d), and question 3.
+- [ ] Canon (bundled): left hand unchanged.
+- [ ] Questions 1–4 and the decisions above.
