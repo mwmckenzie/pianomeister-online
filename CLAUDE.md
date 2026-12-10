@@ -19,6 +19,7 @@ Browser-based piano practice visualizer: MIDI songs scroll down a perspective no
 - `npm run test:visual` / `npm run test:perf` — visual review shots / frame timings, also against the production preview. Only when a milestone asks; never in CI.
 - `npm run bench:hands -- <folder>` — scores the hand-split methods on a **local** folder of MIDI files with tracks named right/left (`--algos=beam,chord`, `--params=<JSON>`). Never commit those files; not part of `check`.
 - `npm run perf:fast` — the fast loop of perf work (see Performance work). Not part of `check`.
+- `npm run perf:first-frame` — time to the first frame with a song, cold and warm, at CPU 4× (Chrome with the GPU, a production build). Not part of `check`.
 - `npm run bench:render` — the benchmark (`#/bench`) in a browser of its own, on a production build; options and other devices in `docs/performance.md`. Not part of `check`.
 - `npm run songs:manifest` — regenerate `public/songs/manifest.json` after adding/changing bundled songs (then fill in title/composer/tags)
 

@@ -403,4 +403,5 @@ The E2E workflow (`.github/workflows/e2e.yml`) runs on manual trigger only. On P
     - **Cause:** tied to the cage layers at the refill. Hiding the hand and pedal cages removes it.
     - **Layer by layer (Phase 3):** still 52 px at level 1 at bar 20 at Lite. Hiding the pedal cage, the right-hand cage or the cage border changes nothing; hiding the **left-hand cage or its fill** (opacity 0) makes it pass. So it is the left-hand cage's translucent fill on the first draw after its refill: the documented refill effect (`docs/performance.md`), just over its 48 px. Why that first draw rounds differently isn't found. Its `fixme` stays; the cap stays.
   - **Both move to bar 40 (level 8–9)** when the stencil pass is removed, rather than going away.
+- **Look preview at the current quality** _(from milestone 11 Phase 3, answer 7)_: a look editor preview showing the look at this device's quality level, with a note when the level reduces the look's effects (fallback fills, fake glow, no glow). Out of Phase 3's scope.
 - _(add new ideas here; they get scheduled when a milestone is planned)_
