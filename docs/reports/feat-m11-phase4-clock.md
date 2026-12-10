@@ -316,3 +316,17 @@ The commit is **`882c765`**. The steps are those of round 1, with three changes:
 
 - [ ] The two halves and the on-screen label.
 - [ ] Runs A and B, with notes on the audible half.
+
+## Round 5, 2026-12-10: wrapped up; the tablet runs are deferred
+
+**Change of plan (Matt):** tablet testing moves to the end of the roadmap. Runs A and B aren't done in this PR. The build and steps above (round 4, `882c765`) stand for when they are: "Tablet validation (Galaxy Tab S4)", the last item in `docs/roadmap.md`, collects them with the driftMs conclusion and 3b's Auto on the tablet.
+
+**This PR delivers:**
+
+- the clock trace and its summary;
+- the clock suite with its muted and audible halves;
+- real, inaudible audio by default on the PC (`--muted` to opt out);
+- the pause check;
+- the finding that the PC's slow clock was Chrome's `--mute-audio` path, and that the benchmark mutes the app on every device.
+
+**Not done here:** the inaudible signal under "no voices" applies to the audible half only, as asked; the muted half stays as the benchmark is today. No player behaviour changed outside the benchmark.
