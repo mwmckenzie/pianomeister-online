@@ -100,7 +100,7 @@ test('@visual rolling cages sheet: By bar and Rolling on the highway', async ({
   await pair(page, cells, 'Canon · bar 47', 47)
   // Pedal tails (milestone 11.5): where a hand lets go of a note, its tail is the pedal's.
   await openBundled(page, 'Invention No. 1 in C major, BWV 772')
-  await pair(page, cells, 'Invention · bar 3 · 85° · pedal tails', 3, 85)
+  await pair(page, cells, 'Invention · bar 40 · 85° · pedal tails', 40, 85)
   await writeSheet(
     browser,
     `${OUT}/rolling.highway.jpg`,
