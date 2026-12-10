@@ -710,3 +710,121 @@ Round 7 was approved. This round builds the four answers, then the remaining lis
 - [ ] Live: a playlist in listening mode with Study. Rolling cages in each song through the crossfade.
 - [ ] Live: a carve split into closed pieces (a hand reaching over the other), with no move between the pieces.
 - [ ] Known issues 1–4, and the decisions above.
+
+## Round 9, 2026-12-10: the dense Rolling pixel check traced; the profile
+
+Your round-8 verdict: trace the dense-chords Rolling pixel check, profile weak-cpu before full validation, list the remaining "other" key-beats, and check the loop plan's switch.
+
+### 1. Dense chords, Study, Rolling: the cause
+
+**The notes don't depend on the cage style.** It's the notes' own GPU refill effect, the one in `docs/performance.md`, at the same pixels in both styles. It measures larger in Rolling only because of what lies behind those notes.
+
+- **Where:** I logged the bounding box and the worst pixel of each difference.
+  - Every failing run is at bar 10, the first shot inside the loop, in the strip x 340–367, y 116–217 (of 640 × 360).
+  - The worst pixel is (340,154), purple heads under the A note name; the other is (365,217), heads by the lower D.
+- **What turning things off showed** (first draw after a refill; same pixel throughout):
+
+| Cell                                    | First draw after a refill | Worst pixel, two values                                          |
+| --------------------------------------- | ------------------------- | ---------------------------------------------------------------- |
+| Rolling                                 | 18–20 px, level 5         | (340,154): 22/14/31 vs 25/16/36                                  |
+| Rolling, no shared-key marks / no moves | the same                  | the same                                                         |
+| Rolling, note names off                 | 20 px, level 5            | (340,154)                                                        |
+| Rolling, cages hidden                   | 11 px, level 5            | (340,154): 22/14/30 vs 25/16/35                                  |
+| **By bar, cages hidden**                | **11 px, level 5**        | **(340,154): 22/14/30 vs 25/16/35**, identical to Rolling hidden |
+| By bar                                  | 12–19 px, level 3         | (340,154) and (365,217)                                          |
+
+- **Why By bar measures 3:**
+  - By bar's wide cage lies behind those heads. Its fill lightens the background, so the same flip in the heads' edge coverage changes the pixel less (the change is coverage × (head − background)).
+  - Rolling's narrower cages leave those heads on the dark highway, where the flip is 5 levels.
+  - With the cages hidden, both styles give 5.
+- **The same flip appears in plain redraws too** (no culling) at those pixels: up to level 5 in Rolling and 3 in By bar. So these pixels are unsteady on this GPU whatever the culling does.
+- **Your two guesses, checked:**
+  - The cage layers' refill: hiding the cages changes nothing.
+  - The plan's arrival: it touches the notes. Each Rolling plan set the notes' let-go twice, re-uploading the whole note buffer and refilling every window. That isn't the cause: with it fixed, the result is the same, and the By bar hidden cell has no plan at all.
+  - I kept the fix (`5b40369`): let-go is uploaded only when a value changes, with a unit test.
+- **Status:** the dense Rolling cell still fails its refill cap of level 3, in 3 of 3 runs this round. I haven't changed the cap; it's your decision.
+- **Options:**
+  - **Measure the cap against the background:** the cap of 3 was set on looks whose cages lie behind these notes. Over the dark highway the same effect is 5.
+  - **Level 5 for the first draw after a refill only,** in every cell: the plain culled draw and the noise keep their limits.
+  - **Keep 3 and trace the heads' edge coverage** on the GPU itself. That's milestone 11's open question, not this branch's.
+
+### 2. Weak-cpu profile (5 runs each, medians)
+
+Engine CPU in ms a frame, weak-cpu (4× throttle), smoke suite on Canon, Study medium. The PC was idle for all 15 runs.
+
+| Build                                  | Normal   | Dense    | Idle     |
+| -------------------------------------- | -------- | -------- | -------- |
+| Milestone 11's end, `ea76b16`          | 2.82     | 2.76     | 2.19     |
+| Before this round's culling, `c122bb8` | 3.03     | 2.97     | 2.20     |
+| **Now, `5b40369`**                     | **3.05** | **3.00** | **2.26** |
+
+- **Runs** (normal / dense / idle):
+  - `ea76b16`: 2.57–3.00 / 2.35–2.99 / 1.76–2.36;
+  - `c122bb8`: 2.78–3.15 / 2.38–3.04 / 1.91–2.42;
+  - now: 2.96–3.28 / 2.54–3.02 / 2.10–2.52.
+- **Now is at about 3 ms,** your target. Round 8's 4.2 ms came from single runs: one build's runs differ by up to 1.6 ms.
+- **What the 0.2 ms over milestone 11 buys** (Canon, Study, 30 s from 0:20 at 60 fps):
+
+|                                                   | By bar         | Rolling         |
+| ------------------------------------------------- | -------------- | --------------- |
+| Cage instances (slices), right + left             | 91 + 102 = 193 | 191 + 359 = 550 |
+| Drawn per frame with culling (mean), right + left | 27 + 27        | 25 + 39         |
+| Cage window refills in 30 s, right + left         | 2 + 3          | 2 + 12          |
+| Note windows' refills in 30 s, for comparison     | 10–31 each     | 10–31 each      |
+| Draw calls                                        | 50–51          | 50–51           |
+
+- **The cage layers' culling each frame** is the fast path on three windows, plus about one refill every 2–3 seconds. That's 0.02–0.06 ms of the medians, within the noise.
+- **The other 0.2 ms came with the branch before culling** (Rolling cages in Study, the new let-go attribute, the plan's quads). I haven't split it further. At this size, separating it from the noise would need many more runs.
+- **Strong** is unchanged (0.6–0.8 ms).
+
+### 3. Where the remaining "other" key-beats are (accepted, no further work)
+
+7.0 key-beats in all, in 39 files (per bar, outline overlap that is neither shared nor between crossing notes):
+
+| File                   | Key-beats                  | Bars                         |
+| ---------------------- | -------------------------- | ---------------------------- |
+| nocturne_62_1 (Chopin) | 3.65                       | 1 (3.63), 87, 91             |
+| liz_et1                | 0.91                       | 1                            |
+| liz_et4                | 0.50                       | 52                           |
+| nocturne_48_2          | 0.47                       | 99                           |
+| allegretto_hess48      | 0.38                       | 132                          |
+| chpn_op25_e12          | 0.17                       | spread thinly, no bar ≥ 0.01 |
+| liz_et2                | 0.16                       | 8, 23, 24, 66                |
+| sonata_D960_1          | 0.09                       | 104–105, 229–230, 448–449    |
+| liz_rhap12             | 0.07                       | 2, 91–96                     |
+| 30 more files          | 0.01–0.05 each, 0.7 in all |                              |
+
+- **Bar 1 holds most of it** (nocturne 62/1, Liszt étude 1). Both hands' first cages are backfilled to the song's start, before any note lets the carve split them. This is likely, not traced further, as agreed.
+
+### 4. The loop plan's switch
+
+- **Never blank:**
+  - Nothing clears the cages on a loop change. The song's plan stays drawn until the loop's arrives.
+  - The `@cages @loop` e2e now samples every frame from setting the loop until its plan arrives: Rolling cages drawn and visible throughout, with By bar's never standing in.
+- **Cached by range:**
+  - Plans are kept by settings and loop range.
+  - The e2e turns the same loop off and on and checks that the cages have its plan by the next animation frame, with no wait.
+  - A new unit test (`RollingCagePlanner.spec`) checks that the same range is planned once, and that other settings plan again.
+- **Can-fail:**
+  - With the cages blanked while the loop is planned, the e2e fails.
+  - Without the cache, the unit test fails. The e2e can't tell for the Minuet, whose loop plans within one frame.
+
+### Commits this round
+
+- `46cd6b3` test(cages): the loop's cages stay Rolling until its plan arrives; its plan is kept by range.
+- `5b40369` perf(engine): the notes' let-go is uploaded only when a value changes.
+- `850b618` test(cages): type the planner spec's worker mock.
+
+### Checks
+
+- **`npm run check`:** pass, 1,165 unit tests in 171 files. The 4 lint warnings in `e2e/culling.spec.ts` predate the branch.
+- **E2e affected** (chromium + polish; @smoke @cages @library @loop @playlists @looks @hands @player @colours @settings @bookmarks @stats @bench): 213 passed, 0 failed, 0 flaky (4.2 min).
+- **Pixels:** dense chords, Study, By bar passed 3/3. Study, Rolling failed 3/3 at its refill cap (item 1).
+- **Not run:** full validation. It waits for your decision on item 1 and your approval, then runs once on a clean build of the exact commit, whose id I'll record.
+
+### Review checklist
+
+- [ ] Item 1: the cause, and your decision on the cap.
+- [ ] Item 2: about 3 ms now, and the account above.
+- [ ] Item 3: the list.
+- [ ] Item 4: the loop tests.
