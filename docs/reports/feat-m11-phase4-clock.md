@@ -262,3 +262,57 @@ How should the clock suite sound on the tablet? This needs an app change in the 
    - "No voices" gets your inaudible signal (point 2) so its output isn't exactly silent either.
 2. **Both on the tablet:** each clock cell runs twice, muted and audible, to show whether silence itself changes the tablet's clock. That doubles the suite to about 5 minutes.
 3. **As built:** run A and B silent, and treat the result as "the tablet's clock under a silent stream".
+
+## Round 4, 2026-12-10: the clock suite muted, then audible; the build ready for runs A and B
+
+Your answer: option 2. Each clock cell runs twice, muted and audible, and the halves are labelled on screen. Only the clock suite changes.
+
+### What changed (`882c765`)
+
+- **The clock suite is two halves** of the same 10 cells (20 cells, about 4–5 minutes):
+  - **first, MUTED:** the app muted, as in every other suite, so the stream is silent;
+  - **then, AUDIBLE:** playing at the device's volume.
+- **Order within each half:** dense, no voices, idle, blocked in round 1, then the same in round 2, then "no frames" in rounds 1 and 2.
+- **`BenchCell.audible`** marks the half. Absent in every other suite, which keeps muting the app.
+- **The halves have their own cell keys** (`… | muted`, `… | audible`), so the summary and comparisons keep them apart. Other suites' keys are unchanged.
+- **The runner unmutes the player for an audible cell** (`BenchHost.setAudible`, used only between the benchmark's begin and end) and mutes it again after the cell.
+- **"No voices" in the audible half** adds a constant at −90 dB (`INAUDIBLE_LEVEL`, 3e-5) straight to the output, so that cell is never exact silence and differs from dense only in its voices.
+- **The page names the half** in the running status: for example, "AUDIBLE half · study | lite | dense | no voices | audible · round 2".
+- **The volume:** "audible" plays at the benchmark's master volume (the default 80 %) and the device's own volume. Set the tablet's volume with its buttons.
+
+### Checks
+
+- `npm run check`: passes, 1243 unit tests. The suite test now covers both halves and the keys.
+- `npm run test:e2e:affected` (chromium 111, polish 1): **112 passed, 0 failed**, 2.6 min.
+- **PC, strong, quiet default** (`bench-clock-halves-strong.json`):
+  - all 20 cells at 1.000–1.001, the speaker at 1.000, no stalls or underruns;
+  - the quiet output's peak was 3.2e-5 (−90 dB), so the audible half did play, inaudibly;
+  - the guard never fired.
+
+### Runs A and B: the build is ready
+
+The commit is **`882c765`**. The steps are those of round 1, with three changes:
+
+- the suite takes about 4–5 minutes, plus the sample loading;
+- the running status shows **MUTED half** or **AUDIBLE half**, so note in which half you hear what;
+- in the muted half the tablet stays silent; that's intended.
+
+**On the PC, once:** on this branch at `882c765`, run `npm run build`, then `npm run preview -- --host`. Leave it running and note the **Network** address.
+
+**Run A:** USB debugging on, port forwarding, on the charger.
+
+1. Plug in the tablet. On the PC, open `chrome://inspect/#devices` → Port forwarding → `4173` → `localhost:4173` → Enable.
+2. On the tablet, open `http://localhost:4173/pianomeister-online/#/bench`.
+3. Set **What to run** to "Clock (audio timing)" and **Label** to `tablet-A`. In **Notes**, write what you hear in the AUDIBLE half, cell by cell (the status line names each one): hitching, slowdown, gaps.
+4. Start, with the volume up, the screen on and nothing else open. **Download** when it's done.
+
+**Run B:** unplugged, on battery, no debugging.
+
+1. Turn USB debugging off, unplug, and disable port forwarding on the PC. Use the same Wi-Fi network.
+2. On the tablet, open `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, add `http://<PC address>:4173`, set it to **Enabled**, and **Relaunch**.
+3. Open `http://<PC address>:4173/pianomeister-online/#/bench`. Run the same suite with label `tablet-B` and notes as in A, then **Download**.
+
+### Review checklist
+
+- [ ] The two halves and the on-screen label.
+- [ ] Runs A and B, with notes on the audible half.
