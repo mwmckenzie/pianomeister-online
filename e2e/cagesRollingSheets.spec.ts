@@ -1,3 +1,4 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import { type Page } from '@playwright/test'
@@ -126,4 +127,68 @@ test('@visual rolling cages sheet: detail, a stronger fill and border', async ({
     900,
   )
   expect(cells).toHaveLength(4)
+})
+
+/**
+ * Review round 6: the passages found live in local files (never committed), Rolling at 35°
+ * and 85°, written to test-results/cages-review/ only. Run with LOCAL_MIDI=<folder>:
+ * LOCAL_MIDI=... npm run test:visual -- -g "local passages".
+ */
+const LOCAL_PASSAGES: readonly { file: string; word: string; bars: readonly number[] }[] = [
+  { file: 'Little_Irish_Airs_1_Inisheer_TwoHands.mid', word: 'Inisheer', bars: [20, 33] },
+  { file: 'Melodia_Africana_III_TwoHands.mid', word: 'Africana', bars: [140, 143] },
+]
+
+const LOCAL_OUT = 'test-results/cages-review/local-frames'
+
+/** Uploads a local file and plays it, found by a word of its title (the library may tidy it). */
+async function openLocal(page: Page, path: string, word: string): Promise<string> {
+  await page.goto('./#/library')
+  await page.getByTestId('upload-input').setInputFiles(path)
+  await expect(page.getByTestId('upload-summary')).toHaveText('1 added')
+  await page.getByTestId('song-row').filter({ hasText: word }).first().click({ timeout: 15_000 })
+  await page.getByTestId('details-play').click({ timeout: 15_000 })
+  await expect(page.getByTestId('hud-title')).toContainText(word)
+  return (await page.getByTestId('hud-title').textContent()) ?? word
+}
+
+test('@visual rolling cages sheet: local passages', async ({ page, browser }) => {
+  const folder = process.env.LOCAL_MIDI
+  // Local files are never in the repo: only run where LOCAL_MIDI names them.
+  // eslint-disable-next-line playwright/no-skipped-test
+  test.skip(folder === undefined, 'LOCAL_MIDI names the folder of local files')
+  test.setTimeout(1_800_000)
+  const cells: Cell[] = []
+  for (const { file, word, bars } of LOCAL_PASSAGES) {
+    const title = await openLocal(page, `${folder}/${file}`, word)
+    console.log(`opened: ${title}`)
+    for (const bar of bars) {
+      for (const tiltDeg of [35, 85]) {
+        const settings = merge(
+          merge(study(), { render: { quality: 'medium', ...QUALITY_PRESETS.medium } }),
+          { handCages: { style: 'rolling' }, camera: { tiltDeg } },
+        )
+        const label = `${title} · bar ${bar} · ${tiltDeg}°`
+        const png = await frameWith(page, settings, bar, undefined, 3, {
+          query: '&stats=1',
+          ready: drawn('rolling'),
+        })
+        cells.push({ label, png })
+        // Each frame whole too, for a close look.
+        mkdirSync(LOCAL_OUT, { recursive: true })
+        writeFileSync(`${LOCAL_OUT}/${word}-${bar}-${tiltDeg}.png`, png)
+        // Progress: these frames take a while (each steps bar by bar to its bar).
+        console.log(`frame: ${label}`)
+      }
+    }
+  }
+  await writeSheet(
+    browser,
+    'test-results/cages-review/rolling.local.jpg',
+    'Rolling cages on the highway · local passages · Study, Medium · 35° and 85°',
+    cells,
+    2,
+    800,
+  )
+  expect(cells).toHaveLength(LOCAL_PASSAGES.reduce((n, p) => n + 2 * p.bars.length, 0))
 })
