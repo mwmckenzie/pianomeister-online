@@ -127,6 +127,10 @@ export function useAutoQuality(deps: AutoQualityDeps) {
 
   /** The `auto` benchmark suite: the probe now, as the app runs it, timed. */
   async function probeNow(): Promise<AutoProbe | null> {
+    // The app's own probe may be running (a fresh profile is on Auto): it gives way.
+    window.clearTimeout(idleTimer)
+    probe?.abort()
+    while (quality.checking) await new Promise((resolve) => setTimeout(resolve, 20))
     const started = performance.now()
     const start = quality.start
     if (start.levels.length === 0) {

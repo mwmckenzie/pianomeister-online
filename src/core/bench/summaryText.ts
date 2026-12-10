@@ -33,12 +33,16 @@ export function summaryText(run: BenchRun): string {
     )
   }
   // Auto (milestone 11 Phase 3b): the probe's pick, then each cell's levels and changes.
-  if (run.auto !== undefined) {
-    const { level, rule, measured, ms: took } = run.auto
-    const tried = measured.map((m) => `${m.level} ${m.p90.toFixed(1)}/${m.budgetMs.toFixed(1)}`)
+  if (run.auto !== undefined || run.cells.some((c) => c.auto !== undefined)) {
+    const probe = run.auto
+    const tried = (probe?.measured ?? []).map(
+      (m) => `${m.level} ${m.p90.toFixed(1)}/${m.budgetMs.toFixed(1)}`,
+    )
     lines.push(
       '',
-      `Auto: probed ${level} (${rule}) in ${took} ms${tried.length > 0 ? ` · p90/budget ${tried.join(', ')}` : ''}`,
+      probe === undefined
+        ? 'Auto: no probe result'
+        : `Auto: probed ${probe.level} (${probe.rule}) in ${probe.ms} ms${tried.length > 0 ? ` · p90/budget ${tried.join(', ')}` : ''}`,
       'level | changes | median | p90 | budget | cell',
     )
     for (const c of run.cells) {

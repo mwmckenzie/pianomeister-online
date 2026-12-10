@@ -94,6 +94,9 @@ export async function runBench(host: BenchHost, options: BenchOptions): Promise<
   let recorder: CellRecorder | null = null
   try {
     host.begin()
+    // Auto (milestone 11 Phase 3b): the probe first, as the app runs it, with the player at
+    // rest (its frames would queue on the GPU ahead of the probe's).
+    const autoProbe = options.suite === 'auto' ? await host.probe() : undefined
     // Cells measure a frame's cost, paused ones too; what resting saves: bench-render --idle.
     engine.setAlwaysDraw(true)
     await session.unlock()
@@ -105,8 +108,6 @@ export async function runBench(host: BenchHost, options: BenchOptions): Promise<
     const device = readDevice(engine, refreshMs)
     const software = device.gpuClass === 'software'
     if (import.meta.env.DEV) flags.add('development build')
-    // Auto (milestone 11 Phase 3b): the probe first, as the app runs it.
-    const autoProbe = options.suite === 'auto' ? await host.probe() : undefined
     if (autoProbe === null) flags.add('probe aborted')
     for (const [i, cell] of options.cells.entries()) {
       options.onProgress(i, cell)
