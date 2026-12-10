@@ -926,3 +926,73 @@ Round 9 was approved. This round builds the answers, then runs full validation o
 - [ ] The bench: "other" at 2.5, and bar 1 gone.
 - [ ] The cap's reason (`e2e/culling.spec.ts`, `docs/performance.md`).
 - [ ] Questions 1–2.
+
+## Round 11, 2026-12-10: the crossfade frame (cause not as expected), the open pixel case, the view tests
+
+### 1. Study's crossfade frame: the cause
+
+**Not confirmed as Rolling's build.** The long frame at a crossfade is milestone 11's, and Rolling only added to the task before it.
+
+How I measured: Study's crossfade cell, run alone three times per build. I temporarily ran it as the smoke suite; that change is not committed. Each run gives its longest frame, its dropped share, and Chrome's long-task attribution.
+
+| Build                                        | Tier     | Longest frame (ms) | Dropped       | Long task, per run                           |
+| -------------------------------------------- | -------- | ------------------ | ------------- | -------------------------------------------- |
+| Milestone 11's end, `ea76b16`                | strong   | 41.5, 33.2, 33.4   | 0.1 % in each | frame 47 ms (1 of 3 runs)                    |
+| `62d29f6` (round 10)                         | strong   | 41.6, 41.7, 41.7   | 0.1 % in each | frame 38–44 ms + `Worker.onmessage` 6–8 ms   |
+| `62d29f6`, the timeline's cages switched off | strong   | 58.3, 41.6, 41.7   | 0.1 % in each | frame 46–57 ms                               |
+| Now, cages made ahead (`6813b63`)            | strong   | 41.6, 41.6, 33.3   | 0.1–0.2 %     | frame 45–46 ms + `Worker.onmessage` 5–6 ms   |
+| Milestone 11's end, `ea76b16`                | weak-cpu | 83.3, 91.7, 75.0   | 0.1–0.3 %     | frame 58–64 ms + `Worker.onmessage` 16–21 ms |
+| `62d29f6` (round 10)                         | weak-cpu | 91.6, 100, 83.3    | 0.1–0.2 %     | frame 57–58 ms + `Worker.onmessage` 32–34 ms |
+| `62d29f6`, the timeline's cages switched off | weak-cpu | 75.0, 74.9, 75.0   | 0.1 %         | frame 56–59 ms + `Worker.onmessage` 17–19 ms |
+| Now, cages made ahead (`6813b63`)            | weak-cpu | 83.4, 75.0, 75.0   | 0.1 %         | frame 56–58 ms + `Worker.onmessage` 20–28 ms |
+
+- **The dropped frame is milestone 11's.** Main drops one in every Study crossfade on strong too. It's the timeline rebuild's first frame (about 45 ms strong, about 57 ms weak-cpu), when the next song is placed. The task before it is the next song's arrival from the worker.
+  - Milestone 11's standard run probably recorded 84 of 84 on strong by chance: it's a single frame, about one in 1,000.
+- **What Rolling added** was the timeline's cage build inside that worker task: about +15 ms on weak-cpu, +2 ms on strong.
+- **Building ahead removes most of that.** The next song's plan and quads are made when it's queued (`6813b63`); the seam only places them. Weak-cpu's worker task is now 20–28 ms (main 16–21). Strong's is 5–6 ms.
+- **The acceptance "no crossfade drops in Study" isn't reachable** without fixing milestone 11's rebuild frame. That would be more than the scoped change you described. Question below.
+
+**What `6813b63` does:**
+
+- `ListeningHost.songPrepared(loaded)` is called when the controller has prepared a song, the next one well ahead of its seam (12 s in normal play). It isn't awaited.
+- The player asks the cage worker for that song's plan, cached per song and settings. When it arrives, `engine.prepareRolling(plan, beat)` builds its quads into a cache keyed by plan.
+- `setRollingTimeline` takes the cached quads and only maps their ticks.
+- **Unit test:** the controller tells the host each song it prepares, the next one before it's current.
+
+### 2. The open pixel case
+
+Named here, and in the PR description when it's opened.
+
+- **The case:** `@full-pixels` Canon, Study, square heads + ridges + outline, Off quality.
+- **Evidence:**
+  - fails in about half the runs, with identical numbers each time (5 px at level 25);
+  - needs Rolling's plan in, the cages shown, and the black ridges on;
+  - GPU only;
+  - at the far end of the highway.
+- **Possibly** depth fighting between cage slices and ridges.
+- **Roadmap:** added under "Other ideas" as a follow-up of 11.5 (`b357306`).
+
+### 3. The view tests wait for the cages
+
+- `cc88e07`: the `@full-pixels` and `@full-exact` view cases open Canon and wait for the look's own cage style, Rolling's plan included, as the per-style cases do.
+- **Checked:** "as it is" in Study and Classic, on GPU and software, passed 4 of 4.
+
+### 4. Accepted
+
+"Other" overlap of 2.5 key-beats, and the dense chords classic flake.
+
+### Checks (on `b357306`)
+
+- **`npm run check`:** pass, 1,170 unit tests in 172 files. The 4 lint warnings predate the branch.
+- **E2e affected** (chromium + polish): 212 of 213 passed.
+  - **The failure:** `@player what rest leaves on screen is what a later frame would show` (chromium).
+  - **A flake:** it passed 5 of 5 on rerun. It doesn't play a playlist, so this round's code doesn't run in it.
+- **The scoped validation** (standard suite on both tiers) is not run yet: it waits for your answer below.
+- **The long pixel cases** last ran on `6a3d3ac` (round 10).
+
+### Question
+
+**The rebuild frame at a crossfade** is milestone 11's, as the table shows. Options:
+
+1. **Fix it in this PR:** trace that 45–57 ms frame and spread or pre-build what it does. That needs the full validation again, since it changes the notes' path.
+2. **Accept it as known and add it to the roadmap.** The acceptance for this PR becomes "Rolling adds no long task at the seam": the worker task back within main's range, and the frame unchanged. Then the scoped validation runs on the exact commit.
