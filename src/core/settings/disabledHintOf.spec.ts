@@ -14,7 +14,7 @@ const withNames = (names: Partial<PlayerSettings['names']>): PlayerSettings => (
 describe('disabledHintOf', () => {
   it('reads a fixed hint', () => {
     expect(disabledHintOf(settingDefinition('render.bloomStrength'), DEFAULT_SETTINGS)).toBe(
-      'Needs bloom (quality Low or higher)',
+      'Needs bloom (quality Balanced or higher)',
     )
   })
 

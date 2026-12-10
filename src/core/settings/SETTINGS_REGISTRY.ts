@@ -280,7 +280,7 @@ const cages = sidebar('cages')
 const render = sidebar('render')
 const DETAIL = 'Detail'
 const BLOOM = 'Bloom'
-const BLOOM_HINT = 'Needs bloom (quality Low or higher)'
+const BLOOM_HINT = 'Needs bloom (quality Balanced or higher)'
 const RESOLUTION = 'Resolution'
 
 /**
@@ -1269,17 +1269,21 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
 
     // Render quality (decision 48)
+    // Quality levels (milestone 11 Phase 3, brief decision 136): High on a desktop and Balanced
+    // on a tablet until Auto (3b).
     'render.quality': {
       kind: 'choice',
-      label: 'Quality preset',
-      default: 'medium',
-      tabletDefault: 'low',
+      label: 'Quality',
+      default: 'high',
+      tabletDefault: 'balanced',
       home: render,
+      control: 'select',
       options: [
-        { value: 'off', label: 'Off' },
-        { value: 'low', label: 'Low' },
-        { value: 'medium', label: 'Medium' },
+        { value: 'ultra', label: 'Ultra' },
         { value: 'high', label: 'High' },
+        { value: 'balanced', label: 'Balanced' },
+        { value: 'lite', label: 'Lite' },
+        { value: 'minimal', label: 'Minimal' },
       ],
     },
     'render.bloomResolution': {
@@ -1326,7 +1330,9 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       visible: (s) => !s.render.scaleAuto,
     },
     'render.maxPixelRatio': {
-      ...num('Max pixel ratio', 2, render, [1, 4, 0.25], 'times'),
+      ...num('Max pixel ratio', 1.5, render, [1, 4, 0.25], 'times'),
+      // High's on a desktop, Balanced's on a tablet (QUALITY_LEVELS).
+      tabletDefault: 1.25,
       group: RESOLUTION,
     },
     'render.antialias': {

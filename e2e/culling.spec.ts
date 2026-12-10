@@ -5,7 +5,7 @@ import { type Page } from '@playwright/test'
 import { BUILT_IN_LOOKS } from '../src/core/looks/BUILT_IN_LOOKS'
 import { DEFAULT_SETTINGS } from '../src/core/settings/DEFAULT_SETTINGS'
 import { SETTINGS_VERSION } from '../src/core/settings/loadSettings'
-import { QUALITY_PRESETS } from '../src/core/settings/QUALITY_PRESETS'
+import { QUALITY_LEVELS } from '../src/core/settings/QUALITY_LEVELS'
 import { LONG_DEMO, openSong, type Settings } from './contactSheet'
 import { expect, test } from './fixtures'
 import { seedPractice, SONG_IDS, watchErrors } from './support'
@@ -192,7 +192,7 @@ function settingsOf(look: string, over: Settings = {}): Settings {
     const [section, field] = key.split('.') as [string, string]
     out[section] = { ...out[section], [field]: value }
   }
-  out.render = { ...out.render, quality: 'medium', ...QUALITY_PRESETS.medium }
+  out.render = { ...out.render, quality: 'high', ...QUALITY_LEVELS.high.cost }
   out.handCages = { ...out.handCages, show: true }
   out.pedal = { ...out.pedal, show: true }
   out.names = { ...out.names, mode: 'both', showWithin: 1, fadeLength: 0.5, glow: 'subtle' }
@@ -450,8 +450,8 @@ test('@pixels culling: triangles, instances and draw calls at fixed positions', 
 }) => {
   const errors = watchErrors(page)
   const count = async (song: string, title: string, bars: readonly number[]) => {
-    for (const quality of ['off', 'medium'] as const) {
-      const render = { quality, ...QUALITY_PRESETS[quality] }
+    for (const quality of ['lite', 'high'] as const) {
+      const render = { quality, ...QUALITY_LEVELS[quality].cost }
       await openWith(page, settingsOf('study', { render, names: { mode: 'both' } }), '', title)
       const rows = await page.evaluate((bars) => {
         const api = (window as unknown as { pianomeisterCapture: Api }).pianomeisterCapture
@@ -496,7 +496,7 @@ const VIEWS: Record<string, Settings> = {
   },
   'square heads, ridges, outline, Off': {
     notes: { headRounded: false, blackRidge: true, blackOutline: true },
-    render: { quality: 'off', ...QUALITY_PRESETS.off },
+    render: { quality: 'lite', ...QUALITY_LEVELS.lite.cost },
   },
 }
 /**

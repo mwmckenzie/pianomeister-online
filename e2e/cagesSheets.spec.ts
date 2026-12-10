@@ -7,7 +7,7 @@ import { expect, test } from './fixtures'
 import { BUILT_IN_LOOKS } from '../src/core/looks/BUILT_IN_LOOKS'
 import { lookSettings } from '../src/core/looks/lookValues'
 import { DEFAULT_SETTINGS } from '../src/core/settings/DEFAULT_SETTINGS'
-import { QUALITY_PRESETS } from '../src/core/settings/QUALITY_PRESETS'
+import { QUALITY_LEVELS } from '../src/core/settings/QUALITY_LEVELS'
 import {
   captureWith,
   type Cell,
@@ -40,7 +40,7 @@ const merge = (base: Settings, extra: Settings): Settings => {
   return out
 }
 
-const quality = (q: 'off' | 'medium') => ({ render: { quality: q, ...QUALITY_PRESETS[q] } })
+const quality = (q: 'lite' | 'high') => ({ render: { quality: q, ...QUALITY_LEVELS[q].cost } })
 const CLASSIC_CAGES = merge(look('builtin:classic'), { handCages: { show: true } })
 
 async function open(page: Page): Promise<void> {
@@ -55,7 +55,7 @@ test('@visual cages sheet: tilt and quality, bars 3 and 9 (Classic with cages on
   await open(page)
   const cells: Cell[] = []
   for (const tilt of [25, 35, 85]) {
-    for (const q of ['off', 'medium'] as const) {
+    for (const q of ['lite', 'high'] as const) {
       for (const bar of [3, 9]) {
         const settings = merge(merge(CLASSIC_CAGES, quality(q)), { camera: { tiltDeg: tilt } })
         cells.push({
@@ -87,7 +87,7 @@ test('@visual cages sheet: looks, carried strength, fill and border ranges', asy
     for (const bar of [3, 9]) {
       looks.push({
         label: `${id.slice(8)} · bar ${bar}`,
-        png: await frameWith(page, merge(look(id), quality('medium')), bar),
+        png: await frameWith(page, merge(look(id), quality('high')), bar),
       })
     }
   }
@@ -102,7 +102,7 @@ test('@visual cages sheet: looks, carried strength, fill and border ranges', asy
 
   const ranges: Cell[] = []
   const at = (label: string, cages: Record<string, unknown>) =>
-    frameWith(page, merge(merge(CLASSIC_CAGES, quality('medium')), { handCages: cages }), 3).then(
+    frameWith(page, merge(merge(CLASSIC_CAGES, quality('high')), { handCages: cages }), 3).then(
       (png) => ranges.push({ label, png }),
     )
   for (const carried of [0, 0.5, 1]) await at(`carried bars ${carried * 100}%`, { carried })
@@ -126,7 +126,7 @@ test('@visual cages sheet: a loop with Next repeat, and draw calls', async ({ pa
   test.setTimeout(600_000)
   await open(page)
   const loopCells: Cell[] = []
-  for (const q of ['off', 'medium'] as const) {
+  for (const q of ['lite', 'high'] as const) {
     const { pngs } = await captureWith(
       page,
       merge(merge(CLASSIC_CAGES, quality(q)), { loop: { after: 'repeat' } }),
@@ -148,7 +148,7 @@ test('@visual cages sheet: a loop with Next repeat, and draw calls', async ({ pa
   )
 
   const calls: Record<string, Record<string, number>> = {}
-  for (const q of ['off', 'medium'] as const) {
+  for (const q of ['lite', 'high'] as const) {
     for (const [label, show] of [
       ['cages off', false],
       ['cages on', true],

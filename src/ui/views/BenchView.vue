@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import type { BenchSuite } from '@/core/bench/BenchCell'
 import type { BenchRun } from '@/core/bench/BenchResult'
+import { QUALITY_LEVEL_ORDER } from '@/core/settings/QUALITY_LEVELS'
 import { buildSuite, suiteSec } from '@/core/bench/buildSuite'
 import { cellKey } from '@/core/bench/cellKey'
 import { compareRuns } from '@/core/bench/compareRuns'
@@ -57,12 +58,10 @@ const against = shallowRef<BenchRun | null>(null)
 let abort: AbortController | null = null
 
 const ready = computed(() => host?.ready.value === true)
-/** Smoke runs the preset in use, or the one `bench:render` asks for. */
+/** Smoke runs the level in use, or the one `bench:render` asks for. */
 const quality = computed(() => {
   const asked = route.query.quality
-  return asked === 'off' || asked === 'low' || asked === 'medium' || asked === 'high'
-    ? asked
-    : settings.settings.render.quality
+  return QUALITY_LEVEL_ORDER.find((level) => level === asked) ?? settings.settings.render.quality
 })
 const cells = computed(() => buildSuite(suite.value, quality.value))
 const minutes = (sec: number) => (sec < 90 ? `${Math.round(sec)} s` : `${Math.round(sec / 60)} min`)

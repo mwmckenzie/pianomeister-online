@@ -16,11 +16,11 @@ const steps = [
     : [
         [
           'smoke, strong',
-          `node scripts/bench-render.mjs --gpu --quality=medium --label=strong-${label}`,
+          `node scripts/bench-render.mjs --gpu --quality=high --label=strong-${label}`,
         ],
         [
           'smoke, weak-cpu',
-          `node scripts/bench-render.mjs --gpu --throttle=4 --quality=medium --label=weak-cpu-${label}`,
+          `node scripts/bench-render.mjs --gpu --throttle=4 --quality=high --label=weak-cpu-${label}`,
         ],
       ]),
 ]

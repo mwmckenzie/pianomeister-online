@@ -14,7 +14,7 @@ import {
   type Settings,
   writeSheet,
 } from './contactSheet'
-import { QUALITY_PRESETS } from '../src/core/settings/QUALITY_PRESETS'
+import { QUALITY_LEVELS } from '../src/core/settings/QUALITY_LEVELS'
 import { watchErrors } from './support'
 
 /**
@@ -110,7 +110,7 @@ test('@visual practice clarity: black notes on the highway', async ({ page, brow
   const errors = watchErrors(page)
   mkdirSync(OUT, { recursive: true })
   await openSong(page, BLACK_NOTES_DEMO, 'Black notes demo')
-  for (const quality of ['off', 'medium'] as const) {
+  for (const quality of ['lite', 'high'] as const) {
     const cells: Cell[] = []
     for (const tilt of [25, 35, 45, 85]) {
       for (const variant of NOTE_VARIANTS) {
@@ -119,7 +119,7 @@ test('@visual practice clarity: black notes on the highway', async ({ page, brow
           {
             camera: { tiltDeg: tilt },
             notes: variant.notes,
-            render: { quality, ...QUALITY_PRESETS[quality] },
+            render: { quality, ...QUALITY_LEVELS[quality].cost },
           },
           1,
           [2.2],
@@ -167,13 +167,13 @@ test('@visual practice clarity: loop on the highway', async ({ page, browser }) 
   const errors = watchErrors(page)
   mkdirSync(OUT, { recursive: true })
   await openSong(page, LONG_DEMO, 'Long demo')
-  for (const quality of ['off', 'medium'] as const) {
+  for (const quality of ['lite', 'high'] as const) {
     const cells: Cell[] = []
     for (const { label, loop, bar } of LOOPS) {
       for (const variant of LOOP_VARIANTS) {
         const { pngs } = await captureWith(
           page,
-          { loop: variant.loop, render: { quality, ...QUALITY_PRESETS[quality] } },
+          { loop: variant.loop, render: { quality, ...QUALITY_LEVELS[quality].cost } },
           bar,
           [0.3],
           undefined,
@@ -231,13 +231,13 @@ test('@visual practice clarity: loop repeat draw calls', async ({ page }) => {
     },
   ]
   const results: Record<string, Record<string, number>> = {}
-  for (const quality of ['off', 'medium'] as const) {
+  for (const quality of ['lite', 'high'] as const) {
     for (const c of cases) {
       await captureWith(
         page,
         {
           highway: { lookAheadBeats: c.lookAhead },
-          render: { quality, ...QUALITY_PRESETS[quality] },
+          render: { quality, ...QUALITY_LEVELS[quality].cost },
         },
         c.bar,
         [0.3],

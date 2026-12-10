@@ -21,14 +21,21 @@ import {
 const OUT = 'test-results/visual/sheets'
 
 const QUALITY = {
-  off: { quality: 'off', bloomResolution: 'off', particleBudget: 512, shaderDetail: 'minimal' },
-  medium: {
-    quality: 'medium',
-    bloomResolution: 'half',
-    particleBudget: 2048,
-    shaderDetail: 'medium',
+  ultra: { quality: 'ultra', bloomResolution: 'full', particleBudget: 4096, shaderDetail: 'high' },
+  high: { quality: 'high', bloomResolution: 'half', particleBudget: 2048, shaderDetail: 'medium' },
+  balanced: {
+    quality: 'balanced',
+    bloomResolution: 'quarter',
+    particleBudget: 1024,
+    shaderDetail: 'low',
   },
-  high: { quality: 'high', bloomResolution: 'full', particleBudget: 4096, shaderDetail: 'high' },
+  lite: { quality: 'lite', bloomResolution: 'off', particleBudget: 512, shaderDetail: 'minimal' },
+  minimal: {
+    quality: 'minimal',
+    bloomResolution: 'off',
+    particleBudget: 256,
+    shaderDetail: 'minimal',
+  },
 } as const
 
 const FILLS = [
@@ -73,7 +80,7 @@ test('@visual sheet fills: every fill, 3D heads on/off, quality Off/High', async
   const cells: Cell[] = []
   for (const fill of FILLS) {
     for (const heads3d of [true, false]) {
-      for (const quality of ['off', 'high'] as const) {
+      for (const quality of ['lite', 'ultra'] as const) {
         const settings = fillSettings(fill, {
           highway: LANES_AHEAD,
           notes: { heads3d },
@@ -105,7 +112,7 @@ test('@visual sheet fills: transparency 0/25/50/75/90 %', async ({ page, browser
     for (const t of [0, 0.25, 0.5, 0.75, 0.9]) {
       const settings = fillSettings(fill, {
         notes: { heads3d: false, sustainCenterTransparency: t, sustainEdgeTransparency: t },
-        render: QUALITY.medium,
+        render: QUALITY.high,
       })
       cells.push({
         label: `${fill} · ${Math.round(t * 100)} %`,
@@ -134,7 +141,7 @@ test('@visual sheet fills: Hot core, Outline, Neon, Smoke, Crystal, Bubbles, Liq
   test.setTimeout(600_000)
   await openSong(page, FILLS_DEMO, 'Fills demo')
   const cells: Cell[] = []
-  for (const quality of ['off', 'high'] as const) {
+  for (const quality of ['lite', 'ultra'] as const) {
     for (const heads3d of [true, false]) {
       for (const fill of COMPARE) {
         const settings = fillSettings(fill, {
@@ -168,7 +175,7 @@ test('@visual sheet stripes: pedal cage, 3 widths × 2 angles', async ({ page, b
     for (const width of [0.35, 1, 2]) {
       const settings: Settings = {
         pedal: { fill: 'stripes', fillOpacity: 0.6, stripeWidth: width, stripeAngle: angle },
-        render: QUALITY.medium,
+        render: QUALITY.high,
       }
       cells.push({
         label: `pedal stripes · width ${width} · ${angle}°`,
@@ -181,7 +188,7 @@ test('@visual sheet stripes: pedal cage, 3 widths × 2 angles', async ({ page, b
     label: 'pedal stripes · opacity 100 %',
     png: await frameWith(
       page,
-      { pedal: { fill: 'stripes', fillOpacity: 1 }, render: QUALITY.medium },
+      { pedal: { fill: 'stripes', fillOpacity: 1 }, render: QUALITY.high },
       2,
     ),
   })
@@ -189,7 +196,7 @@ test('@visual sheet stripes: pedal cage, 3 widths × 2 angles', async ({ page, b
     label: 'pedal solid · opacity 100 %',
     png: await frameWith(
       page,
-      { pedal: { fill: 'solid', fillOpacity: 1, fillColor: '#FAC400' }, render: QUALITY.medium },
+      { pedal: { fill: 'solid', fillOpacity: 1, fillColor: '#FAC400' }, render: QUALITY.high },
       2,
     ),
   })
@@ -208,7 +215,7 @@ function noteStripes(use: 'head' | 'sustain', extra: Record<string, unknown>): S
       edgeGlow: false,
       ...Object.fromEntries(Object.entries(extra).map(([k, v]) => [`${use}Stripe${k}`, v])),
     },
-    render: QUALITY.medium,
+    render: QUALITY.high,
   }
 }
 
@@ -275,7 +282,7 @@ for (const song of [
     for (const c of NAMES_CASES) {
       const settings: Settings = {
         names: { mode: 'notes', ...c.names },
-        render: QUALITY.medium,
+        render: QUALITY.high,
       }
       cells.push({ label: c.label, png: await frameWith(page, settings, 2, LABELS) })
     }

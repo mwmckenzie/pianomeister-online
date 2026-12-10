@@ -11,7 +11,8 @@ const port = useDevServer ? 5173 : 4173
 const baseURL = `http://localhost:${port}/pianomeister-online/`
 
 /**
- * Functional e2e tests run at render quality Off (no bloom, the smallest particle pool), so
+ * Functional e2e tests run at render quality Lite (stored as the old Off, which v14 migrates; no
+ * bloom, a small particle pool), so
  * parallel headless runs don't time out rendering bloom in software, and without "Open Home when
  * a new session starts" (milestone 9.2), which seeded old sessions would set off. This only seeds the
  * stored settings; the app's defaults are unchanged. visualPolish (which exercises quality),

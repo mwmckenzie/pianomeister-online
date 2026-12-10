@@ -15,7 +15,7 @@ import { summaryText } from './summaryText'
 const result = (p95: number, over: Partial<CellResult> = {}, round = 1): CellResult => ({
   cell: {
     look: 'builtin:study',
-    quality: 'medium',
+    quality: 'high',
     segment: 'dense',
     probe: null,
     overrides: {},
@@ -147,18 +147,18 @@ describe('GPU classes', () => {
 describe('suites', () => {
   it('only overrides settings that exist', () => {
     const keys = new Set<string>(SETTING_KEYS)
-    for (const cell of buildSuite('full', 'medium')) {
+    for (const cell of buildSuite('full', 'high')) {
       for (const key of Object.keys(cell.overrides)) expect(keys).toContain(key)
     }
   })
 
   it('covers every look, in the time the page promises', () => {
-    const full = buildSuite('full', 'medium')
+    const full = buildSuite('full', 'high')
     expect(new Set(full.map((c) => c.look)).size).toBe(14)
-    expect(suiteSec(buildSuite('smoke', 'low'))).toBeLessThan(40)
-    expect(suiteSec(buildSuite('standard', 'low')) / 60).toBeLessThan(13)
+    expect(suiteSec(buildSuite('smoke', 'balanced'))).toBeLessThan(40)
+    expect(suiteSec(buildSuite('standard', 'balanced')) / 60).toBeLessThan(17) // five levels since Phase 3 (four presets before: 13)
     expect(suiteSec(full) / 60).toBeLessThan(28)
-    expect(buildSuite('smoke', 'low').every((c) => c.quality === 'low')).toBe(true)
+    expect(buildSuite('smoke', 'balanced').every((c) => c.quality === 'balanced')).toBe(true)
   })
 })
 

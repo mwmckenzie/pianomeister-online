@@ -1,6 +1,6 @@
 // npm run bench:render -- [options]: the benchmark in a browser of its own, on a production build.
 //   --suite=smoke|standard|full   (smoke)        --label=<name>   --notes=<text>
-//   --quality=off|low|medium|high (smoke's preset; off)
+//   --quality=ultra|high|balanced|lite|minimal (smoke's level; lite)
 //   --gpu            headed Chrome with the real GPU (else headless: software WebGL)
 //   --no-gpu         headed Chrome with --disable-gpu
 //   --throttle=4     CPU throttle of the page's main thread (not of the GPU process)
@@ -137,7 +137,7 @@ try {
 process.exit(failed ? 1 : 0)
 
 async function bench(page, slow) {
-  const query = new URLSearchParams({ auto: '1', suite, label, quality: option('quality', 'off') })
+  const query = new URLSearchParams({ auto: '1', suite, label, quality: option('quality', 'lite') })
   if (throttle > 1) await slow()
   await page.goto(`${server.url}#/bench?${query}`)
   const result = await page.waitForFunction(

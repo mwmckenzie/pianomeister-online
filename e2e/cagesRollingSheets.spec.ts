@@ -7,7 +7,7 @@ import { expect, test } from './fixtures'
 import { BUILT_IN_LOOKS } from '../src/core/looks/BUILT_IN_LOOKS'
 import { lookSettings } from '../src/core/looks/lookValues'
 import { DEFAULT_SETTINGS } from '../src/core/settings/DEFAULT_SETTINGS'
-import { QUALITY_PRESETS } from '../src/core/settings/QUALITY_PRESETS'
+import { QUALITY_LEVELS } from '../src/core/settings/QUALITY_LEVELS'
 import { type Cell, frameWith, openSong, type Settings, writeSheet } from './contactSheet'
 import { openSidebarSection, setting } from './support'
 import { SETTINGS_VERSION } from '../src/core/settings/loadSettings'
@@ -69,7 +69,7 @@ async function pair(
 ): Promise<void> {
   for (const style of ['byBar', 'rolling'] as const) {
     const settings = merge(
-      merge(study(), { render: { quality: 'medium', ...QUALITY_PRESETS.medium } }),
+      merge(study(), { render: { quality: 'high', ...QUALITY_LEVELS.high.cost } }),
       { handCages: { ...cages, style }, camera: { tiltDeg } },
     )
     cells.push({
@@ -170,7 +170,7 @@ test('@visual rolling cages sheet: local passages', async ({ page, browser }) =>
     for (const bar of bars) {
       for (const tiltDeg of [35, 85]) {
         const settings = merge(
-          merge(study(), { render: { quality: 'medium', ...QUALITY_PRESETS.medium } }),
+          merge(study(), { render: { quality: 'high', ...QUALITY_LEVELS.high.cost } }),
           { handCages: { style: 'rolling' }, camera: { tiltDeg } },
         )
         const label = `${title} · bar ${bar} · ${tiltDeg}°`

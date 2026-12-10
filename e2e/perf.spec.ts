@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
-import { openSidebarSection, segment } from './support'
+import { choose, openSidebarSection } from './support'
 
 /**
  * Performance and render diagnostics (npm run test:perf, headed locally so a real GPU is used).
@@ -295,15 +295,21 @@ test('@perf overview strip on a 340-bar song: closed vs open while playing, redr
  * Engine CPU per frame, the frame interval, and GPU time where the browser measures it.
  */
 const PRESETS = {
-  off: { quality: 'off', bloomResolution: 'off', particleBudget: 512, shaderDetail: 'minimal' },
-  low: { quality: 'low', bloomResolution: 'quarter', particleBudget: 1024, shaderDetail: 'low' },
-  medium: {
-    quality: 'medium',
-    bloomResolution: 'half',
-    particleBudget: 2048,
-    shaderDetail: 'medium',
+  ultra: { quality: 'ultra', bloomResolution: 'full', particleBudget: 4096, shaderDetail: 'high' },
+  high: { quality: 'high', bloomResolution: 'half', particleBudget: 2048, shaderDetail: 'medium' },
+  balanced: {
+    quality: 'balanced',
+    bloomResolution: 'quarter',
+    particleBudget: 1024,
+    shaderDetail: 'low',
   },
-  high: { quality: 'high', bloomResolution: 'full', particleBudget: 4096, shaderDetail: 'high' },
+  lite: { quality: 'lite', bloomResolution: 'off', particleBudget: 512, shaderDetail: 'minimal' },
+  minimal: {
+    quality: 'minimal',
+    bloomResolution: 'off',
+    particleBudget: 256,
+    shaderDetail: 'minimal',
+  },
 } as const
 
 const STRESS_EFFECTS = {
@@ -402,12 +408,18 @@ for (const preset of Object.keys(PRESETS) as (keyof typeof PRESETS)[]) {
  * calls per frame — exact, unlike timings near the browser's ~0.1 ms timer resolution.
  */
 async function interleaved(page: Page, song: string, name: string) {
-  const labels = { off: 'Off', low: 'Low', medium: 'Medium', high: 'High' } as const
+  const labels = {
+    ultra: 'Ultra',
+    high: 'High',
+    balanced: 'Balanced',
+    lite: 'Lite',
+    minimal: 'Minimal',
+  } as const
   const rounds: Record<string, { cpu: number[]; gpu: number[]; calls: number[] }> = {}
   for (let round = 0; round < 3; round++) {
     for (const preset of Object.keys(PRESETS) as (keyof typeof PRESETS)[]) {
       await openSidebarSection(page, 'render')
-      await segment(page, 'render.quality', labels[preset])
+      await choose(page, page.getByTestId('setting-render-quality-control'), labels[preset])
       // Closed again, so every preset draws the same canvas size.
       await page.getByTestId('close-sidebar').click()
       await page.getByRole('button', { name: 'Stop', exact: true }).click()

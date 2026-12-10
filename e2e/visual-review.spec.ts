@@ -835,15 +835,21 @@ const CLASSIC = {
   render: { bloomStrength: 0 },
 }
 const QUALITY = {
-  off: { quality: 'off', bloomResolution: 'off', particleBudget: 512, shaderDetail: 'minimal' },
-  low: { quality: 'low', bloomResolution: 'quarter', particleBudget: 1024, shaderDetail: 'low' },
-  medium: {
-    quality: 'medium',
-    bloomResolution: 'half',
-    particleBudget: 2048,
-    shaderDetail: 'medium',
+  ultra: { quality: 'ultra', bloomResolution: 'full', particleBudget: 4096, shaderDetail: 'high' },
+  high: { quality: 'high', bloomResolution: 'half', particleBudget: 2048, shaderDetail: 'medium' },
+  balanced: {
+    quality: 'balanced',
+    bloomResolution: 'quarter',
+    particleBudget: 1024,
+    shaderDetail: 'low',
   },
-  high: { quality: 'high', bloomResolution: 'full', particleBudget: 4096, shaderDetail: 'high' },
+  lite: { quality: 'lite', bloomResolution: 'off', particleBudget: 512, shaderDetail: 'minimal' },
+  minimal: {
+    quality: 'minimal',
+    bloomResolution: 'off',
+    particleBudget: 256,
+    shaderDetail: 'minimal',
+  },
 } as const
 
 async function seed6(page: Page, settings: Settings) {
@@ -866,7 +872,10 @@ async function m9Frame(page: Page, settings: Settings, name: string) {
 }
 
 const M9_SHOTS: readonly { readonly name: string; readonly settings: Settings }[] = [
-  { name: 'classic-off', settings: { ...CLASSIC, render: { ...CLASSIC.render, ...QUALITY.off } } },
+  {
+    name: 'classic-lite',
+    settings: { ...CLASSIC, render: { ...CLASSIC.render, ...QUALITY.lite } },
+  },
   { name: 'defaults', settings: {} },
   {
     name: 'effects-off',
@@ -934,10 +943,10 @@ const M9_SHOTS: readonly { readonly name: string; readonly settings: Settings }[
     name: 'key-light',
     settings: {
       effects: { keySpillStrength: 0.6, keyCone: true, keyConeStrength: 0.8 },
-      render: QUALITY.high,
+      render: QUALITY.ultra,
     },
   },
-  ...(['off', 'low', 'medium', 'high'] as const).map((q) => ({
+  ...(['ultra', 'high', 'balanced', 'lite', 'minimal'] as const).map((q) => ({
     name: `quality-${q}`,
     settings: { render: QUALITY[q] },
   })),
@@ -955,7 +964,7 @@ test.describe('m9 1280x720', () => {
 
 test.describe('m9 1024x768', () => {
   test.use({ viewport: { width: 1024, height: 768 } })
-  for (const name of ['defaults', 'now-neon-pitch', 'names-both', 'quality-high']) {
+  for (const name of ['defaults', 'now-neon-pitch', 'names-both', 'quality-ultra']) {
     const shot = M9_SHOTS.find((s) => s.name === name)
     if (shot === undefined) continue
 

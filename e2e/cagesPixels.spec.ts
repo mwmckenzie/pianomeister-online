@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
-import { QUALITY_PRESETS } from '../src/core/settings/QUALITY_PRESETS'
+import { QUALITY_LEVELS } from '../src/core/settings/QUALITY_LEVELS'
 import { frameWith, openSong } from './contactSheet'
 
 /** Cages never tint a note (NoteMask), however opaque they are. */
@@ -111,7 +111,7 @@ test('@cages notes over the pedal cage and both hand cages keep their colour', a
     frameWith(
       page,
       {
-        render: { quality: 'off', ...QUALITY_PRESETS.off },
+        render: { quality: 'lite', ...QUALITY_LEVELS.lite.cost },
         effects: { enabled: false },
         names: { mode: 'off' },
         // See-through sustains: opaque ones, drawn later, would hide a tint by themselves.

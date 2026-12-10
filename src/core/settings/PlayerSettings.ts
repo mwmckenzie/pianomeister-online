@@ -5,7 +5,7 @@ import type { PreRollMode } from '../transport/PreRollMode'
 import type { LineColor } from './LineColor'
 import type { NoteFill } from './NoteFill'
 import type { NoteColourSetId } from './NoteColourSetId'
-import type { QualityPreset } from './QualityPreset'
+import type { QualityLevel } from './QualityLevel'
 import type { StripeColor } from './StripeColor'
 
 /**
@@ -369,10 +369,10 @@ export interface PlayerSettings {
     readonly maxPixelRatio: number
     readonly antialias: 'off' | 'msaa' | 'fxaa' | 'smaa'
     /**
-     * Quality preset (brief decision 110): sets the cost settings below. Off is the
-     * pre-milestone-9 pipeline.
+     * Quality level (brief decisions 110 and 136): sets the detail and resolution settings
+     * (`QUALITY_LEVELS`) and decides how much of the look is drawn.
      */
-    readonly quality: QualityPreset
+    readonly quality: QualityLevel
     /** Glow-target resolution relative to the drawing buffer; off = no bloom passes. */
     readonly bloomResolution: 'off' | 'quarter' | 'half' | 'full'
     /** Most particles alive at once. */

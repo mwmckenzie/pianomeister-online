@@ -12,7 +12,7 @@ import { DEFAULT_HAND_ASSIGNMENT } from '@/core/hands/HandAssignment'
 import { BUILT_IN_LOOKS } from '@/core/looks/BUILT_IN_LOOKS'
 import { lookSettings } from '@/core/looks/lookValues'
 import type { Playlist } from '@/core/playlists/Playlist'
-import { applyQualityPreset } from '@/core/settings/applyQualityPreset'
+import { applyQualityLevel } from '@/core/settings/applyQualityLevel'
 import { DEFAULT_SETTINGS } from '@/core/settings/DEFAULT_SETTINGS'
 import type { PlayerSettings } from '@/core/settings/PlayerSettings'
 import { restoreValues } from '@/core/settings/settingGroups'
@@ -56,7 +56,7 @@ export function cellSettings(cell: BenchCell): PlayerSettings {
   const settings: PlayerSettings = {
     ...base,
     camera: DEFAULT_SETTINGS.camera,
-    render: applyQualityPreset(base.render, cell.quality),
+    render: applyQualityLevel(base.render, cell.quality),
     appearance: { ...base.appearance, hideControls: false },
     ...(cell.segment === 'loop' ? { highway: { ...base.highway, lookAheadBeats: 32 } } : {}),
   }

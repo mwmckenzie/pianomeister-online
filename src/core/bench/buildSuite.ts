@@ -1,11 +1,11 @@
 import { BUILT_IN_LOOKS } from '../looks/BUILT_IN_LOOKS'
 import type { NoteFill } from '../settings/NoteFill'
-import type { QualityPreset } from '../settings/QualityPreset'
-import { QUALITY_PRESETS } from '../settings/QUALITY_PRESETS'
+import type { QualityLevel } from '../settings/QualityLevel'
+import { QUALITY_LEVEL_ORDER } from '../settings/QUALITY_LEVELS'
 import type { BenchCell, BenchSegment, BenchSuite } from './BenchCell'
 import { cellSec } from './SEGMENTS'
 
-const QUALITIES = Object.keys(QUALITY_PRESETS) as QualityPreset[]
+const QUALITIES = QUALITY_LEVEL_ORDER
 const STUDY = 'builtin:study'
 /** Study and Classic, and a guess at the two costliest until a full run on a weak GPU says. */
 const STANDARD_LOOKS = [STUDY, 'builtin:classic', 'builtin:inferno', 'builtin:crystal']
@@ -51,7 +51,7 @@ const WITHOUT: Readonly<Record<string, BenchCell['overrides']>> = {
 
 const cell = (
   look: string,
-  quality: QualityPreset,
+  quality: QualityLevel,
   segment: BenchSegment,
   round = 1,
   probe: string | null = null,
@@ -76,12 +76,12 @@ function standard(): BenchCell[] {
 
 function probes(): BenchCell[] {
   const all = (name: string, overrides: BenchCell['overrides']) =>
-    cell(STUDY, 'medium', 'dense', 1, name, { ...EVERYTHING, ...overrides })
+    cell(STUDY, 'high', 'dense', 1, name, { ...EVERYTHING, ...overrides })
   return [
     all('everything', {}),
     ...Object.entries(WITHOUT).map(([name, overrides]) => all(name, overrides)),
     ...FILLS.map((fill) =>
-      cell(STUDY, 'medium', 'dense', 1, `fill ${fill}`, {
+      cell(STUDY, 'high', 'dense', 1, `fill ${fill}`, {
         'noteStyle.headFill': fill,
         'noteStyle.sustainFill': fill,
       }),
@@ -90,7 +90,7 @@ function probes(): BenchCell[] {
 }
 
 /** The cells of a suite, in running order. `quality` is the smoke suite's only one. */
-export function buildSuite(suite: BenchSuite, quality: QualityPreset): readonly BenchCell[] {
+export function buildSuite(suite: BenchSuite, quality: QualityLevel): readonly BenchCell[] {
   if (suite === 'smoke') {
     return (['normal', 'dense', 'idle'] as const).map((s) => cell(STUDY, quality, s))
   }

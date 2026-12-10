@@ -23,7 +23,7 @@ test.use({
             name: 'pianomeister.settings',
             value: JSON.stringify({
               version: SETTINGS_VERSION,
-              settings: { render: { quality: 'off' }, appearance: { homeOnNewSession: true } },
+              settings: { render: { quality: 'lite' }, appearance: { homeOnNewSession: true } },
             }),
           },
         ],
@@ -92,7 +92,7 @@ test('@welcome the setting turns it off', async ({ page }) => {
     (value) => localStorage.setItem('pianomeister.settings', value),
     JSON.stringify({
       version: SETTINGS_VERSION,
-      settings: { render: { quality: 'off' }, appearance: { homeOnNewSession: false } },
+      settings: { render: { quality: 'lite' }, appearance: { homeOnNewSession: false } },
     }),
   )
   await seedPractice(page, lastPlayback(Date.now(), 90))

@@ -2,7 +2,7 @@
 import { computed, provide, ref } from 'vue'
 
 import { allLooks, lookValue, sameSettingValue } from '@/core/looks/lookValues'
-import { isQualityModified } from '@/core/settings/applyQualityPreset'
+import { isQualityModified } from '@/core/settings/applyQualityLevel'
 import type { SettingKey } from '@/core/settings/SettingKey'
 import type { SidebarSectionId, SidebarTabId } from '@/core/settings/SettingHome'
 import { settingGroupKeys } from '@/core/settings/settingGroups'
@@ -99,7 +99,7 @@ provide(setForAllKey, {
 const qualityLine = computed(() => {
   const q = settings.settings.render.quality
   const name = q.charAt(0).toUpperCase() + q.slice(1)
-  const sets = `${name} sets bloom, particles and shader detail.`
+  const sets = `${name} sets bloom, particles, shader detail and resolution.`
   return isQualityModified(settings.settings.render) ? `${name} · modified. ${sets}` : sets
 })
 

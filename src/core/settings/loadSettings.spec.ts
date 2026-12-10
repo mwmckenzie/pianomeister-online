@@ -282,15 +282,15 @@ describe('loadSettings', () => {
 
   it('uses the tablet defaults for values a tablet has stored nothing for', () => {
     expect(loadSettings(null, 'tablet').render).toMatchObject({
-      quality: 'low',
+      quality: 'balanced',
       bloomResolution: 'quarter',
       particleBudget: 1024,
       shaderDetail: 'low',
     })
-    const partial = loadSettings(stored({ render: { quality: 'high' } }), 'tablet')
-    expect(partial.render.quality).toBe('high')
+    const partial = loadSettings(stored({ render: { quality: 'ultra' } }), 'tablet')
+    expect(partial.render.quality).toBe('ultra')
     expect(partial.render.particleBudget).toBe(1024)
-    expect(loadSettings(null).render.quality).toBe('medium')
+    expect(loadSettings(null).render.quality).toBe('high')
   })
 
   it('keeps the device class the defaults were chosen for', () => {
@@ -476,8 +476,46 @@ describe('settings v13 (milestone 11.6)', () => {
         storedSettings(DEFAULT_SETTINGS, {}, undefined, 'desktop', undefined, { active: 's1' }),
       ),
     )
-    expect(raw.version).toBe(13)
+    expect(raw.version).toBe(SETTINGS_VERSION)
     expect(loadStages(raw)).toEqual({ active: 's1' })
     expect(loadStages({ ...raw, stages: { active: 3 } })).toEqual({ active: null })
+  })
+})
+
+describe('settings v14 (milestone 11 Phase 3)', () => {
+  const v13 = (render: Record<string, unknown>) => ({ version: 13, settings: { render } })
+
+  it('maps each old preset one step up: High → Ultra, Medium → High, Low → Balanced, Off → Lite', () => {
+    const level = (quality: string) => loadSettings(v13({ quality })).render.quality
+    expect(['high', 'medium', 'low', 'off'].map(level)).toEqual([
+      'ultra',
+      'high',
+      'balanced',
+      'lite',
+    ])
+  })
+
+  it('keeps hand-changed details and the resolution as stored', () => {
+    const render = loadSettings(
+      v13({ quality: 'low', particleBudget: 3072, maxPixelRatio: 2, scaleAuto: false, scale: 0.8 }),
+    ).render
+    expect(render).toMatchObject({
+      quality: 'balanced',
+      particleBudget: 3072,
+      maxPixelRatio: 2,
+      scaleAuto: false,
+      scale: 0.8,
+    })
+  })
+
+  it("an untouched desktop's details are High's (only max pixel ratio differs, so · modified)", () => {
+    const old = {
+      quality: 'medium',
+      bloomResolution: 'half',
+      particleBudget: 2048,
+      shaderDetail: 'medium',
+    }
+    const render = loadSettings(v13(old)).render
+    expect(render).toMatchObject({ ...old, quality: 'high' })
   })
 })

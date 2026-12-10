@@ -18,7 +18,7 @@ import { SETTING_KEYS } from './SETTING_KEYS'
 import { defaultValue, settingDefinition } from './settingValues'
 
 /** Bump on every schema change and add a migration from the previous version. */
-export const SETTINGS_VERSION = 13
+export const SETTINGS_VERSION = 14
 
 /** The first version that stored shortcut overrides (brief decision 88). */
 const SHORTCUTS_SINCE = 5
@@ -156,6 +156,25 @@ const MIGRATIONS: Record<number, (settings: Raw) => Raw> = {
   // v13 (milestone 11.6) stores the picked stage beside the settings; the values stay, so the
   // stage in use is what's on screen. Saved looks give up their stage keys in the database.
   12: (settings) => settings,
+  // v14 (milestone 11 Phase 3): the quality presets become levels, one step up the names
+  // (High → Ultra, Medium → High, Low → Balanced, Off → Lite), so each keeps what it drew. A
+  // hand-changed detail stays, and shows "⟨Level⟩ · modified"; resolution isn't touched, so
+  // nobody's resolution changes on upgrade (plan §2).
+  13: (settings) => {
+    if (!isRecord(settings.render)) return settings
+    const level = OLD_QUALITY[String(settings.render.quality)]
+    return level === undefined
+      ? settings
+      : { ...settings, render: { ...settings.render, quality: level } }
+  },
+}
+
+/** The quality presets before v14 and the level each became. */
+const OLD_QUALITY: Readonly<Record<string, string>> = {
+  high: 'ultra',
+  medium: 'high',
+  low: 'balanced',
+  off: 'lite',
 }
 
 /** The contact shadow's default strength before v9. */

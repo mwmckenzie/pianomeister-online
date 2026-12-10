@@ -44,7 +44,7 @@ function knobs(e: Effects, prefix: OnsetEffect | 'sustain'): EffectKnobs {
 
 /**
  * Everything at the now line (brief decision 117): onset effects and sustain particles from GPU
- * particle pools sized by the quality preset's budget, and the milestone 8 held glow.
+ * particle pools sized by the quality level's budget, and the milestone 8 held glow.
  */
 export class NowLineEffects {
   readonly group = new Group()
