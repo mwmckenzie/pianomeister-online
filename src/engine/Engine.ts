@@ -32,6 +32,7 @@ import { handCageRegions } from './model/handCageRegions'
 import { rollingCageQuads } from './model/rollingCageQuads'
 import { createTimeUniforms } from './createTimeUniforms'
 import { NowLineEffects } from './effects/NowLineEffects'
+import { FakeGlow } from './notes/FakeGlow'
 import { PLAYFIELD_ORDER as ORDER } from './PLAYFIELD_ORDER'
 import type { EngineSong } from './EngineSong'
 import type { GpuInfo } from './GpuInfo'
@@ -120,6 +121,8 @@ interface SongParts {
   /** Raised black-lane sustains (milestone 9.2), shown instead of the flat ones when on. */
   readonly ridges: HeadLayer
   readonly outline: BlackOutline
+  /** Lite's halos around glowing heads, instead of bloom (milestone 11 Phase 3). */
+  readonly fakeGlow: { readonly white: FakeGlow; readonly black: FakeGlow }
   readonly names: { readonly white: NoteNameLayer; readonly black: NoteNameLayer }
   /** The notes in the stencil buffer, so cages never draw under them. */
   readonly masks: readonly NoteMask[]
@@ -385,6 +388,10 @@ export class Engine {
       ),
     }
     const outline = new BlackOutline(black, this.time, ORDER.outline)
+    const fakeGlow = {
+      white: new FakeGlow(heads.white, ORDER.fakeGlow),
+      black: new FakeGlow(heads.black, ORDER.fakeGlow),
+    }
     const masked = [sustains.white, sustains.black, ridges, heads.white, heads.black]
     const masks = masked.map((layer) => {
       const mask = new NoteMask(layer.mesh, ORDER.noteMasks)
@@ -436,6 +443,7 @@ export class Engine {
       ridges,
       masks,
       outline,
+      fakeGlow,
       names,
       windows: [
         ...[...masked, outline].map((l) => ({ layer: l.window, labels: false })),
@@ -463,6 +471,8 @@ export class Engine {
       s.sustains.black.mesh,
       s.ridges.mesh,
       s.heads.black.mesh,
+      s.fakeGlow.white.mesh,
+      s.fakeGlow.black.mesh,
       ...s.masks.map((m) => m.mesh),
     )
     this.labelScene.add(s.names.white.mesh, s.names.black.mesh)
@@ -723,6 +733,8 @@ export class Engine {
       ...(song.ridges.top === null ? [] : [song.ridges.top]),
       song.heads.white.mesh,
       song.heads.black.mesh,
+      song.fakeGlow.white.mesh,
+      song.fakeGlow.black.mesh,
       song.outline.mesh,
       song.pedals.mesh,
       song.handCages.right.mesh,
@@ -992,6 +1004,9 @@ export class Engine {
         layer.setSideShading(sideShading)
       }
       song.ridges.mesh.visible = ridgesOn
+      const fake = QUALITY_LEVELS[settings.render.quality].draw.glow === 'fake' && notes.heads3d
+      song.fakeGlow.white.set(fake, settings.render.bloomStrength)
+      song.fakeGlow.black.set(fake, settings.render.bloomStrength)
       const dimColor = srgb(settings.colors.highway)
       for (const layer of [song.heads.white, song.heads.black, song.ridges]) {
         layer.setDimColor(dimColor)
@@ -1591,9 +1606,13 @@ export class Engine {
       song.highway.group,
       ...parts.map((p) => p.mesh),
       ...song.masks.map((m) => m.mesh),
+      song.fakeGlow.white.mesh,
+      song.fakeGlow.black.mesh,
     )
     this.labelScene.remove(song.names.white.mesh, song.names.black.mesh)
     for (const mask of song.masks) mask.dispose()
+    song.fakeGlow.white.dispose()
+    song.fakeGlow.black.dispose()
     this.loopRepeat.setSources([])
     song.highway.dispose()
     for (const part of parts) part.dispose()

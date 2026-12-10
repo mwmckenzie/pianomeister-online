@@ -29,6 +29,8 @@ export const PLAYFIELD_ORDER = {
   whiteHeads: 3.1,
   outline: 3.5,
   blackHeads: 3.7,
+  /** 11. Lite's fake glow (milestone 11 Phase 3): soft halos around glowing heads. */
+  fakeGlow: 3.8,
   /** 12. The hit line. */
   hitLine: 4,
   /** Outside the order: the debug look-ahead guides (`?guides=1`). */
