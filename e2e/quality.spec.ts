@@ -77,6 +77,7 @@ test('@player the frame cap holds 30 fps at Lite while playing', async ({ page }
 
 test.describe('Device tab next to the mockup', () => {
   test.use({ viewport: { width: 1600, height: 1050 } })
+
   test('@visual Device tab: Balanced, and the Quality select open (mockup QGQuality)', async ({
     page,
   }) => {
