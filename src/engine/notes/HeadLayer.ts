@@ -18,6 +18,7 @@ import type { TimeUniforms } from '../TimeUniforms'
 import { NOTE_FILL_GLSL } from './NOTE_FILL_GLSL'
 import { PEDAL_TAIL } from './PEDAL_TAIL'
 import type { NoteColors } from '../NoteColors'
+import type { LetGo } from './LetGo'
 import { noteGeometry, recolorNotes, setLetGo } from './noteGeometry'
 import { InstanceWindow } from './InstanceWindow'
 import type { NoteStyleUniforms } from './NoteStyleUniforms'
@@ -192,7 +193,7 @@ export class HeadLayer {
   readonly window: InstanceWindow
   private readonly notes: readonly NoteInstance[]
   /** The pedal's let-go ticks, written again when the geometry is replaced. */
-  private letGo: ReadonlyMap<string, number> = new Map()
+  private letGo: LetGo | null = null
 
   constructor(
     notes: readonly NoteInstance[],
@@ -263,7 +264,7 @@ export class HeadLayer {
   }
 
   /** Ridges: where each note's hand lets go of it (by note id; others: never), the pedal's tail. */
-  setLetGo(letGo: ReadonlyMap<string, number>): void {
+  setLetGo(letGo: LetGo): void {
     this.letGo = letGo
     setLetGo(this.window.song, this.notes, letGo)
     this.window.touch()
@@ -282,7 +283,7 @@ export class HeadLayer {
     const wasRounded = this.mesh.geometry.getAttribute('aOffset').count === shapeCount(true)
     if (wasRounded !== rounded) {
       this.window.replace(noteGeometry(this.notes, shape(rounded), this.colors))
-      if (this.letGo.size > 0) this.setLetGo(this.letGo)
+      if (this.letGo !== null) this.setLetGo(this.letGo)
     }
     this.uniform('uRadius', rounded ? HEAD_EDGE_RADIUS : 0)
   }

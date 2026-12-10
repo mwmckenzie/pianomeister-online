@@ -26,9 +26,9 @@ describe('noteGeometry', () => {
     const geometry = noteGeometry(notes)
     const letGo = () => geometry.getAttribute('aLetGo') as InterleavedBufferAttribute
     expect([letGo().getX(0), letGo().getX(1)]).toEqual([NEVER_LET_GO, NEVER_LET_GO])
-    setLetGo(geometry, notes, new Map([['b', 600]]))
+    setLetGo(geometry, notes, (n) => (n.id === 'b' ? 600 : undefined))
     expect([letGo().getX(0), letGo().getX(1)]).toEqual([NEVER_LET_GO, 600])
-    setLetGo(geometry, notes, new Map())
+    setLetGo(geometry, notes, () => undefined)
     expect(letGo().getX(1)).toBe(NEVER_LET_GO)
   })
 })

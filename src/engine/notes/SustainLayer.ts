@@ -10,6 +10,7 @@ import type { NoteColors } from '../NoteColors'
 import { noteGeometry, recolorNotes, setLetGo } from './noteGeometry'
 import { biasToward } from './HeadLayer'
 import { InstanceWindow } from './InstanceWindow'
+import type { LetGo } from './LetGo'
 import type { NoteStyleUniforms } from './NoteStyleUniforms'
 
 const VERTEX = /* glsl */ `
@@ -199,7 +200,7 @@ export class SustainLayer {
   }
 
   /** Where each note's hand lets go of it (by note id; others: never): the pedal's tail. */
-  setLetGo(letGo: ReadonlyMap<string, number>): void {
+  setLetGo(letGo: LetGo): void {
     setLetGo(this.window.song, this.notes, letGo)
     this.window.touch()
   }

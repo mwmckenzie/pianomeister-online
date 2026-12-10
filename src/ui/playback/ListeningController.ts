@@ -74,9 +74,14 @@ export interface ListeningHost {
   crossfadeCurve(): CrossfadeCurve
   /**
    * The engine takes the new timeline; returns how long that took (ms). `shiftTicks` (a swap
-   * mid-song; null for a fresh start) keeps the effects in flight across it.
+   * mid-song; null for a fresh start) keeps the effects in flight across it. `songs`: the
+   * timeline's songs in order (their rolling cages are planned per song, milestone 11.5).
    */
-  showTimeline(timeline: PlaylistTimeline, shiftTicks: number | null): number
+  showTimeline(
+    timeline: PlaylistTimeline,
+    shiftTicks: number | null,
+    songs: readonly LoadedSong[],
+  ): number
   /** The seam where the next song starts (its label) and the crossfade band; null: none. */
   setSeam(
     seam: { readonly tick: number; readonly label: string } | null,
@@ -519,7 +524,13 @@ export class ListeningController {
       handCages: timeline.handCages,
     }
     this.host.session.loadTimeline(loaded, timeline.song.endTick, positionSec, swap)
-    this.swapMs.push(this.host.showTimeline(timeline, shiftTicks))
+    this.swapMs.push(
+      this.host.showTimeline(
+        timeline,
+        shiftTicks,
+        parts.map((p) => p.prepared.loaded),
+      ),
+    )
     this.lastTimeline = timeline
     this.publishSeam(timeline, parts)
     this.fadeKey = ''

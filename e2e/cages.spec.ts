@@ -1,7 +1,16 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
-import { choose, openSidebarSection, segment, setLoopBars, setting, watchErrors } from './support'
+import {
+  choose,
+  openSidebarSection,
+  seedPractice,
+  segment,
+  setLoopBars,
+  setting,
+  SONG_IDS,
+  watchErrors,
+} from './support'
 
 /**
  * Milestone 10: hand cages. Each hand's keys per bar on the highway, from the song's hand
@@ -140,5 +149,42 @@ test('@cages @loop Rolling: a loop gets a plan of its own inside it, the song’
   await page.getByTestId('toggle-loop').click()
   await expect(page.getByTestId('loop-value')).toBeHidden()
   await expect.poll(async () => (await cages(page))?.rollingLoop ?? null).toBeNull()
+  expect(errors).toEqual([])
+})
+
+test('@cages @playlists Rolling in listening: each song’s own plan, placed on the timeline', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openPlayer(page)
+  await seedPractice(page, {
+    playlists: [
+      {
+        id: 'p',
+        profileId: 'default',
+        name: 'Two',
+        // Study has Rolling cages.
+        lookId: 'builtin:study',
+        entries: [SONG_IDS.minuet, SONG_IDS.invention].map((songId) => ({ songId, lookId: null })),
+        shuffle: false,
+        repeat: 'off',
+        createdAt: 1,
+        updatedAt: 1,
+        lastPlayedAt: null,
+      },
+    ],
+  })
+  await page.reload()
+  await page.waitForFunction(() => 'pianomeisterListening' in window)
+  await page.evaluate(() =>
+    (
+      window as unknown as { pianomeisterListening: { play(id: string): void } }
+    ).pianomeisterListening.play('p'),
+  )
+  await expect(page.getByTestId('listening-hud')).toBeVisible()
+  await expect.poll(async () => (await cages(page))?.style).toBe('rolling')
+  const info = await cages(page)
+  expect(info?.right.count).toBeGreaterThan(0)
+  expect(info?.left.count).toBeGreaterThan(0)
   expect(errors).toEqual([])
 })

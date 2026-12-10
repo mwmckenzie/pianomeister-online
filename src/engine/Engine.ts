@@ -61,6 +61,7 @@ import { placeLabels } from './model/placeLabels'
 import type { LabelSnapshot } from './names/LabelSnapshot'
 import { HeadLayer } from './notes/HeadLayer'
 import { applyNoteStyle, createNoteStyleUniforms, notesEmit } from './notes/noteStyle'
+import type { LetGo } from './notes/LetGo'
 import { SustainLayer } from './notes/SustainLayer'
 import type { RenderInfo } from './RenderInfo'
 import { RenderPipeline } from './RenderPipeline'
@@ -104,7 +105,7 @@ interface SongParts {
     readonly byBar: Readonly<Record<Hand, readonly CageQuad[]>>
     rolling: Readonly<Record<Hand, readonly CageQuad[]>> | null
     /** Where Rolling's hands let go of notes the pedal holds (by note id), with its plan. */
-    letGo: ReadonlyMap<string, number>
+    letGo: LetGo
     /** The loop whose own plan Rolling's has inside it (tests: `?stats=1`), or null. */
     loop: { readonly startTick: number; readonly endTick: number } | null
     readonly planned: boolean
@@ -141,7 +142,7 @@ interface SongParts {
  * stops in hidden tabs, so rendering pauses there while audio keeps playing.
  */
 /** No note let go of: every tail drawn as held by its hand. */
-const NO_LET_GO: ReadonlyMap<string, number> = new Map()
+const NO_LET_GO: LetGo = () => undefined
 
 export class Engine {
   private pipeline: RenderPipeline | null = null
@@ -544,7 +545,8 @@ export class Engine {
       barMap === null
         ? song.ppq
         : barMap.ticksPerBeat(Math.max(barMap.firstBar, barMap.tickToPosition(tick).bar))
-    song.cageStyles.letGo = new Map(plan?.pedalHolds.map((h) => [h.id, h.from]) ?? [])
+    const holds = new Map(plan?.pedalHolds.map((h) => [h.id, h.from]) ?? [])
+    song.cageStyles.letGo = (n) => holds.get(n.id)
     song.cageStyles.rolling =
       plan === null
         ? null
@@ -552,7 +554,55 @@ export class Engine {
             right: rollingCageQuads(plan, 'right', beat),
             left: rollingCageQuads(plan, 'left', beat),
           }
-    // Swap now if Rolling is showing (or waiting), and give the glow twins the new buffers.
+    this.showRolling(song)
+  }
+
+  /**
+   * A playlist timeline's rolling hand cages (milestone 11.5): each song's own plan, in song
+   * ticks, placed on the timeline as its notes are (its deck, its ticks, nothing new from the
+   * middle of an overlap), so its cages fade with it through the crossfade band.
+   */
+  setRollingTimeline(
+    parts: readonly {
+      readonly plan: RollingCages
+      readonly deck: number
+      readonly toTick: (songTick: number) => number
+      readonly starts: (songTick: number) => boolean
+      /** Ticks a beat at a song tick (the song's own bar map). */
+      readonly beat: (songTick: number) => number
+    }[],
+  ): void {
+    const song = this.song
+    if (song === null || !song.cageStyles.planned) return
+    const quads: Record<Hand, CageQuad[]> = { right: [], left: [] }
+    // A song may come back later on the timeline: its notes are told apart by their ends.
+    const holds = new Map<string, number>()
+    for (const p of parts) {
+      for (const hand of ['right', 'left'] as const) {
+        for (const q of rollingCageQuads(p.plan, hand, p.beat)) {
+          if (!p.starts(q.startTick)) continue
+          quads[hand].push({
+            ...q,
+            startTick: p.toTick(q.startTick),
+            endTick: p.toTick(q.endTick),
+            spanStart: p.toTick(q.spanStart),
+            spanEnd: p.toTick(q.spanEnd),
+            deck: p.deck,
+          })
+        }
+      }
+      for (const h of p.plan.pedalHolds) {
+        if (p.starts(h.from)) holds.set(`${h.id}@${p.toTick(h.end)}`, p.toTick(h.from))
+      }
+    }
+    song.cageStyles.loop = null
+    song.cageStyles.letGo = (n) => holds.get(`${n.id}@${n.endTick}`)
+    song.cageStyles.rolling = quads
+    this.showRolling(song)
+  }
+
+  /** Swaps in new rolling cages if Rolling is showing (or waiting); the glow twins follow. */
+  private showRolling(song: SongParts): void {
     song.cageStyles.shown = 'none'
     this.applyHandCages(song, this.settings)
     this.syncGlow()

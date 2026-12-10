@@ -33,6 +33,7 @@ import IconButton from '../components/IconButton.vue'
 import { formatTime } from '../format/formatTime'
 import { isTypingTarget } from '../input/isTypingTarget'
 import { keyCapture } from '../input/keyCapture'
+import type { PlaylistTimeline } from '@/core/playlists/PlaylistTimeline'
 import type { LoadedSong } from '../playback/LoadedSong'
 import { RollingCagePlanner } from '../playback/RollingCagePlanner'
 import { spliceLoopPlan } from '@/core/cages/rolling/spliceLoopPlan'
@@ -447,7 +448,11 @@ function showSong(
   return sameEntry
 }
 
+/** The playlist timeline on the highway, with its songs (listening mode), for its cages. */
+let shownTimeline: { timeline: PlaylistTimeline; songs: readonly LoadedSong[] } | null = null
+
 function showOnHighway(prepared: LoadedSong): void {
+  shownTimeline = null
   engine?.setSong({
     notes: prepared.notes,
     ppq: prepared.song.ppq,
@@ -474,6 +479,10 @@ function rollingKey(): string {
  * planner settings changed is dropped (a newer one is on its way).
  */
 function planCages(): void {
+  if (listening.active && shownTimeline !== null) {
+    planTimelineCages()
+    return
+  }
   const prepared = loaded.value
   const cages = settingsStore.settings.handCages
   if (prepared === null || !cages.show || cages.style !== 'rolling') return
@@ -497,6 +506,33 @@ function planCages(): void {
       engine?.setRollingCages(
         inLoop === null || region === null ? song : spliceLoopPlan(song, inLoop, region),
         inLoop === null ? null : region,
+      )
+    })
+    .catch((e: unknown) => console.warn('Rolling cages could not be planned', e))
+}
+
+/**
+ * A playlist timeline's rolling cages (milestone 11.5, plan question 10): each song's own plan
+ * (cached per song), placed on the timeline as its notes are. A plan for a timeline that is no
+ * longer shown, or for other settings, is dropped.
+ */
+function planTimelineCages(): void {
+  const shown = shownTimeline
+  const cages = settingsStore.settings.handCages
+  if (shown === null || !cages.show || cages.style !== 'rolling') return
+  const key = rollingKey()
+  Promise.all(shown.songs.map((song) => cagePlanner.plan(song, cages)))
+    .then((plans) => {
+      if (shownTimeline !== shown || rollingKey() !== key) return
+      engine?.setRollingTimeline(
+        shown.timeline.placements.flatMap((placement, i) => {
+          const plan = plans[i]
+          const song = shown.songs[i]
+          if (plan === undefined || song === undefined) return []
+          const beat = (tick: number) =>
+            song.barMap.ticksPerBeat(Math.max(song.barMap.firstBar, song.barMap.tickToPosition(tick).bar))
+          return [{ plan, ...placement, beat }]
+        }),
       )
     })
     .catch((e: unknown) => console.warn('Rolling cages could not be planned', e))
@@ -529,7 +565,7 @@ function listenerFor(playback: PlaybackSession): ListeningController {
     setTrackingSuspended: (on) => (statsStore.trackingSuspended = on || benching),
     crossfadeSec: () => settingsStore.settings.audio.crossfade,
     crossfadeCurve: () => settingsStore.settings.audio.crossfadeCurve,
-    showTimeline: (timeline, shiftTicks) => {
+    showTimeline: (timeline, shiftTicks, songs) => {
       const started = performance.now()
       engine?.setSong(
         {
@@ -539,10 +575,13 @@ function listenerFor(playback: PlaybackSession): ListeningController {
           pedalIntervals: timeline.pedalIntervals,
           endTick: timeline.song.endTick,
           handCages: timeline.handCages,
+          rolling: true,
         },
         shiftTicks === null ? null : { shiftTicks },
       )
       engine?.setLoop(null)
+      shownTimeline = { timeline, songs }
+      planTimelineCages()
       return performance.now() - started
     },
     setSeam: (seam, band) => engine?.setPlaylistSeam(seam, band),

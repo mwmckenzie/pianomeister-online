@@ -99,6 +99,25 @@ describe('buildTimeline', () => {
     expect(t.song.barMap.barEndTick(at.bar) - t.song.barMap.barStartTick(at.bar)).toBe(3 * 960)
   })
 
+  it('says how each song is placed: its deck, its ticks, what still starts (rolling cages)', () => {
+    // Song 1: notes at 0 s and 4.5 s (480 ticks a beat at 120 bpm), so it ends at 4.75 s.
+    const first = source(480, 120, [note(0, 480), note(4320, 4560)])
+    const second = source(96, 60, [note(0, 96)])
+    const t = buildTimeline([
+      { source: first, startSec: 0, deck: 0 },
+      { source: second, startSec: 3, deck: 1 },
+    ])
+    const sec = (tick: number) => t.song.tempoMap.tickToSeconds(tick)
+    const [a, b] = t.placements
+    expect([a?.deck, b?.deck]).toEqual([0, 1])
+    // Song 2's beat 1 (96 ticks at 60 bpm) is 4 s on the timeline; its notes land where its
+    // placement says.
+    expect(sec(b?.toTick(96) ?? -1)).toBeCloseTo(4, 9)
+    expect(t.notes.filter((n) => n.deck === 1).map((n) => n.startTick)).toEqual([b?.toTick(0)])
+    // From the middle of the overlap (3.875 s) song 1 starts nothing new.
+    expect([a?.starts(0), a?.starts(4320)]).toEqual([true, false])
+  })
+
   it('places each song’s hand cages with its notes, carrying the song’s deck', () => {
     const cage = (start: number, end: number) => ({
       barIndex: 1,

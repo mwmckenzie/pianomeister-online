@@ -1,6 +1,7 @@
 import { BufferAttribute, InstancedBufferGeometry, type InterleavedBufferAttribute } from 'three'
 
 import type { NoteInstance } from '../model/NoteInstance'
+import type { LetGo } from './LetGo'
 import { NoteColors } from '../NoteColors'
 import { packInstances } from './packInstances'
 
@@ -72,15 +73,15 @@ function colorData(notes: readonly NoteInstance[], colors: NoteColors): Float32A
 /**
  * Where each note's hand lets go of it and the pedal holds the rest (milestone 11.5, round 2's
  * decision 8, rolling cages' pedal holds by note id): the tail drawn from then on is the pedal's.
- * Notes not in `letGo` are held to their end. Same order as built; then touch().
+ * Notes it says nothing of are held to their end. Same order as built; then touch().
  */
 export function setLetGo(
   geometry: InstancedBufferGeometry,
   notes: readonly NoteInstance[],
-  letGo: ReadonlyMap<string, number>,
+  letGo: LetGo,
 ): void {
   const attribute = geometry.getAttribute('aLetGo') as InterleavedBufferAttribute
-  notes.forEach((n, i) => attribute.setX(i, letGo.get(n.id) ?? NEVER_LET_GO))
+  notes.forEach((n, i) => attribute.setX(i, letGo(n) ?? NEVER_LET_GO))
 }
 
 /** Rewrites the notes' colours after a palette change (same order as built; then touch()). */
