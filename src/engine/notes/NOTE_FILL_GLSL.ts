@@ -299,16 +299,17 @@ Fill smokeLite(Fill f, vec3 base, float u, float t) {
 Fill liquidLite(Fill f, vec3 base, float u, float halfWidth, float along, float seed) {
   float size = max(halfWidth * 1.3, 1e-3);
   vec2 q = vec2(u * halfWidth, along) / size;
-  // One wavering band per period: a wobble across the note keeps it from reading as stripes.
-  float v = q.y * 0.9 + 0.45 * sin(q.x * 4.0 + q.y * 1.3 + seed * 5.0) - animTime() * 0.35 + seed * 3.0;
-  float lines = pow(0.5 + 0.5 * sin(v * 2.2), 6.0);
-  lines = mix(lines, 0.15, smoothstep(0.4, 1.2, fwidth(v * 2.2)));
+  // Wide, soft swells moving slowly along the note, gently bent across it: the original's slow
+  // ripple in one pass, never sharp enough to read as stripes or lightning.
+  float v = q.y * 0.55 + 0.3 * sin(q.x * 2.2 + q.y * 0.7 + seed * 5.0) - animTime() * 0.22 + seed * 3.0;
+  float lines = pow(0.5 + 0.5 * sin(v * 1.6), 3.0);
+  lines = mix(lines, 0.25, smoothstep(0.4, 1.2, fwidth(v * 1.6)));
   vec3 bright = fullBright(base);
   float light = dot(bright, vec3(0.299, 0.587, 0.114));
   vec3 body = bright * mix(0.82, 0.6, smoothstep(0.5, 0.85, light));
-  f.color = mix(body, mix(bright, vec3(1.0), 0.65), lines * 0.9);
-  f.alpha = 0.78 + 0.22 * lines;
-  f.emission = 0.3 * lines;
+  f.color = mix(body, mix(bright, vec3(1.0), 0.5), lines * 0.55);
+  f.alpha = 0.8 + 0.12 * lines;
+  f.emission = 0.2 * lines;
   return f;
 }
 
@@ -369,13 +370,15 @@ Fill neonFlat(Fill f, vec3 base, float halfWidth, float edge) {
   float core = exp(-pow(d / sigma, 2.0));
   float tube = exp(-abs(d) / (sigma * 4.0));
   vec3 bright = fullBright(base);
-  // Without bloom the inside carries the colour: brighter than Neon's haze, evenly.
-  vec3 c = mix(bright * 0.62, bright, tube);
-  f.color = mix(c, vec3(1.0, 0.98, 0.95), smoothstep(0.25, 0.85, core));
-  f.alpha = max(0.72, tube);
+  // Without bloom the note makes up the brightness itself: a saturated body, a full-strength
+  // tube and a core only lightly whitened, held fairly solid however see-through the sustain is
+  // set, so it doesn't wash out to grey-white (Lite's fake glow adds the halo).
+  vec3 c = mix(bright * 0.8, bright, tube);
+  f.color = mix(c, mix(bright, vec3(1.0), 0.35), smoothstep(0.35, 0.9, core));
+  f.alpha = max(0.85, tube);
   f.emission = 0.9 * tube;
   f.glow = bright;
-  f.keep = 0.4 * tube;
+  f.keep = 0.55 + 0.35 * tube;
   return f;
 }
 
