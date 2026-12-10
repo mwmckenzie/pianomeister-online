@@ -1,5 +1,6 @@
 import { BUILT_IN_LOOKS } from '../looks/BUILT_IN_LOOKS'
 import type { NoteFill } from '../settings/NoteFill'
+import type { QualityChoice } from '../settings/QualityChoice'
 import type { QualityLevel } from '../settings/QualityLevel'
 import { QUALITY_LEVEL_ORDER } from '../settings/QUALITY_LEVELS'
 import type { BenchCell, BenchSegment, BenchSuite } from './BenchCell'
@@ -7,6 +8,8 @@ import { CLOCK_CELL_SEC, CLOCK_PROBES } from './CLOCK_PROBES'
 import { cellSec } from './SEGMENTS'
 
 const QUALITIES = QUALITY_LEVEL_ORDER
+/** Seconds of the `auto` suite's longer cells: long enough for a 3 s stutter and its step. */
+const AUTO_PLAY_SEC = 20
 const STUDY = 'builtin:study'
 /** Study and Classic, and a guess at the two costliest until a full run on a weak GPU says. */
 const STANDARD_LOOKS = [STUDY, 'builtin:classic', 'builtin:inferno', 'builtin:crystal']
@@ -52,7 +55,7 @@ const WITHOUT: Readonly<Record<string, BenchCell['overrides']>> = {
 
 const cell = (
   look: string,
-  quality: QualityLevel,
+  quality: QualityChoice,
   segment: BenchSegment,
   round = 1,
   probe: string | null = null,
@@ -117,6 +120,26 @@ function clock(): BenchCell[] {
   return cells
 }
 
+/**
+ * Auto (milestone 11 Phase 3b), after the probe: about 90 s of playing at Auto, Study, each cell
+ * its own song as the governor sees it: dense, Canon, a loop, a pause, a crossfade seam, dense
+ * again. The governor may step at each safe point; the exit is one change per song at most.
+ */
+function autoSuite(): BenchCell[] {
+  const at = (segment: BenchSegment, seconds?: number): BenchCell => ({
+    ...cell(STUDY, 'auto', segment),
+    ...(seconds === undefined ? {} : { seconds }),
+  })
+  return [
+    at('dense', AUTO_PLAY_SEC),
+    at('normal', AUTO_PLAY_SEC),
+    at('loop', 12),
+    at('pauseResume'),
+    at('crossfade'),
+    { ...at('dense', AUTO_PLAY_SEC), round: 2 },
+  ]
+}
+
 /** The cells of a suite, in running order. `quality` is the smoke suite's only one. */
 export function buildSuite(suite: BenchSuite, quality: QualityLevel): readonly BenchCell[] {
   if (suite === 'smoke') {
@@ -124,6 +147,7 @@ export function buildSuite(suite: BenchSuite, quality: QualityLevel): readonly B
   }
   if (suite === 'standard') return standard()
   if (suite === 'clock') return clock()
+  if (suite === 'auto') return autoSuite()
   const looks = BUILT_IN_LOOKS.flatMap((look) => QUALITIES.map((q) => cell(look.id, q, 'dense')))
   return [...looks, ...probes(), ...standard()]
 }

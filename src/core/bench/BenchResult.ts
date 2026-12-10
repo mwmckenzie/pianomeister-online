@@ -1,4 +1,7 @@
 import type { BenchCell, BenchSuite } from './BenchCell'
+import type { GovernorChange } from '../quality/governor'
+import type { ProbeMeasure } from '../quality/ProbeMeasure'
+import type { QualityLevel } from '../settings/QualityLevel'
 import type { GpuClass } from './classifyGpu'
 
 export const BENCH_SCHEMA = 'pianomeister-bench'
@@ -126,6 +129,25 @@ export interface CellResult {
   readonly intervals?: readonly number[]
   /** The raw audio-clock readings; only in a `clock` suite run (milestone 11 Phase 4). */
   readonly clockTrace?: readonly ClockSample[]
+  /** A cell played at Auto (milestone 11 Phase 3b): its level before and after, and why. */
+  readonly auto?: AutoCell
+}
+
+/** One `auto` cell: the level Auto drew at, its changes, and the budget it was judged against. */
+export interface AutoCell {
+  readonly levelStart: QualityLevel
+  readonly levelEnd: QualityLevel
+  readonly changes: readonly GovernorChange[]
+  readonly budgetMs: number
+}
+
+/** Auto's probe in an `auto` run (milestone 11 Phase 3b). */
+export interface AutoProbe {
+  readonly level: QualityLevel
+  readonly rule: string
+  readonly measured: readonly ProbeMeasure[]
+  /** How long the probe took, ms. */
+  readonly ms: number
 }
 
 export interface DeviceInfo {
@@ -167,4 +189,6 @@ export interface BenchRun {
   }
   readonly flags: readonly string[]
   readonly cells: readonly CellResult[]
+  /** The `auto` suite's probe (milestone 11 Phase 3b); absent elsewhere. */
+  readonly auto?: AutoProbe
 }

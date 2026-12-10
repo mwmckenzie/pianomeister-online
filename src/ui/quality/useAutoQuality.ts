@@ -1,6 +1,8 @@
 import { onBeforeUnmount, watch } from 'vue'
 
+import type { AutoProbe } from '@/core/bench/BenchResult'
 import type { GovernorChange, GovernorEvent } from '@/core/quality/governor'
+import type { ProbeRecord } from '@/core/quality/ProbeRecord'
 import { probeVerdict } from '@/core/quality/probeVerdict'
 import type { Engine } from '@/engine/Engine'
 
@@ -75,17 +77,16 @@ export function useAutoQuality(deps: AutoQualityDeps) {
     idleTimer = window.setTimeout(() => void run(), IDLE_MS)
   }
 
-  async function run(): Promise<void> {
+  /**
+   * Measures now and keeps the result, unless one arrived meanwhile (another check, a test
+   * seam). Null when aborted (playback started) or there's nothing to probe (software).
+   */
+  async function measureNow(): Promise<ProbeRecord | null> {
     const canvas = deps.canvas()
     const levels = quality.start.levels
-    if (canvas === null || playing() || deps.benching() || quality.checking) return
-    if (levels.length === 0) {
-      requested = false
-      return
-    }
+    if (canvas === null || levels.length === 0 || quality.checking) return null
     quality.checking = true
     probe = new AbortController()
-    // A result that arrives while this one runs (another check, a test seam) stands.
     const before = quality.record
     try {
       const measured = await runProbe({
@@ -95,22 +96,49 @@ export function useAutoQuality(deps: AutoQualityDeps) {
         height: Math.max(1, canvas.clientHeight),
         signal: probe.signal,
       })
-      if (measured === null) return
-      requested = false
-      if (quality.record !== before) return
-      quality.saveRecord({
+      if (measured === null) return null
+      const record: ProbeRecord = {
         version: 1,
         gpu: quality.gpu ?? '',
         level: probeVerdict(measured),
         at: new Date().toISOString(),
         rule: quality.start.rule,
         measured,
-      })
+      }
+      if (quality.record === before) quality.saveRecord(record)
+      return record
     } finally {
       quality.checking = false
       probe = null
-      // Aborted (playback started): again at the next idle second.
-      schedule()
+    }
+  }
+
+  async function run(): Promise<void> {
+    if (playing() || deps.benching()) return
+    if (quality.start.levels.length === 0) {
+      requested = false
+      return
+    }
+    const record = await measureNow()
+    if (record !== null) requested = false
+    // Aborted (playback started): again at the next idle second.
+    schedule()
+  }
+
+  /** The `auto` benchmark suite: the probe now, as the app runs it, timed. */
+  async function probeNow(): Promise<AutoProbe | null> {
+    const started = performance.now()
+    const start = quality.start
+    if (start.levels.length === 0) {
+      return { level: start.level, rule: start.rule, measured: [], ms: 0 }
+    }
+    const record = await measureNow()
+    if (record === null) return null
+    return {
+      level: record.level,
+      rule: record.rule,
+      measured: record.measured,
+      ms: Math.round(performance.now() - started),
     }
   }
 
@@ -173,5 +201,5 @@ export function useAutoQuality(deps: AutoQualityDeps) {
     if (engine !== null) engine.onInterval = null
   })
 
-  return { engineSettings, attachEngine, attachSession, seam, nudgeDown }
+  return { engineSettings, attachEngine, attachSession, seam, nudgeDown, probeNow }
 }

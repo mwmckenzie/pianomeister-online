@@ -1,6 +1,7 @@
 import type { BenchRun } from './BenchResult'
 import { cellKey } from './cellKey'
 import { groupCells, isNoisy } from './groupCells'
+import { percentile } from './stats'
 
 const ms = (x: number | null) => (x === null ? 'n/a' : x.toFixed(1))
 
@@ -30,6 +31,32 @@ export function summaryText(run: BenchRun): string {
         g.key + (isNoisy(g) ? ' (noisy)' : ''),
       ].join(' | '),
     )
+  }
+  // Auto (milestone 11 Phase 3b): the probe's pick, then each cell's levels and changes.
+  if (run.auto !== undefined) {
+    const { level, rule, measured, ms: took } = run.auto
+    const tried = measured.map((m) => `${m.level} ${m.p90.toFixed(1)}/${m.budgetMs.toFixed(1)}`)
+    lines.push(
+      '',
+      `Auto: probed ${level} (${rule}) in ${took} ms${tried.length > 0 ? ` · p90/budget ${tried.join(', ')}` : ''}`,
+      'level | changes | median | p90 | budget | cell',
+    )
+    for (const c of run.cells) {
+      if (c.auto === undefined) continue
+      const { levelStart, levelEnd, changes, budgetMs } = c.auto
+      lines.push(
+        [
+          levelStart === levelEnd ? levelEnd : `${levelStart} → ${levelEnd}`,
+          changes.length === 0
+            ? '0'
+            : `${changes.length} (${changes.map((x) => `${x.to}, ${x.reason}`).join('; ')})`,
+          ms(c.frames.median),
+          ms(percentile(c.intervals ?? [], 90)),
+          budgetMs.toFixed(1),
+          `${cellKey(c.cell)} · round ${c.cell.round}`,
+        ].join(' | '),
+      )
+    }
   }
   const clocked = run.cells.filter((c) => c.audio.clock != null)
   if (clocked.length > 0) {

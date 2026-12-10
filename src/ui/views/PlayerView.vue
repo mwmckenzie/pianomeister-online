@@ -1410,6 +1410,12 @@ const benchHost: BenchHost = {
     session?.setMuted(benching)
   },
   setHudListener: (listen) => (onHudFrame = listen),
+  probe: () => autoQuality.probeNow(),
+  quality: () => ({
+    probed: qualityStore.probed,
+    current: qualityStore.current,
+    changes: qualityStore.changes,
+  }),
   setAudible: (audible) => {
     if (benching) session?.setMuted(!audible)
   },

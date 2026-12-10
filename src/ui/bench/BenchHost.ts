@@ -1,6 +1,9 @@
 import type { InjectionKey, Ref } from 'vue'
 
+import type { AutoProbe } from '@/core/bench/BenchResult'
 import type { LibraryEntry } from '@/core/library/LibraryEntry'
+import type { GovernorChange } from '@/core/quality/governor'
+import type { QualityLevel } from '@/core/settings/QualityLevel'
 import type { Playlist } from '@/core/playlists/Playlist'
 import type { LoopRange } from '@/core/transport/LoopRange'
 import type { OpenedSong } from '@/data/OpenedSong'
@@ -29,6 +32,14 @@ export interface BenchHost {
   /** Plays a playlist that isn't stored, from `fromEndSec` before its first song's end. */
   listen(playlist: Playlist, fromEndSec: number): Promise<void>
   leaveListening(): void
+  /** Auto's probe, run now as the app runs it, its result kept (the `auto` suite, Phase 3b). */
+  probe(): Promise<AutoProbe | null>
+  /** Where Auto stands: the probed level, the level drawn now, every governor change so far. */
+  quality(): {
+    readonly probed: QualityLevel
+    readonly current: QualityLevel
+    readonly changes: readonly GovernorChange[]
+  }
   /** The clock suite's audible half (milestone 11 Phase 4): the player unmuted; else muted. */
   setAudible(audible: boolean): void
   /** Called with the HUD's time per frame; null stops it. */
