@@ -244,6 +244,8 @@ export class Engine {
   private readonly intervalMs: number[] = []
   /** Called after every drawn frame (the benchmark, the perf overlay): its timestamp and CPU ms. */
   onFrame: ((now: number, cpuMs: number) => void) | null = null
+  /** Each frame's interval and whether the song was playing (Auto's governor, Phase 3b). */
+  onInterval: ((interval: number, playing: boolean) => void) | null = null
   private sizeObserver: ResizeObserver | null = null
   /** Device pixel ratio the drawing buffer was last sized for. */
   private sizedForDpr = 0
@@ -1200,6 +1202,36 @@ export class Engine {
     this.draw(now)
   }
 
+  /**
+   * Auto's probe (milestone 11 Phase 3b): builds the programs the scenes need at the current
+   * settings in the background (`KHR_parallel_shader_compile` where there is one), so timed
+   * frames don't include compiling. Passes the scenes don't hold compile on the first frames.
+   */
+  async compiled(): Promise<void> {
+    const pipeline = this.pipeline
+    if (pipeline === null) return
+    const { renderer } = pipeline
+    for (const scene of [this.scene, this.glowScene, this.labelScene]) {
+      await renderer.compileAsync(scene, this.camera)
+    }
+  }
+
+  /**
+   * Capture mode, timed: draws one frame as captureStep() does and waits for the GPU to finish
+   * it (a one-pixel read). Returns the frame's time in ms, CPU and GPU together.
+   */
+  timedStep(tick: number, dt: number): number {
+    const pipeline = this.pipeline
+    if (pipeline === null || !this.capturing) return 0
+    const started = performance.now()
+    this.captureStep(tick, dt)
+    const gl = pipeline.renderer.getContext()
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.syncPixel)
+    return performance.now() - started
+  }
+
+  private readonly syncPixel = new Uint8Array(4)
+
   /** Particle counts against the budget (capture mode's "where it hits the budget"). */
   particleStats() {
     return this.effects.particleStats()
@@ -1354,7 +1386,9 @@ export class Engine {
     this.effects.setRandom(seed === null ? Math.random : mulberry32(seed))
   }
 
-  dispose(): void {
+  /** `loseContext`: give the WebGL context back at once (an engine made for a moment, the probe). */
+  dispose(loseContext = false): void {
+    const renderer = this.pipeline?.renderer
     cancelAnimationFrame(this.frame)
     this.sizeObserver?.disconnect()
     this.dprQuery?.removeEventListener('change', this.watchDpr)
@@ -1368,6 +1402,7 @@ export class Engine {
     this.atlas.dispose()
     this.pipeline?.dispose()
     this.pipeline = null
+    if (loseContext) renderer?.forceContextLoss()
   }
 
   private readonly loop = (now: number): void => {
@@ -1436,7 +1471,10 @@ export class Engine {
     if (window.devicePixelRatio !== this.sizedForDpr) this.resize()
     const started = performance.now()
     const dt = this.lastFrameAt === null ? 0 : (now - this.lastFrameAt) / 1000
-    if (this.lastFrameAt !== null) this.record(this.intervalMs, now - this.lastFrameAt)
+    if (this.lastFrameAt !== null) {
+      this.record(this.intervalMs, now - this.lastFrameAt)
+      if (!this.capturing) this.onInterval?.(now - this.lastFrameAt, this.playing)
+    }
     this.lastFrameAt = now
 
     const tick = this.timeSource()
