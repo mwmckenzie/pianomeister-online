@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { type Page } from '@playwright/test'
 
 import { BUILT_IN_LOOKS } from '../src/core/looks/BUILT_IN_LOOKS'
+import { DEFAULT_SETTINGS } from '../src/core/settings/DEFAULT_SETTINGS'
 import { SETTINGS_VERSION } from '../src/core/settings/loadSettings'
 import { QUALITY_PRESETS } from '../src/core/settings/QUALITY_PRESETS'
 import { LONG_DEMO, openSong, type Settings } from './contactSheet'
@@ -223,6 +224,29 @@ async function openStyled(
   title: string,
 ): Promise<void> {
   await openWith(page, settingsOf(look, { ...over, handCages: { style } }), '&stats=1', title)
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as unknown as { pianomeisterCages: () => { style: string } | null }
+          ).pianomeisterCages()?.style ?? null,
+      ),
+    )
+    .toBe(style)
+}
+
+/**
+ * Canon in a look and view, opened with its cages drawn: a look with Rolling cages has them
+ * planned in a worker, so the frames compared wait for its plan (review round 10), as the
+ * per-style cases do; By bar's draw at once.
+ */
+async function openCanonViewed(page: Page, look: string, view: Settings): Promise<void> {
+  const settings = settingsOf(look, view)
+  await openWith(page, settings, '&stats=1', 'Canon in D')
+  const style =
+    (settings.handCages as { style?: string } | undefined)?.style ??
+    DEFAULT_SETTINGS.handCages.style
   await expect
     .poll(() =>
       page.evaluate(
@@ -480,14 +504,14 @@ for (const look of ['study', 'classic']) {
     test(`@full-pixels culling: Canon, ${look}, ${name}`, async ({ page }) => {
       test.setTimeout(600_000)
       await openCanon(page)
-      await openWith(page, settingsOf(look, view), '', 'Canon in D')
+      await openCanonViewed(page, look, view)
       check(`${look} ${name}`, await compare(page, CANON, false), false)
     })
     test(`@full-exact culling: Canon, ${look}, ${name}`, async ({ page }) => {
       // Software WebGL at the longest look-ahead takes seconds per frame.
       test.setTimeout(900_000)
       await openCanon(page)
-      await openWith(page, settingsOf(look, view), '', 'Canon in D')
+      await openCanonViewed(page, look, view)
       check(`${look} ${name}, software`, await compare(page, CANON, false, SOFTWARE_REDRAWS), true)
     })
   }
