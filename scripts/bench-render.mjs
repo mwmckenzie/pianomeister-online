@@ -11,6 +11,8 @@
 //                         two cores may be efficiency cores; 4-5x slower than the Floor, 2026-12-06)
 //   --compare=<file> prints the difference   --out=<file>
 //   --idle           main-thread and process time: playing, paused, Home
+//   --quiet-audio    a real audio output at about -90 dB instead of Chrome's muted one
+//                    (scripts/quietAudio.mjs; for the audio clock, milestone 11 Phase 4)
 //   --trace          a 10 s Chrome trace of Canon playing (unminified build), summed up
 // Results are written to test-results/bench/. They compare commits on one machine.
 import { execFileSync } from 'node:child_process'
@@ -20,6 +22,7 @@ import { chromium } from '@playwright/test'
 import { runnerImport } from 'vite'
 
 import { benchServer } from './benchServer.mjs'
+import { QUIET_GAIN, QUIET_LAUNCH, quietAudio } from './quietAudio.mjs'
 import { traceSummary } from './traceSummary.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -95,6 +98,7 @@ if (preset !== null) console.log(`Preset ${presetName}: ${preset.args.join(' ')}
 const server = await benchServer({ named: flag('trace') })
 if (cores > 0) affinity(process.pid, true)
 const browser = await chromium.launch({
+  ...(flag('quiet-audio') ? QUIET_LAUNCH : {}),
   headless: !headed,
   ...(headed ? { channel: 'chrome' } : {}),
   args: [
@@ -112,6 +116,7 @@ try {
     const settings = { appearance: { homeOnNewSession: false, hideControls: false } }
     localStorage.setItem('pianomeister.settings', JSON.stringify({ version: 6, settings }))
   })
+  if (flag('quiet-audio')) await context.addInitScript(quietAudio, QUIET_GAIN)
   // Software WebGL can take seconds a frame.
   context.setDefaultTimeout(180_000)
   const page = await context.newPage()
@@ -158,6 +163,16 @@ async function bench(page, slow) {
     flag('no-gpu') && '--disable-gpu',
     !headed && 'headless',
   ]
+  if (flag('quiet-audio')) {
+    const audio = await page.evaluate(() => {
+      const a = window.pianomeisterAudio
+      return a === undefined ? null : { peak: a.peak, stopped: a.stopped }
+    })
+    if (audio === null) throw new Error('--quiet-audio: no audio reached the quiet output')
+    if (audio.stopped)
+      throw new Error(`--quiet-audio: the guard stopped the audio (peak ${audio.peak})`)
+    limits.push(`quiet audio (${QUIET_GAIN} gain), peak ${audio.peak.toExponential(1)}`)
+  }
   run.notes = [option('notes', ''), ...limits].filter(Boolean).join(' · ')
   const file = option('out', `${out}/bench-${label}.json`)
   writeFileSync(file, JSON.stringify(run))
