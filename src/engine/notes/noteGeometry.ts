@@ -73,15 +73,24 @@ function colorData(notes: readonly NoteInstance[], colors: NoteColors): Float32A
 /**
  * Where each note's hand lets go of it and the pedal holds the rest (milestone 11.5, round 2's
  * decision 8, rolling cages' pedal holds by note id): the tail drawn from then on is the pedal's.
- * Notes it says nothing of are held to their end. Same order as built; then touch().
+ * Notes it says nothing of are held to their end. Same order as built. Whether any changed:
+ * only then touch(), since a touch uploads the song's whole buffer again and refills every
+ * window, and every Rolling plan that arrives sets it twice (review round 8).
  */
 export function setLetGo(
   geometry: InstancedBufferGeometry,
   notes: readonly NoteInstance[],
   letGo: LetGo,
-): void {
+): boolean {
   const attribute = geometry.getAttribute('aLetGo') as InterleavedBufferAttribute
-  notes.forEach((n, i) => attribute.setX(i, letGo(n) ?? NEVER_LET_GO))
+  let changed = false
+  notes.forEach((n, i) => {
+    const value = Math.fround(letGo(n) ?? NEVER_LET_GO)
+    if (attribute.getX(i) === value) return
+    attribute.setX(i, value)
+    changed = true
+  })
+  return changed
 }
 
 /** Rewrites the notes' colours after a palette change (same order as built; then touch()). */

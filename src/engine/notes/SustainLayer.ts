@@ -201,8 +201,7 @@ export class SustainLayer {
 
   /** Where each note's hand lets go of it (by note id; others: never): the pedal's tail. */
   setLetGo(letGo: LetGo): void {
-    setLetGo(this.window.song, this.notes, letGo)
-    this.window.touch()
+    if (setLetGo(this.window.song, this.notes, letGo)) this.window.touch()
   }
 
   setFlatHeads(flat: boolean): void {

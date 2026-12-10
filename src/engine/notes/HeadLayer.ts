@@ -266,8 +266,7 @@ export class HeadLayer {
   /** Ridges: where each note's hand lets go of it (by note id; others: never), the pedal's tail. */
   setLetGo(letGo: LetGo): void {
     this.letGo = letGo
-    setLetGo(this.window.song, this.notes, letGo)
-    this.window.touch()
+    if (setLetGo(this.window.song, this.notes, letGo)) this.window.touch()
   }
 
   /** Takes the palette's current colours (after a change of note colours). */

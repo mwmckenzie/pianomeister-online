@@ -26,9 +26,17 @@ describe('noteGeometry', () => {
     const geometry = noteGeometry(notes)
     const letGo = () => geometry.getAttribute('aLetGo') as InterleavedBufferAttribute
     expect([letGo().getX(0), letGo().getX(1)]).toEqual([NEVER_LET_GO, NEVER_LET_GO])
-    setLetGo(geometry, notes, (n) => (n.id === 'b' ? 600 : undefined))
+    expect(setLetGo(geometry, notes, (n) => (n.id === 'b' ? 600 : undefined))).toBe(true)
     expect([letGo().getX(0), letGo().getX(1)]).toEqual([NEVER_LET_GO, 600])
-    setLetGo(geometry, notes, () => undefined)
+    expect(setLetGo(geometry, notes, () => undefined)).toBe(true)
     expect(letGo().getX(1)).toBe(NEVER_LET_GO)
+  })
+
+  it('says whether anything changed: the same let-go again uploads nothing (review round 8)', () => {
+    const notes = [note('a', 0), note('b', 480)]
+    const geometry = noteGeometry(notes)
+    expect(setLetGo(geometry, notes, () => undefined)).toBe(false)
+    expect(setLetGo(geometry, notes, (n) => (n.id === 'a' ? 300 : undefined))).toBe(true)
+    expect(setLetGo(geometry, notes, (n) => (n.id === 'a' ? 300 : undefined))).toBe(false)
   })
 })
