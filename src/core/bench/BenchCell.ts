@@ -20,4 +20,9 @@ export interface BenchCell {
   readonly round: number
   /** Seconds measured, where not the segment's own (SEGMENT_SEC). */
   readonly seconds?: number
+  /**
+   * The clock suite's halves (milestone 11 Phase 4): false, the app muted as in every other
+   * suite (a silent stream); true, playing at the device's volume. Absent elsewhere: muted.
+   */
+  readonly audible?: boolean
 }

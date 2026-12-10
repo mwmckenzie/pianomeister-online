@@ -6,7 +6,7 @@ import {
   type CellResult,
 } from '@/core/bench/BenchResult'
 import { densestSecond } from '@/core/bench/densestSecond'
-import { BLOCK_EVERY_MS, BLOCK_MS, CLOCK_PROBES } from '@/core/bench/CLOCK_PROBES'
+import { BLOCK_EVERY_MS, BLOCK_MS, CLOCK_PROBES, INAUDIBLE_LEVEL } from '@/core/bench/CLOCK_PROBES'
 import { measuredSec, SEGMENT_SEC, WARM_UP_SEC } from '@/core/bench/SEGMENTS'
 import { channelHandOf } from '@/core/hands/channelHandOf'
 import { DEFAULT_HAND_ASSIGNMENT } from '@/core/hands/HandAssignment'
@@ -210,11 +210,19 @@ async function measure(
   // The clock suite's conditions (milestone 11 Phase 4), each undone in `finally`.
   const noFrames = cell.probe === CLOCK_PROBES.noFrames
   let blocker = 0
+  let floor: ConstantSourceNode | null = null
   try {
     transport.stop()
     host.setLoop(null)
     options.setSettings(cellSettings(cell))
     session.output.skipVoices = cell.probe === CLOCK_PROBES.noVoices
+    host.setAudible(cell.audible === true)
+    if (cell.audible === true && session.output.skipVoices) {
+      // Never exact silence in the audible half: -90 dB of constant, inaudible.
+      floor = new ConstantSourceNode(session.context, { offset: INAUDIBLE_LEVEL })
+      floor.connect(session.context.destination)
+      floor.start()
+    }
     engine.seedEffects(1)
     recorder.attach()
     if (cell.segment === 'crossfade') {
@@ -282,7 +290,10 @@ async function measure(
     return { cell, ...result }
   } finally {
     window.clearInterval(blocker)
+    floor?.stop()
+    floor?.disconnect()
     session.output.skipVoices = false
+    host.setAudible(false)
     if (noFrames) engine.setFrozen(false)
     document.removeEventListener('visibilitychange', onHidden)
     host.leaveListening()

@@ -92,24 +92,28 @@ function probes(): BenchCell[] {
 
 /**
  * The audio clock under load (milestone 11 Phase 4, step 1): Study at Lite, each condition in
- * turn, in two rounds (the drift came and went on the tablet). "No frames" runs last, apart from
- * the rest, so a frozen page can't carry over into them.
+ * turn, in two rounds (the drift came and went on the tablet), all of it twice: first with the
+ * app muted as in every other suite (a silent stream), then audible at the device's volume.
+ * "No frames" runs last in each half, so a frozen page can't carry over into the rest.
  */
 function clock(): BenchCell[] {
-  const at = (segment: BenchSegment, probe: string | null, round: number): BenchCell => ({
-    ...cell(STUDY, 'lite', segment, round, probe),
-    seconds: CLOCK_CELL_SEC,
-  })
   const cells: BenchCell[] = []
-  for (const round of [1, 2]) {
-    cells.push(
-      at('dense', null, round),
-      at('dense', CLOCK_PROBES.noVoices, round),
-      at('idle', null, round),
-      at('dense', CLOCK_PROBES.blocked, round),
-    )
+  for (const audible of [false, true]) {
+    const at = (segment: BenchSegment, probe: string | null, round: number): BenchCell => ({
+      ...cell(STUDY, 'lite', segment, round, probe),
+      seconds: CLOCK_CELL_SEC,
+      audible,
+    })
+    for (const round of [1, 2]) {
+      cells.push(
+        at('dense', null, round),
+        at('dense', CLOCK_PROBES.noVoices, round),
+        at('idle', null, round),
+        at('dense', CLOCK_PROBES.blocked, round),
+      )
+    }
+    for (const round of [1, 2]) cells.push(at('dense', CLOCK_PROBES.noFrames, round))
   }
-  for (const round of [1, 2]) cells.push(at('dense', CLOCK_PROBES.noFrames, round))
   return cells
 }
 

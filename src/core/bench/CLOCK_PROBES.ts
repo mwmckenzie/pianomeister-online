@@ -14,5 +14,11 @@ export const CLOCK_PROBES = {
 export const BLOCK_MS = 200
 export const BLOCK_EVERY_MS = 2000
 
+/**
+ * Under "no voices" in the audible half: a constant this small (-90 dB) keeps the output from
+ * being exact silence, so the cell differs from a dense one in its voices alone.
+ */
+export const INAUDIBLE_LEVEL = 3e-5
+
 /** Seconds per `clock` cell: long enough for the clock's steps to show. */
 export const CLOCK_CELL_SEC = 10

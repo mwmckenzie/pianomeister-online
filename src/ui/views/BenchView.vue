@@ -97,7 +97,10 @@ async function start(): Promise<void> {
       setSettings: settings.setBench,
       onProgress: (n, cell) => {
         done.value = n
-        now.value = cellKey(cell)
+        // The clock suite's halves, plainly, so notes taken by ear match the cells.
+        const half =
+          cell.audible === undefined ? '' : cell.audible ? 'AUDIBLE half · ' : 'MUTED half · '
+        now.value = `${half}${cellKey(cell)} · round ${cell.round}`
       },
     })
     if (result === null) {

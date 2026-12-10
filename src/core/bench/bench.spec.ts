@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { SETTING_KEYS } from '../settings/SETTING_KEYS'
 import { BENCH_SCHEMA, BENCH_VERSION, type BenchRun, type CellResult } from './BenchResult'
 import { buildSuite, suiteSec } from './buildSuite'
+import { cellKey } from './cellKey'
 import { classifyGpu } from './classifyGpu'
 import { compareRuns } from './compareRuns'
 import { densestSecond } from './densestSecond'
@@ -152,12 +153,12 @@ describe('suites', () => {
     }
   })
 
-  it('the clock suite: Study at Lite, each condition in two rounds of 10 s cells, frozen last', () => {
+  it('the clock suite: each condition in two rounds of 10 s cells, muted then audible', () => {
     const cells = buildSuite('clock', 'high')
-    expect(cells).toHaveLength(10)
+    expect(cells).toHaveLength(20)
     expect(cells.every((c) => c.look === 'builtin:study' && c.quality === 'lite')).toBe(true)
     expect(cells.every((c) => c.seconds === 10)).toBe(true)
-    expect(cells.map((c) => [c.segment, c.probe, c.round])).toEqual([
+    const half = [
       ['dense', null, 1],
       ['dense', 'no voices', 1],
       ['idle', null, 1],
@@ -168,8 +169,16 @@ describe('suites', () => {
       ['dense', 'main thread blocked', 2],
       ['dense', 'no frames', 1],
       ['dense', 'no frames', 2],
-    ])
-    expect(suiteSec(cells) / 60).toBeLessThan(3)
+    ]
+    expect(cells.slice(0, 10).map((c) => [c.segment, c.probe, c.round])).toEqual(half)
+    expect(cells.slice(10).map((c) => [c.segment, c.probe, c.round])).toEqual(half)
+    expect(cells.slice(0, 10).every((c) => c.audible === false)).toBe(true)
+    expect(cells.slice(10).every((c) => c.audible === true)).toBe(true)
+    expect(suiteSec(cells) / 60).toBeLessThan(5)
+    // The halves are separate measurements; other suites' keys don't change.
+    expect(cells.map(cellKey)[0]).toBe('study | lite | dense |  | muted')
+    expect(cells.map(cellKey)[10]).toBe('study | lite | dense |  | audible')
+    expect(buildSuite('smoke', 'lite').map(cellKey)[0]).toBe('study | lite | normal | ')
   })
 
   it('covers every look, in the time the page promises', () => {
