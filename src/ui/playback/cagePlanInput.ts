@@ -8,7 +8,11 @@ import type { LoadedSong } from './LoadedSong'
  * A loaded song as the rolling planner's input (milestone 11.5): each shown note's hand, with
  * its written length (the planner decides what the pedal holds, not the sustained notes).
  */
-export function cagePlanInput(loaded: LoadedSong, settings: RollingSettings): CagePlanInput {
+export function cagePlanInput(
+  loaded: LoadedSong,
+  settings: RollingSettings,
+  region: { readonly startTick: number; readonly endTick: number } | null = null,
+): CagePlanInput {
   const hands = new Map<string, Hand>()
   for (const n of loaded.notes) hands.set(n.id, n.hand)
   const notes: { id: string; midi: number; startTick: number; endTick: number; hand: Hand }[] = []
@@ -31,5 +35,6 @@ export function cagePlanInput(loaded: LoadedSong, settings: RollingSettings): Ca
       balance: settings.balance,
       minWidth: settings.minWidth,
     },
+    region,
   }
 }

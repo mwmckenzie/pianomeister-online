@@ -105,6 +105,8 @@ interface SongParts {
     rolling: Readonly<Record<Hand, readonly CageQuad[]>> | null
     /** Where Rolling's hands let go of notes the pedal holds (by note id), with its plan. */
     letGo: ReadonlyMap<string, number>
+    /** The loop whose own plan Rolling's has inside it (tests: `?stats=1`), or null. */
+    loop: { readonly startTick: number; readonly endTick: number } | null
     readonly planned: boolean
     shown: 'byBar' | 'rolling' | 'none'
   }
@@ -391,6 +393,7 @@ export class Engine {
         },
         rolling: null,
         letGo: NO_LET_GO,
+        loop: null,
         planned: song.rolling === true,
         shown: 'byBar',
       },
@@ -488,6 +491,7 @@ export class Engine {
     readonly left: { readonly count: number; readonly visible: boolean }
     readonly order: { readonly pedal: number; readonly cages: number; readonly notes: number }
     readonly style: 'byBar' | 'rolling' | 'none'
+    readonly rollingLoop: { readonly startTick: number; readonly endTick: number } | null
   } | null {
     const song = this.song
     if (song === null) return null
@@ -499,6 +503,7 @@ export class Engine {
       right: info(song.handCages.right),
       left: info(song.handCages.left),
       style: song.cageStyles.shown,
+      rollingLoop: song.cageStyles.loop,
       order: {
         pedal: song.pedals.mesh.renderOrder,
         cages: song.handCages.right.mesh.renderOrder,
@@ -511,9 +516,13 @@ export class Engine {
    * A song's rolling hand cages (milestone 11.5), planned in the hands worker; drawn while the
    * Cage style is Rolling. Null drops them (a new plan on its way).
    */
-  setRollingCages(plan: RollingCages | null): void {
+  setRollingCages(
+    plan: RollingCages | null,
+    loop: { readonly startTick: number; readonly endTick: number } | null = null,
+  ): void {
     const song = this.song
     if (song === null || !song.cageStyles.planned) return
+    song.cageStyles.loop = plan === null ? null : loop
     const barMap = this.barMap
     const beat = (tick: number) =>
       barMap === null

@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
-import { choose, openSidebarSection, segment, setting, watchErrors } from './support'
+import { choose, openSidebarSection, segment, setLoopBars, setting, watchErrors } from './support'
 
 /**
  * Milestone 10: hand cages. Each hand's keys per bar on the highway, from the song's hand
@@ -13,6 +13,7 @@ interface CageInfo {
   left: { count: number; visible: boolean }
   order: { pedal: number; cages: number; notes: number }
   style: 'byBar' | 'rolling' | 'none'
+  rollingLoop: { startTick: number; endTick: number } | null
 }
 
 const cages = (page: Page) =>
@@ -116,4 +117,28 @@ test('@cages @library a change of hand assignment in the Library updates the cag
   await choose(page, page.getByTestId('hand-voice-1:1'), 'Left')
   await openPlayer(page)
   expect((await cages(page))?.left.count).toBe(both?.left.count)
+})
+
+test('@cages @loop Rolling: a loop gets a plan of its own inside it, the song’s back when it goes', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openPlayer(page)
+  await openSidebarSection(page, 'cages')
+  await segment(page, 'handCages.style', 'Rolling')
+  await expect.poll(async () => (await cages(page))?.style).toBe('rolling')
+  expect((await cages(page))?.rollingLoop).toBeNull()
+  await page.keyboard.press('Escape')
+  await setLoopBars(page, 5, 8)
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('loop-value')).toHaveText('bars 5–8')
+  // The Minuet is in 3/4 at 480 ticks a beat: bars 5–8 are ticks 5760 to 11520.
+  await expect
+    .poll(async () => (await cages(page))?.rollingLoop)
+    .toEqual({ startTick: 5760, endTick: 11520 })
+  expect((await cages(page))?.style).toBe('rolling')
+  await page.getByTestId('toggle-loop').click()
+  await expect(page.getByTestId('loop-value')).toBeHidden()
+  await expect.poll(async () => (await cages(page))?.rollingLoop ?? null).toBeNull()
+  expect(errors).toEqual([])
 })

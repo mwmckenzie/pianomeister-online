@@ -4,7 +4,7 @@ import type { CagePlanInput } from './CagePlanInput'
 import { planRollingCages } from './planRollingCages'
 import type { RollingCages } from './RollingCages'
 
-/** A song's rolling cages from plain data (the hands worker's `cages` request). */
+/** A song's (or a loop's) rolling cages from plain data (the hands worker's `cages` request). */
 export function planSongCages(input: CagePlanInput): RollingCages {
   const tempoMap = new TempoMap(input.ppq, input.tempoEvents)
   const barMap = BarMap.fromSong(input, input.override)
@@ -13,5 +13,6 @@ export function planSongCages(input: CagePlanInput): RollingCages {
     (n) => n.hand,
     { tempoMap, barMap },
     input.settings,
+    input.region ?? null,
   )
 }

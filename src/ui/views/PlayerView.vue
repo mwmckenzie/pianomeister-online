@@ -35,6 +35,7 @@ import { isTypingTarget } from '../input/isTypingTarget'
 import { keyCapture } from '../input/keyCapture'
 import type { LoadedSong } from '../playback/LoadedSong'
 import { RollingCagePlanner } from '../playback/RollingCagePlanner'
+import { spliceLoopPlan } from '@/core/cages/rolling/spliceLoopPlan'
 import type { PlaybackSession } from '../playback/PlaybackSession'
 import { attachPlayLog } from '../playback/playLog'
 import { sceneSnapshot } from '../playback/sceneSnapshot'
@@ -477,19 +478,40 @@ function planCages(): void {
   const cages = settingsStore.settings.handCages
   if (prepared === null || !cages.show || cages.style !== 'rolling') return
   const key = rollingKey()
-  cagePlanner
-    .plan(prepared, cages)
-    .then((plan) => {
-      if (loaded.value === prepared && rollingKey() === key) engine?.setRollingCages(plan)
+  // A loop is planned as its own passage (plan question 6): its plan replaces the song's inside
+  // it, and its Next repeats copy it.
+  const range = loop.value
+  const region =
+    range === null
+      ? null
+      : {
+          startTick: prepared.barMap.barStartTick(range.startBar),
+          endTick: prepared.barMap.barEndTick(range.endBar),
+        }
+  Promise.all([
+    cagePlanner.plan(prepared, cages),
+    region === null ? null : cagePlanner.plan(prepared, cages, region),
+  ])
+    .then(([song, inLoop]) => {
+      if (loaded.value !== prepared || rollingKey() !== key || loopKey() !== keyOf(range)) return
+      engine?.setRollingCages(
+        inLoop === null || region === null ? song : spliceLoopPlan(song, inLoop, region),
+        inLoop === null ? null : region,
+      )
     })
     .catch((e: unknown) => console.warn('Rolling cages could not be planned', e))
 }
+
+const keyOf = (range: LoopRange | null) => (range === null ? '' : `${range.startBar}-${range.endBar}`)
+/** The loop the plan is for, as a key: a plan for another loop is dropped. */
+const loopKey = () => keyOf(loop.value)
 
 watch(
   () => [
     settingsStore.settings.handCages.show,
     settingsStore.settings.handCages.style,
     rollingKey(),
+    loopKey(),
   ],
   planCages,
 )

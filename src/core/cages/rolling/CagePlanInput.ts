@@ -23,4 +23,6 @@ export interface CagePlanInput {
   readonly durationTicks: number
   readonly override: MeterOverride | null
   readonly settings: RollingSettings
+  /** A loop region, planned as its own passage from its notes only (null: the whole song). */
+  readonly region?: { readonly startTick: number; readonly endTick: number } | null
 }
