@@ -529,16 +529,34 @@ function planTimelineCages(): void {
           const plan = plans[i]
           const song = shown.songs[i]
           if (plan === undefined || song === undefined) return []
-          const beat = (tick: number) =>
-            song.barMap.ticksPerBeat(Math.max(song.barMap.firstBar, song.barMap.tickToPosition(tick).bar))
-          return [{ plan, ...placement, beat }]
+          return [{ plan, ...placement, beat: beatOf(song) }]
         }),
       )
     })
     .catch((e: unknown) => console.warn('Rolling cages could not be planned', e))
 }
 
-const keyOf = (range: LoopRange | null) => (range === null ? '' : `${range.startBar}-${range.endBar}`)
+/** Ticks a beat at a song tick, from the song's own bar map. */
+function beatOf(song: LoadedSong): (tick: number) => number {
+  const { barMap } = song
+  return (tick) => barMap.ticksPerBeat(Math.max(barMap.firstBar, barMap.tickToPosition(tick).bar))
+}
+
+/**
+ * A playlist's next song, queued: its rolling plan and cage quads are made now (milestone 11.5),
+ * so the seam only places them on the timeline.
+ */
+function prepareTimelineCages(song: LoadedSong): void {
+  const cages = settingsStore.settings.handCages
+  if (!cages.show || cages.style !== 'rolling') return
+  cagePlanner
+    .plan(song, cages)
+    .then((plan) => engine?.prepareRolling(plan, beatOf(song)))
+    .catch((e: unknown) => console.warn('Rolling cages could not be planned', e))
+}
+
+const keyOf = (range: LoopRange | null) =>
+  range === null ? '' : `${range.startBar}-${range.endBar}`
 /** The loop the plan is for, as a key: a plan for another loop is dropped. */
 const loopKey = () => keyOf(loop.value)
 
@@ -565,6 +583,7 @@ function listenerFor(playback: PlaybackSession): ListeningController {
     setTrackingSuspended: (on) => (statsStore.trackingSuspended = on || benching),
     crossfadeSec: () => settingsStore.settings.audio.crossfade,
     crossfadeCurve: () => settingsStore.settings.audio.crossfadeCurve,
+    songPrepared: prepareTimelineCages,
     showTimeline: (timeline, shiftTicks, songs) => {
       const started = performance.now()
       engine?.setSong(

@@ -82,6 +82,11 @@ export interface ListeningHost {
     shiftTicks: number | null,
     songs: readonly LoadedSong[],
   ): number
+  /**
+   * A song is ready to be placed (the next one, queued ahead of its seam): what it needs later
+   * can be made now, off the seam's frames (its rolling cages, milestone 11.5). Not waited for.
+   */
+  songPrepared?(loaded: LoadedSong): void
   /** The seam where the next song starts (its label) and the crossfade band; null: none. */
   setSeam(
     seam: { readonly tick: number; readonly label: string } | null,
@@ -473,6 +478,7 @@ export class ListeningController {
         handOf: opened.handOf,
         override: opened.override,
       })
+      this.host.songPrepared?.(loaded)
       return {
         entryIndex,
         loaded,

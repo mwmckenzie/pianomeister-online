@@ -184,6 +184,11 @@ export class Engine {
   private breakWindow: 'near' | 'far' | null = null
   /** What the window buffers were last sized for (look-ahead and label reach), per song. */
   private presizedFor = ''
+  /** Each rolling plan's cage quads (prepareRolling); a plan is per song and settings. */
+  private readonly rollingQuads = new WeakMap<
+    RollingCages,
+    Readonly<Record<Hand, readonly CageQuad[]>>
+  >()
   private reducedMotion = false
   private fixedAnimationTime: number | null = null
   /** Capture mode (test seam): frames come only from captureStep(), on a synthetic clock. */
@@ -562,6 +567,25 @@ export class Engine {
    * ticks, placed on the timeline as its notes are (its deck, its ticks, nothing new from the
    * middle of an overlap), so its cages fade with it through the crossfade band.
    */
+  /**
+   * A plan's cage quads, built once (milestone 11.5): a playlist's next song has them made when
+   * it's queued, so its seam only places them on the timeline.
+   */
+  prepareRolling(
+    plan: RollingCages,
+    beat: (songTick: number) => number,
+  ): Readonly<Record<Hand, readonly CageQuad[]>> {
+    let quads = this.rollingQuads.get(plan)
+    if (quads === undefined) {
+      quads = {
+        right: rollingCageQuads(plan, 'right', beat),
+        left: rollingCageQuads(plan, 'left', beat),
+      }
+      this.rollingQuads.set(plan, quads)
+    }
+    return quads
+  }
+
   setRollingTimeline(
     parts: readonly {
       readonly plan: RollingCages
@@ -579,7 +603,7 @@ export class Engine {
     const holds = new Map<string, number>()
     for (const p of parts) {
       for (const hand of ['right', 'left'] as const) {
-        for (const q of rollingCageQuads(p.plan, hand, p.beat)) {
+        for (const q of this.prepareRolling(p.plan, p.beat)[hand]) {
           if (!p.starts(q.startTick)) continue
           quads[hand].push({
             ...q,

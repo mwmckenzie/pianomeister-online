@@ -79,6 +79,7 @@ function setUp(crossfade = 2, lookB: string | null = null) {
   })
   const updates: ListeningUpdate[] = []
   const suspended = vi.fn<(on: boolean) => void>()
+  const songPrepared = vi.fn<(loaded: { song: { id: string } }) => void>()
   const host = {
     session,
     openSong,
@@ -92,6 +93,7 @@ function setUp(crossfade = 2, lookB: string | null = null) {
     crossfadeSec: () => crossfade,
     crossfadeCurve: () => 'sequential',
     showTimeline: () => 0,
+    songPrepared,
     setSeam: () => {},
     currentSettings: () => DEFAULT_SETTINGS,
     previewSettings: preview,
@@ -131,6 +133,7 @@ function setUp(crossfade = 2, lookB: string | null = null) {
     loads,
     updates,
     suspended,
+    songPrepared,
   }
 }
 
@@ -165,6 +168,18 @@ describe('ListeningController seeking', () => {
     expect(t.updates.filter((u) => u.announce === true)).toHaveLength(1)
     expect(t.loads('b')).toBe(1)
     expect(t.suspended.mock.calls).toEqual([[true]])
+  })
+
+  it('tells the host each song it prepares, the next one before its seam (milestone 11.5)', async () => {
+    const t = setUp()
+    await t.listener.start(t.playlist, 0)
+    expect(t.songPrepared.mock.calls.map(([l]) => l.song.id)).toEqual(['a'])
+    const seek = t.listener.seekToBar(SEEK_BAR_29)
+    t.release()
+    await seek
+    expect(t.songPrepared.mock.calls.map(([l]) => l.song.id)).toEqual(['a', 'b'])
+    // Before b is current: its cages can be made ahead of the seam.
+    expect(t.listener.debugState().current).toBe(0)
   })
 
   it('a seek inside the crossfade starts the next song at once, still overlapping', async () => {
