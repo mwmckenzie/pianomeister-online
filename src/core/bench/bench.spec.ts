@@ -152,6 +152,22 @@ describe('suites', () => {
     }
   })
 
+  it('the clock suite: Study at Lite, each condition in two rounds of 10 s cells', () => {
+    const cells = buildSuite('clock', 'high')
+    expect(cells).toHaveLength(10)
+    expect(cells.every((c) => c.look === 'builtin:study' && c.quality === 'lite')).toBe(true)
+    expect(cells.every((c) => c.seconds === 10)).toBe(true)
+    expect(cells.slice(0, 5).map((c) => [c.segment, c.probe])).toEqual([
+      ['dense', null],
+      ['dense', 'no voices'],
+      ['dense', 'no frames'],
+      ['idle', null],
+      ['dense', 'main thread blocked'],
+    ])
+    expect(cells.slice(5).every((c) => c.round === 2)).toBe(true)
+    expect(suiteSec(cells) / 60).toBeLessThan(3)
+  })
+
   it('covers every look, in the time the page promises', () => {
     const full = buildSuite('full', 'high')
     expect(new Set(full.map((c) => c.look)).size).toBe(14)
@@ -200,6 +216,31 @@ describe('reading and comparing', () => {
     const normal = { ...result(1).cell, segment: 'normal' as const }
     const text = summaryText(run([result(17), result(30, { cell: normal })]))
     expect(text.indexOf('normal')).toBeLessThan(text.indexOf('dense'))
+    expect(text).not.toContain('clock rate')
+  })
+
+  it('adds the audio clock per cell where it was read (milestone 11 Phase 4)', () => {
+    const clock = {
+      samples: 101,
+      rate: 0.93,
+      stalls: 2,
+      stalledMs: 700,
+      longestStallMs: 500,
+      evenLossMs: 0,
+      catchUps: 0,
+      outputRate: null,
+      outputLagMs: 42.5,
+      outputLagMaxMs: 60,
+      underruns: null,
+      underrunMs: null,
+      baseLatencyMs: null,
+      outputLatencyMs: 40,
+    }
+    const cell = result(17)
+    const text = summaryText(run([{ ...cell, audio: { ...cell.audio, clock } }]))
+    expect(text).toContain(
+      '0.930 | 2 (700, 500) | 0 | 0 | n/a | 42.5 | n/a | study | high | dense |  · round 1',
+    )
   })
 })
 

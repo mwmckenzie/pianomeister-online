@@ -1,4 +1,4 @@
-import type { BenchSegment } from './BenchCell'
+import type { BenchCell, BenchSegment } from './BenchCell'
 
 /** Seconds before a cell's numbers count: programs compile and the player settles. */
 export const WARM_UP_SEC = 1.5
@@ -17,5 +17,9 @@ export const SEGMENT_SEC: Readonly<Record<BenchSegment, number>> = {
 /** A cell's setup (song, settings) and the pause before the next, roughly. */
 const OVERHEAD_SEC = 0.6
 
-export const cellSec = (segment: BenchSegment): number =>
-  WARM_UP_SEC + SEGMENT_SEC[segment] + OVERHEAD_SEC
+/** Seconds a cell is measured: its own, or its segment's. */
+export const measuredSec = (cell: Pick<BenchCell, 'segment' | 'seconds'>): number =>
+  cell.seconds ?? SEGMENT_SEC[cell.segment]
+
+export const cellSec = (cell: Pick<BenchCell, 'segment' | 'seconds'>): number =>
+  WARM_UP_SEC + measuredSec(cell) + OVERHEAD_SEC

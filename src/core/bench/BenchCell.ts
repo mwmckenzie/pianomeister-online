@@ -5,7 +5,8 @@ import type { SettingKey } from '../settings/SettingKey'
 export type BenchSegment =
   'dense' | 'normal' | 'light' | 'loop' | 'crossfade' | 'pauseResume' | 'idle'
 
-export type BenchSuite = 'smoke' | 'standard' | 'full'
+/** `clock`: the audio clock under load (milestone 11 Phase 4, step 1). */
+export type BenchSuite = 'smoke' | 'standard' | 'full' | 'clock'
 
 /** One thing to measure: a look at a quality level over a piece of music. */
 export interface BenchCell {
@@ -17,4 +18,6 @@ export interface BenchCell {
   /** Settings on top of the look and level. */
   readonly overrides: Readonly<Partial<Record<SettingKey, unknown>>>
   readonly round: number
+  /** Seconds measured, where not the segment's own (SEGMENT_SEC). */
+  readonly seconds?: number
 }

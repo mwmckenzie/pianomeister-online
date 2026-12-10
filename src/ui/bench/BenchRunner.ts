@@ -6,7 +6,8 @@ import {
   type CellResult,
 } from '@/core/bench/BenchResult'
 import { densestSecond } from '@/core/bench/densestSecond'
-import { SEGMENT_SEC, WARM_UP_SEC } from '@/core/bench/SEGMENTS'
+import { BLOCK_EVERY_MS, BLOCK_MS, CLOCK_PROBES } from '@/core/bench/CLOCK_PROBES'
+import { measuredSec, SEGMENT_SEC, WARM_UP_SEC } from '@/core/bench/SEGMENTS'
 import { channelHandOf } from '@/core/hands/channelHandOf'
 import { DEFAULT_HAND_ASSIGNMENT } from '@/core/hands/HandAssignment'
 import { BUILT_IN_LOOKS } from '@/core/looks/BUILT_IN_LOOKS'
@@ -110,13 +111,20 @@ export async function runBench(host: BenchHost, options: BenchOptions): Promise<
         await visible(signal)
         // A capped level (Lite, Minimal: 30 fps) is judged against its own interval.
         const capMs = frameCapMs(cellSettings(cell).render) ?? 0
-        recorder = new CellRecorder(host, cell.segment, Math.max(refreshMs, capMs))
+        recorder = new CellRecorder(
+          host,
+          cell.segment,
+          Math.max(refreshMs, capMs),
+          options.suite === 'clock',
+        )
         result = await measure(host, options, cell, songs, recorder, software)
         recorder.detach()
         if (result === null) flags.add('disturbed')
       }
       if (result === null) continue
-      if (result.frames.frames < FEW_FRAMES) flags.add('few frames')
+      if (result.frames.frames < FEW_FRAMES && cell.probe !== CLOCK_PROBES.noFrames) {
+        flags.add('few frames')
+      }
       cells.push(result)
     }
     if ((await measureAfter(engine)) / refreshMs > 1.3) flags.add('refresh rate changed')
@@ -199,10 +207,14 @@ async function measure(
   let hidden = document.hidden
   const onHidden = () => (hidden ||= document.hidden)
   document.addEventListener('visibilitychange', onHidden)
+  // The clock suite's conditions (milestone 11 Phase 4), each undone in `finally`.
+  const noFrames = cell.probe === CLOCK_PROBES.noFrames
+  let blocker = 0
   try {
     transport.stop()
     host.setLoop(null)
     options.setSettings(cellSettings(cell))
+    session.output.skipVoices = cell.probe === CLOCK_PROBES.noVoices
     engine.seedEffects(1)
     recorder.attach()
     if (cell.segment === 'crossfade') {
@@ -222,7 +234,7 @@ async function measure(
       const onsets = loaded.notes
         .map((n) => loaded.tempoMap.tickToSeconds(n.startTick))
         .sort((a, b) => a - b)
-      const busiest = densestSecond(onsets, SEGMENT_SEC.normal)
+      const busiest = densestSecond(onsets, cell.seconds ?? SEGMENT_SEC.normal)
       if (cell.segment === 'loop') {
         const tick = loaded.tempoMap.secondsToTick(busiest)
         const { bar } = loaded.barMap.tickToPosition(tick)
@@ -239,10 +251,12 @@ async function measure(
       // Pulses and particles in flight settle.
       await wait(1.5, signal)
     }
+    if (noFrames) engine.setFrozen(true)
+    if (cell.probe === CLOCK_PROBES.blocked) blocker = window.setInterval(block, BLOCK_EVERY_MS)
     recorder.start()
     /** Measures `share` of the cell: its seconds, or its frames on software WebGL. */
     const measured = async (share: number) => {
-      if (!software) return wait(SEGMENT_SEC[cell.segment] * share, signal)
+      if (!software || noFrames) return wait(measuredSec(cell) * share, signal)
       const until = performance.now() + SOFTWARE_LIMIT_SEC * 1000 * share
       const goal = recorder.frameCount + Math.ceil(SOFTWARE_FRAMES * share)
       while (recorder.frameCount < goal && performance.now() < until) await wait(0.05, signal)
@@ -256,7 +270,8 @@ async function measure(
     } else {
       await measured(1)
       // A slow device needs longer for enough frames (a loop or a seam would come round again).
-      const extendable = !software && cell.segment !== 'loop' && cell.segment !== 'crossfade'
+      const extendable =
+        !software && !noFrames && cell.segment !== 'loop' && cell.segment !== 'crossfade'
       const until = performance.now() + EXTRA_SEC * 1000
       while (extendable && recorder.frameCount < FEW_FRAMES && performance.now() < until) {
         await wait(0.5, signal)
@@ -266,8 +281,19 @@ async function measure(
     if (result === null || hidden || size() !== before) return null
     return { cell, ...result }
   } finally {
+    window.clearInterval(blocker)
+    session.output.skipVoices = false
+    if (noFrames) engine.setFrozen(false)
     document.removeEventListener('visibilitychange', onHidden)
     host.leaveListening()
+  }
+}
+
+/** Keeps the main thread busy for BLOCK_MS, as a long task would. */
+function block(): void {
+  const until = performance.now() + BLOCK_MS
+  while (performance.now() < until) {
+    // Spinning is the point.
   }
 }
 
