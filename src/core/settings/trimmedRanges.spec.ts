@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { BUILT_IN_LOOKS } from '../looks/BUILT_IN_LOOKS'
+import { LOOK_KEYS } from '../looks/LOOK_KEYS'
 import { readLookValues } from '../looks/readLookValues'
 import { DEFAULT_SETTINGS } from './DEFAULT_SETTINGS'
 import { loadSettings, storedSettings } from './loadSettings'
@@ -53,9 +54,13 @@ describe('trimmed ranges (milestone 9.1 §B)', () => {
     expect(read(loadSettings(JSON.parse(JSON.stringify(raw))), key)).toBe(now)
   })
 
-  it.each(OLD_EXTREMES)('clamps an imported look %s of %d to %d', (key, old, now) => {
-    expect(readLookValues({ [key]: old })[key]).toBe(now)
-  })
+  // Only look keys: an imported look drops the stage's (milestone 11.6).
+  it.each(OLD_EXTREMES.filter(([key]) => LOOK_KEYS.includes(key)))(
+    'clamps an imported look %s of %d to %d',
+    (key, old, now) => {
+      expect(readLookValues({ [key]: old })[key]).toBe(now)
+    },
+  )
 
   it('keeps every built-in look inside the ranges', () => {
     const outside = BUILT_IN_LOOKS.flatMap((look) =>

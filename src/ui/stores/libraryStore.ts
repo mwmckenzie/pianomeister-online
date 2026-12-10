@@ -39,6 +39,7 @@ import { useProfileStore } from './profileStore'
 import { useSettingsStore } from './settingsStore'
 import { useStatsStore } from './statsStore'
 import { useToastStore } from './toastStore'
+import type { LookOverrides } from '@/core/looks/LookOverrides'
 
 const collator = new Intl.Collator(undefined, { sensitivity: 'base' })
 
@@ -338,8 +339,8 @@ export const useLibraryStore = defineStore('library', () => {
       await refreshStorage()
       return ok
     },
-    exportArchive: (sets: NoteColourSets): Promise<Uint8Array> =>
-      library.exportArchive(new Date(), sets),
+    exportArchive: (sets: NoteColourSets, lookOverrides: LookOverrides): Promise<Uint8Array> =>
+      library.exportArchive(new Date(), sets, lookOverrides),
     /** Reads a backup and finds colliding profiles; writes nothing. */
     prepareImport: (bytes: Uint8Array): Promise<PreparedImport> => library.prepareImport(bytes),
     applyImport: async (

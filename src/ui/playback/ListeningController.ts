@@ -1,4 +1,3 @@
-import { BUILT_IN_LOOKS } from '@/core/looks/BUILT_IN_LOOKS'
 import type { Look } from '@/core/looks/Look'
 import { easeSettings } from '@/core/looks/easeSettings'
 import { lookSettings } from '@/core/looks/lookValues'
@@ -24,6 +23,8 @@ import type { OpenedSong } from '@/data/OpenedSong'
 import type { ListeningBars, ListeningSong } from '../stores/listeningStore'
 import type { LoadedSong } from './LoadedSong'
 import { PlaybackSession } from './PlaybackSession'
+import type { Stage } from '@/core/stages/Stage'
+import { stageSettings } from '@/core/stages/stageValues'
 
 /** The next song is made ready this long (plus the crossfade) before the current one ends. */
 const PREPARE_AHEAD_SEC = 10
@@ -63,7 +64,10 @@ export interface ListeningHost {
   readonly session: PlaybackSession
   openSong(songId: string): Promise<OpenedSong>
   entry(songId: string): LibraryEntry | undefined
-  savedLooks(): readonly Look[]
+  /** Every look as the pickers offer it: built-ins with their overrides, then saved ones. */
+  looks(): readonly Look[]
+  /** Saved stages (milestone 11.6): a playlist's stage is one of them, or missing. */
+  stages(): readonly Stage[]
   readonly deviceClass: DeviceClass
   /** The user's own settings (under any listening overlay). */
   ownSettings(): PlayerSettings
@@ -199,7 +203,7 @@ export class ListeningController {
 
   /** Starts listening to `playlist` at entry `start` (Play: 0). */
   async start(playlist: Playlist, start: number): Promise<void> {
-    const looks = new Set([...BUILT_IN_LOOKS, ...this.host.savedLooks()].map((l) => l.id))
+    const looks = new Set(this.host.looks().map((l) => l.id))
     const songs = new Map<string, { durationSec: number }>()
     for (const e of playlist.entries) {
       const entry = this.host.entry(e.songId)
@@ -713,15 +717,20 @@ export class ListeningController {
     })
   }
 
-  /** The song's look (its own, else the playlist's) over the user's settings; none = theirs. */
+  /**
+   * The song's look (its own, else the playlist's) and the playlist's stage (milestone 11.6)
+   * over the user's settings; none = theirs. The stage is the same for every song, so it's in
+   * place from the start and never moves at a seam; a missing one plays with the user's own.
+   */
   private applyLook(part: Part, ease: boolean): void {
     const id = this.playlist?.entries[part.prepared.entryIndex]?.lookId ?? null
-    const look =
-      id === null
-        ? undefined
-        : [...BUILT_IN_LOOKS, ...this.host.savedLooks()].find((l) => l.id === id)
+    const look = id === null ? undefined : this.host.looks().find((l) => l.id === id)
+    const stageId = this.playlist?.stageId ?? null
+    const stage = stageId === null ? undefined : this.host.stages().find((s) => s.id === stageId)
     const own = this.host.ownSettings()
-    const target = look === undefined ? own : lookSettings(own, look, this.host.deviceClass)
+    const looked = look === undefined ? own : lookSettings(own, look, this.host.deviceClass)
+    const target =
+      stage === undefined ? looked : stageSettings(looked, stage, this.host.deviceClass)
     const fromPlaylist = this.lookFromPlaylist[part.prepared.entryIndex] === true
     this.host.update({
       playlistLook: look !== undefined && !look.builtIn && fromPlaylist ? look.id : null,

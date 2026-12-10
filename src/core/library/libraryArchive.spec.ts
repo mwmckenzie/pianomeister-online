@@ -36,7 +36,7 @@ const zipWith = (json: unknown) => zipSync({ 'library.json': strToU8(JSON.string
 describe('library archive', () => {
   it('round-trips uploads, metadata and meter overrides', () => {
     const { document, uploads } = readArchive(archive())
-    expect(document.version).toBe('1.6')
+    expect(document.version).toBe('1.7')
     expect(document.looks).toEqual(LOOKS)
     expect(document.exportedAt).toBe('2026-11-16T10:00:00.000Z')
     // Same file name twice (case-insensitively): the second gets a suffix.
@@ -50,6 +50,34 @@ describe('library archive', () => {
       bundled: { composer: 'Bach' },
     })
     expect(document.meterOverrides).toEqual({ u1: override })
+  })
+
+  it('1.7 carries the stages and the built-in look overrides (milestone 11.6)', () => {
+    const stages = {
+      format: 'pianomeister-stage' as const,
+      version: 13,
+      stages: [{ id: 's1', name: 'Sofa', createdAt: '2026-12-10T10:00:00.000Z', settings: {} }],
+    }
+    const zip = buildArchive({
+      uploads: [],
+      meta: new Map(),
+      overrides: new Map(),
+      practice: makePracticeData({ bookmarks: 0 }),
+      looks: LOOKS,
+      stages,
+      lookOverrides: { 'builtin:study': { 'lines.nowGlow': 2 }, mine: { 'lines.nowGlow': 1 } },
+      exportedAt: new Date('2026-12-10T10:00:00Z'),
+    })
+    const { document } = readArchive(zip)
+    expect(document.stages).toEqual(stages)
+    // Read back like stored overrides: built-ins only.
+    expect(document.lookOverrides).toEqual({ 'builtin:study': { 'lines.nowGlow': 2 } })
+    // A 1.6 backup has neither.
+    const old = readArchive(
+      zipWith({ format: 'pianomeister-library', version: '1.6', uploads: [] }),
+    )
+    expect(old.document.stages).toBeUndefined()
+    expect(old.document.lookOverrides).toBeUndefined()
   })
 
   it('round-trips profiles, bookmarks, hand assignments, sessions and play records', () => {

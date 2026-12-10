@@ -2,11 +2,14 @@ import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 
 import type { NoteColourSetId } from '@/core/settings/NoteColourSetId'
+import type { SidebarTabId } from '@/core/settings/SettingHome'
 
 const STORAGE_KEY = 'pianomeister.ui'
 
 interface UiState {
   sidebarOpen: boolean
+  /** The playfield sidebar's open tab (milestone 11.6). */
+  sidebarTab: SidebarTabId
   /** The playfield sidebar's open section (one at a time), or none. */
   sidebarSection: string | null
   /** The overview strip under the timeline (brief decision 105). */
@@ -17,6 +20,7 @@ interface UiState {
 
 const DEFAULTS: UiState = {
   sidebarOpen: false,
+  sidebarTab: 'look',
   sidebarSection: null,
   overviewOpen: false,
   editorHands: { right: true, left: true },
@@ -39,6 +43,10 @@ function readSection(section: unknown, oldList: unknown): string | null {
   return DEFAULTS.sidebarSection
 }
 
+function readTab(tab: unknown): SidebarTabId {
+  return tab === 'stage' || tab === 'look' || tab === 'device' ? tab : DEFAULTS.sidebarTab
+}
+
 function read(): UiState {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
@@ -46,6 +54,7 @@ function read(): UiState {
     const r = raw as Partial<Record<keyof UiState | 'sidebarSections', unknown>>
     return {
       sidebarOpen: typeof r.sidebarOpen === 'boolean' ? r.sidebarOpen : DEFAULTS.sidebarOpen,
+      sidebarTab: readTab(r.sidebarTab),
       sidebarSection: readSection(r.sidebarSection, r.sidebarSections),
       overviewOpen: typeof r.overviewOpen === 'boolean' ? r.overviewOpen : DEFAULTS.overviewOpen,
       editorHands: readHands(r.editorHands),
@@ -63,18 +72,20 @@ function read(): UiState {
 export const useUiStateStore = defineStore('uiState', () => {
   const initial = read()
   const sidebarOpen = ref(initial.sidebarOpen)
+  const sidebarTab = ref<SidebarTabId>(initial.sidebarTab)
   const sidebarSection = ref<string | null>(initial.sidebarSection)
   const overviewOpen = ref(initial.overviewOpen)
   const editorHands = ref(initial.editorHands)
 
   watch(
-    [sidebarOpen, sidebarSection, overviewOpen, editorHands],
+    [sidebarOpen, sidebarTab, sidebarSection, overviewOpen, editorHands],
     () => {
       try {
         localStorage.setItem(
           STORAGE_KEY,
           JSON.stringify({
             sidebarOpen: sidebarOpen.value,
+            sidebarTab: sidebarTab.value,
             sidebarSection: sidebarSection.value,
             overviewOpen: overviewOpen.value,
             editorHands: editorHands.value,
@@ -121,6 +132,7 @@ export const useUiStateStore = defineStore('uiState', () => {
 
   return {
     sidebarOpen,
+    sidebarTab,
     sidebarSection,
     overviewOpen,
     editorHands,

@@ -191,6 +191,7 @@ describe('planBackupMerge: playlists (backup 1.4)', () => {
     profileId: 'default',
     name,
     lookId: null,
+    stageId: null,
     entries: [{ songId, lookId: null }],
     shuffle: false,
     repeat: 'playlist' as const,

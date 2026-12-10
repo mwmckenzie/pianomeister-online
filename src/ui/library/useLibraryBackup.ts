@@ -8,6 +8,7 @@ import { useImportStore } from '../stores/importStore'
 import { useLibraryStore } from '../stores/libraryStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useToastStore } from '../stores/toastStore'
+import { mergeLookOverrides } from '@/core/looks/mergeLookOverrides'
 
 /**
  * Library export (download a .zip) and import (from a chosen file), shared by the Library page
@@ -37,7 +38,10 @@ export function useLibraryBackup() {
 
   function exportLibrary(): Promise<void | null> {
     return run(async () => {
-      const bytes = await store.exportArchive(settings.noteColourSets)
+      const bytes = await store.exportArchive(
+        settings.noteColourSets,
+        settings.looks.overrides ?? {},
+      )
       const url = URL.createObjectURL(new Blob([bytes.slice().buffer], { type: 'application/zip' }))
       const link = document.createElement('a')
       link.href = url
@@ -55,8 +59,15 @@ export function useLibraryBackup() {
     return run(async () => {
       const report = await imports.run(new Uint8Array(await file.arrayBuffer()))
       if (report === null) return report
-      // Saved looks from the backup were written to the database: show them in the picker.
-      if (report.looksAdded > 0) await settings.reloadLooks()
+      // Saved looks and stages from the backup were written to the database: show them.
+      if (report.looksAdded > 0 || report.stagesAdded > 0) await settings.reloadLooks()
+      // The built-ins' overrides: only for a built-in not changed here (milestone 11.6).
+      if (Object.keys(report.lookOverrides).length > 0) {
+        settings.setLooks({
+          ...settings.looks,
+          overrides: mergeLookOverrides(settings.looks.overrides ?? {}, report.lookOverrides),
+        })
+      }
       const { colourSets } = report
       if (colourSets.added.length > 0 || Object.keys(colourSets.overrides).length > 0) {
         settings.setColourSets(applyColourSetMerge(settings.noteColourSets, colourSets))
@@ -69,6 +80,9 @@ export function useLibraryBackup() {
         colourSets.added.length === 0
           ? ''
           : `added ${colourSets.added.length} colour ${colourSets.added.length === 1 ? 'set' : 'sets'}`,
+        report.stagesAdded === 0
+          ? ''
+          : `added ${report.stagesAdded} ${report.stagesAdded === 1 ? 'stage' : 'stages'}`,
       ].filter((part) => part !== '')
       if (parts.length > 0) toasts.show(`Imported: ${parts.join('; ')}.`)
       return report

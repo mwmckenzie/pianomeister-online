@@ -6,6 +6,9 @@
 export interface ResolvedPlaylist {
   readonly lookId: string | null
   readonly lookMissing: boolean
+  /** The playlist's stage (milestone 11.6); null = Current stage, or a missing one. */
+  readonly stageId: string | null
+  readonly stageMissing: boolean
   readonly entries: readonly {
     readonly songId: string
     readonly missing: boolean

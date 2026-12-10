@@ -29,6 +29,11 @@ const props = defineProps<{
   }[]
   readonly label: string
   readonly disabled?: boolean
+  /**
+   * Words after the chosen option in the closed select, each " · word" in the warning colour
+   * (milestone 11.6: "Study · customised · modified").
+   */
+  readonly suffix?: readonly string[]
 }>()
 /**
  * The chosen option's label, rendered here rather than left to Reka, which keeps the text it
@@ -47,7 +52,12 @@ function update(value: unknown): void {
 <template>
   <SelectRoot :model-value="modelValue" :disabled="disabled" @update:model-value="update">
     <SelectTrigger class="select-trigger" :aria-label="label" v-bind="$attrs">
-      <SelectValue>{{ selectedLabel }}</SelectValue>
+      <SelectValue
+        >{{ selectedLabel
+        }}<span v-for="word in suffix ?? []" :key="word" class="select-suffix">
+          · <span class="select-suffix-word">{{ word }}</span></span
+        ></SelectValue
+      >
       <AppIcon name="chevronDown" :size="18" />
     </SelectTrigger>
     <SelectPortal>
@@ -106,6 +116,16 @@ function update(value: unknown): void {
 
 .select-trigger:hover {
   background: var(--field-hover);
+}
+
+/* "· customised", "· modified" after the chosen look or stage (milestone 11.6). */
+.select-suffix {
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.select-suffix-word {
+  color: var(--warning);
 }
 
 .select-content {

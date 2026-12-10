@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { BUILT_IN_LOOKS } from './BUILT_IN_LOOKS'
+import type { SettingKey } from '../settings/SettingKey'
+import { GLOBAL_KEYS } from '../stages/GLOBAL_KEYS'
 import { LOOK_KEYS } from './LOOK_KEYS'
 
 const byName = (name: string) => {
@@ -39,14 +41,11 @@ describe('BUILT_IN_LOOKS (milestone 9.1, section C)', () => {
     expect(incomplete.map((l) => l.name)).toEqual([])
   })
 
-  it('all keep the default camera and look-ahead (35°, 10 beats; milestone 9.2)', () => {
-    const moved = BUILT_IN_LOOKS.filter(
-      (l) =>
-        l.values['camera.tiltDeg'] !== 35 ||
-        l.values['camera.distanceOffset'] !== 0 ||
-        l.values['highway.lookAheadBeats'] !== 10,
+  it('hold no stage or device setting: picking one never moves the camera (milestone 11.6)', () => {
+    const global = BUILT_IN_LOOKS.filter((l) =>
+      Object.keys(l.values).some((k) => GLOBAL_KEYS.has(k as SettingKey)),
     )
-    expect(moved.map((l) => l.name)).toEqual([])
+    expect(global.map((l) => l.name)).toEqual([])
   })
 
   it('uses the named options of the spec', () => {

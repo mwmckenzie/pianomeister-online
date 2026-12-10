@@ -13,6 +13,12 @@ export interface Playlist {
   readonly profileId: string
   readonly name: string
   readonly lookId: string | null
+  /**
+   * The playlist's stage (milestone 11.6): applied when it starts, for the whole playlist, as a
+   * temporary overlay. Null = "Current stage (no change)"; a missing stage plays with the
+   * current values ("Missing stage").
+   */
+  readonly stageId: string | null
   readonly entries: readonly PlaylistEntry[]
   readonly shuffle: boolean
   readonly repeat: PlaylistRepeat

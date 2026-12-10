@@ -6,6 +6,8 @@ export interface PlaylistFileEntry {
   readonly id: string
   readonly name: string
   readonly lookId: string | null
+  /** From file version 2 (milestone 11.6). */
+  readonly stageId?: string | null
   readonly entries: readonly PlaylistEntry[]
   readonly shuffle: boolean
   readonly repeat: PlaylistRepeat

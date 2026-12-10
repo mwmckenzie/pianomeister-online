@@ -139,7 +139,7 @@ test('@colours a look keeps the colours of a deleted set, as they were then', as
   await expect(page.getByTestId('colour-set-default')).toHaveAttribute('aria-pressed', 'true')
   await closeSettings(page)
   await expect(palette(page)).toContainText('Recital (saved in look)')
-  await expect(page.getByTestId('look-status')).toBeHidden()
+  await expect(page.getByTestId('look-select')).not.toContainText('modified')
 
   await page.reload()
   await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
@@ -152,7 +152,7 @@ test('@colours a look keeps the colours of a deleted set, as they were then', as
   // Back as a set: the same look uses it again.
   await page.getByTestId('save-colour-set').click()
   await expect(palette(page)).toHaveText('Recital')
-  await expect(page.getByTestId('look-status')).toBeHidden()
+  await expect(page.getByTestId('look-select')).not.toContainText('modified')
   await openEditor(page)
   await expect(page.getByTestId('colour-set-name')).toHaveValue('Recital')
   await setHex(page, 0, '#070809')

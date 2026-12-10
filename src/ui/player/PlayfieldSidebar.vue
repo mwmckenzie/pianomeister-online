@@ -1,53 +1,65 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, provide, ref } from 'vue'
 
-import type { SettingKey } from '@/core/settings/SettingKey'
-import { settingGroupKeys } from '@/core/settings/settingGroups'
+import { allLooks, lookValue, sameSettingValue } from '@/core/looks/lookValues'
 import { isQualityModified } from '@/core/settings/applyQualityPreset'
+import type { SettingKey } from '@/core/settings/SettingKey'
+import type { SidebarSectionId, SidebarTabId } from '@/core/settings/SettingHome'
+import { settingGroupKeys } from '@/core/settings/settingGroups'
 import { SETTINGS_LAYOUT } from '@/core/settings/SETTINGS_LAYOUT'
-import { settingDefinition } from '@/core/settings/settingValues'
+import { readSetting, settingDefinition } from '@/core/settings/settingValues'
 
 import AppAccordion from '../components/AppAccordion.vue'
 import AppButton from '../components/AppButton.vue'
-import IconButton from '../components/IconButton.vue'
+import GroupHeading from '../components/GroupHeading.vue'
+import PanelHeader from '../components/PanelHeader.vue'
+import PanelTabs from '../components/PanelTabs.vue'
 import SettingRow from '../components/SettingRow.vue'
 import SettingsSection from '../components/SettingsSection.vue'
+import { setForAllKey } from '../components/setForAllKey'
 import { useResetWithUndo } from '../settings/useResetWithUndo'
 import { useSettingsStore } from '../stores/settingsStore'
+import { useToastStore } from '../stores/toastStore'
 import { useUiStateStore } from '../stores/uiStateStore'
 import LookPicker from './LookPicker.vue'
 import NoteColoursRow from './NoteColoursRow.vue'
 import RenderReadout from './RenderReadout.vue'
 import type { RenderStatus } from './RenderStatus'
+import StagePicker from './StagePicker.vue'
 import { useLooks } from './useLooks'
+import { useStages } from './useStages'
 
 /**
- * The playfield panel (decision 50): every setting that changes the highway, beside the live
- * view, in accordion sections (one open at a time, brief decision 50). Rows come from the registry; the highway's colour rows are
- * grouped under their own heading.
+ * The playfield panel (decision 50; milestone 11.6, brief decision 134): docked beside the live
+ * view like Playback options, in three tabs — the Stage (camera, look-ahead, keyboard: saved in
+ * stages, the same for every look), the Look (saved in looks; its sections fold, one open at a
+ * time, and every setting can be set for all looks) and the Device (render quality, this device
+ * only). Rows come from the registry; a subheading carries its group's reset.
  */
 defineProps<{ readonly renderStatus?: () => RenderStatus | null }>()
 const emit = defineEmits<{ close: []; openSettings: [] }>()
 
 const settings = useSettingsStore()
 const ui = useUiStateStore()
+const toasts = useToastStore()
 const resetWithUndo = useResetWithUndo()
 
-const sections = computed(() =>
-  SETTINGS_LAYOUT.sidebar.map((s) => ({
+const tabs = SETTINGS_LAYOUT.sidebarTabs
+const note = computed(() => tabs.find((t) => t.id === ui.sidebarTab)?.note ?? '')
+const sectionsOf = (tab: SidebarTabId) => SETTINGS_LAYOUT.sidebar.filter((s) => s.tab === tab)
+const lookSections = computed(() =>
+  sectionsOf('look').map((s) => ({
     value: s.id,
     title: s.title,
     changed: settings.changedCount({ kind: 'section', id: s.id }) > 0,
   })),
 )
 
-type SectionId = (typeof SETTINGS_LAYOUT.sidebar)[number]['id']
-
 /**
  * A section's rows split at each subheading (the registry's `group`); a subheading shows only
  * while one of its rows is visible.
  */
-function blocksOf(id: SectionId): readonly { title?: string; keys: readonly SettingKey[] }[] {
+function blocksOf(id: SidebarSectionId) {
   const blocks: { title?: string; keys: SettingKey[] }[] = []
   for (const key of settingGroupKeys({ kind: 'section', id })) {
     const title = settingDefinition(key).group
@@ -57,9 +69,54 @@ function blocksOf(id: SectionId): readonly { title?: string; keys: readonly Sett
   }
   return blocks
 }
+const isVisible = (key: SettingKey) => settingDefinition(key).visible?.(settings.settings) ?? true
+const blocks = computed(() =>
+  Object.fromEntries(
+    SETTINGS_LAYOUT.sidebar.map((s) => [
+      s.id,
+      blocksOf(s.id).map((b) => ({ ...b, shown: b.keys.some(isVisible) })),
+    ]),
+  ),
+)
 
-/** Look files dropped anywhere on the panel are imported (never applied). */
-const { importFile } = useLooks()
+/** "Set for all looks" for the Look tab's rows (brief decision 135). */
+provide(setForAllKey, {
+  differs: (key) => {
+    const now = readSetting(settings.settings, key)
+    return allLooks(settings.looks).some(
+      (look) => !sameSettingValue(key, lookValue(look, key, settings.deviceClass), now),
+    )
+  },
+  set: (key) => {
+    const { count, undo } = settings.setForAll(key)
+    toasts.showUndo(`${settingDefinition(key).label} set for ${count} looks`, () =>
+      settings.undoSetForAll(undo),
+    )
+  },
+})
+
+/** The Device tab's line under the preset: what it sets, and whether that's changed since. */
+const qualityLine = computed(() => {
+  const q = settings.settings.render.quality
+  const name = q.charAt(0).toUpperCase() + q.slice(1)
+  const sets = `${name} sets bloom, particles and shader detail.`
+  return isQualityModified(settings.settings.render) ? `${name} · modified. ${sets}` : sets
+})
+
+const resetLabels: Record<SidebarTabId, string> = {
+  stage: 'Reset stage settings',
+  look: 'Reset look settings',
+  device: 'Reset device settings',
+}
+const resetWhat: Record<SidebarTabId, string> = {
+  stage: 'Stage settings',
+  look: 'Look settings',
+  device: 'Device settings',
+}
+
+/** Look and stage files dropped anywhere on the panel are imported (never applied). */
+const looks = useLooks()
+const stages = useStages()
 const dropping = ref(false)
 const carriesFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false
 
@@ -82,29 +139,18 @@ async function onDrop(event: DragEvent): Promise<void> {
   if (!carriesFiles(event)) return
   event.preventDefault()
   dropping.value = false
-  for (const file of event.dataTransfer?.files ?? []) await importFile(file)
+  for (const file of event.dataTransfer?.files ?? []) {
+    const text = await file.text()
+    // A stage file says so; anything else is read as a look file (and refused if it isn't).
+    if (text.includes('"pianomeister-stage"')) stages.importText(text)
+    else looks.importText(text)
+  }
 }
-
-const qualityModified = computed(() => isQualityModified(settings.settings.render))
-const qualityLabel = computed(() => {
-  const q = settings.settings.render.quality
-  return q.charAt(0).toUpperCase() + q.slice(1)
-})
-
-const isVisible = (key: SettingKey) => settingDefinition(key).visible?.(settings.settings) ?? true
-const blocks = computed(() =>
-  Object.fromEntries(
-    SETTINGS_LAYOUT.sidebar.map((s) => [
-      s.id,
-      blocksOf(s.id).map((b) => ({ ...b, shown: b.keys.some(isVisible) })),
-    ]),
-  ),
-)
 </script>
 
 <template>
   <aside
-    class="sidebar glass"
+    class="sidebar side-panel"
     :class="{ dropping }"
     aria-label="Playfield"
     data-testid="playfield-sidebar"
@@ -112,110 +158,126 @@ const blocks = computed(() =>
     @dragleave="onDragLeave"
     @drop="onDrop"
   >
-    <header class="top">
-      <div>
-        <h2 class="title">Playfield</h2>
-        <p class="subtitle">Changes show live on the highway.</p>
-      </div>
-      <IconButton
-        icon="close"
-        label="Close playfield panel"
-        variant="filled"
-        data-testid="close-sidebar"
-        @click="emit('close')"
-      />
-    </header>
-
-    <!-- Outside the sections and the scroll area: always at the top. -->
-    <LookPicker />
+    <PanelHeader
+      title="Playfield"
+      close-label="Close playfield panel"
+      close-testid="close-sidebar"
+      @close="emit('close')"
+    />
+    <PanelTabs v-model="ui.sidebarTab" :tabs="tabs" label="Playfield" testid-prefix="sidebar-tab" />
+    <p class="tab-note" data-testid="sidebar-tab-note">{{ note }}</p>
     <p v-if="settings.overlayActive" class="overlay-note" data-testid="listening-overlay-note">
       Changes here last until you leave listening
     </p>
-    <div class="scroll">
-      <AppAccordion v-model="ui.sidebarSection" :items="sections">
-        <template v-for="section in SETTINGS_LAYOUT.sidebar" :key="section.id" #[section.id]>
-          <SettingsSection
-            :section-id="section.id"
-            :title="section.title"
+
+    <div class="scroll" :data-testid="`sidebar-${ui.sidebarTab}`">
+      <!-- Stage: the picker, then its sections, always open. -->
+      <template v-if="ui.sidebarTab === 'stage'">
+        <StagePicker />
+        <section
+          v-for="section in sectionsOf('stage')"
+          :key="section.id"
+          class="group"
+          :aria-label="section.title"
+          :data-testid="`section-${section.id}`"
+        >
+          <GroupHeading
+            :title="section.title.toUpperCase()"
+            :group="{ kind: 'section', id: section.id }"
+            :testid="`section-${section.id}`"
             :reset-label="'resetLabel' in section ? section.resetLabel : undefined"
-            :show-title="false"
-          >
-            <template v-for="(block, i) in blocks[section.id]" :key="i">
-              <h4 v-if="block.title !== undefined && block.shown" class="section-caps sub">
-                {{ block.title }}
-              </h4>
-              <template v-for="key in block.keys" :key="key">
-                <NoteColoursRow v-if="key === 'notes.palette'" />
-                <SettingRow v-else :setting-key="key" />
+          />
+          <SettingRow
+            v-for="key in blocks[section.id]?.flatMap((b) => b.keys)"
+            :key="key"
+            :setting-key="key"
+          />
+        </section>
+      </template>
+
+      <!-- Look: the picker, then its sections folding, one open at a time. -->
+      <template v-else-if="ui.sidebarTab === 'look'">
+        <LookPicker />
+        <AppAccordion v-model="ui.sidebarSection" class="folds" :items="lookSections">
+          <template v-for="section in sectionsOf('look')" :key="section.id" #[section.id]>
+            <SettingsSection :section-id="section.id" :title="section.title" :show-title="false">
+              <template v-for="(block, i) in blocks[section.id]" :key="i">
+                <GroupHeading
+                  v-if="block.title !== undefined && block.shown"
+                  :title="block.title.toUpperCase()"
+                  :group="{ kind: 'group', section: section.id, title: block.title }"
+                  :testid="`group-${section.id}-${block.title.toLowerCase()}`"
+                />
+                <template v-for="key in block.keys" :key="key">
+                  <NoteColoursRow v-if="key === 'notes.palette'" />
+                  <SettingRow v-else :setting-key="key" />
+                </template>
               </template>
-              <p
-                v-if="section.id === 'render' && block.title === 'Quality' && qualityModified"
-                class="modified"
-                data-testid="quality-status"
-              >
-                {{ qualityLabel }} · modified
-              </p>
-            </template>
-            <RenderReadout v-if="section.id === 'render'" :render-status="renderStatus" />
-          </SettingsSection>
-        </template>
-      </AppAccordion>
+            </SettingsSection>
+          </template>
+        </AppAccordion>
+      </template>
+
+      <!-- Device: the preset, then what it sets and the resolution. -->
+      <template v-else>
+        <section class="group" aria-label="Render quality" data-testid="section-render">
+          <template v-for="(block, i) in blocks.render" :key="i">
+            <GroupHeading
+              v-if="block.title !== undefined && block.shown"
+              :title="block.title.toUpperCase()"
+              :group="{ kind: 'group', section: 'render', title: block.title }"
+              :testid="`group-render-${block.title.toLowerCase()}`"
+            />
+            <SettingRow v-for="key in block.keys" :key="key" :setting-key="key" />
+            <p v-if="block.title === undefined" class="quality-line" data-testid="quality-status">
+              {{ qualityLine }}
+            </p>
+          </template>
+          <RenderReadout :render-status="renderStatus" />
+        </section>
+      </template>
     </div>
 
     <footer class="bottom">
-      <AppButton data-testid="open-all-settings" @click="emit('openSettings')">
-        All settings…
-      </AppButton>
       <AppButton
         variant="text"
         size="sm"
         icon="reset"
-        data-testid="reset-sidebar"
-        @click="resetWithUndo({ kind: 'sidebar' }, 'Playfield settings')"
+        :data-testid="`reset-sidebar-${ui.sidebarTab}`"
+        @click="resetWithUndo({ kind: 'sidebarTab', id: ui.sidebarTab }, resetWhat[ui.sidebarTab])"
       >
-        Reset all playfield settings
+        {{ resetLabels[ui.sidebarTab] }}
+      </AppButton>
+      <AppButton
+        variant="text"
+        size="sm"
+        data-testid="open-all-settings"
+        @click="emit('openSettings')"
+      >
+        All settings…
       </AppButton>
     </footer>
   </aside>
 </template>
 
 <style scoped>
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  width: 360px;
-  height: 100%;
-  min-height: 0;
-  border-width: 0 0 0 1px;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-/* A look file held over the panel: dropping it imports it. */
+/* A look or stage file held over the panel: dropping it imports it. */
 .sidebar.dropping {
   outline: 2px dashed var(--primary);
   outline-offset: -6px;
 }
 
-.top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-6) var(--space-6) var(--space-4);
-  border-bottom: 1px solid var(--divider);
-}
-
-.title {
+.tab-note {
   margin: 0;
-  font-size: var(--text-xl);
-  font-weight: var(--weight-medium);
+  padding: 12px 30px 4px;
+  color: var(--text-3);
+  font-size: var(--text-sm);
 }
 
-.subtitle {
-  margin: var(--space-2) 0 0;
-  color: var(--text-2);
-  font-size: var(--text-md);
+.overlay-note {
+  margin: 4px 30px 0;
+  color: var(--secondary);
+  font-size: var(--text-sm);
 }
 
 .scroll {
@@ -223,15 +285,46 @@ const blocks = computed(() =>
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  padding-bottom: var(--space-4);
 }
 
-.sub {
-  margin: var(--space-4) 0 var(--space-1);
+/* The Stage and Device tabs' sections: always open, a divider between them. */
+.group {
+  padding: 4px 30px 10px;
 }
 
-.modified {
-  margin: var(--space-1) 0 0;
+.group + .group {
+  border-top: 1px solid var(--divider);
+}
+
+/* The Look tab's folds: quieter rows than the window's accordion (the mockup's 15 px), with
+   the panel's side margins. */
+.folds {
+  margin-top: 12px;
+}
+
+.folds :deep(.trigger) {
+  min-height: 50px;
+  padding: 0 30px;
   color: var(--text-2);
+  font-size: 15px;
+}
+
+.folds :deep(.trigger[data-state='open']) {
+  color: var(--text-strong);
+}
+
+.folds :deep(.trigger[data-state='open'] .title) {
+  font-weight: var(--weight-regular);
+}
+
+.folds :deep(.inner) {
+  padding: 0 30px var(--space-3);
+}
+
+.quality-line {
+  margin: 0 0 var(--space-2);
+  color: var(--text-3);
   font-size: var(--text-sm);
 }
 
@@ -241,12 +334,7 @@ const blocks = computed(() =>
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: var(--space-4) var(--space-6);
+  padding: 12px 22px 14px;
   border-top: 1px solid var(--divider);
-}
-.overlay-note {
-  margin: 4px 16px 8px;
-  color: var(--secondary);
-  font-size: var(--text-sm);
 }
 </style>

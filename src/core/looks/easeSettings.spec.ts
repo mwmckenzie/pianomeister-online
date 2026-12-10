@@ -25,9 +25,10 @@ describe('easeSettings (a look across a playlist seam)', () => {
     'neon',
   )
 
-  it('eases numbers and colours, switches the rest at the midpoint', () => {
+  it('eases numbers and colours, switches the rest at the midpoint; the stage isn’t the look’s', () => {
     const quarter = easeSettings(from, to, 0.25)
-    expect(quarter.camera.tiltDeg).toBe(35)
+    // The camera is the stage's (milestone 11.6): it comes from `to`, as every non-look key.
+    expect(quarter.camera.tiltDeg).toBe(50)
     expect(quarter.colors.background).toBe('#400000')
     expect(quarter.noteStyle.headFill).toBe('solid')
     const late = easeSettings(from, to, 0.75)

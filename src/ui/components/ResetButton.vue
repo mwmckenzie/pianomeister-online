@@ -22,8 +22,8 @@ const withTooltip = inject(resetTooltipsKey, true)
     <TooltipTrigger as-child>
       <button
         type="button"
-        class="reset"
-        :class="{ changed }"
+        class="row-icon reset"
+        :class="{ on: changed }"
         :aria-label="`Reset ${settingLabel} to default`"
         :data-changed="changed"
         v-bind="$attrs"
@@ -39,34 +39,3 @@ const withTooltip = inject(resetTooltipsKey, true)
     </TooltipPortal>
   </TooltipRoot>
 </template>
-
-<style scoped>
-.reset {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--text-4);
-  opacity: 0.45;
-  cursor: pointer;
-  transition:
-    color var(--dur-fast),
-    opacity var(--dur-fast),
-    background var(--dur-fast);
-}
-
-.reset:hover,
-.reset:focus-visible {
-  opacity: 1;
-  background: var(--field);
-}
-
-.changed {
-  color: var(--primary);
-  opacity: 1;
-}
-</style>

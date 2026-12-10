@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { SongManifest } from '@/core/library/SongManifest'
 import { captureLook } from '@/core/looks/lookValues'
+import { captureStage } from '@/core/stages/stageValues'
 import { DEFAULT_SETTINGS } from '@/core/settings/DEFAULT_SETTINGS'
 import { restoreValues } from '@/core/settings/settingGroups'
 import { buildSmf, ev } from '@/core/testing/buildSmf'
@@ -294,6 +295,30 @@ describe('Library', () => {
       ['new-id', 'Synth (2)'],
     ])
     expect(looks[0]?.values['lines.nowGlow']).toBe(2)
+  })
+
+  it('backs up stages and look overrides (milestone 11.6): identical stages skipped, nothing overwritten', async () => {
+    const stage = captureStage(DEFAULT_SETTINGS, 'stage-a', 'Sofa', '2026-12-10T10:00:00.000Z')
+    await db.stages.put(stage)
+    const zip = await library.exportArchive(undefined, undefined, {
+      'builtin:study': { 'lines.nowGlow': 2 },
+    })
+    const same = await library.applyImport(await library.prepareImport(zip), new Map())
+    expect(same.stagesAdded).toBe(0)
+    expect(same.lookOverrides).toEqual({ 'builtin:study': { 'lines.nowGlow': 2 } })
+    await db.stages.put({ ...stage, values: { ...stage.values, 'camera.tiltDeg': 70 } })
+    const changed = await library.applyImport(
+      await library.prepareImport(zip),
+      new Map(),
+      () => 'new-stage',
+    )
+    expect(changed.stagesAdded).toBe(1)
+    const stages = (await db.stages.toArray()).sort((a, b) => a.name.localeCompare(b.name))
+    expect(stages.map((s) => [s.id, s.name])).toEqual([
+      ['stage-a', 'Sofa'],
+      ['new-stage', 'Sofa (2)'],
+    ])
+    expect(stages[0]?.values['camera.tiltDeg']).toBe(70)
   })
 
   it('backs up colour sets: nothing local is overwritten and looks follow a set that moved', async () => {

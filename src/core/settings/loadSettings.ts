@@ -6,6 +6,8 @@ import type { ShortcutOverrides } from '../commands/ShortcutOverrides'
 import { EMPTY_LOOKS } from '../looks/EMPTY_LOOKS'
 import type { LooksState } from '../looks/LooksState'
 import { readLooks } from '../looks/readLooks'
+import { EMPTY_STAGES } from '../stages/EMPTY_STAGES'
+import type { StagesState } from '../stages/StagesState'
 import { coerceSetting } from './coerceSetting'
 import { constrainHandCages } from './constrainHandCages'
 import { constrainKeyboard } from './constrainKeyboard'
@@ -16,7 +18,7 @@ import { SETTING_KEYS } from './SETTING_KEYS'
 import { defaultValue, settingDefinition } from './settingValues'
 
 /** Bump on every schema change and add a migration from the previous version. */
-export const SETTINGS_VERSION = 12
+export const SETTINGS_VERSION = 13
 
 /** The first version that stored shortcut overrides (brief decision 88). */
 const SHORTCUTS_SINCE = 5
@@ -151,6 +153,9 @@ const MIGRATIONS: Record<number, (settings: Raw) => Raw> = {
     const handCages = isRecord(settings.handCages) ? settings.handCages : {}
     return { ...settings, handCages: { ...handCages, style: handCages.style ?? 'byBar' } }
   },
+  // v13 (milestone 11.6) stores the picked stage beside the settings; the values stay, so the
+  // stage in use is what's on screen. Saved looks give up their stage keys in the database.
+  12: (settings) => settings,
 }
 
 /** The contact shadow's default strength before v9. */
@@ -185,9 +190,10 @@ export function migrateLookValues(values: Raw, from: number): Raw {
 }
 
 /**
- * The persisted shape: `{ version, settings, shortcuts, looks, deviceClass, noteColourSets }`. `looks.active` is
- * the picked look; saved looks live in the database (milestone 9.1), so `looks.saved` only
- * holds looks still waiting to move there.
+ * The persisted shape: `{ version, settings, shortcuts, looks, deviceClass, noteColourSets,
+ * stages }`. `looks.active` is the picked look; saved looks live in the database (milestone
+ * 9.1), so `looks.saved` only holds looks still waiting to move there. `stages.active` is the
+ * picked stage (milestone 11.6); stages live in the database.
  */
 export function storedSettings(
   settings: PlayerSettings,
@@ -195,6 +201,7 @@ export function storedSettings(
   looks: LooksState = EMPTY_LOOKS,
   deviceClass: DeviceClass = 'desktop',
   noteColourSets: NoteColourSets = EMPTY_COLOUR_SETS,
+  stages: StagesState = EMPTY_STAGES,
 ): {
   readonly version: number
   readonly settings: PlayerSettings
@@ -202,8 +209,24 @@ export function storedSettings(
   readonly looks: LooksState
   readonly deviceClass: DeviceClass
   readonly noteColourSets: NoteColourSets
+  readonly stages: StagesState
 } {
-  return { version: SETTINGS_VERSION, settings, shortcuts, looks, deviceClass, noteColourSets }
+  return {
+    version: SETTINGS_VERSION,
+    settings,
+    shortcuts,
+    looks,
+    deviceClass,
+    noteColourSets,
+    stages,
+  }
+}
+
+/** The picked stage (milestone 11.6): none before v13 or from a newer version. */
+export function loadStages(raw: unknown): StagesState {
+  if (!isKnownVersion(raw, 13) || !isRecord(raw.stages)) return EMPTY_STAGES
+  const active = raw.stages.active
+  return { active: typeof active === 'string' ? active : null }
 }
 
 /**

@@ -1,5 +1,7 @@
 import type { NoteColourSets } from '../color/NoteColourSets'
 import type { LookFile } from '../looks/LookFile'
+import type { LookOverrides } from '../looks/LookOverrides'
+import type { StageFile } from '../stages/StageFile'
 import type { MeterOverride } from '../timing/MeterOverride'
 import type { PracticeData } from './PracticeData'
 import type { SongMetaEdit } from './SongMetaEdit'
@@ -30,4 +32,8 @@ export interface LibraryDocument {
   readonly looks?: LookFile
   /** From 1.6: the note colour sets (milestone 10.6). */
   readonly noteColourSets?: NoteColourSets
+  /** From 1.7: the saved stages, as a stage file (milestone 11.6). */
+  readonly stages?: StageFile
+  /** From 1.7: the built-in looks' overrides ("Set for all looks", milestone 11.6). */
+  readonly lookOverrides?: LookOverrides
 }

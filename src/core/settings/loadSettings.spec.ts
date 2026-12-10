@@ -10,10 +10,12 @@ import {
   loadLooks,
   loadSettings,
   loadShortcuts,
+  loadStages,
   SETTINGS_VERSION,
   storedSettings,
 } from './loadSettings'
 import { SETTINGS_REGISTRY as R } from './SETTINGS_REGISTRY'
+import { withSetting } from './settingValues'
 
 const stored = (settings: unknown, version = SETTINGS_VERSION) => ({ version, settings })
 
@@ -455,5 +457,27 @@ describe('loadSettings', () => {
     expect(migrated?.values['noteStyle.headFill']).toBe('outline')
     expect(migrated?.values['noteStyle.headStripeWidth']).toBe(0.8)
     expect(migrated?.values['pedal.stripeWidth']).toBe(0.8)
+  })
+})
+
+describe('settings v13 (milestone 11.6)', () => {
+  it('v12 settings keep every value: the stage in use is what was on screen', () => {
+    const v12 = {
+      ...storedSettings(withSetting(DEFAULT_SETTINGS, 'camera.tiltDeg', 60)),
+      version: 12,
+    }
+    expect(loadSettings(JSON.parse(JSON.stringify(v12))).camera.tiltDeg).toBe(60)
+    expect(loadStages(v12)).toEqual({ active: null })
+  })
+
+  it('stores and reads back the picked stage', () => {
+    const raw = JSON.parse(
+      JSON.stringify(
+        storedSettings(DEFAULT_SETTINGS, {}, undefined, 'desktop', undefined, { active: 's1' }),
+      ),
+    )
+    expect(raw.version).toBe(13)
+    expect(loadStages(raw)).toEqual({ active: 's1' })
+    expect(loadStages({ ...raw, stages: { active: 3 } })).toEqual({ active: null })
   })
 })

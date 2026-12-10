@@ -35,8 +35,8 @@ describe('readLooks (looks kept in localStorage before milestone 9.1)', () => {
     expect(look).toMatchObject({ name: 'Ember', builtIn: false, createdAt: NOW })
     expect(look.values['lines.nowGlow']).toBe(3)
     expect(look.values['colors.background']).toBe(DEFAULT_SETTINGS.colors.background)
-    // Old looks were appearance only: the camera comes from the defaults, once, at the move.
-    expect(look.values['camera.tiltDeg']).toBe(DEFAULT_SETTINGS.camera.tiltDeg)
+    // The camera is the stage's (milestone 11.6): never in a look.
+    expect('camera.tiltDeg' in look.values).toBe(false)
     expect(Object.keys(look.values).sort()).toEqual([...LOOK_KEYS].sort())
   })
 

@@ -5,6 +5,7 @@ export function samePlaylist(a: Playlist, b: Playlist): boolean {
   return (
     a.name === b.name &&
     a.lookId === b.lookId &&
+    a.stageId === b.stageId &&
     a.shuffle === b.shuffle &&
     a.repeat === b.repeat &&
     a.entries.length === b.entries.length &&

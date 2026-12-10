@@ -7,9 +7,10 @@ import { LOOK_KEYS } from './LOOK_KEYS'
 const HEX = /^#[0-9a-f]{6}$/i
 
 /**
- * Whether a look key eases across a playlist seam (milestone 9.5 D6, the agreed set): the camera
- * and look-ahead, colours, opacities, glows, bloom strength, vignette and dim strengths. Every
- * other key — fills, styles, toggles, palettes, the keyboard's geometry — switches at the midpoint.
+ * Whether a look key eases across a playlist seam (milestone 9.5 D6, the agreed set): colours,
+ * opacities, glows, bloom strength, vignette and dim strengths. Every other key — fills, styles,
+ * toggles, palettes — switches at the midpoint. The camera, look-ahead and keyboard would ease
+ * too, but they're the stage's since milestone 11.6 and don't change across a seam.
  */
 export function eases(key: SettingKey, value: unknown): boolean {
   if (typeof value === 'string') return HEX.test(value)

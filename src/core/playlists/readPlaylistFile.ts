@@ -3,6 +3,8 @@ import type { NoteColourSets } from '../color/NoteColourSets'
 import { BUILT_IN_LOOKS } from '../looks/BUILT_IN_LOOKS'
 import type { Look } from '../looks/Look'
 import { readLookFile } from '../looks/readLookFile'
+import { readStageFile } from '../stages/readStageFile'
+import type { Stage } from '../stages/Stage'
 import { mergePlaylists } from './mergePlaylists'
 import type { Playlist } from './Playlist'
 import type { PlaylistFileResult } from './PlaylistFileResult'
@@ -17,6 +19,8 @@ export interface PlaylistImportTarget {
   /** Song ids in this library (the content hash, the identity backups use). */
   readonly songIds: ReadonlySet<string>
   readonly savedLooks: readonly Look[]
+  /** Saved stages (milestone 11.6): a carried stage joins them with the looks' rules. */
+  readonly savedStages?: readonly Stage[]
   readonly colourSets?: NoteColourSets
   /** "Import its looks too" (default on). */
   readonly importLooks: boolean
@@ -58,6 +62,15 @@ export function readPlaylistFile(raw: unknown, target: PlaylistImportTarget): Pl
     for (const [from, to] of lookRead.idMap) lookIds.set(from, to)
     imported.push(...lookRead.looks)
   }
+  // Stages the file carries (version 2) come with the looks, by the same rules; a stage it
+  // names but doesn't carry stays named, as "Missing stage" until one with that id arrives.
+  const carriedStages = isRecord(raw.stages) ? raw.stages : null
+  const stageRead =
+    carriedStages === null || !target.importLooks
+      ? null
+      : readStageFile(carriedStages, target.savedStages ?? [], target.newId, now, true)
+  const stageIds = new Map(stageRead?.ok === true ? stageRead.idMap : [])
+  const importedStages = stageRead?.ok === true ? stageRead.stages : []
   const known = new Set([...BUILT_IN_LOOKS, ...target.savedLooks].map((l) => l.id))
   const resolve = (id: string | null): string | null => {
     if (id === null) return null
@@ -77,6 +90,8 @@ export function readPlaylistFile(raw: unknown, target: PlaylistImportTarget): Pl
     incoming.push({
       ...playlist,
       lookId: resolve(playlist.lookId),
+      stageId:
+        playlist.stageId === null ? null : (stageIds.get(playlist.stageId) ?? playlist.stageId),
       entries: playlist.entries.map((e) => ({ ...e, lookId: resolve(e.lookId) })),
     })
   }
@@ -85,7 +100,18 @@ export function readPlaylistFile(raw: unknown, target: PlaylistImportTarget): Pl
   const missing = new Set<string>()
   for (const p of added)
     for (const e of p.entries) if (!target.songIds.has(e.songId)) missing.add(e.songId)
-  return { ok: true, playlists: added, looks: imported, missingSongs: missing.size, lookCount }
+  return {
+    ok: true,
+    playlists: added,
+    looks: imported,
+    stages: importedStages,
+    missingSongs: missing.size,
+    lookCount,
+    stageCount:
+      carriedStages !== null && Array.isArray(carriedStages.stages)
+        ? carriedStages.stages.length
+        : 0,
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

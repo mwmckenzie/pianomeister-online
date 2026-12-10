@@ -1,8 +1,15 @@
+/**
+ * The playfield sidebar's tabs (milestone 11.6, brief decision 134): the stage (saved in
+ * stages, the same for every look), the look (saved in looks) and this device's render cost.
+ */
+export type SidebarTabId = 'stage' | 'look' | 'device'
+
 /** Playfield sidebar sections (settings that change what the highway shows). */
 export type SidebarSectionId =
   | 'camera'
   | 'keyboard'
   | 'highway'
+  | 'highwayStyle'
   | 'loop'
   | 'lines'
   | 'notes'

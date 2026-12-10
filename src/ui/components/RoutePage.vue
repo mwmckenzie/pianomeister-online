@@ -62,7 +62,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
   position: fixed;
   z-index: 20;
   inset: 0;
-  overflow: hidden;
+  /*
+   * Clip, not hidden: a hidden overflow can still be scrolled by script, and a page centring a
+   * row in its own list (the Library's selected song, scrollIntoView) scrolled the whole frame
+   * up with it (milestone 11.6). Nothing can scroll a clipped box, so the × never moves.
+   */
+  overflow: clip;
   color: var(--text-1);
 }
 

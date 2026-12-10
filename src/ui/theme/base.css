@@ -101,9 +101,59 @@ textarea {
 .page-frame {
   display: flex;
   flex-direction: column;
+  /* Lists scroll inside the page, never the frame (see RoutePage: overflow clip). */
+  overflow: clip;
   width: min(var(--page-frame-width), 100vw - 64px);
   height: calc(100dvh - 2 * var(--page-frame-y));
   margin: var(--page-frame-y) auto;
+}
+
+/*
+ * A setting row's icon buttons (decision 51; milestone 11.6): reset, and "Set for all looks".
+ * Always the same size so the row never shifts; dim, primary when there's something to do.
+ */
+.row-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-4);
+  opacity: 0.45;
+  cursor: pointer;
+  transition:
+    color var(--dur-fast),
+    opacity var(--dur-fast),
+    background var(--dur-fast);
+}
+
+.row-icon:hover,
+.row-icon:focus-visible {
+  opacity: 1;
+  background: var(--field);
+}
+
+.row-icon.on {
+  color: var(--primary);
+  opacity: 1;
+}
+
+/*
+ * A panel docked at the player's right edge (milestone 11 Phase 1d): Playback options and,
+ * from milestone 11.6, the playfield panel. The page style: no card, a divider on its left edge.
+ */
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 380px;
+  height: 100%;
+  min-height: 0;
+  box-shadow: inset 1px 0 0 var(--divider);
+  color: var(--text-1);
 }
 
 /* Frosted glass (decision 53). Without backdrop-filter, or with blur 0, the surface is opaque

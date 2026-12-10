@@ -10,6 +10,7 @@ import { readPlaylist } from './readPlaylist'
 import { readPlaylistFile } from './readPlaylistFile'
 import { resolvePlaylist } from './resolvePlaylist'
 import { toPlaylistFile } from './toPlaylistFile'
+import { captureStage } from '../stages/stageValues'
 
 const NOW = '2026-11-24T10:00:00.000Z'
 
@@ -23,6 +24,7 @@ const playlist = (over: Partial<Playlist> = {}): Playlist => ({
   profileId: 'me',
   name: 'Evening wind-down',
   lookId: 'builtin:aurora',
+  stageId: null,
   entries: [
     { songId: 'minuet', lookId: null },
     { songId: 'canon', lookId: 'builtin:mist' },
@@ -179,5 +181,72 @@ describe('resolvePlaylist', () => {
       [false, null],
       [true, 'builtin:mist'],
     ])
+  })
+})
+
+describe('a stage per playlist (milestone 11.6)', () => {
+  const sofa = captureStage(
+    withSetting(DEFAULT_SETTINGS, 'camera.tiltDeg', 60),
+    'sofa',
+    'Sofa',
+    NOW,
+  )
+  const target = {
+    profileId: 'me',
+    playlists: [],
+    songIds: new Set(['minuet', 'canon']),
+    savedLooks: [],
+    importLooks: true,
+    now: NOW,
+  }
+
+  it('older playlists have none', () => {
+    const { stageId: _, ...old } = playlist()
+    expect(readPlaylist(old)?.stageId).toBeNull()
+  })
+
+  it('resolves a missing stage to none, and says it is missing', () => {
+    const p = playlist({ stageId: 'sofa' })
+    expect(resolvePlaylist(p, new Map(), new Set(), new Set(['sofa']))).toMatchObject({
+      stageId: 'sofa',
+      stageMissing: false,
+    })
+    expect(resolvePlaylist(p, new Map(), new Set(), new Set())).toMatchObject({
+      stageId: null,
+      stageMissing: true,
+    })
+  })
+
+  it('files carry the stage they use, and an import brings it with the looks’ rules', () => {
+    const file = JSON.parse(
+      JSON.stringify(toPlaylistFile([playlist({ stageId: 'sofa' })], [], undefined, [sofa])),
+    )
+    expect(file.version).toBe(2)
+    expect(file.stages.stages.map((s: { name: string }) => s.name)).toEqual(['Sofa'])
+    // Here already, with other values: added as "Sofa (2)" under a new id, which the playlist follows.
+    const other = { ...sofa, values: { ...sofa.values, 'camera.tiltDeg': 40 } }
+    const result = readPlaylistFile(file, { ...target, savedStages: [other], newId: ids() })
+    expect(result.ok && result.stages.map((s) => s.name)).toEqual(['Sofa (2)'])
+    expect(result.ok && result.stageCount).toBe(1)
+    expect(result.ok && result.playlists[0]?.stageId).toBe(result.ok ? result.stages[0]?.id : null)
+    // The same stage here: nothing added, the playlist uses it.
+    const same = readPlaylistFile(file, { ...target, savedStages: [sofa], newId: ids() })
+    expect(same.ok && same.stages).toEqual([])
+    expect(same.ok && same.playlists[0]?.stageId).toBe('sofa')
+  })
+
+  it('a stage the file names but doesn’t carry stays named ("Missing stage")', () => {
+    const file = JSON.parse(JSON.stringify(toPlaylistFile([playlist({ stageId: 'gone' })], [])))
+    const result = readPlaylistFile(file, { ...target, newId: ids() })
+    expect(result.ok && result.playlists[0]?.stageId).toBe('gone')
+  })
+
+  it('version 1 files still import, with no stage', () => {
+    const { stageId: _, ...v1 } = toPlaylistFile([playlist()], []).playlists[0]!
+    const result = readPlaylistFile(
+      { format: 'pianomeister-playlist', version: 1, playlists: [v1] },
+      { ...target, newId: ids() },
+    )
+    expect(result.ok && result.playlists[0]?.stageId).toBeNull()
   })
 })
