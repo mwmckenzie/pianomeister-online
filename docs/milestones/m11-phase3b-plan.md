@@ -161,3 +161,11 @@ A pure function in `src/core/quality/` over frame intervals and playback events,
 3. **"Over budget" at 1.25 × the budget's p90** (not 1.0×, which timer jitter at 60 Hz would trip): agreed?
 4. **Migration:** treat an unmodified stored default (High on a desktop) as "never chose", and move it to Auto? A user who deliberately picked High, which is also the default, would move too.
 5. **The probe's scene:** long-demo's dense moment, frozen, at the canvas size. Or Canon (the default song), which is lighter and so would pick higher?
+
+## Answers (Matt, 2026-12-10)
+
+1. Tablets keep Lite until the tablet validation; desktops default to Auto.
+2. With Home not shown, the probe runs at the first idle second while stopped.
+3. Over budget is 1.25 × the frame budget.
+4. Moving a stored, unchanged High to Auto is acceptable.
+5. The probe's scene is long-demo's dense moment, judged against the full budget (1.0×), not 80 %: the dense passage is already the margin, and the governor handles worse passages.
