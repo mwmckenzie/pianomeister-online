@@ -7,6 +7,7 @@ import type { HandTime } from './HandTime'
 import type { HandWindow } from './HandWindow'
 import type { OnsetGroup } from './OnsetGroup'
 import type { PlannerNote } from './PlannerNote'
+import { handRests } from './handRests'
 import { reachWindow } from './reachWindow'
 import { transitionKind } from './transitionKind'
 
@@ -31,8 +32,9 @@ interface Segment {
  * - a move starts when the hand's last note played in the old position is released (a note
  *   still sounding at the new position's first onset, and covered by it, doesn't hold it back)
  *   and ends at that onset; under legato it has no length;
- * - a silence of a beat or more inside a position is a rest (Carried strength); after a bar of
- *   rest the cage ends, and no move is drawn across the gap;
+ * - a silence of a beat or more inside a position is a rest (Carried strength), however long
+ *   (review round 6: the cage is never cut in a rest; backfillCages fills the time before a
+ *   move's first note);
  * - a piece shorter than 1/8 beat merges into a neighbour, so the stats match the drawing.
  */
 export function handPositions(
@@ -112,41 +114,6 @@ export function handPositions(
   const last = segments[segments.length - 1]
   if (last !== undefined) last.end = Math.max(last.start, ...notes.map(endOf))
 
-  // Silences: gaps between what the hand plays.
-  const spans = notes.map((n) => [n.startTick, endOf(n)] as const).sort((a, b) => a[0] - b[0])
-  const silences: [number, number][] = []
-  let soundingTo = -Infinity
-  for (const [s, e] of spans) {
-    if (soundingTo !== -Infinity && s > soundingTo) silences.push([soundingTo, s])
-    soundingTo = Math.max(soundingTo, e)
-  }
-  // A move across a rest longer than a bar: the hand rests a bar in its old position, then is
-  // gone until it plays again.
-  const kept: typeof moves = []
-  for (const m of moves) {
-    const bar = time.bar(m.start)
-    if (m.end - m.start <= bar) {
-      kept.push(m)
-      continue
-    }
-    const old = segments.find((s) => s.end === m.start)
-    if (old !== undefined) old.end = m.start + bar
-  }
-  // A long rest inside a position: the cage ends a bar in.
-  for (const [a, b] of silences) {
-    const bar = time.bar(a)
-    if (b - a <= bar) continue
-    const gone = a + bar
-    for (const s of segments.slice()) {
-      if (s.end <= gone || s.start >= b) continue
-      if (s.start >= gone && s.end <= b) segments.splice(segments.indexOf(s), 1)
-      else if (s.start < gone && s.end > b) {
-        segments.splice(segments.indexOf(s) + 1, 0, { ...s, start: b })
-        s.end = gone
-      } else if (s.start < gone) s.end = gone
-      else s.start = b
-    }
-  }
   segments.sort((x, y) => x.start - y.start)
 
   // Short pieces merge into the neighbour they touch, the one that stays narrowest.
@@ -186,24 +153,11 @@ export function handPositions(
   }
   const pieces = segments.filter((s) => s.end > s.start)
 
-  // Rests: silences of a beat or more inside the cage, a bar at most.
-  const rests: { hand: Hand; start: number; end: number }[] = []
-  for (const [a, b] of silences) {
-    if (b - a < time.beat(a)) continue
-    const end = Math.min(b, a + time.bar(a))
-    for (const s of pieces) {
-      const from = Math.max(a, s.start)
-      const to = Math.min(end, s.end)
-      if (to <= from) continue
-      const previousRest = rests[rests.length - 1]
-      if (previousRest !== undefined && previousRest.end === from) previousRest.end = to
-      else rests.push({ hand, start: from, end: to })
-    }
-  }
+  const rests = handRests(hand, notes, pieces, time.beat)
 
   // Each move joins the piece ending at its start to the one starting at its end.
   const out: HandMove[] = []
-  for (const m of kept) {
+  for (const m of moves) {
     const before = pieces.find((s) => s.end === m.start)
     const after = pieces.find((s) => s.start === m.end)
     if (before === undefined || after === undefined) continue
@@ -220,8 +174,7 @@ export function handPositions(
       ...(s.from === s.to ? {} : { toLo: s.to.lo, toHi: s.to.hi }),
     })),
     moves: out,
-    rests: rests as HandRest[],
-    // Reaches inside what is still drawn (a long rest may have cut the cage).
-    reaches: reaches.filter((r) => pieces.some((s) => s.start <= r.start && r.start < s.end)),
+    rests,
+    reaches,
   }
 }

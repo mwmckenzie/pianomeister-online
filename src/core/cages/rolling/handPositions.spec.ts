@@ -100,7 +100,7 @@ describe('handPositions', () => {
     })
   })
 
-  it('ends the cage a bar into a longer rest, and draws no move across it', () => {
+  it('keeps the move across a longer rest (backfillCages times its ribbon), whole rest tinted', () => {
     const out = run(
       [n(60, 0, 1), n(72, 9, 10)],
       [
@@ -110,11 +110,11 @@ describe('handPositions', () => {
     )
     expect(out).toEqual({
       positions: [
-        [60, 65, 0, 5],
+        [60, 65, 0, 1],
         [70, 75, 9, 10],
       ],
-      moves: [],
-      rests: [[1, 5]],
+      moves: [[1, 9]],
+      rests: [],
       reaches: [],
     })
   })

@@ -88,6 +88,34 @@ const outside = <N extends Note>(
     )
   })
 }
+/**
+ * Review round 6: a hand's time with no cage and no ribbon between its first and last outline
+ * (ticks), and its cage time after its last note's end (pedal tails count as the note's).
+ */
+const gaps = <N extends Note>(
+  notes: readonly N[],
+  handOfNote: (n: N) => Hand | null,
+  cages: RollingCages,
+) =>
+  (['right', 'left'] as const).map((hand) => {
+    const outlines = cages.outlines.filter((o) => o.hand === hand).sort((a, b) => a.start - b.start)
+    const ribbons = cages.moves.filter((m) => m.hand === hand)
+    let between = 0
+    for (let i = 1; i < outlines.length; i++) {
+      const a = outlines[i - 1] as (typeof outlines)[number]
+      const b = outlines[i] as (typeof outlines)[number]
+      const ribbon = ribbons.find((m) => m.start === a.end && m.end === b.start)
+      if (b.start !== a.end && ribbon === undefined) between += b.start - a.end
+    }
+    const lastNote = Math.max(...notes.filter((n) => handOfNote(n) === hand).map((n) => n.endTick))
+    const lastCage = Math.max(...outlines.map((o) => o.end))
+    return { hand, between, after: outlines.length === 0 ? 0 : Math.max(0, lastCage - lastNote) }
+  })
+const NO_GAPS = [
+  { hand: 'right', between: 0, after: 0 },
+  { hand: 'left', between: 0, after: 0 },
+]
+
 /** Every .mid in a repo folder, read from disk. */
 const folder = (path: string) => {
   const url = new URL(`../../../../${path}/`, import.meta.url)
@@ -299,15 +327,54 @@ describe('planRollingCages', () => {
     expect(wide.map((p) => [p.lo, p.hi])).toEqual([[48, 67]])
   })
 
-  it('stops after the hand’s last note; a rest over a bar ends the cage a bar in', () => {
-    const notes = [R(60, 0, 1), R(64, 1, 2), R(62, 8, 9)]
+  it('never leaves a gap: a rest of 3 bars is one backfilled cage in the rest tint', () => {
+    // Review round 6: the cage isn't carried over the rest at the old position; the next one is
+    // backfilled from the release (the ribbon's end), the waiting part in the rest tint.
+    const notes = [R(60, 0, 1), R(64, 1, 2), R(76, 14, 15)]
     const cages = plan(notes)
-    expect(cages.positions.map((p) => [p.start / BEAT, p.end / BEAT])).toEqual([
-      [0, 6],
-      [8, 9],
+    expect(positionsOf(cages, 'right').map((p) => p.slice(2))).toEqual([
+      [0, 2],
+      [2.5, 15],
     ])
-    expect(cages.rests.map((r) => [r.start / BEAT, r.end / BEAT])).toEqual([[2, 6]])
+    expect(movesOf(cages, 'right')).toEqual([[2, 2.5]])
+    expect(cages.rests.map((r) => [r.start / BEAT, r.end / BEAT])).toEqual([[2.5, 14]])
+    expect(gaps(notes, handOf, cages)).toEqual(NO_GAPS)
+  })
+
+  it('keeps one cage over a long rest in the same position, in the rest tint', () => {
+    const notes = [R(60, 0, 1), R(64, 1, 2), R(62, 14, 15)]
+    const cages = plan(notes)
+    expect(positionsOf(cages, 'right').map((p) => p.slice(2))).toEqual([[0, 15]])
+    expect(cages.rests.map((r) => [r.start / BEAT, r.end / BEAT])).toEqual([[2, 14]])
     expect(cages.moves).toEqual([])
+  })
+
+  it('ends a cage at its last note’s release: nothing after it', () => {
+    const notes = [R(60, 0, 1), R(64, 1, 2), L(48, 0, 9)]
+    const cages = plan(notes)
+    expect(Math.max(...cages.outlines.filter((o) => o.hand === 'right').map((o) => o.end))).toBe(
+      2 * BEAT,
+    )
+    expect(gaps(notes, handOf, cages)).toEqual(NO_GAPS)
+  })
+
+  it('backfills each hand’s first cage to the start of the song', () => {
+    const cages = plan([R(60, 3, 4), R(64, 4, 5), L(48, 0, 2)])
+    expect(positionsOf(cages, 'right')[0]?.[2]).toBe(0)
+    expect(cages.rests.filter((r) => r.hand === 'right').map((r) => [r.start, r.end])).toEqual([
+      [0, 3 * BEAT],
+    ])
+  })
+
+  it('draws a move’s ribbon for the travel only: at most half a beat, from the release', () => {
+    const notes = [R(60, 0, 1), R(76, 3, 4), R(60, 4.75, 5), R(76, 5, 6)]
+    const cages = plan(notes)
+    for (const m of cages.moves) {
+      expect(m.end - m.start).toBeLessThanOrEqual(BEAT / 2)
+      expect(m.end === m.start || m.end - m.start >= BEAT / 8).toBe(true)
+    }
+    expect(movesOf(cages, 'right')[0]).toEqual([1, 1.5])
+    expect(gaps(notes, handOf, cages)).toEqual(NO_GAPS)
   })
 
   it('plans a loop region on its own: notes outside it change nothing inside', () => {
@@ -331,7 +398,7 @@ describe('planRollingCages', () => {
     ])
   })
 
-  it('keeps every note inside its hand’s simplified cage: random passages', () => {
+  it('keeps every note inside its hand’s simplified cage, with no gaps: random passages', () => {
     const random = mulberry32(115)
     for (let c = 0; c < 40; c++) {
       const notes: Note[] = []
@@ -347,10 +414,11 @@ describe('planRollingCages', () => {
       }
       const cages = plan(notes, {}, 64)
       expect(outside(notes, handOf, cages).map((n) => n.id)).toEqual([])
+      expect(gaps(notes, handOf, cages)).toEqual(NO_GAPS)
     }
   })
 
-  it('keeps every note inside its hand’s simplified cage, with no seams: every bundled song and fixture', () => {
+  it('keeps every note inside its hand’s simplified cage, with no seams or gaps: every bundled song and fixture', () => {
     const files = [...folder('public/songs'), ...folder('test-fixtures/midi')]
     expect(files.length).toBeGreaterThan(5)
     for (const [name, bytes] of files) {
@@ -377,6 +445,7 @@ describe('planRollingCages', () => {
           !cages.moves.some((m) => m.hand === o.hand && m.end === o.start),
       )
       expect({ name, seams: seams.length }).toEqual({ name, seams: 0 })
+      expect({ name, gaps: gaps(song.notes, byChannel, cages) }).toEqual({ name, gaps: NO_GAPS })
     }
   }, 30_000)
 })

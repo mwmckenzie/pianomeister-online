@@ -2,6 +2,7 @@ import type { Hand } from '../../hands/Hand'
 import type { Note } from '../../song/Note'
 import type { BarMap } from '../../timing/BarMap'
 import type { TempoMap } from '../../timing/TempoMap'
+import { backfillCages } from './backfillCages'
 import { cageOutlines } from './cageOutlines'
 import { carveOutlines } from './carveOutlines'
 import { handPositions } from './handPositions'
@@ -18,7 +19,6 @@ import type { PlannerNote } from './PlannerNote'
 import { resolveOverlaps } from './resolveOverlaps'
 import type { RollingCages } from './RollingCages'
 import type { RollingSettings } from './RollingSettings'
-import { snapShortMoves } from './snapShortMoves'
 import { splitWideRuns } from './splitWideRuns'
 import { strideJumps } from './strideJumps'
 
@@ -97,7 +97,15 @@ export function planRollingCages<N extends Note>(
     byHand,
     rests,
   )
-  const { positions, moves } = snapShortMoves(resolved.positions, resolved.moves, time.beat)
+  // No gaps: each cage from its hand's release, or the song's (loop's) start (review round 6).
+  const songStart = region?.startTick ?? Math.min(0, barMap.barStartTick(barMap.firstBar))
+  const { positions, moves, rests: drawnRests } = backfillCages(
+    resolved.positions,
+    resolved.moves,
+    byHand,
+    time.beat,
+    songStart,
+  )
   const reaches = planned.flatMap((p) => p.reaches)
   const beatTicks = (from: number, to: number) => barMap.beatTicksBetween(from, to)
   // Each hand's outline on its own (rules 1, 3 and 4), then carved where the hands meet (2).
@@ -122,7 +130,7 @@ export function planRollingCages<N extends Note>(
     moves,
     // Hatched: only keys both hands play while their outlines overlap (review round 5).
     overlaps: outlineOverlaps(outlines, byHand, until, time.beat).shared,
-    rests,
+    rests: drawnRests,
     reaches,
     pedalHolds,
     outlines,
