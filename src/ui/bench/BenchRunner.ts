@@ -302,5 +302,6 @@ function startUp(): BenchRun['startUp'] {
     firstPaint: at('first-contentful-paint'),
     songOpened: at('pm-song'),
     samplesLoaded: at('pm-samples'),
+    firstFrame: at('pm-first-frame'),
   }
 }

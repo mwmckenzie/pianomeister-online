@@ -22,6 +22,7 @@
     "lint:eslint": "eslint . --cache",
     "lint:fix": "oxlint . --fix && eslint . --fix --cache",
     "format": "prettier --write --experimental-cli src/",
+    "perf:first-frame": "node scripts/first-frame.mjs",
     "bench:render": "node scripts/bench-render.mjs",
     "perf:fast": "node scripts/perf-fast.mjs",
     "cages:review": "node scripts/cages-review.mjs",

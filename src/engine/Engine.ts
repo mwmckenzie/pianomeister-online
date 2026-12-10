@@ -148,6 +148,12 @@ interface SongParts {
  * everything has come to rest, then when something changes (invalidate()). requestAnimationFrame
  * stops in hidden tabs, so rendering pauses there while audio keeps playing.
  */
+/** The longest a frame waits for programs compiling in the background (compileAhead). */
+const COMPILE_WAIT_MS = 4000
+
+/** The page's first frame with a song is marked once ('pm-first-frame'). */
+let firstFrameMarked = false
+
 /** No note let go of: every tail drawn as held by its hand. */
 const NO_LET_GO: LetGo = () => undefined
 
@@ -227,6 +233,8 @@ export class Engine {
   /** The frame cap's interval (milestone 11 Phase 3), or null; and when a frame was last drawn. */
   private capMs: number | null = null
   private drawnAt: number | null = null
+  /** Programs compiling in the background (compileAhead): frames wait for them. */
+  private compiling: Promise<unknown> | null = null
   private readonly frameMs: number[] = []
   private readonly intervalMs: number[] = []
   /** Called after every drawn frame (the benchmark, the perf overlay): its timestamp and CPU ms. */
@@ -1042,7 +1050,34 @@ export class Engine {
     }
     this.placeCamera()
     this.syncGlow()
+    this.compileAhead()
     this.invalidate()
+  }
+
+  /**
+   * Compiles what the scenes now show in the background (milestone 11 Phase 3): with
+   * `KHR_parallel_shader_compile` the programs build on the driver's threads, and the next frame
+   * waits for them instead of stalling the page on the first draw (a cold first frame, a level
+   * or a look shown for the first time). Already-built programs resolve at once.
+   */
+  private compileAhead(): void {
+    const pipeline = this.pipeline
+    if (pipeline === null || this.song === null || this.capturing) return
+    const { renderer } = pipeline
+    const compiling = Promise.all(
+      [this.scene, this.glowScene, this.labelScene].map((s) =>
+        renderer.compileAsync(s, this.camera),
+      ),
+    )
+    this.compiling = compiling
+    const done = () => {
+      if (this.compiling !== compiling) return
+      this.compiling = null
+      this.invalidate()
+    }
+    void compiling.then(done, done)
+    // Never longer than this: a driver that can't say when it's ready draws anyway.
+    setTimeout(done, COMPILE_WAIT_MS)
   }
 
   /** Reduced motion (brief decision 54): no flicker, breathing, drift or moving particles. */
@@ -1293,11 +1328,18 @@ export class Engine {
     this.frame = 0
     // Capped (Lite, Minimal, or a frame rate set by hand): a display frame that isn't due is
     // skipped and the next one asked for. Frozen frames (tests) are never capped.
+    // Programs still compiling: this frame is left out; compileAhead asks for one when ready.
+    if (this.compiling !== null && !this.frozen) return
     if (!this.frozen && !frameDue(now, this.drawnAt, this.capMs)) {
       this.frame = requestAnimationFrame(this.loop)
       return
     }
     this.drawnAt = now
+    if (!firstFrameMarked && this.song !== null) {
+      // Start-up time (milestone 11 Phase 3, the cold-start compile): once per page.
+      firstFrameMarked = true
+      queueMicrotask(() => performance.mark('pm-first-frame'))
+    }
     // Asked for before drawing, so an error in one frame doesn't stop the ones after it.
     if (!this.frozen && (this.playing || this.alwaysDraw)) this.invalidate()
     if (this.frozen) this.lastFrameAt = null

@@ -115,6 +115,8 @@ export interface BenchRun {
     readonly firstPaint: number | null
     readonly songOpened: number | null
     readonly samplesLoaded: number | null
+    /** The first frame with a song (milestone 11 Phase 3); absent in older runs. */
+    readonly firstFrame?: number | null
   }
   readonly flags: readonly string[]
   readonly cells: readonly CellResult[]
