@@ -996,3 +996,64 @@ Named here, and in the PR description when it's opened.
 
 1. **Fix it in this PR:** trace that 45–57 ms frame and spread or pre-build what it does. That needs the full validation again, since it changes the notes' path.
 2. **Accept it as known and add it to the roadmap.** The acceptance for this PR becomes "Rolling adds no long task at the seam": the worker task back within main's range, and the frame unchanged. Then the scoped validation runs on the exact commit.
+
+## Round 12, 2026-12-10: scoped validation on `7c322a8`
+
+Your round-11 verdict: option 2.
+
+- **Acceptance for this PR:** Rolling adds no long task at the playlist seam. Its cages are built when the next song is queued (`6813b63`).
+- **Roadmap:** the playlist seam frame is added as a performance follow-up (`7c322a8`), next to the open pixel case (`b357306`). Both go in the PR description as known issues.
+- **The `@player` rest flake:** accepted.
+
+### Scoped validation (your exception; round 10's full validation covers the rest)
+
+- **Build:** `npm run build` on a clean tree at **`7c322a8`** (577 files). The affected e2e set's own build produced the same files, every SHA-256 identical.
+- **Later commits are docs only:** this report. `docs/` is not part of the build.
+- **The long pixel cases** last ran on `6a3d3ac` (round 10): 31 of 33, with the two named there. Since then the code changes are:
+  - the cages made ahead (listening mode only);
+  - the view cases' wait for the cages (test only);
+  - the bar-1 carve (`anticipateFirstNotes`), which was already in `6a3d3ac`.
+
+| Check                                   | Result                                                                                       |
+| --------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `npm run check`                         | pass: 1,170 unit tests in 172 files; lint 0 errors, the 4 warnings that predate the branch   |
+| `test:e2e:affected` (chromium + polish) | 213 of 213 passed (4.0 min)                                                                  |
+| Standard suite, strong (120 Hz)         | 80 of 84 cells without a dropped frame; engine CPU median 0.41 ms (round 10: 80 of 84, 0.42) |
+| Standard suite, weak-cpu (120 Hz)       | 76 of 84; engine CPU median 1.93 ms (round 10: 78 of 84, 1.91)                               |
+
+**The drops, cell by cell:**
+
+| Tier     | Cell                                                               | Dropped    | Longest                    | Long tasks                                                    |
+| -------- | ------------------------------------------------------------------ | ---------- | -------------------------- | ------------------------------------------------------------- |
+| strong   | Study crossfade, Off / Low / Medium / High                         | 0.1 % each | 33.3 / 50 / 33.3 / 41.7 ms | the seam frame only (47–50 ms, in 2 of 4); **no worker task** |
+| weak-cpu | Study crossfade, Off / Low / Medium / High                         | 0.1–0.2 %  | 58.3 / 91.6 / 75 / 74.9 ms | the seam frame 41–57 ms + `Worker.onmessage` 22–24 ms         |
+| weak-cpu | Study medium dense (twice), Inferno high dense, Crystal off normal | 0.2–0.3 %  | 33–67 ms                   | none                                                          |
+
+**The acceptance, against the numbers:**
+
+- **On strong,** Rolling adds no long task at the seam: only milestone 11's seam frame remains.
+- **On weak-cpu,** the worker task before the seam frame is 22–24 ms:
+  - round 10: 24–36 ms;
+  - this round's three-run measurement: 20–28 ms;
+  - main: 16–21 ms.
+- What's left over main's range (1–3 ms) is placing the prepared cages on the timeline. That's mapping their ticks and uploading them, and it can't be done before the timeline exists. **Please confirm that this meets the acceptance.**
+
+**The other four weak-cpu drops** (dense and normal cells, one or two frames, no long task) are the kind of single-frame noise milestone 11 recorded too (82 of 84 there).
+
+### Known issues for the PR description
+
+1. **GPU pixel case:** `@full-pixels` Canon, Study, square heads + ridges + outline, Off quality.
+   - 5 px at level 25 at the far end of the highway, in about half the runs.
+   - Needs Rolling's plan, the cages and the black ridges together. GPU only; software WebGL is exact.
+   - Possibly depth fighting between cage slices and ridges.
+   - In the roadmap as a follow-up.
+2. **Playlist seam frame,** milestone 11's.
+   - The timeline rebuild's first draw when the next song is placed: 45–57 ms, about one frame in 1,000.
+   - In the roadmap as a performance follow-up.
+3. **Accepted flakes:**
+   - dense chords, classic, Rolling (GPU pixels, a noisy run);
+   - `@player what rest leaves on screen…` (passed 5 of 5 on rerun).
+
+### Next, after your approval
+
+Push `feat/m11-5-rolling-cages`, open the PR with the known issues above, then read CI with `gh pr checks`.
