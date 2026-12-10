@@ -39,7 +39,7 @@ test('@bench a run gives a file, notices a hidden tab and leaves everything as i
   const before = await stored(page)
 
   await page.getByTestId('bench-start').click()
-  await expect(page.getByTestId('bench-running')).toContainText('study | off | normal')
+  await expect(page.getByTestId('bench-running')).toContainText('study | lite | normal')
   await setHidden(page, true)
   expect(await stored(page)).toBe(before)
   await setHidden(page, false)

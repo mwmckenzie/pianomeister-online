@@ -112,7 +112,10 @@ test('@cages notes over the pedal cage and both hand cages keep their colour', a
       page,
       {
         render: { quality: 'lite', ...QUALITY_LEVELS.lite.cost },
-        effects: { enabled: false },
+        // No glow: at Lite a glowing head's halo (milestone 11 Phase 3) is light added over
+        // whatever lies under it, a cage included, and would count as the note's own pixels.
+        effects: { enabled: false, soundingGlow: false, pulse: false },
+        noteStyle: { edgeGlow: false },
         names: { mode: 'off' },
         // See-through sustains: opaque ones, drawn later, would hide a tint by themselves.
         notes: { sustainCenterTransparency: 0.6 },

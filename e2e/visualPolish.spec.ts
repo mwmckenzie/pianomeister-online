@@ -165,7 +165,14 @@ async function workSection(page: Page, section: string) {
       if (isSelect) {
         const original = (await control.textContent())?.trim() ?? ''
         await control.click()
-        const labels = (await page.getByRole('option').allTextContents()).map((t) => t.trim())
+        // An option's label without its hint (the quality levels' short lines).
+        const labels = await page.getByRole('option').evaluateAll((els) =>
+          els.map((el) => {
+            const copy = el.cloneNode(true) as HTMLElement
+            copy.querySelectorAll('.select-hint').forEach((hint) => hint.remove())
+            return copy.textContent?.trim() ?? ''
+          }),
+        )
         await page.keyboard.press('Escape')
         for (const label of [...labels, original]) await choose(page, control, label)
       } else {
