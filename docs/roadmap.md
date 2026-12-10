@@ -407,3 +407,22 @@ The E2E workflow (`.github/workflows/e2e.yml`) runs on manual trigger only. On P
   - **Both move to bar 40 (level 8–9)** when the stencil pass is removed, rather than going away.
 - **Look preview at the current quality** _(from milestone 11 Phase 3, answer 7)_: a look editor preview showing the look at this device's quality level, with a note when the level reduces the look's effects (fallback fills, fake glow, no glow). Out of Phase 3's scope.
 - _(add new ideas here; they get scheduled when a milestone is planned)_
+
+## Tablet validation (Galaxy Tab S4) _(last on the roadmap; decided 2026-12-10)_
+
+Everything that needs the tablet, done together at the end. The Tab S4 (Adreno 540, Android 10) is the floor of what we support, not a typical tablet. Until then, performance work is validated on the PC tiers only (strong, weak-cpu, the Floor).
+
+- **Clock runs A and B** (milestone 11 Phase 4, step 1):
+  - the clock suite, muted half then audible half, from the build and steps in `docs/reports/feat-m11-phase4-clock.md`, round 4;
+  - **A:** USB debugging and port forwarding, on the charger;
+  - **B:** unplugged, on battery, no debugging, served over the LAN with Chrome's secure-origin flag;
+  - Matt's notes on what he hears in the audible half, cell by cell.
+- **The driftMs conclusion:**
+  - In 3a, the tablet's audio clock ran 5–56 % slow (`docs/reports/feat-m11-phase3-quality.md`, round 3).
+  - The benchmark mutes the app, so that was a silent stream. On the PC a silent real output keeps time, and the slow clock there was Chrome's `--mute-audio` path (`docs/reports/feat-m11-phase4-clock.md`, rounds 2–3).
+  - Decide from A and B whether the tablet's clock slips under a silent stream only or under real playback too, and whether the debug connection matters. Then whether the app needs a fix: latency hint, voice cap, or Auto reading the clock.
+- **3b's Auto on the tablet:**
+  - which level the probe picks;
+  - how the governor steps during dense passages: whether it reaches Minimal, which is allowed on tablets by the governor's usual rules;
+  - Lite stays the tablet default until Auto ships.
+- **Also from the 3a tablet run** (roadmap items above): two-pass sample loading (milestone 12), the playlist seam frame, and main-thread long tasks. Re-measure each after its fix.
