@@ -31,7 +31,12 @@ const carve = (
   right: ReturnType<typeof n>[],
   left: ReturnType<typeof n>[],
 ) => {
-  const out = carveOutlines(outlines, { right, left }, () => Infinity, () => 480)
+  const out = carveOutlines(
+    outlines,
+    { right, left },
+    () => Infinity,
+    () => 480,
+  )
   return {
     out,
     keyBeats: outlineOverlaps(
@@ -76,6 +81,15 @@ describe('carveOutlines', () => {
     )
     expect(new Set(of(held.out, 'left')?.hi.map((p) => p.key))).toEqual(new Set([59, 58]))
   })
+
+  it('ends when the hands swap sides for a moment around the same split key', () => {
+    // 55 and 64 change hands for a tenth of a beat: the split (59) is the same on both sides of
+    // the swap, but the lower hand isn't, so the short run has nothing of its own to take.
+    const right = [n(64, 0, 1), n(55, 1, 1.1), n(64, 1.1, 4)]
+    const left = [n(55, 0, 1), n(64, 1, 1.1), n(55, 1.1, 4)]
+    const { out } = carve([box('right', 50, 67, 0, 4), box('left', 50, 67, 0, 4)], right, left)
+    expect(out).toHaveLength(2)
+  }, 2000)
 
   it('leaves only the keys between crossing notes covered by both, never cutting a note', () => {
     const right = [n(60, 0, 2), n(67, 0, 2)]

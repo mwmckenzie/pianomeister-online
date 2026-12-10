@@ -168,7 +168,7 @@ function holdSplits(
   for (let changed = true; changed;) {
     changed = false
     // Runs of one split, among stretches in a gap with the same lower hand.
-    const runs: { from: number; to: number; value: number }[] = []
+    const runs: { from: number; to: number; value: number; lower: Hand }[] = []
     for (let i = 0; i < stretches.length; i++) {
       const st = stretches[i]
       const last = runs[runs.length - 1]
@@ -181,7 +181,7 @@ function holdSplits(
         before !== undefined &&
         before.lower === st.lower
       if (joined && last.value === st.split) last.to = i + 1
-      else runs.push({ from: i, to: i + 1, value: st.split })
+      else runs.push({ from: i, to: i + 1, value: st.split, lower: st.lower })
     }
     for (let k = 0; k < runs.length; k++) {
       const run = runs[k] as (typeof runs)[number]
@@ -191,7 +191,14 @@ function holdSplits(
       const touching = (other: (typeof runs)[number] | undefined) =>
         other !== undefined && (other.to === run.from || other.from === run.to) ? other : undefined
       const options = [touching(runs[k - 1]), touching(runs[k + 1])].filter(
-        (o): o is (typeof runs)[number] => o !== undefined && fits(o.value, run.from, run.to),
+        // Only a different split of the same lower hand: the run then joins its neighbour, so
+        // every change leaves one run fewer and the loop ends (a same-valued neighbour of the
+        // other lower hand once made it spin for ever).
+        (o): o is (typeof runs)[number] =>
+          o !== undefined &&
+          o.lower === run.lower &&
+          o.value !== run.value &&
+          fits(o.value, run.from, run.to),
       )
       const pick = options[0]
       if (pick === undefined) continue
