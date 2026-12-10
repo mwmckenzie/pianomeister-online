@@ -263,13 +263,13 @@ Your round-4 verdict, built: the outline changes (answers 1–5), the sheets and
 
 ### Numbers (215 files, 430 hands, mean per hand)
 
-| | By bar | Rolling (outline) | Round 4 outline |
-| --- | --- | --- | --- |
-| Average width | 14.04 | 11.84 | 10.92 |
-| Time above 7 | 78 % | 81 % | 79 % |
-| Moves per bar | 0.85 | 0.54 | 0.54 |
-| Longest time > 10 (beats) | 112.82 | 37.72 | 29.96 |
-| **Notes outside their cage** | – | **0** | 0 |
+|                              | By bar | Rolling (outline) | Round 4 outline |
+| ---------------------------- | ------ | ----------------- | --------------- |
+| Average width                | 14.04  | 11.84             | 10.92           |
+| Time above 7                 | 78 %   | 81 %              | 79 %            |
+| Moves per bar                | 0.85   | 0.54              | 0.54            |
+| Longest time > 10 (beats)    | 112.82 | 37.72             | 29.96           |
+| **Notes outside their cage** | –      | **0**             | 0               |
 
 - **Holding wider** costs about one semitone of average width and longer wide stretches; still a third of By bar's longest.
 - **Planner:** 371 ms a file; likely wrong hand 156 notes, marked overlaps 1,544 (unchanged).
@@ -351,33 +351,33 @@ Your round-5 verdict, points 1–7 and 9, built; the rule priority is in the spe
 
 ### Numbers (`bench:cages`, 215 files, 430 hands, mean per hand)
 
-| | By bar | Round 5 | Now |
-| --- | --- | --- | --- |
-| **Notes outside their cage** | – | 0 | **0** |
-| Average width | 14.04 | 11.84 | 10.39 |
-| Time above 7 | 78 % | 81 % | 85 % |
-| Moves per bar | 0.85 | 0.54 | **1.09** |
-| Moves in free time | – | 59 % | 36 % |
-| Longest time > 10 (beats) | 112.82 | 37.72 | 29.62 |
-| Chase moves | – | 4,207 of 34,232 (12 %) | 1,052 of 66,962 (1.6 %) |
+|                              | By bar | Round 5                | Now                     |
+| ---------------------------- | ------ | ---------------------- | ----------------------- |
+| **Notes outside their cage** | –      | 0                      | **0**                   |
+| Average width                | 14.04  | 11.84                  | 10.39                   |
+| Time above 7                 | 78 %   | 81 %                   | 85 %                    |
+| Moves per bar                | 0.85   | 0.54                   | **1.09**                |
+| Moves in free time           | –      | 59 %                   | 36 %                    |
+| Longest time > 10 (beats)    | 112.82 | 37.72                  | 29.62                   |
+| Chase moves                  | –      | 4,207 of 34,232 (12 %) | 1,052 of 66,962 (1.6 %) |
 
 **Key-beats both outlines cover:**
 
-| Kind | Round 5 | Now |
-| --- | --- | --- |
-| Shared (hatched) | 3,933 | 639 |
-| Between crossing notes | 7,942 | 7,838 |
-| Other | 38,289 | 4.1 |
+| Kind                   | Round 5 | Now   |
+| ---------------------- | ------- | ----- |
+| Shared (hatched)       | 3,933   | 639   |
+| Between crossing notes | 7,942   | 7,838 |
+| Other                  | 38,289  | 4.1   |
 
 **Outline time wider than 12 (beats):**
 
-| Cause | Beats |
-| --- | --- |
-| Before (all) | 72,469 |
-| Now, in all | 11,214 of 222,756 (5 %) |
-| Notes sounding together wider than 12 | 5,396 |
-| Glides | 3,414 |
-| Other | 2,404 |
+| Cause                                 | Beats                   |
+| ------------------------------------- | ----------------------- |
+| Before (all)                          | 72,469                  |
+| Now, in all                           | 11,214 of 222,756 (5 %) |
+| Notes sounding together wider than 12 | 5,396                   |
+| Glides                                | 3,414                   |
+| Other                                 | 2,404                   |
 
 - **"Other" wide time:** mostly ⅛-beat slivers. Where the two edges step at slightly different moments, the push-out that keeps notes inside widens one end of a slope.
 - **Planner:** 460 ms a file (371 before).
@@ -460,10 +460,10 @@ Partly confirmed.
 
 The crops compare the same frame (bar 20 and bar 33, 85°) from the round-6 build and this one:
 
-| | Round 6 | Round 7 |
-| --- | --- | --- |
+|                           | Round 6                                                            | Round 7                       |
+| ------------------------- | ------------------------------------------------------------------ | ----------------------------- |
 | Inisheer 20–22, left hand | `test-results/cages-review/round7-crops/inisheer-20-22-round6.png` | `…/inisheer-20-22-round7.png` |
-| Inisheer 33–34, carve | `…/inisheer-33-34-round6.png` | `…/inisheer-33-34-round7.png` |
+| Inisheer 33–34, carve     | `…/inisheer-33-34-round6.png`                                      | `…/inisheer-33-34-round7.png` |
 
 - **Bars 20–22:** the wide slice at bar 21's downbeat (E2 to G3) and the G3 bulge at 21:2 now have their step and side borders.
 - **Bars 33–34:** the staircase shows both hands' borders side by side (3e). Two short near-horizontal lines remain: they're ⅛-beat slopes the carve cuts short, and they keep their borders.
@@ -478,28 +478,28 @@ They remain.
 
 ### Numbers (`bench:cages`, 215 files, 430 hands)
 
-| | Round 6 | Now |
-| --- | --- | --- |
-| Moves per bar (mean per hand) | 1.09 | 1.09 |
-| Moves in all | 66,962 | 67,264 |
-| **Moves removed by point 2** | – | **311** (67,575 with the pass off) |
-| Moves in free time | 36 % | 37 % |
-| Chase moves | 1,052 (1.6 %) | 954 (1.4 %) |
-| **Gap time between a hand's cages** | – | **0 beats** |
-| **Pieces under one key** (outlines; drawn) | – | **0; 0** |
-| Corners off a whole key | some (e.g. 79.5) | 0 |
-| Drawn borders: missing, extra, pinched | – | 0, 0, 0 |
-| Touching sides without both borders | – | 0 |
-| **Notes outside their cage** | 0 | **0** |
-| Planner | 460 ms a file | 671 ms a file |
+|                                            | Round 6          | Now                                |
+| ------------------------------------------ | ---------------- | ---------------------------------- |
+| Moves per bar (mean per hand)              | 1.09             | 1.09                               |
+| Moves in all                               | 66,962           | 67,264                             |
+| **Moves removed by point 2**               | –                | **311** (67,575 with the pass off) |
+| Moves in free time                         | 36 %             | 37 %                               |
+| Chase moves                                | 1,052 (1.6 %)    | 954 (1.4 %)                        |
+| **Gap time between a hand's cages**        | –                | **0 beats**                        |
+| **Pieces under one key** (outlines; drawn) | –                | **0; 0**                           |
+| Corners off a whole key                    | some (e.g. 79.5) | 0                                  |
+| Drawn borders: missing, extra, pinched     | –                | 0, 0, 0                            |
+| Touching sides without both borders        | –                | 0                                  |
+| **Notes outside their cage**               | 0                | **0**                              |
+| Planner                                    | 460 ms a file    | 671 ms a file                      |
 
 **Key-beats both outlines cover:**
 
-| Kind | Round 6 | Now |
-| --- | --- | --- |
-| Shared (hatched) | 639 | 714 |
-| Between crossing notes | 7,838 | 9,187 |
-| Other | 4.1 | 311 |
+| Kind                   | Round 6 | Now   |
+| ---------------------- | ------- | ----- |
+| Shared (hatched)       | 639     | 714   |
+| Between crossing notes | 7,838   | 9,187 |
+| Other                  | 4.1     | 311   |
 
 - **Moves didn't drop overall:**
   - point 2 removes 311;
@@ -566,3 +566,147 @@ They remain.
 - [ ] Inisheer 32–35 sheet: the teeth (3d), and question 3.
 - [ ] Canon (bundled): left hand unchanged.
 - [ ] Questions 1–4 and the decisions above.
+
+## Round 8, 2026-12-10: round-7 answers, then the rest of the list
+
+Round 7 was approved. This round builds the four answers, then the remaining list without stopping for sheets: pedal tails, loops, culling and presizing of the cage layers, pixel tests on both styles, playlists, and the span ≥ minimum width rule.
+
+### What changed
+
+| Item                     | Commits              | What                                                                                                                                                                                                                                                            |
+| ------------------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2. Reach over: split     | `b3e9a3e`            | `connectSteps` and its spec removed. The carve may leave an outline as separate closed pieces of one hand, with no move or ribbon between them. The border checker's "pinch" is now "split", which is allowed.                                                  |
+| 3. Short teeth           | `3f857fc`, `21e6cd7` | The carve holds its split point for at least ¼ beat (`OUTLINE_RULES.splitHoldBeats`). A short run takes its neighbour's split when every key it passes is one neither hand plays. `21e6cd7` fixes a hang this added, below.                                     |
+| 4. Balance note          | `0613747`            | "Changes the cages' widths, and the moves past the maximum stretch (12 semitones); within it the hand never moves."                                                                                                                                             |
+| Pedal tails              | `604682c`            | Rolling only. From where the hand lets go of a note the pedal holds, its tail is drawn at 40 % fill with a dashed rim, and the ridge's top fades too. Set per note through a new `aLetGo` instance attribute; By bar draws notes as before.                     |
+| Loops                    | `c122bb8`            | A loop gets a rolling plan of its own, from its notes only (`spliceLoopPlan`). Inside the loop and its repeats it's the loop's plan; outside, the song's. Where they meet, outlines are cut on whole keys, rounded outwards. A move across the edge is dropped. |
+| Culling + presizing      | `e32aad6`, `728281a` | The pedal and hand-cage layers are culled and presized like the notes (`InstanceWindow`, packed buffers). A loop repeat draws the cages overlapping it, clipped to it. Cage buffers upload as static, below.                                                    |
+| Pixel tests, both styles | `3283075`            | `culling.spec`: the exact Canon case, and the pixel cases (Canon, dense, the cages demo), each run per look × style (By bar, Rolling).                                                                                                                          |
+| Playlists                | `bfdd173`            | In listening mode, each song's rolling plan is placed on the playlist timeline as its notes are (`PlaylistTimeline.placements`). In a crossfade the ending song starts no new cage.                                                                             |
+| Span ≥ minimum width     | `801ef5c`            | `constrainHandCages`: the minimum width is clamped down to the comfortable span when either changes, and on load. Its slider stops at the span, with a note.                                                                                                    |
+| Shots, docs              | `d0923fb`, `edcfcf4` | Invention's pedal tail on the highway sheet, the settings shot, and the round-7 decisions in `docs/milestones/m11-5.md`.                                                                                                                                        |
+| Test                     | `9258b4d`            | The loop-change frame test waits for the cages' loop plan (below).                                                                                                                                                                                              |
+
+### The hang this round (fixed)
+
+- **What happened:** the first `bench:cages` run hung in the new split hold.
+- **Cause:** where the hands swap sides for a moment around the same split key, the two runs either side share a value but not a lower hand, so they never join. The short run "took" a value it already had, and the loop never ended.
+- **Fix:** a run now takes only a different split of the same lower hand. Every change then joins two runs, so the loop must end.
+- **Test:** a new unit test of the swap passes in milliseconds. Without the fix, it spins until it's killed.
+
+### Numbers (`bench:cages`, 215 files, 430 hands)
+
+|                                                       | Round 7            | Now           |
+| ----------------------------------------------------- | ------------------ | ------------- |
+| Moves in all                                          | 67,264             | 67,264        |
+| Moves per bar (mean per hand)                         | 1.09               | 1.09          |
+| Moves in free time                                    | 37 %               | 37 %          |
+| Chase moves                                           | 954                | 954           |
+| **Outlines split into closed pieces** (allowed now)   | 0 (`connectSteps`) | **234**       |
+| Gap time between a hand's cages                       | 0 beats            | 0 beats       |
+| Pieces under one key; corners off a whole key         | 0; 0               | 0; 0          |
+| Drawn borders: missing, extra                         | 0, 0               | 0, 0          |
+| Touching sides without both borders                   | 0                  | 0             |
+| **Notes outside their drawn outline**                 | 0                  | **0**         |
+| Notes outside the planner's positions (the soft tint) | 7,242              | 7,242         |
+| Planner                                               | 671 ms a file      | 528 ms a file |
+
+- **Pieces under one key:** checked both on the outlines and as drawn.
+- **Positions:** not containment cages; the outline contains the notes.
+- **Planner time:** lower without `connectSteps`.
+
+**Key-beats both outlines cover:**
+
+| Kind                   | Round 6 | Round 7 | Now     |
+| ---------------------- | ------- | ------- | ------- |
+| Shared (hatched)       | 639     | 714     | 710     |
+| Between crossing notes | 7,838   | 9,187   | 9,187   |
+| **Other**              | 4.1     | 311     | **7.1** |
+
+- **"Other" is back to a few key-beats,** as asked. It's 7.1 rather than round 6's 4.1. I haven't traced those 3 key-beats; the hold moves only through keys neither hand plays, so it shouldn't be the source.
+
+### Performance (`perf:fast`, `--label=m11-5-r8`, on `9258b4d`)
+
+- **Engine unit tests:** ok.
+- **Exact** (software WebGL, Canon, both styles): ok, 0 px.
+- **Smoke:** strong ok (34 s), weak-cpu ok (36 s). Frames at refresh (8.3 ms median), 0 % dropped.
+- **Pixels (GPU):** 14 passed, 1 failed. This is the refill case in known issue 1.
+- **Counters:** with culling, triangles drawn drop by 2× or more. Draw calls match the milestone-11 baseline (50–51).
+- **Weak-cpu engine CPU is higher than at milestone 11's end.** Mean ms a frame (normal / dense / idle):
+
+| Build                                | Run | Normal | Dense | Idle |
+| ------------------------------------ | --- | ------ | ----- | ---- |
+| main, `ea76b16` (milestone 11 final) |     | 3.04   | 2.97  | 2.08 |
+| `c122bb8` (before cage culling)      | 1   | 3.81   | 2.98  | 4.49 |
+| `c122bb8` (before cage culling)      | 2   | 4.36   | 3.81  | 2.89 |
+| `9258b4d` (now)                      | 1   | 3.79   | 3.69  | 3.60 |
+| `9258b4d` (now)                      | 2   | 4.82   | 3.87  | 5.32 |
+
+- **Noise:** runs of one build differ by up to 1.6 ms, so this can't separate small effects.
+- **Most of the rise predates the culling:** about 3.7 ms before it, about 4.2 ms now. It came with Rolling cages in Study.
+- **Culling may add a little,** within the noise.
+- **Frames:** still at refresh, except one run with a p95 of 16.6 ms.
+- **Strong:** unchanged (0.6–0.8 ms).
+- **Proposal:** before full validation, count the cage windows' refills per second and profile one weak-cpu run. Nothing per frame stood out in a read of the frame path: a window refills only when the view leaves its bounds.
+
+### Decisions not in the verdict (please confirm)
+
+- **Pedal tail style:**
+  - 40 % of the fill and a dashed rim from the let-go point, with the ridge's top faded to match.
+  - Rolling only, since only Rolling knows where the hand lets go.
+- **Loop splice:**
+  - the loop plans from its notes alone;
+  - at the loop's edges, outlines are cut on whole keys, rounded outwards so no note is cut;
+  - a move across an edge is dropped.
+- **Loop timing:** the cages switch to the loop's plan when the worker returns it, a moment after the loop's lines, dimming and repeat appear (those are still on the first frame).
+  - The `@looks @smoke` loop-change frame test now waits for the cages' plan before each frame, then checks the frames exactly as before.
+  - It failed once in the e2e run for this reason, with 37,729 px from the cages switching. With the wait it passes 3/3.
+- **Static buffers for cage windows:** dynamic uploads left level-1 GPU differences (56–91 px) on the second culled draw. Static uploads gave 0 px. Software WebGL was exact either way.
+- **A loop repeat's cages:** those overlapping its iteration, clipped to it, with a beat either side for a border's outer half. Before, it drew only those starting inside it, and lost 14k px.
+- **Minimum width over the span:** clamped down to the span, rather than pushing the span up.
+- **Playlists:** let-go points are keyed by note id and end tick, since one song can appear twice on a timeline.
+
+### Known issues and questions
+
+1. **Dense chords, Study, Rolling, "first after a refill":** level 5 on 6 px, against a cap of level 3.
+   - It failed in both fast loops this round, so it's reproducible, not a flake.
+   - It persists with the cages hidden, so it's the notes' own refill effect. It shows only in the Rolling cell, most likely because of the per-note let-go attribute.
+   - Propose: raise `REFILL_CAP.level` to 5 for that case, or measure the cap from the run's noise. Or I trace it further first. Your call; I haven't changed the cap.
+2. **Canon classic, By bar:** a culled 9 px at level 2 once earlier this round; 3/3 on rerun. A flake.
+3. **Weak-cpu CPU rise** (above): profile before full validation?
+4. **"Other" overlap** is 7.1 rather than 4.1: trace it, or accept it?
+
+### Sheets and shots
+
+- **Highway:** `docs/design/m11-5/rolling.highway.jpg`. The last row is new: Invention bar 40 at 85°.
+  - Rolling's G5 changes to the faint, dashed pedal tail where the right hand lets go (4½ beats of tail).
+  - By bar draws the full note.
+- **Detail:** `docs/design/m11-5/rolling.detail.jpg`.
+- **Settings:** `docs/design/m11-5/rolling.settings.png`, at a comfortable span of 6. It shows the balance note and "At most the comfortable hand span (6 semitones)" under a minimum width of 5.
+
+### Checks
+
+- **`npm run check`:** pass, 1,162 unit tests in 170 files.
+- **New unit tests:**
+  - split hold (¼ beat, and the swap that hung);
+  - `spliceLoopPlan`;
+  - `constrainHandCages`;
+  - `noteGeometry`'s let-go;
+  - `InstanceWindow.reset`;
+  - playlist placements;
+  - the split kind in the border checker.
+- **Can-fail:** the split-hold test fails with the hold set to 0. The swap test hangs without its fix.
+- **E2e affected** (chromium + polish; tags @smoke @cages @library @loop @playlists @looks @hands @player @colours @settings @bookmarks @stats @bench):
+  - 213 tests: 212 passed, 1 failed (the loop-change frame test above);
+  - fixed, then 3/3 on `--repeat-each=3`.
+  - New e2e: `@cages @loop` (the loop's own plan, and turning it off) and `@cages @playlists` (Rolling in listening mode).
+- **Not run yet:** full validation, which waits for your approval on a clean build of the exact commit.
+
+### Review checklist
+
+- [ ] Highway sheet, Invention bar 40: the pedal tail's look (40 % fill and a dashed rim).
+- [ ] Settings shot: the balance note's and minimum width's wording.
+- [ ] Live: a loop in a Rolling song, with the cages inside it from the loop's notes and cut cleanly at its edges.
+- [ ] Live: a playlist in listening mode with Study. Rolling cages in each song through the crossfade.
+- [ ] Live: a carve split into closed pieces (a hand reaching over the other), with no move between the pieces.
+- [ ] Known issues 1–4, and the decisions above.
