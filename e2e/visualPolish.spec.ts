@@ -301,10 +301,13 @@ test('@looks looks: save, rename, export, delete, import the file back, Undo; co
   const errors = watchErrors(page)
   await seed(page, {
     render: {
+      // Stored as the old Low, which v14 makes Balanced; Balanced's pixel ratio too, so it isn't
+      // "· modified".
       quality: 'low',
       bloomResolution: 'quarter',
       particleBudget: 1024,
       shaderDetail: 'low',
+      maxPixelRatio: 1.25,
     },
   })
   await openPlayer(page)
