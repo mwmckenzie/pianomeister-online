@@ -213,3 +213,52 @@ Files: `bench-clock-quiet-strong-1/2.json`, `bench-clock-quiet-weak-cpu-1/2.json
 - [ ] `quietAudio.mjs`: the redirect, the guard and the checks.
 - [ ] Pause then play: no change to the clock.
 - [ ] Tablet runs A and B when you're ready, then point 2.
+
+## Round 3, 2026-12-10: real, inaudible audio by default; the benchmark mutes the app
+
+### What changed (`73fd7f5`)
+
+- **Every PC benchmark and validation run now uses the real output at about −90 dB by default:** `bench:render`, `perf:fast` (through it), `perf:first-frame`, and `clock-pause.mjs`.
+- **`--muted` opts back into Chrome's `--mute-audio`.** The run's notes then say "muted audio (driftMs and the clock not meaningful)". A quiet run's notes give the gain, the guard's peak and how many audio contexts the page made.
+- **The guard now keeps one record per page, across every context the player makes.** Before, a later context started a fresh record and the peak reported was only the latest context's. The guard itself always applied to every context.
+- **Checked:**
+  - the default smoke, headless and on the GPU, both notes read "quiet audio (0.00003 gain)";
+  - a `--muted` run was labelled as such;
+  - one first-frame run: cold first frame 2784 ms (823 ms after the song), in line with 3a.
+- `docs/performance.md` says so.
+
+### 3a's PC driftMs came from the muted path
+
+Every PC benchmark until round 2 of this branch ran with Chrome's `--mute-audio`, 3a's validation and its standard suites included (`*-fv-ca317a8`, `*-fv-7b53376` and earlier). So their `driftMs` was measured on Chrome's muted, timer-driven output:
+
+- It stayed within ±12 ms only because those runs didn't fall into its slow state.
+- It tells us nothing about the real output.
+- Frame, CPU, GPU and long-task numbers don't depend on the audio path.
+
+### Found: the benchmark mutes the app, on every device
+
+Every quiet smoke run reported a peak of exactly 0 at the output, although notes were handed over (440 in a dense cell). The reason:
+
+- **The player mutes itself for the whole benchmark.** `beginBench` in `PlayerView.vue` calls `session.setMuted(true)`, which sets the master gain to 0; `releaseBench` undoes it. The pieces:
+  - the sampler's voices still start and render;
+  - the master gain sets the output to exact digital silence;
+  - the clock suite's small peak (1.7e-5) came from after the run ended.
+- **This has been true since milestone 11 Phase 0, so it covers the tablet runs too:**
+  - **3a's tablet run** was silent at the output: what you heard was outside the benchmark.
+  - **Runs A and B as built** will be silent as well, so "what you hear, cell by cell" can't be noted.
+  - **Every cell is silent at the output,** dense and "no voices" alike. The two differ only in the voices the sampler renders before the master gain. So "no voices" already tests the voices' work, not silence against sound.
+- **What it means for the tablet's drift:**
+  - On the PC, a silent real output kept time (1.000, round 2).
+  - On Android, a stream that is always exactly silent could be handled differently: Android's audio stack may let a silent stream's clock slip.
+  - So the tablet's slowness may belong to the benchmark's silence, not to playback as you hear it. That would fit your ear: slight hitching, no obvious slowdown in normal playing.
+
+### Question (before runs A and B)
+
+How should the clock suite sound on the tablet? This needs an app change in the bench code (`PlayerView.vue`), so I haven't made it.
+
+1. **Audible clock suite (recommended):** the clock suite doesn't mute the app, so the tablet plays aloud at your volume and you can note what you hear per cell.
+   - On the PC, the quiet default keeps it inaudible.
+   - Other suites stay muted.
+   - "No voices" gets your inaudible signal (point 2) so its output isn't exactly silent either.
+2. **Both on the tablet:** each clock cell runs twice, muted and audible, to show whether silence itself changes the tablet's clock. That doubles the suite to about 5 minutes.
+3. **As built:** run A and B silent, and treat the result as "the tablet's clock under a silent stream".
