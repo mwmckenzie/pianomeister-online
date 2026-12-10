@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LoadedSong } from './LoadedSong'
 import { RollingCagePlanner } from './RollingCagePlanner'
 
-const planCages = vi.fn((input: unknown) => Promise.resolve({ input }))
+const planCages = vi.fn<(input: unknown) => Promise<unknown>>((input) => Promise.resolve({ input }))
 
 vi.mock('../hands/HandsWorkerClient', () => ({
   HandsWorkerClient: class {
