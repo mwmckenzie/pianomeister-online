@@ -391,4 +391,10 @@ The E2E workflow (`.github/workflows/e2e.yml`) runs on manual trigger only. On P
 
 ## Other ideas (unscheduled)
 
+- **GPU pixel case: Canon, Study, square heads + ridges + outline, Off quality** _(follow-up of milestone 11.5)_. The culled frame differs from the whole song by 5 px at level 25 in about half the runs (report `docs/reports/feat-m11-5-rolling-cages.md`, rounds 10–11).
+  - **Needs all three:** Rolling's plan in, the cages shown, and the black ridges on. Hiding either the cages or the ridges removes it.
+  - **GPU only** (RTX 4090, ANGLE D3D11): software WebGL draws the view exactly.
+  - **Where:** 4 px in a column at the far end of the highway (x 346, y 44–47 of 640 × 360).
+  - **Possible cause:** depth fighting between cage slices and ridges, or their draw order when culling swaps the geometry.
+  - **Fails:** `@full-pixels` only, not in the fast loop.
 - _(add new ideas here; they get scheduled when a milestone is planned)_
