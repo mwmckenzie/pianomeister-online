@@ -39,6 +39,8 @@ const props = defineProps<{
    * value (brief decision 69): `changed` drives the reset icon, `reset` its action.
    */
   readonly override?: SettingOverride
+  /** A select on its own line under the label, at full width (the Device tab's Quality). */
+  readonly wide?: boolean
 }>()
 
 const store = useSettingsStore()
@@ -105,7 +107,7 @@ function reset(): void {
   <div
     v-if="visible"
     class="setting-row"
-    :class="`kind-${def.kind}`"
+    :class="[`kind-${def.kind}`, { wide }]"
     :data-testid="testid"
     :data-changed="changed"
     :data-disabled="enabled ? undefined : 'true'"
@@ -263,6 +265,24 @@ function reset(): void {
 
 .control {
   display: inline-flex;
+}
+
+/* Wide: the label on its own line, the control and its reset filling the next. */
+.wide .inline .label {
+  flex-basis: 100%;
+}
+
+.wide .end {
+  flex: 1;
+  margin-left: 0;
+}
+
+.wide .control {
+  flex: 1;
+}
+
+.wide .control :deep(.select-trigger) {
+  width: 100%;
 }
 
 .hint {

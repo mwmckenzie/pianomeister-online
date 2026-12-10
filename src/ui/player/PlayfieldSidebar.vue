@@ -231,7 +231,7 @@ async function onDrop(event: DragEvent): Promise<void> {
               :testid="`group-render-${block.title.toLowerCase()}`"
             />
             <template v-for="key in block.keys" :key="key">
-              <SettingRow :setting-key="key" />
+              <SettingRow :setting-key="key" :wide="key === 'render.quality'" />
               <!-- What the level does, right under it (mockup QGQuality). -->
               <p v-if="key === 'render.quality'" class="quality-line" data-testid="quality-status">
                 {{ qualityLine }}
