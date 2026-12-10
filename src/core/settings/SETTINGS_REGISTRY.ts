@@ -909,6 +909,11 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       ...whole,
       group: HAND_CAGES,
       visible: rollingOn,
+      // At most the comfortable span (milestone 11.5): constrainHandCages.
+      limitHint: (s) =>
+        s.handCages.comfortSpan < 8
+          ? `At most the comfortable hand span (${s.handCages.comfortSpan} semitones).`
+          : null,
     },
     'handCages.showMoves': {
       ...bool('Show moves', true, cages),

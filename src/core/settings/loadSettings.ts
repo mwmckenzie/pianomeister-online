@@ -7,6 +7,7 @@ import { EMPTY_LOOKS } from '../looks/EMPTY_LOOKS'
 import type { LooksState } from '../looks/LooksState'
 import { readLooks } from '../looks/readLooks'
 import { coerceSetting } from './coerceSetting'
+import { constrainHandCages } from './constrainHandCages'
 import { constrainKeyboard } from './constrainKeyboard'
 import { defaultSettings } from './DEFAULT_SETTINGS'
 import type { DeviceClass } from './DeviceClass'
@@ -271,8 +272,13 @@ export function loadSettings(raw: unknown, device: DeviceClass = 'desktop'): Pla
     )
   }
   const settings = out as unknown as PlayerSettings
-  // Limits that depend on other settings (black height vs thickness, press depths).
-  return { ...settings, keyboard: constrainKeyboard(settings.keyboard) }
+  // Limits that depend on other settings (black height vs thickness, press depths; the cages'
+  // minimum width vs the comfortable span).
+  return {
+    ...settings,
+    keyboard: constrainKeyboard(settings.keyboard),
+    handCages: constrainHandCages(settings.handCages),
+  }
 }
 
 function isKnownVersion(raw: unknown, since: number): raw is Raw {

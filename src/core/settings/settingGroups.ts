@@ -1,3 +1,4 @@
+import { constrainHandCages } from './constrainHandCages'
 import { constrainKeyboard } from './constrainKeyboard'
 import { defaultSettings } from './DEFAULT_SETTINGS'
 import type { DeviceClass } from './DeviceClass'
@@ -68,5 +69,9 @@ function assignValues(settings: PlayerSettings, values: SettingValues): PlayerSe
     if (target !== undefined) target[field] = value
   }
   const out = raw as unknown as PlayerSettings
-  return { ...out, keyboard: constrainKeyboard(out.keyboard) }
+  return {
+    ...out,
+    keyboard: constrainKeyboard(out.keyboard),
+    handCages: constrainHandCages(out.handCages),
+  }
 }
