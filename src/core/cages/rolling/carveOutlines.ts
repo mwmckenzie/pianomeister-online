@@ -7,6 +7,7 @@ import type { PlannerNote } from './PlannerNote'
 import { playedRanges } from './playedRanges'
 
 const endOf = (note: PlannerNote) => Math.max(note.endTick, note.startTick + 1)
+const EPSILON = 1e-6
 
 /**
  * The carve-out (milestone 11.5, review round 5, rule 2): where both hands' outlines cover a
@@ -78,15 +79,32 @@ export function carveOutlines(
   }
   return outlines.map((o) => {
     const at = (i: number) => (ticks[i] as number) >= o.start && (ticks[i + 1] as number) <= o.end
-    // Never so far that the outline closes: a bound stops at the other edge.
+    // Never so far that the outline closes: a bound stops at the other edge's whole key, so
+    // every piece keeps at least one key (review round 6).
     const loBound = minKey[o.hand].map((v, i) =>
       at(i)
-        ? Math.min(v, edgeAt(o.hi, ticks[i] as number, true), edgeAt(o.hi, ticks[i + 1] as number))
+        ? Math.min(
+            v,
+            Math.floor(
+              Math.min(
+                edgeAt(o.hi, ticks[i] as number, true),
+                edgeAt(o.hi, ticks[i + 1] as number),
+              ) + EPSILON,
+            ),
+          )
         : -Infinity,
     )
     const hiBound = maxKey[o.hand].map((v, i) =>
       at(i)
-        ? -Math.max(v, edgeAt(o.lo, ticks[i] as number, true), edgeAt(o.lo, ticks[i + 1] as number))
+        ? -Math.max(
+            v,
+            Math.ceil(
+              Math.max(
+                edgeAt(o.lo, ticks[i] as number, true),
+                edgeAt(o.lo, ticks[i + 1] as number),
+              ) - EPSILON,
+            ),
+          )
         : -Infinity,
     )
     const negate = (edge: readonly OutlinePoint[]) =>
@@ -115,7 +133,8 @@ function reach(
   if (o === undefined) return null
   const a = edgeAt(o[side], x, true)
   const b = edgeAt(o[side], y)
-  return side === 'hi' ? Math.max(a, b) : Math.min(a, b)
+  // The keys it touches: a sloped edge part-way across a key touches that key.
+  return side === 'hi' ? Math.ceil(Math.max(a, b) - EPSILON) : Math.floor(Math.min(a, b) + EPSILON)
 }
 
 /**
@@ -157,11 +176,15 @@ function raise(
     }
   }
   // Drop points in the middle of a straight line (the grid cuts lines that didn't change).
-  return out.filter((p, i) => {
+  const corners = out.filter((p, i) => {
     const a = out[i - 1]
     const c = out[i + 1]
     if (a === undefined || c === undefined || a.tick === p.tick || c.tick === p.tick) return true
     const line = a.key + ((c.key - a.key) * (p.tick - a.tick)) / (c.tick - a.tick)
     return Math.abs(line - p.key) > 1e-9
   })
+  // Whole keys (review round 6: the carve splits at key boundaries), outwards: a corner cut
+  // part-way along a slope never cuts a note (the line through whole keys below a line stays
+  // below it).
+  return corners.map((p) => ({ tick: p.tick, key: Math.floor(p.key + EPSILON) }))
 }

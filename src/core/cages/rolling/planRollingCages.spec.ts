@@ -11,6 +11,7 @@ import { BarMap } from '../../timing/BarMap'
 import { TempoMap } from '../../timing/TempoMap'
 import { DEFAULT_ROLLING_SETTINGS } from './DEFAULT_ROLLING_SETTINGS'
 import { drawnSpans } from './drawnSpans'
+import { edgeAt } from './edgeAt'
 import { notesOutsideCage } from './notesOutsideCage'
 import { outlineMoves } from './outlineMoves'
 import { outlineSpans } from './outlineSpans'
@@ -111,6 +112,24 @@ const gaps = <N extends Note>(
     const lastCage = Math.max(...outlines.map((o) => o.end))
     return { hand, between, after: outlines.length === 0 ? 0 : Math.max(0, lastCage - lastNote) }
   })
+/**
+ * Review round 6: outline corners not on whole keys, and places where an outline is under one
+ * key wide (hi below lo), on either side of every corner of either edge.
+ */
+const narrow = (cages: RollingCages) => {
+  const fractional = cages.outlines.flatMap((o) =>
+    [...o.lo, ...o.hi].filter((p) => !Number.isInteger(p.key)),
+  ).length
+  let under = 0
+  for (const o of cages.outlines) {
+    for (const t of [...o.lo, ...o.hi].map((p) => p.tick)) {
+      for (const after of [false, true]) {
+        if (edgeAt(o.hi, t, after) < edgeAt(o.lo, t, after)) under++
+      }
+    }
+  }
+  return { fractional, under }
+}
 const NO_GAPS = [
   { hand: 'right', between: 0, after: 0 },
   { hand: 'left', between: 0, after: 0 },
@@ -473,6 +492,7 @@ describe('planRollingCages', () => {
       const cages = plan(notes, {}, 64)
       expect(outside(notes, handOf, cages).map((n) => n.id)).toEqual([])
       expect(gaps(notes, handOf, cages)).toEqual(NO_GAPS)
+      expect(narrow(cages)).toEqual({ fractional: 0, under: 0 })
     }
   })
 
@@ -504,6 +524,7 @@ describe('planRollingCages', () => {
       )
       expect({ name, seams: seams.length }).toEqual({ name, seams: 0 })
       expect({ name, gaps: gaps(song.notes, byChannel, cages) }).toEqual({ name, gaps: NO_GAPS })
+      expect({ name, ...narrow(cages) }).toEqual({ name, fractional: 0, under: 0 })
     }
   }, 30_000)
 })
