@@ -278,7 +278,7 @@ const onsetToggle = (label: string, value: boolean) => ({
 
 const cages = sidebar('cages')
 const render = sidebar('render')
-const PRESET = 'Quality'
+const DETAIL = 'Detail'
 const BLOOM = 'Bloom'
 const BLOOM_HINT = 'Needs bloom (quality Low or higher)'
 const RESOLUTION = 'Resolution'
@@ -1232,7 +1232,6 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       default: 'medium',
       tabletDefault: 'low',
       home: render,
-      group: PRESET,
       options: [
         { value: 'off', label: 'Off' },
         { value: 'low', label: 'Low' },
@@ -1246,7 +1245,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       default: 'half',
       tabletDefault: 'quarter',
       home: render,
-      group: PRESET,
+      group: DETAIL,
       options: [
         { value: 'off', label: 'Off' },
         { value: 'quarter', label: '¼' },
@@ -1258,7 +1257,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       ...num('Particle budget', 2048, render, [256, 4096, 256], 'none', 0),
       ...whole,
       tabletDefault: 1024,
-      group: PRESET,
+      group: DETAIL,
     },
     'render.shaderDetail': {
       kind: 'choice',
@@ -1266,7 +1265,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       default: 'medium',
       tabletDefault: 'low',
       home: render,
-      group: PRESET,
+      group: DETAIL,
       options: [
         { value: 'minimal', label: 'Minimal' },
         { value: 'low', label: 'Low' },

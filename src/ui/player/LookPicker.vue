@@ -1,35 +1,36 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, ref } from 'vue'
 
+import { BUILT_IN_LOOKS } from '@/core/looks/BUILT_IN_LOOKS'
+import { isCustomised } from '@/core/looks/effectiveLook'
 import type { Look } from '@/core/looks/Look'
 import { lookFileName } from '@/core/looks/lookFileName'
-import { BUILT_IN_LOOKS } from '@/core/looks/BUILT_IN_LOOKS'
-import { captureLook, isDefaultLook, nextLookName } from '@/core/looks/lookValues'
-import { withSavedColours } from '@/core/looks/withSavedColours'
+import { allLooks, captureLook, isDefaultLook, nextLookName } from '@/core/looks/lookValues'
 import { toLookFile } from '@/core/looks/toLookFile'
+import { withSavedColours } from '@/core/looks/withSavedColours'
 
 import AppButton from '../components/AppButton.vue'
-import AppPopover from '../components/AppPopover.vue'
-import IconButton from '../components/IconButton.vue'
-import SelectField from '../components/SelectField.vue'
 import { useListeningStore } from '../stores/listeningStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useToastStore } from '../stores/toastStore'
+import SavedPicker from './SavedPicker.vue'
 import { useLooks } from './useLooks'
 
 /**
- * Looks (brief decision 121): pick a built-in or saved look — every playfield setting, never
- * device cost — with Undo; see when the settings changed since ("Classic · modified"); save,
- * save as new, rename, delete; copy, paste, export and import `.pmlook.json` files. Built-ins
- * can't be changed, only saved as new.
+ * Looks (brief decisions 121 and 135): pick a built-in or saved look — every look setting,
+ * never the stage or device cost — with Undo; see "· modified" when the screen differs from it
+ * (Revert to ⟨Look⟩ puts it back) and "· customised" for a built-in that "Set for all looks"
+ * changed (Reset to original); save, save as new, rename, delete; copy, paste, export and import
+ * `.pmlook.json` files. Built-ins can't be changed, only saved as new.
  */
 const settings = useSettingsStore()
 const toasts = useToastStore()
 const listening = useListeningStore()
+const { active, modified, apply, importText, importFile, exportLooks } = useLooks()
 
 /**
  * While listening, the playlist's saved look the song shows (milestone 9.5 C): "Update playlist
- * look" saves the sidebar's changes over it, so they outlast leaving listening.
+ * look" saves the panel's changes over it, so they outlast leaving listening.
  */
 const playlistLook = computed(() =>
   listening.active && listening.playlistLook !== null
@@ -37,22 +38,12 @@ const playlistLook = computed(() =>
     : null,
 )
 
-function updatePlaylistLook(): void {
-  const look = playlistLook.value
-  if (look === null) return
-  const before = settings.looks
-  const updated = capture(look.id, look.name, now(), look.createdAt)
-  settings.setLooks({
-    ...before,
-    saved: before.saved.map((l) => (l.id === look.id ? updated : l)),
-  })
-  toasts.showUndo(`Updated playlist look "${look.name}"`, () => settings.setLooks(before))
-}
-const { active, modified, apply, importText, importFile, exportLooks } = useLooks()
-
 /** The select's value when no look is picked. */
 const NONE = 'none'
-const MAX_NAME = 60
+const overrides = computed(() => settings.looks.overrides ?? {})
+const customised = computed(
+  () => active.value !== null && isCustomised(active.value, overrides.value),
+)
 
 const options = computed(() => [
   ...(active.value === null
@@ -63,32 +54,38 @@ const options = computed(() => [
         },
       ]
     : []),
-  ...BUILT_IN_LOOKS.map((look) => ({ value: look.id, label: look.name })),
+  ...BUILT_IN_LOOKS.map((look) => ({
+    value: look.id,
+    label: isCustomised(look, overrides.value) ? `${look.name} · customised` : look.name,
+  })),
   ...settings.looks.saved.map((look) => ({ value: look.id, label: look.name, group: 'My looks' })),
 ])
-const status = computed(() =>
-  active.value !== null && modified.value ? `${active.value.name} · modified` : '',
-)
+/** After the picked look's name in the select: "· customised", "· modified". */
+const suffix = computed(() => [
+  ...(customised.value ? ['customised'] : []),
+  ...(active.value !== null && modified.value ? ['modified'] : []),
+])
 const saved = computed(() => (active.value !== null && !active.value.builtIn ? active.value : null))
 
-/** The name form: a new look, or renaming the picked saved one. */
 const naming = ref<'new' | 'rename' | null>(null)
 const name = ref('')
-const nameInput = ref<HTMLInputElement | null>(null)
 const menuOpen = ref(false)
-/** The playfield panel: the look menu flips or shifts inside it, never over the highway. */
-const pickerEl = useTemplateRef<HTMLElement>('picker')
-const panel = ref<Element | null>(null)
-onMounted(
-  () => (panel.value = pickerEl.value?.closest('[data-testid="playfield-sidebar"]') ?? null),
-)
-const fileInput = ref<HTMLInputElement | null>(null)
+const picker = ref<InstanceType<typeof SavedPicker> | null>(null)
 
 const now = () => new Date().toISOString()
 
 /** What's on screen as a look, with its colour set's colours as they are now. */
 function capture(...args: [id: string, name: string, now?: string, createdAt?: string]): Look {
   return withSavedColours(captureLook(settings.settings, ...args), settings.noteColourSets)
+}
+
+function updatePlaylistLook(): void {
+  const look = playlistLook.value
+  if (look === null) return
+  const before = settings.looks
+  const updated = capture(look.id, look.name, now(), look.createdAt)
+  settings.setLooks({ ...before, saved: before.saved.map((l) => (l.id === look.id ? updated : l)) })
+  toasts.showUndo(`Updated playlist look "${look.name}"`, () => settings.setLooks(before))
 }
 
 /** Saves the current settings over the picked (saved) look. */
@@ -103,24 +100,26 @@ function save(): void {
   toasts.show(`Saved "${look.name}"`)
 }
 
-async function startNaming(mode: 'new' | 'rename'): Promise<void> {
+/** Revert to ⟨Look⟩: applies the picked look again (with Undo). */
+function revert(): void {
+  if (active.value !== null) apply(active.value.id)
+}
+
+function startNaming(mode: 'new' | 'rename'): void {
   menuOpen.value = false
   name.value = mode === 'rename' ? (saved.value?.name ?? '') : nextLookName(settings.looks)
   naming.value = mode
-  await nextTick()
-  nameInput.value?.select()
 }
 
 /** True when another look (built-in or saved) already has this name. */
 function nameTaken(candidate: string, except: string | null): boolean {
   const lower = candidate.toLowerCase()
-  return [...BUILT_IN_LOOKS, ...settings.looks.saved].some(
+  return allLooks(settings.looks).some(
     (look) => look.id !== except && look.name.toLowerCase() === lower,
   )
 }
 
-function submitName(): void {
-  const trimmed = name.value.trim().slice(0, MAX_NAME)
+function submitName(trimmed: string): void {
   if (trimmed === '') return
   const renaming = naming.value === 'rename' ? saved.value : null
   if (nameTaken(trimmed, renaming?.id ?? null)) {
@@ -137,7 +136,11 @@ function submitName(): void {
     toasts.showUndo(`Renamed to "${trimmed}"`, () => settings.setLooks(before))
   } else {
     const look = capture(crypto.randomUUID(), trimmed)
-    settings.setLooks({ active: look.id, saved: [...settings.looks.saved, look] })
+    settings.setLooks({
+      ...settings.looks,
+      active: look.id,
+      saved: [...settings.looks.saved, look],
+    })
     toasts.show(`Saved look "${trimmed}"`)
   }
   naming.value = null
@@ -179,7 +182,7 @@ async function paste(): Promise<void> {
   else importText(text)
 }
 
-/** Export look: the picked look as saved (a built-in too). */
+/** Export look: the picked look as saved (a built-in too, with its overrides). */
 function exportPicked(): void {
   menuOpen.value = false
   if (active.value !== null) exportLooks([active.value], lookFileName(active.value.name))
@@ -197,15 +200,17 @@ function exportAll(): void {
   exportLooks(settings.looks.saved, 'pianomeister-looks.pmlook.json')
 }
 
-function chooseFile(): void {
-  menuOpen.value = false
-  fileInput.value?.click()
+async function onFiles(files: readonly File[]): Promise<void> {
+  for (const file of files) await importFile(file)
 }
 
-async function onFiles(event: Event): Promise<void> {
-  const input = event.target as HTMLInputElement
-  for (const file of input.files ?? []) await importFile(file)
-  input.value = ''
+/** Reset to original: a customised built-in without its overrides (with Undo). */
+function resetOriginal(): void {
+  menuOpen.value = false
+  const look = active.value
+  if (look === null || !customised.value) return
+  const undo = settings.resetLookToOriginal(look.id)
+  toasts.showUndo(`"${look.name}" reset to original`, () => settings.undoSetForAll(undo))
 }
 
 function remove(): void {
@@ -213,117 +218,78 @@ function remove(): void {
   const look = saved.value
   if (look === null) return
   const before = settings.looks
-  settings.setLooks({ active: null, saved: before.saved.filter((l) => l.id !== look.id) })
+  settings.setLooks({
+    ...before,
+    active: null,
+    saved: before.saved.filter((l) => l.id !== look.id),
+  })
   toasts.showUndo(`Deleted look "${look.name}"`, () => settings.setLooks(before))
 }
 </script>
 
 <template>
-  <section ref="picker" class="look-picker" aria-label="Look" data-testid="look-picker">
-    <div class="row">
-      <span class="label">Look</span>
-      <SelectField
-        :model-value="active?.id ?? NONE"
-        :options="options"
-        label="Look"
-        data-testid="look-select"
-        @update:model-value="apply"
-      />
-      <AppPopover
-        v-model:open="menuOpen"
-        side="bottom"
-        align="end"
-        label="Look actions"
-        :boundary="panel"
-        class="look-menu-popover"
-      >
-        <template #trigger>
-          <IconButton icon="more" label="More look actions" size="sm" data-testid="look-menu" />
-        </template>
-        <ul class="menu" role="list">
-          <li v-if="saved !== null">
-            <button
-              type="button"
-              class="item"
-              data-testid="look-rename"
-              @click="startNaming('rename')"
-            >
-              Rename…
-            </button>
-          </li>
-          <li v-if="active !== null">
-            <button type="button" class="item" data-testid="look-export" @click="exportPicked">
-              Export look
-            </button>
-          </li>
-          <li v-if="modified || active === null">
-            <button
-              type="button"
-              class="item"
-              data-testid="look-export-current"
-              @click="exportCurrent"
-            >
-              Export current settings
-            </button>
-          </li>
-          <li v-if="settings.looks.saved.length > 0">
-            <button type="button" class="item" data-testid="look-export-all" @click="exportAll">
-              Export all my looks
-            </button>
-          </li>
-          <li class="divider" role="separator" />
-          <li>
-            <button type="button" class="item" data-testid="look-import" @click="chooseFile">
-              Import…
-            </button>
-          </li>
-          <li>
-            <button type="button" class="item" data-testid="look-paste" @click="paste">
-              Paste look
-            </button>
-          </li>
-          <template v-if="saved !== null">
-            <li class="divider" role="separator" />
-            <li>
-              <button type="button" class="item danger" data-testid="look-delete" @click="remove">
-                Delete
-              </button>
-            </li>
-          </template>
-        </ul>
-      </AppPopover>
-    </div>
-    <input
-      ref="fileInput"
-      type="file"
-      accept=".pmlook.json,.json,application/json"
-      multiple
-      hidden
-      data-testid="look-file"
-      @change="onFiles"
-    />
-    <p v-if="status" class="status" data-testid="look-status">{{ status }}</p>
-    <form
-      v-if="naming !== null"
-      class="name-row"
-      data-testid="look-name-form"
-      @submit.prevent="submitName"
-    >
-      <input
-        ref="nameInput"
-        v-model="name"
-        class="form-control"
-        :maxlength="MAX_NAME"
-        :aria-label="naming === 'rename' ? 'New look name' : 'Look name'"
-        data-testid="look-name"
-        @keydown.esc.stop.prevent="naming = null"
-      />
-      <AppButton size="sm" type="submit" data-testid="look-name-save">
-        {{ naming === 'rename' ? 'Rename' : 'Save' }}
-      </AppButton>
-      <AppButton size="sm" variant="text" type="button" @click="naming = null">Cancel</AppButton>
-    </form>
-    <div v-else class="actions">
+  <SavedPicker
+    ref="picker"
+    v-model:naming="naming"
+    v-model:name="name"
+    v-model:menu-open="menuOpen"
+    label="Look"
+    prefix="look"
+    :model-value="active?.id ?? NONE"
+    :options="options"
+    :suffix="suffix"
+    accept=".pmlook.json,.json,application/json"
+    @update:model-value="apply"
+    @submit-name="submitName"
+    @files="onFiles"
+  >
+    <template #menu>
+      <li v-if="saved !== null">
+        <button type="button" class="item" data-testid="look-rename" @click="startNaming('rename')">
+          Rename…
+        </button>
+      </li>
+      <li v-if="customised">
+        <button type="button" class="item" data-testid="look-reset-original" @click="resetOriginal">
+          Reset to original
+        </button>
+      </li>
+      <li v-if="active !== null">
+        <button type="button" class="item" data-testid="look-export" @click="exportPicked">
+          Export look
+        </button>
+      </li>
+      <li v-if="modified || active === null">
+        <button type="button" class="item" data-testid="look-export-current" @click="exportCurrent">
+          Export current settings
+        </button>
+      </li>
+      <li v-if="settings.looks.saved.length > 0">
+        <button type="button" class="item" data-testid="look-export-all" @click="exportAll">
+          Export all my looks
+        </button>
+      </li>
+      <li class="divider" role="separator" />
+      <li>
+        <button type="button" class="item" data-testid="look-import" @click="picker?.chooseFile()">
+          Import…
+        </button>
+      </li>
+      <li>
+        <button type="button" class="item" data-testid="look-paste" @click="paste">
+          Paste look
+        </button>
+      </li>
+      <template v-if="saved !== null">
+        <li class="divider" role="separator" />
+        <li>
+          <button type="button" class="item danger" data-testid="look-delete" @click="remove">
+            Delete
+          </button>
+        </li>
+      </template>
+    </template>
+    <template #left>
       <AppButton v-if="saved !== null && modified" size="sm" data-testid="look-save" @click="save">
         Save
       </AppButton>
@@ -341,86 +307,18 @@ function remove(): void {
       <AppButton size="sm" variant="text" data-testid="look-copy" @click="copy">
         Copy look
       </AppButton>
-    </div>
-  </section>
+    </template>
+    <template #right>
+      <AppButton
+        v-if="active !== null && modified"
+        size="sm"
+        variant="text"
+        icon="reset"
+        data-testid="look-revert"
+        @click="revert"
+      >
+        Revert to {{ active.name }}
+      </AppButton>
+    </template>
+  </SavedPicker>
 </template>
-
-<style scoped>
-.look-picker {
-  padding: var(--space-4) var(--space-6);
-  border-bottom: 1px solid var(--divider);
-}
-
-.row {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.label {
-  font-size: var(--text-md);
-  font-weight: var(--weight-medium);
-}
-
-.status {
-  margin: var(--space-2) 0 0;
-  color: var(--text-2);
-  font-size: var(--text-sm);
-}
-
-.actions,
-.name-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
-
-.menu {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.item {
-  width: 100%;
-  min-height: 36px;
-  padding: 0 var(--space-3);
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: var(--text-1);
-  font: inherit;
-  font-size: var(--text-sm);
-  text-align: left;
-  cursor: pointer;
-}
-
-.item:hover,
-.item:focus-visible {
-  background: var(--selection);
-  outline: none;
-}
-
-.item.danger {
-  color: var(--danger);
-}
-
-.divider {
-  height: 1px;
-  margin: var(--space-1) 0;
-  background: var(--divider);
-}
-</style>
-
-<style>
-/* The menu is portalled out of the picker, so it's styled globally. */
-.popover.look-menu-popover {
-  width: 220px;
-  padding: var(--space-2);
-}
-</style>
