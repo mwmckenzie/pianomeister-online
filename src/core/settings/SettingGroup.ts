@@ -1,7 +1,11 @@
-import type { SettingsTabId, SidebarSectionId, WindowSectionId } from './SettingHome'
+import type { SettingsTabId, SidebarSectionId, SidebarTabId, WindowSectionId } from './SettingHome'
 
-/** What a reset or a "changed" count covers: one section, one settings tab, or the sidebar. */
+/**
+ * What a reset or a "changed" count covers: one section, one settings tab, one of the playfield
+ * sidebar's tabs (Stage, Look, Device; milestone 11.6), or the whole sidebar.
+ */
 export type SettingGroup =
   | { readonly kind: 'section'; readonly id: SidebarSectionId | WindowSectionId }
   | { readonly kind: 'tab'; readonly id: SettingsTabId }
+  | { readonly kind: 'sidebarTab'; readonly id: SidebarTabId }
   | { readonly kind: 'sidebar' }

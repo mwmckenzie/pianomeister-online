@@ -4,12 +4,19 @@ import { defaultSettings } from './DEFAULT_SETTINGS'
 import type { DeviceClass } from './DeviceClass'
 import type { PlayerSettings } from './PlayerSettings'
 import type { SettingGroup } from './SettingGroup'
+import type { SidebarSectionId, SidebarTabId } from './SettingHome'
 import type { SettingKey } from './SettingKey'
 import { SETTING_KEYS } from './SETTING_KEYS'
+import { SETTINGS_LAYOUT } from './SETTINGS_LAYOUT'
 import { isDefaultValue, readSetting, settingDefinition } from './settingValues'
 
 /** Values of some settings, e.g. what a reset replaced (for Undo). */
 export type SettingValues = ReadonlyMap<SettingKey, unknown>
+
+/** The sidebar tab a section is in (SETTINGS_LAYOUT). */
+function sidebarTabOf(section: SidebarSectionId): SidebarTabId | undefined {
+  return SETTINGS_LAYOUT.sidebar.find((s) => s.id === section)?.tab
+}
 
 /** The keys in a group, derived from each setting's home (declaration order). */
 export function settingGroupKeys(group: SettingGroup): readonly SettingKey[] {
@@ -20,6 +27,8 @@ export function settingGroupKeys(group: SettingGroup): readonly SettingKey[] {
         return home.area === 'sidebar'
       case 'tab':
         return home.area === 'window' && home.tab === group.id
+      case 'sidebarTab':
+        return home.area === 'sidebar' && sidebarTabOf(home.section) === group.id
       case 'section':
         return home.section === group.id
     }

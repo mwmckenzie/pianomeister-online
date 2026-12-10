@@ -357,34 +357,37 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       ...num('Look-ahead', 10, sidebar('highway'), [2, 32, 1], 'beats', 0),
       ...log,
     },
-    'highway.blackLaneShading': bool('Darker black-key lanes', true, sidebar('highway')),
+    'highway.blackLaneShading': bool('Darker black-key lanes', true, sidebar('highwayStyle')),
     'highway.blackLaneShadingStrength': {
-      ...num('Lane shading', 0.22, sidebar('highway'), [0, 1, 0.05]),
+      ...num('Lane shading', 0.22, sidebar('highwayStyle'), [0, 1, 0.05]),
       ...percent,
       visible: (s) => s.highway.blackLaneShading,
     },
     'highway.vignette': {
-      ...num('Vignette', 0.2, sidebar('highway'), [0, 1, 0.05]),
+      ...num('Vignette', 0.2, sidebar('highwayStyle'), [0, 1, 0.05]),
       ...percent,
     },
     // Very dark (decision 22, milestone 9): provisional until the tuning session.
-    'colors.background': { ...color('Background', '#03050B', sidebar('highway')), group: COLORS },
-    'colors.highway': { ...color('Highway', '#070B16', sidebar('highway')), group: COLORS },
-    'colors.lane': { ...color('Lane lines', '#3A4A6E', sidebar('highway')), group: COLORS },
+    'colors.background': {
+      ...color('Background', '#03050B', sidebar('highwayStyle')),
+      group: COLORS,
+    },
+    'colors.highway': { ...color('Highway', '#070B16', sidebar('highwayStyle')), group: COLORS },
+    'colors.lane': { ...color('Lane lines', '#3A4A6E', sidebar('highwayStyle')), group: COLORS },
     'opacity.lane': {
-      ...num('Lane line opacity', 0.35, sidebar('highway'), [0, 1, 0.05]),
+      ...num('Lane line opacity', 0.35, sidebar('highwayStyle'), [0, 1, 0.05]),
       ...percent,
       group: COLORS,
     },
-    'colors.bar': { ...color('Bar lines', '#5C6F99', sidebar('highway')), group: COLORS },
+    'colors.bar': { ...color('Bar lines', '#5C6F99', sidebar('highwayStyle')), group: COLORS },
     'opacity.bar': {
-      ...num('Bar line opacity', 0.6, sidebar('highway'), [0, 1, 0.05]),
+      ...num('Bar line opacity', 0.6, sidebar('highwayStyle'), [0, 1, 0.05]),
       ...percent,
       group: COLORS,
     },
-    'colors.beat': { ...color('Beat lines', '#5C6F99', sidebar('highway')), group: COLORS },
+    'colors.beat': { ...color('Beat lines', '#5C6F99', sidebar('highwayStyle')), group: COLORS },
     'opacity.beat': {
-      ...num('Beat line opacity', 0.12, sidebar('highway'), [0, 0.6, 0.05]),
+      ...num('Beat line opacity', 0.12, sidebar('highwayStyle'), [0, 0.6, 0.05]),
       ...percent,
       group: COLORS,
     },
@@ -1068,6 +1071,29 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     'handCages.leftStripeAngle': leftCageStripes.angle,
     'handCages.leftStripeDrift': leftCageStripes.drift,
 
+    // Bloom, first in Effects (milestone 11.6): a look setting, the device's render quality
+    // aside; it needs a bloom resolution, which the device sets.
+    'render.bloomStrength': {
+      ...num('Bloom strength', 0.8, effects, [0, 3, 0.05], 'times'),
+      ...log,
+      group: BLOOM,
+      enabled: (s) => s.render.bloomResolution !== 'off',
+      disabledHint: BLOOM_HINT,
+    },
+    'render.bloomRadius': {
+      ...num('Bloom radius', 0.4, effects, [0, 1, 0.1]),
+      ...percent,
+      group: BLOOM,
+      enabled: (s) => s.render.bloomResolution !== 'off',
+      disabledHint: BLOOM_HINT,
+    },
+    'render.bloomThreshold': {
+      ...num('Bloom threshold', 0.1, effects, [0, 0.4, 0.02]),
+      ...percent,
+      group: BLOOM,
+      enabled: (s) => s.render.bloomResolution !== 'off',
+      disabledHint: BLOOM_HINT,
+    },
     // Effects (decisions 47, 113, 117, 118)
     'effects.enabled': bool('Now-line effects', true, effects),
     'effects.velocityScaling': {
@@ -1247,27 +1273,6 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
         { value: 'medium', label: 'Medium' },
         { value: 'high', label: 'High' },
       ],
-    },
-    'render.bloomStrength': {
-      ...num('Bloom strength', 0.8, render, [0, 3, 0.05], 'times'),
-      ...log,
-      group: BLOOM,
-      enabled: (s) => s.render.bloomResolution !== 'off',
-      disabledHint: BLOOM_HINT,
-    },
-    'render.bloomRadius': {
-      ...num('Bloom radius', 0.4, render, [0, 1, 0.1]),
-      ...percent,
-      group: BLOOM,
-      enabled: (s) => s.render.bloomResolution !== 'off',
-      disabledHint: BLOOM_HINT,
-    },
-    'render.bloomThreshold': {
-      ...num('Bloom threshold', 0.1, render, [0, 0.4, 0.02]),
-      ...percent,
-      group: BLOOM,
-      enabled: (s) => s.render.bloomResolution !== 'off',
-      disabledHint: BLOOM_HINT,
     },
     'render.scaleAuto': {
       ...bool('Match the display (auto)', true, render),

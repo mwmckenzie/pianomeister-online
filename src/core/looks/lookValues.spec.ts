@@ -8,6 +8,7 @@ import { readSetting, settingDefinition, withSetting } from '../settings/setting
 import { BUILT_IN_LOOKS } from './BUILT_IN_LOOKS'
 import { COST_KEYS } from './COST_KEYS'
 import type { Look } from './Look'
+import { GLOBAL_KEYS } from '../stages/GLOBAL_KEYS'
 import { LOOK_KEYS } from './LOOK_KEYS'
 import {
   activeLook,
@@ -24,11 +25,8 @@ const classic = BUILT_IN_LOOKS[0]!
 const NOW = '2026-11-22T10:00:00.000Z'
 
 describe('LOOK_KEYS', () => {
-  it('holds every playfield sidebar setting except device cost', () => {
+  it('holds every playfield sidebar setting except the stage and device cost', () => {
     for (const key of [
-      'camera.tiltDeg',
-      'keyboard.thickness',
-      'highway.lookAheadBeats',
       'notes.blackHeadHeight',
       'keys.fadeBeats',
       'lines.nowGlow',
@@ -39,9 +37,13 @@ describe('LOOK_KEYS', () => {
       expect(LOOK_KEYS).toContain(key)
     }
     for (const key of COST_KEYS) expect(LOOK_KEYS).not.toContain(key)
+    // The stage's since milestone 11.6.
+    for (const key of ['camera.tiltDeg', 'keyboard.thickness', 'highway.lookAheadBeats'] as const) {
+      expect(LOOK_KEYS).not.toContain(key)
+    }
     expect(LOOK_KEYS).not.toContain('audio.master')
     const sidebar = SETTING_KEYS.filter((key) => settingDefinition(key).home.area === 'sidebar')
-    expect(LOOK_KEYS).toHaveLength(sidebar.length - COST_KEYS.size)
+    expect(LOOK_KEYS).toHaveLength(sidebar.length - GLOBAL_KEYS.size)
   })
 
   it('cost keys are the quality preset, what it sets, and resolution', () => {
@@ -65,10 +67,8 @@ describe('Classic', () => {
     expect(Object.keys(classic.values).sort()).toEqual([...LOOK_KEYS].sort())
   })
 
-  it('is the milestone 8 look: its colours, no glow, no new effects; the 9.2 camera', () => {
+  it('is the milestone 8 look: its colours, no glow, no new effects', () => {
     expect(classic.values).toMatchObject({
-      'camera.tiltDeg': 35,
-      'highway.lookAheadBeats': 10,
       'colors.background': '#05070F',
       'colors.highway': '#0A0F1E',
       'highway.vignette': 0,
@@ -86,11 +86,12 @@ describe('Classic', () => {
 })
 
 describe('applying a look', () => {
-  it('sets every playfield setting, camera included, and Undo restores them', () => {
+  it('sets every look setting, leaves the stage, and Undo restores them', () => {
     const custom = withSetting(DEFAULT_SETTINGS, 'camera.tiltDeg', 60)
     const { settings, previous } = applyLook(custom, classic)
     expect(settings.colors.background).toBe('#05070F')
-    expect(settings.camera.tiltDeg).toBe(35)
+    // Picking a look never moves the camera (milestone 11.6).
+    expect(settings.camera.tiltDeg).toBe(60)
     expect(isLookModified(settings, classic)).toBe(false)
     expect(restoreValues(settings, previous)).toEqual(custom)
   })
@@ -101,7 +102,7 @@ describe('applying a look', () => {
     const b = lookSettings(withSetting(DEFAULT_SETTINGS, 'lines.borders', true), partial)
     for (const key of LOOK_KEYS) expect(readSetting(a, key)).toEqual(readSetting(b, key))
     expect(a.lines.nowGlow).toBe(2)
-    expect(a.camera.tiltDeg).toBe(DEFAULT_SETTINGS.camera.tiltDeg)
+    expect(a.camera.tiltDeg).toBe(70)
     expect(isLookModified(a, partial)).toBe(false)
   })
 
@@ -125,10 +126,10 @@ describe('applying a look', () => {
     expect(base).toEqual(DEFAULT_SETTINGS)
   })
 
-  it('a change afterwards counts as modified, camera included, cost not', () => {
+  it('a change afterwards counts as modified; the stage and cost don’t', () => {
     const { settings } = applyLook(DEFAULT_SETTINGS, classic)
     expect(isLookModified(withSetting(settings, 'lines.nowGlow', 1), classic)).toBe(true)
-    expect(isLookModified(withSetting(settings, 'camera.pan', 4), classic)).toBe(true)
+    expect(isLookModified(withSetting(settings, 'camera.pan', 4), classic)).toBe(false)
     expect(isLookModified(withSetting(settings, 'render.particleBudget', 512), classic)).toBe(false)
     // Within half a slider step still matches (as for defaults).
     expect(isLookModified(withSetting(settings, 'opacity.lane', 0.354), classic)).toBe(false)
@@ -148,8 +149,11 @@ describe('capturing and listing looks', () => {
   it('compares looks by the picture they give', () => {
     const a = captureLook(DEFAULT_SETTINGS, 'a', 'A')
     expect(sameLookValues(a, { ...a, id: 'b', name: 'B', values: {} })).toBe(true)
+    const glowing = captureLook(withSetting(DEFAULT_SETTINGS, 'lines.nowGlow', 2), 'a', 'A')
+    expect(sameLookValues(a, glowing)).toBe(false)
+    // The camera isn't part of a look's picture (milestone 11.6).
     const panned = captureLook(withSetting(DEFAULT_SETTINGS, 'camera.pan', 2), 'a', 'A')
-    expect(sameLookValues(a, panned)).toBe(false)
+    expect(sameLookValues(a, panned)).toBe(true)
   })
 
   it('lists built-in looks first and finds the active one', () => {

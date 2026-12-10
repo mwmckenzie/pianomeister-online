@@ -1,19 +1,31 @@
-import type { SettingsTabId, SidebarSectionId, WindowSectionId } from './SettingHome'
+import type { SettingsTabId, SidebarSectionId, SidebarTabId, WindowSectionId } from './SettingHome'
 
 /** Order and titles of the settings' homes (brief decision 50). */
 export const SETTINGS_LAYOUT = {
+  // The playfield sidebar's tabs and their sections, in order (milestone 11.6).
+  sidebarTabs: [
+    { id: 'stage', title: 'Stage', note: 'Saved in stages · the same for every look' },
+    { id: 'look', title: 'Look', note: 'Saved in looks · swaps when you pick a look' },
+    { id: 'device', title: 'Device', note: 'This device only · never in looks, stages or backups' },
+  ],
   sidebar: [
-    { id: 'camera', title: 'Camera' },
-    { id: 'keyboard', title: 'Keyboard', resetLabel: 'Reset keyboard to grand piano' },
-    { id: 'highway', title: 'Highway' },
-    { id: 'loop', title: 'Loop' },
-    { id: 'lines', title: 'Lines & glow' },
-    { id: 'notes', title: 'Notes' },
-    { id: 'noteStyle', title: 'Note style' },
-    { id: 'effects', title: 'Effects' },
-    { id: 'cages', title: 'Pedal & cages' },
-    { id: 'names', title: 'Note names' },
-    { id: 'render', title: 'Render quality' },
+    { id: 'camera', title: 'Camera', tab: 'stage' },
+    { id: 'highway', title: 'Highway', tab: 'stage' },
+    {
+      id: 'keyboard',
+      title: 'Keyboard',
+      tab: 'stage',
+      resetLabel: 'Reset keyboard to grand piano',
+    },
+    { id: 'highwayStyle', title: 'Highway style', tab: 'look' },
+    { id: 'loop', title: 'Loop', tab: 'look' },
+    { id: 'lines', title: 'Lines & glow', tab: 'look' },
+    { id: 'notes', title: 'Notes', tab: 'look' },
+    { id: 'noteStyle', title: 'Note style', tab: 'look' },
+    { id: 'effects', title: 'Effects', tab: 'look' },
+    { id: 'cages', title: 'Pedal & cages', tab: 'look' },
+    { id: 'names', title: 'Note names', tab: 'look' },
+    { id: 'render', title: 'Render quality', tab: 'device' },
   ],
   tabs: [
     {
@@ -53,9 +65,15 @@ export const SETTINGS_LAYOUT = {
     },
   ],
 } as const satisfies {
+  readonly sidebarTabs: readonly {
+    readonly id: SidebarTabId
+    readonly title: string
+    readonly note: string
+  }[]
   readonly sidebar: readonly {
     readonly id: SidebarSectionId
     readonly title: string
+    readonly tab: SidebarTabId
     readonly resetLabel?: string
   }[]
   readonly tabs: readonly {

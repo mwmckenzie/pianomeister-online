@@ -20,7 +20,8 @@ describe('toLookFile', () => {
     const [entry] = file.looks
     expect(entry).toMatchObject({ id: 'look:1', name: 'Night', createdAt: NOW })
     expect(entry?.settings.lines?.nowStyle).toBe(DEFAULT_SETTINGS.lines.nowStyle)
-    expect(entry?.settings.camera?.tiltDeg).toBe(DEFAULT_SETTINGS.camera.tiltDeg)
+    // The stage isn't a look's (milestone 11.6).
+    expect(entry?.settings.camera).toBeUndefined()
     const count = Object.values(entry?.settings ?? {}).reduce(
       (n, s) => n + Object.keys(s).length,
       0,

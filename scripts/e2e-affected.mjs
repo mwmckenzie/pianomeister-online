@@ -21,6 +21,7 @@ const AREA_MAP = [
   ['src/core/insights', ['@stats', '@welcome']],
   ['src/core/library', ['@library', '@hands']],
   ['src/core/looks', ['@looks', '@colours']],
+  ['src/core/stages', ['@stages', '@looks', '@settings']],
   ['src/core/color', ['@looks', '@colours']],
   ['src/core/commands', ['@shortcuts']],
   ['src/core/settings', ['@settings', '@looks']],

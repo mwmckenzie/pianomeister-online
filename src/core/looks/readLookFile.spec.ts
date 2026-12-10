@@ -45,7 +45,7 @@ describe('readLookFile', () => {
     for (const key of LOOK_KEYS) expect(readSetting(applied, key)).toEqual(readSetting(custom, key))
   })
 
-  it('validates like stored settings: clamps, drops unknown and cost keys, defaults wrong types', () => {
+  it('validates like stored settings: clamps, drops unknown, cost and stage keys, defaults wrong types', () => {
     const [look] = looksOf(
       file([
         {
@@ -64,7 +64,6 @@ describe('readLookFile', () => {
     expect(look!.values).toEqual({
       'lines.nowGlow': 3,
       'lines.nowStyle': DEFAULT_SETTINGS.lines.nowStyle,
-      'camera.tiltDeg': DEFAULT_SETTINGS.camera.tiltDeg,
       'render.bloomStrength': 0,
     })
     expect(look!.createdAt).toBe(NOW)
