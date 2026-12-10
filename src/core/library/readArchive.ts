@@ -2,6 +2,8 @@ import { strFromU8, unzipSync } from 'fflate'
 
 import { readColourSets } from '../color/readColourSets'
 import type { LookFile } from '../looks/LookFile'
+import { readLookOverrides } from '../looks/readLooks'
+import type { StageFile } from '../stages/StageFile'
 import type { MeterOverride } from '../timing/MeterOverride'
 import type { ArchiveContents } from './ArchiveContents'
 import { LIBRARY_FORMAT } from './buildArchive'
@@ -66,6 +68,13 @@ export function readArchive(bytes: Uint8Array): ArchiveContents {
     ...(raw.noteColourSets === undefined
       ? {}
       : { noteColourSets: readColourSets(raw.noteColourSets) }),
+    // Stages are checked entry by entry when they're merged (readStageFile), as looks.
+    ...(isRecord(raw.stages) && raw.stages.format === 'pianomeister-stage'
+      ? { stages: raw.stages as unknown as StageFile }
+      : {}),
+    ...(raw.lookOverrides === undefined
+      ? {}
+      : { lookOverrides: readLookOverrides(raw.lookOverrides) }),
   }
   return { document, uploads: contents }
 }

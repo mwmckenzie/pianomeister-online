@@ -54,6 +54,7 @@ import { clearProfileData } from './Profiles'
 import type { UploadFile } from './UploadFile'
 import type { UploadResult } from './UploadResult'
 import { factsFailureKey, refreshStaleFacts } from './refreshStaleFacts'
+import type { LookOverrides } from '@/core/looks/LookOverrides'
 
 /** appState key: the DETECTOR_VERSION whose background pass has finished. */
 const HANDS_PASS_KEY = 'handsPass'
@@ -449,18 +450,21 @@ export class Library {
   async exportArchive(
     now = new Date(),
     noteColourSets: NoteColourSets = EMPTY_COLOUR_SETS,
+    lookOverrides: LookOverrides = {},
   ): Promise<Uint8Array> {
     // Loaded on demand: the zip code is only needed for backups, not for playing.
-    const [{ buildArchive }, { toLookFile }] = await Promise.all([
+    const [{ buildArchive }, { toLookFile }, { toStageFile }] = await Promise.all([
       import('@/core/library/buildArchive'),
       import('@/core/looks/toLookFile'),
+      import('@/core/stages/toStageFile'),
     ])
-    const [uploads, meta, overrides, practice, looks] = await Promise.all([
+    const [uploads, meta, overrides, practice, looks, stages] = await Promise.all([
       this.db.uploads.orderBy('addedAt').toArray(),
       this.db.songMeta.toArray(),
       this.db.meterOverrides.toArray(),
       this.practiceData(),
       this.db.looks.orderBy('createdAt').toArray(),
+      this.db.stages.orderBy('createdAt').toArray(),
     ])
     return buildArchive({
       uploads: uploads.map((u) => ({ ...u, bytes: new Uint8Array(u.bytes) })),
@@ -469,6 +473,8 @@ export class Library {
       practice,
       looks: toLookFile(looks, noteColourSets),
       noteColourSets,
+      stages: toStageFile(stages),
+      lookOverrides,
       exportedAt: now,
     })
   }
@@ -553,6 +559,8 @@ export class Library {
         idMap: colourSets.idMap,
       }),
       colourSets,
+      stagesAdded: await this.mergeStages(archive.document.stages, newId),
+      lookOverrides: archive.document.lookOverrides ?? {},
       metaApplied: plan.metaApplied,
       metaKept: plan.metaKept,
       overridesApplied: plan.overridesApplied,
@@ -579,6 +587,22 @@ export class Library {
       if (!result.ok) return 0
       await this.db.looks.bulkAdd([...result.looks])
       return result.looks.length
+    })
+  }
+
+  /**
+   * Adds the backup's stages (milestone 11.6), as looks: identical ones are skipped, the rest
+   * are added under a new id or "Name (2)" when theirs is taken. Returns how many were added.
+   */
+  private async mergeStages(file: unknown, newId: () => string): Promise<number> {
+    if (file === undefined) return 0
+    const { readStageFile } = await import('@/core/stages/readStageFile')
+    return this.db.transaction('rw', this.db.stages, async () => {
+      const existing = await this.db.stages.toArray()
+      const result = readStageFile(file, existing, newId, new Date().toISOString(), true)
+      if (!result.ok) return 0
+      await this.db.stages.bulkAdd([...result.stages])
+      return result.stages.length
     })
   }
 
