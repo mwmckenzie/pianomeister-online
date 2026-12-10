@@ -133,3 +133,83 @@ Afterwards you can set the flag back to Default.
 - [ ] The PC baseline and the slow state after silence.
 - [ ] Questions 1–3.
 - [ ] Tablet runs A and B, with your notes.
+
+## Round 2, 2026-12-10: the PC without Chrome's mute; pause then play
+
+Your answers to round 1:
+
+- **Q1:** the PC's output is live: the LG TV over HDMI (48 kHz).
+- **Q2:** "no voices" gets an inaudible signal after the tablet runs.
+- **Q3:** test pause then play on the PC.
+
+The tablet runs come later. Nothing audible was played: every run below was either Chrome-muted or at about −90 dB. No app code changed.
+
+### What was done
+
+- **The cause of round 1's slow state: Chrome's mute.** Playwright starts Chrome with `--mute-audio`, and `bench-render` didn't opt out, so every PC run went through Chrome's muted output path, the 3a validation included.
+- **`scripts/quietAudio.mjs`** (harness only) gives the page a real output that nobody hears:
+  - it launches Chrome with `ignoreDefaultArgs: ['--mute-audio']`;
+  - an init script redirects every connection to the speakers through one gain of 3e-5 (−90.5 dB);
+  - a guard reads that output every 20 ms and suspends the context if it ever reaches −60 dB;
+  - each run fails if no audio reached the quiet output, or if the guard fired.
+- **Checked before any unmuted run, with Chrome still muted:** an oscillator and a constant source, both at full level and connected straight to the speakers, arrived at 6e-5 combined (−84 dB), so the routing works.
+- **`bench-render --quiet-audio`** uses it. The run's notes record the gain and the guard's peak.
+- **`scripts/clock-pause.mjs`** plays the real player for 10 s, pauses for 15 s (the engine rests and nothing sounds), then plays for 15 s. It reads the audio clock every 100 ms and runs quiet by default, or Chrome-muted with `--muted`.
+- `docs/performance.md` lists both commands, with the rule: measure the audio clock only with `--quiet-audio`.
+
+### 1. The PC baseline, unmuted at −90 dB
+
+The clock suite was run 4 times (strong ×2, weak-cpu ×2), 40 cells in all, every condition included:
+
+- **Rate:** 1.000 ± 0.001 in every cell, the silent "no voices" and idle cells and the frozen cells included.
+- **Speaker:** 1.000 in every cell, with a steady lag of 43–52 ms.
+- **No stalls, catch-ups or underruns.**
+- **The guard's highest reading:** 2.0e-5 (−94 dB); it never fired.
+
+| Run        | Rates (10 cells) | Guard peak |
+| ---------- | ---------------- | ---------- |
+| strong 1   | 1.000–1.001      | 1.7e-5     |
+| strong 2   | 0.999–1.001      | 2.0e-5     |
+| weak-cpu 1 | 0.999–1.001      | 3.6e-6     |
+| weak-cpu 2 | 0.999–1.000      | 2.7e-6     |
+
+**So Chrome stays on the real output, at the right speed, through long silence.** Round 1's 0.65–0.72 belonged to Chrome's `--mute-audio` path, which is timer-driven, and not to this machine's output or to silence as such.
+
+Files: `bench-clock-quiet-strong-1/2.json`, `bench-clock-quiet-weak-cpu-1/2.json`.
+
+**The 3a numbers:** their `driftMs` on the PC came from the muted path. They were within ±12 ms only because none of those runs fell into the slow state. Frame and CPU numbers don't depend on it.
+
+### 3. Pause then play in the player
+
+`clock-pause.mjs` ran on Minuet in G, from Welcome's "Start with Minuet in G". The rate is audio seconds per wall second, with the speaker's in brackets:
+
+| Run     | Playing 10 s  | Paused 15 s   | Resumed 15 s  | Resumed, second by second |
+| ------- | ------------- | ------------- | ------------- | ------------------------- |
+| quiet 1 | 1.000 (1.000) | 1.000 (1.000) | 1.000 (1.000) | 0.998–1.005               |
+| quiet 2 | 1.000 (1.000) | 1.000 (1.000) | 1.000 (1.000) | 0.997–1.001               |
+| muted 1 | 1.000 (1.000) | 1.000 (1.000) | 1.000 (1.000) | 0.997–1.001               |
+| muted 2 | 1.000 (1.000) | 1.000 (1.000) | 1.000 (1.000) | 0.990–1.010               |
+
+- **The app's pause doesn't slow the clock** on the PC, unmuted or muted. The context stays `running` while paused; the app doesn't suspend it.
+- **Muted pauses stayed right here too.** In round 1 the muted path went slow only well into a benchmark run, after a silent cell. A single 15 s pause, early in a fresh page, didn't trigger it. That fits a timer-driven muted output that slips under some conditions, which the player on a real output never meets.
+
+### What this means for the tablet
+
+- **The tablet was never muted.** It played aloud through its own output in 3a, and you heard it. So its drift isn't round 1's artefact.
+- **Its even loss is now the open question,** with the PC as a clean reference at 1.000.
+- **Runs A and B as they stand will show it:**
+  - whether the speaker's rate matches the clock;
+  - whether there are underruns;
+  - whether the debug connection matters.
+- **"No voices" gets the inaudible signal (point 2) after the tablet runs,** as you asked, so it isolates voice count only.
+
+### Checks
+
+- `npm run check`: passes, 1243 unit tests. Only scripts and docs changed this round.
+
+### Review checklist
+
+- [ ] The cause: Chrome's `--mute-audio` path. The PC is clean at 1.000 unmuted.
+- [ ] `quietAudio.mjs`: the redirect, the guard and the checks.
+- [ ] Pause then play: no change to the clock.
+- [ ] Tablet runs A and B when you're ready, then point 2.
