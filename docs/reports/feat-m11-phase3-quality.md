@@ -128,7 +128,7 @@ The cold wait is longer than Phase 1c's 1.6 s because the default is now High (b
 3. **The Quality select full width** under its label as in the mockup: now, or with 3b's Auto text?
 4. **The fallbacks and levels as they stand:** any to change before validation (Neon at Lite in particular)?
 
-### The tablet session (Galaxy Tab S7, Chrome)
+### The tablet session (Galaxy Tab S4, Chrome)
 
 The build is ready, but I suggest running it **after this review**: a change to the levels would mean running it again. When you do (`docs/performance.md`, "Another device"):
 
@@ -180,7 +180,7 @@ Approved in round 1: the levels, the heads, and the Smoke, Bubbles and Crystal f
 The commit is `afeeeab`. In `docs/performance.md`, "Another device":
 
 1. On the PC, on this branch at `afeeeab`: `npm run build`, then `npm run preview -- --host`.
-2. Tablet (Galaxy Tab S7): USB debugging on, plugged in. On the PC, `chrome://inspect/#devices` → Port forwarding → `4173` to `localhost:4173` → Enable.
+2. Tablet (Galaxy Tab S4): USB debugging on, plugged in. On the PC, `chrome://inspect/#devices` → Port forwarding → `4173` to `localhost:4173` → Enable.
 3. On the tablet, in Chrome, open `http://localhost:4173/pianomeister-online/#/bench`, pick **Standard** and run it:
    - about 17 minutes: every level × Study, Classic, Inferno and Crystal;
    - on the charger, screen on, nothing else open.

@@ -68,7 +68,7 @@ Each level sets the device keys below. "Set" means what a level puts in place wh
 
 - **A stored preset maps:** High → Ultra, Medium → High, Low → Balanced, Off → Lite.
 - **A hand-changed preset** ("· modified") keeps its hand-set details and maps the same way, so it shows "⟨Level⟩ · modified".
-- **A device that never chose** gets the new default: **High** on a desktop, **Balanced** on a tablet, until 3b; then **Auto**.
+- **A device that never chose** gets the new default: **High** on a desktop, **Balanced** on a tablet, until 3b; then **Auto**. (Round 3: Lite on a tablet, after the Tab S4 run.)
 - **Max pixel ratio and render scale aren't touched** by the migration, so nobody's resolution changes on upgrade. They take a level's values only when a level is picked.
 
 ## 3. Fill fallbacks
@@ -232,7 +232,7 @@ Then: **stop for your review of the level sheets and the fallbacks**; then 3a's 
 
 **Addition:**
 
-- **A tablet measurement:** the 3a report includes the Galaxy Tab S7 (Chrome) per level, using "Another device" in `docs/performance.md`.
+- **A tablet measurement:** the 3a report includes the Galaxy Tab S4 (Chrome) per level, using "Another device" in `docs/performance.md`.
 - **The reviewer runs the tablet session;** I say when the build is ready and what to run.
 
 **Order** as in §9. Stop for review of the level sheets and the fallbacks before 3a's full validation.
