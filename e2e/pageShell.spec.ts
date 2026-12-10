@@ -32,6 +32,8 @@ async function framePlace(page: Page): Promise<{ close: number[]; title: number 
 
 /** The page's frame after it has settled (its list scrolled to the selected song). */
 async function settledPlace(page: Page): Promise<{ close: number[]; title: number }> {
+  // Pages are lazy chunks: wait for this one's frame before measuring it.
+  await expect(page.locator('[data-page-close]')).toBeVisible()
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   )
