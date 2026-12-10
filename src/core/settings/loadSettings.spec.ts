@@ -15,6 +15,7 @@ import {
   SETTINGS_VERSION,
   storedSettings,
 } from './loadSettings'
+import { QUALITY_LEVELS } from './QUALITY_LEVELS'
 import { SETTINGS_REGISTRY as R } from './SETTINGS_REGISTRY'
 import { withSetting } from './settingValues'
 
@@ -292,7 +293,7 @@ describe('loadSettings', () => {
     const partial = loadSettings(stored({ render: { quality: 'ultra' } }), 'tablet')
     expect(partial.render.quality).toBe('ultra')
     expect(partial.render.particleBudget).toBe(512)
-    expect(loadSettings(null).render.quality).toBe('high')
+    expect(loadSettings(null).render.quality).toBe('auto')
   })
 
   it('keeps the device class the defaults were chosen for', () => {
@@ -527,5 +528,21 @@ describe('settings v14 (milestone 11 Phase 3)', () => {
     const render = loadSettings(v13(old)).render
     expect(render).toMatchObject({ ...old, quality: 'high', maxPixelRatio: 1.5 })
     expect(isQualityModified(render)).toBe(false)
+  })
+})
+
+describe('settings v15 (milestone 11 Phase 3b)', () => {
+  const v14 = (render: Record<string, unknown>) => ({ version: 14, settings: { render } })
+  const high = { quality: 'high', ...QUALITY_LEVELS.high.cost }
+
+  it('a stored High with its details untouched becomes Auto', () => {
+    expect(loadSettings(v14(high)).render.quality).toBe('auto')
+  })
+
+  it('a changed High, or any other level, stays as chosen', () => {
+    expect(loadSettings(v14({ ...high, particleBudget: 1024 })).render.quality).toBe('high')
+    const balanced = { quality: 'balanced', ...QUALITY_LEVELS.balanced.cost }
+    expect(loadSettings(v14(balanced)).render.quality).toBe('balanced')
+    expect(loadSettings(v14({ quality: 'ultra' })).render.quality).toBe('ultra')
   })
 })

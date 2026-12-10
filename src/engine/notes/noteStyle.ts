@@ -1,5 +1,6 @@
 import { Vector2, Vector4 } from 'three'
 
+import { drawnLevel } from '@/core/quality/drawnLevel'
 import type { DrawnFill } from '@/core/settings/DrawnFill'
 import { fallbackFill } from '@/core/settings/fallbackFill'
 import type { PlayerSettings } from '@/core/settings/PlayerSettings'
@@ -87,7 +88,7 @@ export function noteStripes(n: PlayerSettings['noteStyle'], use: 'head' | 'susta
 /** Writes the note style settings into the shared uniforms. */
 export function applyNoteStyle(u: NoteStyleUniforms, settings: PlayerSettings): void {
   const { noteStyle: n, effects: e } = settings
-  const level = settings.render.quality
+  const level = drawnLevel(settings.render.quality)
   u.uHeadFill.value = FILL_ID[fallbackFill(n.headFill, level)]
   u.uSustainFill.value = FILL_ID[fallbackFill(n.sustainFill, level)]
   u.uGradientEnd.value = n.gradientEnd
@@ -131,7 +132,7 @@ export function notesEmit(settings: PlayerSettings): boolean {
     (n.edgeGlow && n.edgeIntensity > 0) ||
     (e.pulse && e.pulseAmount > 0) ||
     (e.soundingGlow && e.soundingGlowAmount > 0) ||
-    EMISSIVE_FILLS.has(fallbackFill(n.headFill, settings.render.quality)) ||
-    EMISSIVE_FILLS.has(fallbackFill(n.sustainFill, settings.render.quality))
+    EMISSIVE_FILLS.has(fallbackFill(n.headFill, drawnLevel(settings.render.quality))) ||
+    EMISSIVE_FILLS.has(fallbackFill(n.sustainFill, drawnLevel(settings.render.quality)))
   )
 }

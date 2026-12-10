@@ -11,6 +11,7 @@ import {
 
 import { mulberry32 } from '@/core/bench/mulberry32'
 import type { RollingCages } from '@/core/cages/rolling/RollingCages'
+import { drawnLevel } from '@/core/quality/drawnLevel'
 import type { Hand } from '@/core/hands/Hand'
 import { EMPTY_COLOUR_SETS } from '@/core/color/EMPTY_COLOUR_SETS'
 import type { NoteColourSets } from '@/core/color/NoteColourSets'
@@ -710,7 +711,7 @@ export class Engine {
       layer.mesh.visible = cages.show && cages[hand] && layer.count > 0
       layer.setCarried(cages.carried)
       layer.setStyle({
-        fill: fallbackFill(cages[`${hand}Fill`], settings.render.quality),
+        fill: fallbackFill(cages[`${hand}Fill`], drawnLevel(settings.render.quality)),
         fillColor: color,
         fillOpacity: cages.fillOpacity,
         border: cages.border,
@@ -939,7 +940,7 @@ export class Engine {
     this.effects.group.visible = settings.effects.enabled
     this.effects.setBudget(settings.render.particleBudget)
     this.keyboard.setFakeGlow(
-      QUALITY_LEVELS[settings.render.quality].draw.glow === 'fake',
+      QUALITY_LEVELS[drawnLevel(settings.render.quality)].draw.glow === 'fake',
       settings.render.bloomStrength,
     )
     this.capMs = frameCapMs(settings.render)
@@ -968,7 +969,7 @@ export class Engine {
       const { pedal, appearance } = settings
       song.pedals.mesh.visible = pedal.show
       song.pedals.setStyle({
-        fill: fallbackFill(pedal.fill, settings.render.quality),
+        fill: fallbackFill(pedal.fill, drawnLevel(settings.render.quality)),
         fillColor: pedal.fillColor,
         fillOpacity: pedal.fillOpacity,
         border: pedal.border,
@@ -1015,12 +1016,12 @@ export class Engine {
         layer.setShape(
           height,
           notes.headRounded,
-          QUALITY_LEVELS[settings.render.quality].draw.heads,
+          QUALITY_LEVELS[drawnLevel(settings.render.quality)].draw.heads,
         )
         layer.setSideShading(sideShading)
       }
       song.ridges.mesh.visible = ridgesOn
-      const fake = QUALITY_LEVELS[settings.render.quality].draw.glow === 'fake'
+      const fake = QUALITY_LEVELS[drawnLevel(settings.render.quality)].draw.glow === 'fake'
       const tail = 1 - notes.sustainCenterTransparency
       song.fakeGlow.white.set(fake, settings.render.bloomStrength, tail)
       song.fakeGlow.black.set(fake, settings.render.bloomStrength, tail)
@@ -1047,7 +1048,7 @@ export class Engine {
         song.handCages.right.mesh.visible ||
         song.handCages.left.mesh.visible
       // Minimal draws cages as plain quads behind the notes: no stencil pass, no note masks.
-      const stencil = QUALITY_LEVELS[settings.render.quality].draw.cages === 'stencil'
+      const stencil = QUALITY_LEVELS[drawnLevel(settings.render.quality)].draw.cages === 'stencil'
       for (const cage of [song.pedals, song.handCages.right, song.handCages.left]) {
         cage.setStencil(stencil)
       }

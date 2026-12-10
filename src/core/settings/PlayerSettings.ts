@@ -5,7 +5,7 @@ import type { PreRollMode } from '../transport/PreRollMode'
 import type { LineColor } from './LineColor'
 import type { NoteFill } from './NoteFill'
 import type { NoteColourSetId } from './NoteColourSetId'
-import type { QualityLevel } from './QualityLevel'
+import type { QualityChoice } from './QualityChoice'
 import type { StripeColor } from './StripeColor'
 
 /**
@@ -370,9 +370,12 @@ export interface PlayerSettings {
     readonly antialias: 'off' | 'msaa' | 'fxaa' | 'smaa'
     /**
      * Quality level (brief decisions 110 and 136): sets the detail and resolution settings
-     * (`QUALITY_LEVELS`) and decides how much of the look is drawn.
+     * (`QUALITY_LEVELS`) and decides how much of the look is drawn. Auto (milestone 11 Phase 3b)
+     * is the probed level's details, drawn at the level Auto is at.
      */
-    readonly quality: QualityLevel
+    readonly quality: QualityChoice
+    /** With Auto: step down a level when playback stutters (the governor). */
+    readonly autoStepDown: boolean
     /** Frame cap: Auto is the level's (30 at Lite and Minimal, else the display's). */
     readonly frameRate: 'auto' | '60' | '30'
     /** Glow-target resolution relative to the drawing buffer; off = no bloom passes. */

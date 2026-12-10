@@ -12,6 +12,7 @@ import { groupCells, isNoisy } from '@/core/bench/groupCells'
 import { readBenchRun } from '@/core/bench/readBenchRun'
 import { cellSec } from '@/core/bench/SEGMENTS'
 import { summaryText } from '@/core/bench/summaryText'
+import { drawnLevel } from '@/core/quality/drawnLevel'
 
 import { benchFileName } from '../bench/benchFileName'
 import { keepRun, readHistory } from '../bench/benchHistory'
@@ -62,7 +63,10 @@ const ready = computed(() => host?.ready.value === true)
 /** Smoke runs the level in use, or the one `bench:render` asks for. */
 const quality = computed(() => {
   const asked = route.query.quality
-  return QUALITY_LEVEL_ORDER.find((level) => level === asked) ?? settings.settings.render.quality
+  return (
+    QUALITY_LEVEL_ORDER.find((level) => level === asked) ??
+    drawnLevel(settings.settings.render.quality)
+  )
 })
 const cells = computed(() => buildSuite(suite.value, quality.value))
 const minutes = (sec: number) => (sec < 90 ? `${Math.round(sec)} s` : `${Math.round(sec / 60)} min`)

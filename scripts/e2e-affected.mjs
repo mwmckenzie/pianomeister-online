@@ -26,6 +26,7 @@ const AREA_MAP = [
   ['src/core/color', ['@looks', '@colours']],
   ['src/core/commands', ['@shortcuts']],
   ['src/core/settings', ['@settings', '@looks']],
+  ['src/core/quality', ['@settings', '@player', '@bench']],
   ['src/core/profiles', ['@settings']],
   ['src/core/song', ['@player', '@hands']],
   ['src/core/timing', ['@player', '@loop']],

@@ -90,12 +90,13 @@ describe('quality levels (milestone 11 Phase 3)', () => {
   it('setting the level key (row, reset icon) applies the level', () => {
     const lite = withSetting(DEFAULT_SETTINGS, 'render.quality', 'lite')
     expect(lite.render).toMatchObject(QUALITY_LEVELS.lite.cost)
-    const back = withSetting(lite, 'render.quality', 'high')
+    // Back to Auto, the default: High's details until the probe has said.
+    const back = withSetting(lite, 'render.quality', 'auto')
     expect(back.render).toEqual(DEFAULT_SETTINGS.render)
   })
 
-  it('the defaults are High on a desktop and Lite on a tablet, unmodified', () => {
-    expect(defaultSettings('desktop').render.quality).toBe('high')
+  it('the defaults are Auto on a desktop and Lite on a tablet, unmodified', () => {
+    expect(defaultSettings('desktop').render.quality).toBe('auto')
     expect(defaultSettings('tablet').render.quality).toBe('lite')
     expect(isQualityModified(defaultSettings('desktop').render)).toBe(false)
     expect(isQualityModified(defaultSettings('tablet').render)).toBe(false)
