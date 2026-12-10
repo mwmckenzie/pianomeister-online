@@ -13,6 +13,7 @@ import { BUILT_IN_LOOKS } from '@/core/looks/BUILT_IN_LOOKS'
 import { lookSettings } from '@/core/looks/lookValues'
 import type { Playlist } from '@/core/playlists/Playlist'
 import { applyQualityLevel } from '@/core/settings/applyQualityLevel'
+import { frameCapMs } from '@/core/settings/frameCapMs'
 import { DEFAULT_SETTINGS } from '@/core/settings/DEFAULT_SETTINGS'
 import type { PlayerSettings } from '@/core/settings/PlayerSettings'
 import { restoreValues } from '@/core/settings/settingGroups'
@@ -49,7 +50,7 @@ export interface BenchOptions {
   readonly onProgress: (done: number, cell: BenchCell) => void
 }
 
-/** What a cell puts on screen: the look and preset over the defaults, with the fixed camera. */
+/** What a cell puts on screen: the look and level over the defaults, with the fixed camera. */
 export function cellSettings(cell: BenchCell): PlayerSettings {
   const look = BUILT_IN_LOOKS.find((l) => l.id === cell.look)
   const base = look === undefined ? DEFAULT_SETTINGS : lookSettings(DEFAULT_SETTINGS, look)
@@ -107,7 +108,9 @@ export async function runBench(host: BenchHost, options: BenchOptions): Promise<
       let result: CellResult | null = null
       for (let attempt = 0; attempt < TRIES && result === null; attempt++) {
         await visible(signal)
-        recorder = new CellRecorder(host, cell.segment, refreshMs)
+        // A capped level (Lite, Minimal: 30 fps) is judged against its own interval.
+        const capMs = frameCapMs(cellSettings(cell).render) ?? 0
+        recorder = new CellRecorder(host, cell.segment, Math.max(refreshMs, capMs))
         result = await measure(host, options, cell, songs, recorder, software)
         recorder.detach()
         if (result === null) flags.add('disturbed')
