@@ -118,7 +118,7 @@ let gapBeats = 0
 let narrow = 0
 let fractional = 0
 /** Border faults of the drawn outlines by kind, and touching sides without both borders. */
-const faults = { missing: 0, extra: 0, pinch: 0, narrow: 0 }
+const faults = { missing: 0, extra: 0, split: 0, narrow: 0 }
 let bareTouches = 0
 let wrong = 0
 let notesTotal = 0
@@ -313,7 +313,7 @@ console.log(
   `gap time between a hand's cages: ${r1(gapBeats)} beats; corners under one key wide: ${narrow}, off a whole key: ${fractional}`,
 )
 console.log(
-  `drawn borders: missing ${faults.missing}, extra ${faults.extra}, pinched ${faults.pinch}, pieces under one key ${faults.narrow}; touching sides without both borders ${bareTouches}`,
+  `drawn borders: missing ${faults.missing}, extra ${faults.extra}, pieces under one key ${faults.narrow}; touching sides without both borders ${bareTouches}; outlines split into closed pieces (allowed) ${faults.split}`,
 )
 const json = option('json')
 if (json !== null) writeFileSync(json, JSON.stringify({ settings: S, files }, null, 1))

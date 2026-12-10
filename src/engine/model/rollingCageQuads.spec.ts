@@ -215,12 +215,13 @@ describe('rollingCageQuads', () => {
     expect(rollingCageQuads(plan, 'left', () => BEAT)).toEqual([])
   })
 
-  describe('every outline drawn is one closed loop; touching borders both show (review round 6)', () => {
+  describe('every outline piece drawn is closed; touching borders both show (review rounds 6, 7)', () => {
     const faultsOf = (cages: RollingCages, beat: (tick: number) => number) =>
       (['right', 'left'] as const).flatMap((hand) =>
-        rollingBorderFaults(rollingCageQuads(cages, hand, beat), KEYBOARD.blackWidth).map(
-          (f) => `${hand} ${f.kind} ${f.tick}`,
-        ),
+        rollingBorderFaults(rollingCageQuads(cages, hand, beat), KEYBOARD.blackWidth)
+          // A split (closed pieces of one outline) is allowed since review round 7.
+          .filter((f) => f.kind !== 'split')
+          .map((f) => `${hand} ${f.kind} ${f.tick}`),
       )
 
     /**
@@ -261,7 +262,7 @@ describe('rollingCageQuads', () => {
       return bare
     }
 
-    it('checks what it should: a missing step, a border inside, a pinch, a sliver', () => {
+    it('checks what it should: a missing step, a border inside, a split, a sliver', () => {
       const kinds = (q: CageQuad[]) => rollingBorderFaults(q, 0.5).map((f) => f.kind)
       const slice = (a: number, b: number, x0: number, x1: number): CageQuad => ({
         x0,
@@ -289,13 +290,13 @@ describe('rollingCageQuads', () => {
       expect(kinds([{ ...slice(0, 10, 0, 4), openEnd: false }, slice(10, 20, 0, 4)])).toEqual([
         'extra',
       ])
-      // Two ranges touching nowhere: a pinch.
+      // Two ranges touching nowhere: two closed pieces (a split, allowed).
       expect(
         kinds([
           { ...slice(0, 10, 0, 4), endGap: [FAR, FAR] },
           { ...slice(10, 20, 6, 9), startGap: [FAR, FAR] },
         ]),
-      ).toEqual(['pinch'])
+      ).toEqual(['split'])
       expect(kinds([slice(0, 10, 0, 0.3), slice(10, 20, 0, 0.3)])).toContain('narrow')
     })
 

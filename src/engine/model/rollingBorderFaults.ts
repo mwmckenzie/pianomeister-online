@@ -8,10 +8,11 @@ const EPS = 1e-6
 export interface BorderFault {
   /**
    * missing: part of an outline's boundary with no border; extra: a border inside an outline
-   * or outside it; pinch: an outline in two pieces touching nowhere at a step; narrow: a piece
+   * or outside it; split: an outline in two closed pieces touching nowhere at a step (allowed since review
+   * round 7, where the carve-out leaves a hand's keys either side of the other's: not a fault); narrow: a piece
    * narrower than `minWidth`.
    */
-  readonly kind: 'missing' | 'extra' | 'pinch' | 'narrow'
+  readonly kind: 'missing' | 'extra' | 'split' | 'narrow'
   readonly tick: number
   readonly x0: number
   readonly x1: number
@@ -95,7 +96,7 @@ export function rollingBorderFaults(quads: readonly CageQuad[], minWidth: number
       const after: Intervals = [[n.x0, n.x1]]
       if (n.x0 > p.x1End + EPS || p.x0End > n.x1 + EPS) {
         faults.push({
-          kind: 'pinch',
+          kind: 'split',
           tick: t,
           x0: Math.min(p.x1End, n.x1),
           x1: Math.max(p.x0End, n.x0),

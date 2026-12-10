@@ -5,7 +5,6 @@ import type { TempoMap } from '../../timing/TempoMap'
 import { backfillCages } from './backfillCages'
 import { cageOutlines } from './cageOutlines'
 import { carveOutlines } from './carveOutlines'
-import { connectSteps } from './connectSteps'
 import { handPositions } from './handPositions'
 import type { HandTime } from './HandTime'
 import { joinWithinStretch } from './joinWithinStretch'
@@ -112,8 +111,8 @@ export function planRollingCages<N extends Note>(
   const reaches = planned.flatMap((p) => p.reaches)
   const beatTicks = (from: number, to: number) => barMap.beatTicksBetween(from, to)
   // Each hand's outline on its own (rules 1, 3 and 4), then carved where the hands meet (2),
-  // with steps for slopes too short to draw and one shape where a carve would split it
-  // (review round 6).
+  // with steps for slopes too short to draw (review round 6). A carve may split an outline into
+  // closed pieces of the same hand (review round 7: minimum overlap ranks above calm).
   const outlines = carveOutlines(
     HANDS.flatMap((hand) =>
       cageOutlines(
@@ -129,9 +128,7 @@ export function planRollingCages<N extends Note>(
     ),
     byHand,
     until,
-  )
-    .map((o) => stepShortSlopes(o, time.beat))
-    .map(connectSteps)
+  ).map((o) => stepShortSlopes(o, time.beat))
   return {
     positions,
     moves,
