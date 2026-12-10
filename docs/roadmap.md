@@ -391,6 +391,7 @@ The E2E workflow (`.github/workflows/e2e.yml`) runs on manual trigger only. On P
 
 ## Other ideas (unscheduled)
 
+- **Playlist seam frame** _(performance follow-up, present since milestone 11)_: when a playlist's next song is placed on the timeline, the rebuild's first draw takes 45–57 ms (about 45 ms on strong, 57 on weak-cpu), about 1 frame in 1,000 of Study's crossfade cell. It's preceded by the next song's arrival from the worker (16–21 ms on weak-cpu). Trace the frame and spread or pre-build its work. Evidence: `docs/reports/feat-m11-5-rolling-cages.md`, round 11. Rolling's own share is already built when the song is queued (milestone 11.5).
 - **GPU pixel case: Canon, Study, square heads + ridges + outline, Off quality** _(follow-up of milestone 11.5)_. The culled frame differs from the whole song by 5 px at level 25 in about half the runs (report `docs/reports/feat-m11-5-rolling-cages.md`, rounds 10–11).
   - **Needs all three:** Rolling's plan in, the cages shown, and the black ridges on. Hiding either the cages or the ridges removes it.
   - **GPU only** (RTX 4090, ANGLE D3D11): software WebGL draws the view exactly.
