@@ -370,22 +370,34 @@ export class Engine {
       layer.window.follow(mask.mesh)
       return mask
     })
+    // The pedal cage (brief decision 116): full width while the pedal is down.
+    const pedals = new CageLayer(
+      mergeSpans(song.pedalIntervals).map((s) => ({
+        startTick: s.startTick,
+        endTick: s.endTick,
+        lowMidi: null,
+        highMidi: null,
+      })),
+      this.time,
+      this.noteStyle,
+      { y: 0.003, renderOrder: ORDER.pedalCages },
+    )
+    // Just above the pedal cage, so the two never z-fight.
+    const handCages = {
+      right: new CageLayer(handCageRegions(song.handCages.right), this.time, this.noteStyle, {
+        y: 0.0036,
+        renderOrder: ORDER.rightHandCage,
+      }),
+      left: new CageLayer(handCageRegions(song.handCages.left), this.time, this.noteStyle, {
+        y: 0.0036,
+        renderOrder: ORDER.leftHandCage,
+      }),
+    }
     this.presizedFor = ''
     this.song = {
       ppq: song.ppq,
       highway: new Highway(beats, this.time),
-      // The pedal cage (brief decision 116): full width while the pedal is down.
-      pedals: new CageLayer(
-        mergeSpans(song.pedalIntervals).map((s) => ({
-          startTick: s.startTick,
-          endTick: s.endTick,
-          lowMidi: null,
-          highMidi: null,
-        })),
-        this.time,
-        this.noteStyle,
-        { y: 0.003, renderOrder: ORDER.pedalCages },
-      ),
+      pedals,
       cageStyles: {
         byBar: {
           right: cageQuads(handCageRegions(song.handCages.right)),
@@ -397,17 +409,7 @@ export class Engine {
         planned: song.rolling === true,
         shown: 'byBar',
       },
-      // Just above the pedal cage, so the two never z-fight.
-      handCages: {
-        right: new CageLayer(handCageRegions(song.handCages.right), this.time, this.noteStyle, {
-          y: 0.0036,
-          renderOrder: ORDER.rightHandCage,
-        }),
-        left: new CageLayer(handCageRegions(song.handCages.left), this.time, this.noteStyle, {
-          y: 0.0036,
-          renderOrder: ORDER.leftHandCage,
-        }),
-      },
+      handCages,
       sustains,
       heads,
       ridges,
@@ -416,6 +418,11 @@ export class Engine {
       names,
       windows: [
         ...[...masked, outline].map((l) => ({ layer: l.window, labels: false })),
+        // The cages are culled like the notes (milestone 11.5, plan step 3).
+        ...[pedals, handCages.right, handCages.left].map((l) => ({
+          layer: l.window,
+          labels: false,
+        })),
         { layer: names.white.window, labels: true },
         { layer: names.black.window, labels: true },
       ],
@@ -496,7 +503,7 @@ export class Engine {
     const song = this.song
     if (song === null) return null
     const info = (layer: CageLayer) => ({
-      count: layer.mesh.geometry.instanceCount,
+      count: layer.count,
       visible: layer.mesh.visible,
     })
     return {
@@ -569,6 +576,10 @@ export class Engine {
               : []
         song.handCages[hand].setQuads(quads ?? [])
       }
+      // New instances: their culling buffers are sized again (not while playing, as a rule:
+      // a plan arriving while playing is the exception).
+      this.presizedFor = ''
+      this.presizeWindows()
       // The pedal's tails (milestone 11.5) go with Rolling's cages: a note outside By bar's
       // cages is never drawn as let go.
       const letGo = wanted === 'rolling' ? styles.letGo : NO_LET_GO
@@ -584,7 +595,7 @@ export class Engine {
         showOverlaps: cages.showOverlaps,
       })
       const color = lineColor(cages[`${hand}Color`], cages[`${hand}Custom`], appearance)
-      layer.mesh.visible = cages.show && cages[hand] && layer.mesh.geometry.instanceCount > 0
+      layer.mesh.visible = cages.show && cages[hand] && layer.count > 0
       layer.setCarried(cages.carried)
       layer.setStyle({
         fill: cages[`${hand}Fill`],

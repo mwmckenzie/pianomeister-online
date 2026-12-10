@@ -1,6 +1,5 @@
 import {
   BufferAttribute,
-  InstancedBufferAttribute,
   InstancedBufferGeometry,
   KeepStencilOp,
   Mesh,
@@ -11,6 +10,8 @@ import {
 } from 'three'
 
 import { GlowTwin } from '../GlowTwin'
+import { InstanceWindow } from '../notes/InstanceWindow'
+import { packInstances } from '../notes/packInstances'
 import { type CageQuad, cageQuads } from '../model/cageQuads'
 import type { CageRegion } from '../model/CageRegion'
 import { FILL_ID } from '../notes/noteStyle'
@@ -226,6 +227,8 @@ void main() {
 export class CageLayer {
   readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>
   readonly twin: GlowTwin<InstancedBufferGeometry>
+  /** Culling (milestone 11, extended to cages in 11.5): only the regions in view are drawn. */
+  readonly window: InstanceWindow
 
   constructor(
     regions: readonly CageRegion[],
@@ -233,8 +236,9 @@ export class CageLayer {
     style: NoteStyleUniforms,
     options: { readonly y: number; readonly renderOrder: number },
   ) {
+    const quads = inOrder(cageQuads(regions))
     this.mesh = new Mesh(
-      geometry(cageQuads(regions)),
+      geometry(quads),
       new ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: FRAGMENT,
@@ -275,6 +279,12 @@ export class CageLayer {
     this.mesh.frustumCulled = false
     this.mesh.renderOrder = options.renderOrder
     this.twin = new GlowTwin(this.mesh, 'emitter')
+    this.window = new InstanceWindow(this.mesh.geometry, quads, false, [this.mesh, this.twin.mesh])
+  }
+
+  /** All the layer's regions, in view or not. */
+  get count(): number {
+    return this.window.song.instanceCount
   }
 
   /** Replaces the regions (cheap: one instance buffer). */
@@ -282,11 +292,13 @@ export class CageLayer {
     this.setQuads(cageQuads(regions))
   }
 
-  /** Replaces the instances with ready quads (rolling cages, milestone 11.5). */
+  /**
+   * Replaces the instances with ready quads (rolling cages, milestone 11.5): the culling window
+   * takes them, and the engine presizes its buffers again.
+   */
   setQuads(quads: readonly CageQuad[]): void {
-    const old = this.mesh.geometry
-    this.mesh.geometry = geometry(quads)
-    old.dispose()
+    const sorted = inOrder(quads)
+    this.window.reset(geometry(sorted), sorted)
   }
 
   /** Rolling cages' move ribbons and shared keys (milestone 11.5): uniforms, never a rebuild. */
@@ -326,7 +338,7 @@ export class CageLayer {
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose()
+    this.window.dispose()
     this.mesh.material.dispose()
     this.twin.dispose()
   }
@@ -339,21 +351,25 @@ function geometry(quads: readonly CageQuad[]): InstancedBufferGeometry {
     new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3),
   )
   g.setIndex([0, 1, 2, 0, 2, 3])
-  const attribute = (name: string, size: number, values: (q: CageQuad) => readonly number[]) =>
-    g.setAttribute(
-      name,
-      new InstancedBufferAttribute(new Float32Array(quads.flatMap(values)), size),
-    )
-  attribute('aRect', 4, (q) => [q.x0, q.x1, q.startTick, q.endTick])
-  attribute('aRectEnd', 2, (q) => [q.x0End, q.x1End])
-  attribute('aInner', 4, (q) => q.inner)
-  attribute('aEdges', 4, (q) => [...gap(q.startGap, q.openStart), ...gap(q.endGap, q.openEnd)])
-  attribute('aInset', 4, (q) => q.inset ?? [0, 0, 0, 0])
-  attribute('aSpan', 2, (q) => [q.spanStart, q.spanEnd])
-  attribute('aKind', 3, (q) => [q.carried ? 1 : 0, q.deck, KIND[q.kind]])
+  const values = (size: number, of: (q: CageQuad) => readonly number[]) =>
+    [Float32Array.from(quads.flatMap(of)), size] as const
+  // Packed into one array, so a window of them is one block to copy (milestone 11 culling).
+  packInstances(g, quads.length, {
+    aRect: values(4, (q) => [q.x0, q.x1, q.startTick, q.endTick]),
+    aRectEnd: values(2, (q) => [q.x0End, q.x1End]),
+    aInner: values(4, (q) => q.inner),
+    aEdges: values(4, (q) => [...gap(q.startGap, q.openStart), ...gap(q.endGap, q.openEnd)]),
+    aInset: values(4, (q) => q.inset ?? [0, 0, 0, 0]),
+    aSpan: values(2, (q) => [q.spanStart, q.spanEnd]),
+    aKind: values(3, (q) => [q.carried ? 1 : 0, q.deck, KIND[q.kind]]),
+  })
   g.instanceCount = quads.length
   return g
 }
+
+/** In time order (stable): what culling windows need. */
+const inOrder = (quads: readonly CageQuad[]) =>
+  [...quads].sort((a, b) => a.startTick - b.startTick)
 
 const KIND = { cage: 0, ribbon: 1, shared: 2 } as const
 

@@ -32,7 +32,7 @@ const FIRST_CAPACITY = 64
  * geometry per window would set one up for nearly every frame of dense music.
  */
 export class InstanceWindow {
-  private readonly spans: NoteSpans
+  private spans: NoteSpans
   private readonly slots = new Map<number, Slot>()
   /** The windows that need no change to the layer's own geometry. */
   private same: RangeBounds | null = null
@@ -150,6 +150,25 @@ export class InstanceWindow {
   /** Takes changes made after this frame's windows were chosen (label placement). */
   refresh(): void {
     for (const s of this.slots.values()) if (s.version !== this.version) this.fill(s)
+  }
+
+  /**
+   * New instances altogether (a cage layer's new regions, milestone 11.5): the song data and its
+   * spans. The slots are kept and refilled; the engine presizes them again.
+   */
+  reset(
+    full: InstancedBufferGeometry,
+    notes: readonly { readonly startTick: number; readonly endTick: number }[],
+    descending = false,
+  ): void {
+    const old = this.full
+    this.full = full
+    this.spans = new NoteSpans(notes, descending)
+    this.version++
+    this.same = null
+    this.mine = null
+    for (const mesh of this.meshes) mesh.geometry = full
+    old.dispose()
   }
 
   /** New song data (rounded or square heads); the old buffers are freed. */
