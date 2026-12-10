@@ -205,7 +205,7 @@ test('@looks new playfield controls change what the highway shows', async ({ pag
   await choose(page, page.getByTestId('setting-noteStyle-sustainFill-control'), 'Diagonal stripes')
   const stripes = await frame(page)
   expect(stripes).not.toEqual(neon)
-  await openSidebarSection(page, 'highway')
+  await openSidebarSection(page, 'highwayStyle')
   await nudge(page, 'highway.vignette', 'End')
   expect(await frame(page)).not.toEqual(stripes)
   expect(errors).toEqual([])
@@ -225,18 +225,22 @@ test('@looks quality presets set their cost settings; a tweak shows "modified"',
   await segment(page, 'render.quality', 'Off')
   await expect(budget).toHaveText('512')
   await expect(page.getByTestId('render-readout')).not.toContainText('bloom')
-  await expect(page.getByTestId('quality-status')).toBeHidden()
+  // The line under the preset says what it sets, and "modified" once something differs.
+  await expect(page.getByTestId('quality-status')).not.toContainText('modified')
   await nudge(page, 'render.particleBudget', 'ArrowRight')
-  await expect(page.getByTestId('quality-status')).toHaveText('Off · modified')
+  await expect(page.getByTestId('quality-status')).toContainText('Off · modified')
   await segment(page, 'render.quality', 'Low')
-  await expect(page.getByTestId('quality-status')).toBeHidden()
-  // Bloom settings are greyed out while bloom is off.
+  await expect(page.getByTestId('quality-status')).not.toContainText('modified')
+  // Bloom (a look setting in Effects since milestone 11.6) is greyed out while bloom is off.
   await segment(page, 'render.quality', 'Off')
+  await openSidebarSection(page, 'effects')
   await expect(setting(page, 'render.bloomStrength')).toHaveAttribute('data-disabled', 'true')
-  // …and say why.
-  await expect(page.getByTestId('section-render-hint')).toHaveText(
-    'Needs bloom (quality Low or higher)',
-  )
+  // …and says why.
+  await expect(
+    page
+      .getByTestId('section-effects-hint')
+      .filter({ hasText: 'Needs bloom (quality Low or higher)' }),
+  ).toBeVisible()
   await expect(page.getByTestId('setting-render-bloomStrength-hint')).toBeHidden()
   await openSidebarSection(page, 'effects')
   await expect(page.getByTestId('setting-effects-keyCone-hint')).toHaveText(
@@ -257,7 +261,7 @@ test('@looks looks: apply with Undo, modified, save as new, persist, delete with
   await select.click()
   await page.getByRole('option', { name: 'Classic', exact: true }).click()
   await expect(select).toContainText('Classic')
-  await expect(page.getByTestId('look-status')).toBeHidden()
+  await expect(select).not.toContainText('modified')
   await page.getByTestId('toast-undo').click()
   await expect(select).toContainText('Defaults')
 
@@ -265,14 +269,16 @@ test('@looks looks: apply with Undo, modified, save as new, persist, delete with
   await page.getByRole('option', { name: 'Classic', exact: true }).click()
   await openSidebarSection(page, 'lines')
   await segment(page, 'lines.nowStyle', 'Neon')
-  await expect(page.getByTestId('look-status')).toHaveText('Classic · modified')
+  // "· modified" sits in the select itself (milestone 11.6).
+  await expect(select).toContainText('Classic')
+  await expect(select).toContainText('modified')
   // Built-in looks can't be overwritten: only "Save as new…".
   await expect(page.getByTestId('look-save')).toBeHidden()
   await page.getByTestId('look-save-new').click()
   await page.getByTestId('look-name').fill('Neon night')
   await page.getByTestId('look-name-save').click()
   await expect(select).toContainText('Neon night')
-  await expect(page.getByTestId('look-status')).toBeHidden()
+  await expect(select).not.toContainText('modified')
 
   await page.reload()
   await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
@@ -331,8 +337,8 @@ test('@looks looks: save, rename, export, delete, import the file back, Undo; co
   expect(file).toMatchObject({ format: 'pianomeister-look', version: SETTINGS_VERSION })
   expect(file.looks[0]).toMatchObject({ name: 'Night drive' })
   expect(file.looks[0].settings.lines.nowStyle).toBe('neon')
-  // A look is the whole playfield setup: the camera travels with it, device cost never.
-  expect(file.looks[0].settings.camera).toHaveProperty('tiltDeg')
+  // A look is the look of the playfield: the stage (camera) and device cost never travel with it.
+  expect(file.looks[0].settings.camera).toBeUndefined()
   expect(file.looks[0].settings.render).not.toHaveProperty('quality')
 
   await menu.click()
@@ -350,14 +356,15 @@ test('@looks looks: save, rename, export, delete, import the file back, Undo; co
   const stored = () =>
     page.evaluate(() => JSON.parse(localStorage.getItem('pianomeister.settings') ?? '{}'))
   await expect.poll(async () => (await stored()).settings.lines.nowStyle).toBe('neon')
-  await expect(page.getByTestId('look-status')).toBeHidden()
+  await expect(page.getByTestId('look-select')).not.toContainText('modified')
   await page.getByTestId('toast-undo').click()
   await expect(select).toContainText('Classic')
 
   // Device cost was never touched by any look.
   await openSidebarSection(page, 'render')
-  await expect(page.getByTestId('quality-status')).toBeHidden()
+  await expect(page.getByTestId('quality-status')).not.toContainText('modified')
   await expect(setting(page, 'render.quality')).toContainText('Low')
+  await page.getByTestId('sidebar-tab-look').click()
 
   // A file that isn't a look changes nothing and says so.
   await page.getByTestId('look-file').setInputFiles({

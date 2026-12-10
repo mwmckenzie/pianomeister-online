@@ -163,12 +163,12 @@ test('@player sidebar sections: one open at a time, scrolled to the top, remembe
   await expect(sidebar.locator('[data-state="open"][data-testid^="accordion-"]')).toHaveCount(0)
   await expect(page.getByTestId('look-picker')).toBeVisible()
 
-  const camera = page.getByTestId('accordion-camera')
+  const lines = page.getByTestId('accordion-lines')
   const effects = page.getByTestId('accordion-effects')
-  await camera.click()
-  await expect(camera).toHaveAttribute('aria-expanded', 'true')
+  await lines.click()
+  await expect(lines).toHaveAttribute('aria-expanded', 'true')
   await effects.click()
-  await expect(camera).toHaveAttribute('aria-expanded', 'false')
+  await expect(lines).toHaveAttribute('aria-expanded', 'false')
   await expect(effects).toHaveAttribute('aria-expanded', 'true')
   // The opened header ends at the top of the scroll area.
   const scroll = sidebar.locator('.scroll')
@@ -181,16 +181,16 @@ test('@player sidebar sections: one open at a time, scrolled to the top, remembe
 
   await page.reload()
   await expect(page.getByTestId('accordion-effects')).toHaveAttribute('aria-expanded', 'true')
-  await expect(page.getByTestId('accordion-camera')).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByTestId('accordion-lines')).toHaveAttribute('aria-expanded', 'false')
   await page.getByTestId('accordion-effects').click()
   await expect(sidebar.locator('[aria-expanded="true"][data-testid^="accordion-"]')).toHaveCount(0)
 
   // Keyboard: a focused header toggles with Enter and Space.
-  await page.getByTestId('accordion-keyboard').focus()
+  await page.getByTestId('accordion-names').focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByTestId('accordion-keyboard')).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByTestId('accordion-names')).toHaveAttribute('aria-expanded', 'true')
   await page.keyboard.press('Space')
-  await expect(page.getByTestId('accordion-keyboard')).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByTestId('accordion-names')).toHaveAttribute('aria-expanded', 'false')
   expect(errors).toEqual([])
 })
 
@@ -201,12 +201,13 @@ test('@player a changed setting lights its reset icon, and reset restores the de
   await openSidebarSection(page, 'camera')
   const reset = resetButton(page, 'camera.tiltDeg')
   await expect(reset).toHaveAttribute('data-changed', 'false')
-  await expect(page.getByTestId('accordion-camera').locator('.dot')).toHaveCount(0)
+  // The section's heading reset lights too (milestone 11.6: the Stage tab's sections stay open).
+  await expect(page.getByTestId('section-camera-reset')).toHaveAttribute('data-changed', 'false')
 
   await nudge(page, 'camera.tiltDeg', 'Shift+ArrowLeft', 5)
   await expect(shownValue(page, 'camera.tiltDeg')).toHaveText('30°')
   await expect(reset).toHaveAttribute('data-changed', 'true')
-  await expect(page.getByTestId('accordion-camera').locator('.dot')).toHaveCount(1)
+  await expect(page.getByTestId('section-camera-reset')).toHaveAttribute('data-changed', 'true')
 
   await reset.click()
   await expect(shownValue(page, 'camera.tiltDeg')).toHaveText('35°')
@@ -223,7 +224,7 @@ test('@player section reset applies at once with Undo; a newer reset replaces th
   await nudge(page, 'camera.pan', 'Shift+ArrowRight', 4)
   await expect(shownValue(page, 'camera.pan')).toHaveText('2.0')
 
-  await page.getByTestId('reset-section-camera').click()
+  await page.getByTestId('section-camera-reset').click()
   await expect(shownValue(page, 'camera.tiltDeg')).toHaveText('35°')
   await expect(shownValue(page, 'camera.pan')).toHaveText('0.0')
   await expect(page.getByTestId('toast-undo')).toBeVisible()
@@ -236,7 +237,7 @@ test('@player section reset applies at once with Undo; a newer reset replaces th
   await openSidebarSection(page, 'keyboard')
   await nudge(page, 'keyboard.gap', 'Shift+ArrowRight', 2)
   await openSidebarSection(page, 'camera')
-  await page.getByTestId('reset-section-camera').click()
+  await page.getByTestId('section-camera-reset').click()
   await openSidebarSection(page, 'keyboard')
   await page.getByRole('button', { name: 'Reset keyboard to grand piano' }).click()
   await expect(page.getByTestId('toast-undo')).toHaveCount(1)
@@ -466,7 +467,8 @@ test('@player while playing, idle controls fade out and any activity brings them
   await page.keyboard.press('Escape')
   // Focus on a playfield panel control keeps them.
   await page.getByTestId('toggle-sidebar').click()
-  await page.getByTestId('accordion-camera').focus()
+  await page.getByTestId('sidebar-tab-look').click()
+  await page.getByTestId('accordion-lines').focus()
   await page.mouse.move(640, 400)
   await page.clock.fastForward(2600)
   await expect(controls).not.toHaveClass(/hidden/)

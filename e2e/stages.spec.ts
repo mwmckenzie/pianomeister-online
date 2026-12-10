@@ -1,0 +1,147 @@
+import { type Page } from '@playwright/test'
+import { expect, test } from './fixtures'
+
+import { watchErrors } from './support'
+
+/** The playfield panel, open on a tab. */
+async function openTab(page: Page, tab: 'stage' | 'look' | 'device'): Promise<void> {
+  if (!(await page.getByTestId('playfield-sidebar').isVisible())) {
+    await page.getByTestId('toggle-sidebar').click()
+  }
+  await page.getByTestId(`sidebar-tab-${tab}`).click()
+}
+
+async function openPlayer(page: Page): Promise<void> {
+  await page.goto('./#/')
+  await expect(page.getByTestId('hud-bars')).not.toHaveText('')
+}
+
+/** Moves a number setting's slider by `steps` (keyboard). */
+async function nudgeSlider(page: Page, key: string, steps: number): Promise<void> {
+  const slider = page.getByTestId(`setting-${key}-control`).getByRole('slider')
+  for (let i = 0; i < Math.abs(steps); i++)
+    await slider.press(steps > 0 ? 'ArrowRight' : 'ArrowLeft')
+}
+
+const shown = (page: Page, key: string) => page.getByTestId(`setting-${key}-value`)
+
+async function pickLook(page: Page, name: string): Promise<void> {
+  await page.getByTestId('look-select').click()
+  await page.getByRole('option', { name, exact: true }).click()
+}
+
+test('@stages the playfield panel has Stage, Look and Device tabs; the open one is remembered', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openPlayer(page)
+  await openTab(page, 'stage')
+  await expect(page.getByTestId('sidebar-tab-note')).toHaveText(
+    'Saved in stages · the same for every look',
+  )
+  // The stage's sections, always open: all eleven keyboard rows.
+  await expect(page.getByTestId('section-camera')).toBeVisible()
+  await expect(
+    page.getByTestId('section-keyboard').getByTestId(/^setting-keyboard-.*-control$/),
+  ).toHaveCount(11)
+  await openTab(page, 'device')
+  await expect(page.getByTestId('setting-render-quality-control')).toBeVisible()
+  await expect(page.getByTestId('sidebar-tab-note')).toHaveText(
+    'This device only · never in looks, stages or backups',
+  )
+  await page.reload()
+  await expect(page.getByTestId('hud-bars')).not.toHaveText('')
+  // The panel stays open across a reload, on the tab that was open.
+  await expect(page.getByTestId('playfield-sidebar')).toBeVisible()
+  await expect(page.getByTestId('sidebar-tab-device')).toHaveAttribute('aria-selected', 'true')
+  expect(errors).toEqual([])
+})
+
+test('@stages @looks picking a look never moves the camera, the look-ahead or the keyboard', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openPlayer(page)
+  await openTab(page, 'stage')
+  await nudgeSlider(page, 'camera-tiltDeg', 4)
+  await nudgeSlider(page, 'highway-lookAheadBeats', 2)
+  const tilt = await shown(page, 'camera-tiltDeg').textContent()
+  const ahead = await shown(page, 'highway-lookAheadBeats').textContent()
+  await openTab(page, 'look')
+  await pickLook(page, 'Neon')
+  await openTab(page, 'stage')
+  await expect(shown(page, 'camera-tiltDeg')).toHaveText(tilt ?? '')
+  await expect(shown(page, 'highway-lookAheadBeats')).toHaveText(ahead ?? '')
+  expect(errors).toEqual([])
+})
+
+test('@stages a stage is saved, picked again with Undo, and shows modified with Revert', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openPlayer(page)
+  await openTab(page, 'stage')
+  await expect(page.getByTestId('stage-select')).toHaveText(/No stage saved/)
+  // With none saved, only Save as new and Import.
+  await page.getByTestId('stage-menu').click()
+  await expect(page.getByTestId('stage-rename')).toBeDisabled()
+  await expect(page.getByTestId('stage-export-all')).toBeDisabled()
+  await expect(page.getByTestId('stage-import')).toBeEnabled()
+  await page.keyboard.press('Escape')
+
+  await nudgeSlider(page, 'camera-tiltDeg', 6)
+  const wide = await shown(page, 'camera-tiltDeg').textContent()
+  await page.getByTestId('stage-save-current').click()
+  await page.getByTestId('stage-name').fill('Sofa')
+  await page.getByTestId('stage-name-save').click()
+  await expect(page.getByTestId('stage-select')).toHaveText(/^Sofa/)
+
+  // Changed since: "· modified", and Revert puts the stage back.
+  await nudgeSlider(page, 'camera-tiltDeg', -8)
+  await expect(page.getByTestId('stage-select')).toContainText('modified')
+  await page.getByTestId('stage-revert').click()
+  await expect(shown(page, 'camera-tiltDeg')).toHaveText(wide ?? '')
+  await expect(page.getByTestId('stage-select')).not.toContainText('modified')
+
+  // Undo of the pick (the Revert) brings back what was on screen before it.
+  await page.getByTestId('toast-undo').click()
+  await expect(shown(page, 'camera-tiltDeg')).not.toHaveText(wide ?? '')
+  expect(errors).toEqual([])
+})
+
+test('@stages @looks Set for all looks sets every look, marks built-ins customised, and Undo puts them back', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openPlayer(page)
+  await openTab(page, 'look')
+  await page.getByTestId('accordion-lines').click()
+  await nudgeSlider(page, 'lines-nowGlow', 3)
+  const forAll = page.getByTestId('setting-lines-nowGlow-for-all')
+  await expect(forAll).toHaveAttribute('data-differs', 'true')
+  await forAll.click()
+  const notice = page.getByText(/ set for \d+ looks$/)
+  await expect(notice).toBeVisible()
+  // Every look has it now: nothing left to set; Study is "customised".
+  await expect(forAll).toHaveAttribute('data-differs', 'false')
+  await expect(page.getByTestId('toast-undo')).toBeVisible()
+
+  // Undo (straight away, while the notice shows): every look and override as before.
+  await page.getByTestId('toast-undo').click()
+  await expect(forAll).toHaveAttribute('data-differs', 'true')
+  await page.getByTestId('look-select').click()
+  await expect(page.getByRole('option', { name: 'Study', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  // Again, then Study picked: "customised", not modified; Reset to original clears it.
+  await forAll.click()
+  await page.getByTestId('look-select').click()
+  await expect(page.getByRole('option', { name: 'Study · customised' })).toBeVisible()
+  await page.getByRole('option', { name: 'Study · customised' }).click()
+  await expect(page.getByTestId('look-select')).toContainText('customised')
+  await expect(page.getByTestId('look-select')).not.toContainText('modified')
+  await page.getByTestId('look-menu').click()
+  await page.getByTestId('look-reset-original').click()
+  await expect(page.getByTestId('look-select')).not.toContainText('customised')
+  expect(errors).toEqual([])
+})

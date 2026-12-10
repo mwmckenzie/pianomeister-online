@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { SETTINGS_LAYOUT } from '../src/core/settings/SETTINGS_LAYOUT'
 
 /** Collects console errors and page errors for the whole test. */
 export function watchErrors(page: Page): string[] {
@@ -51,6 +52,10 @@ export async function openSidebarSection(page: Page, section: string): Promise<v
   if (!(await page.getByTestId('playfield-sidebar').isVisible())) {
     await page.getByTestId('toggle-sidebar').click()
   }
+  // The panel's tabs (milestone 11.6): Stage and Device sections are always open; Look's fold.
+  const tab = SETTINGS_LAYOUT.sidebar.find((s) => s.id === section)?.tab ?? 'look'
+  await page.getByTestId(`sidebar-tab-${tab}`).click()
+  if (tab !== 'look') return
   const trigger = page.getByTestId(`accordion-${section}`)
   if ((await trigger.getAttribute('data-state')) !== 'open') await trigger.click()
 }
