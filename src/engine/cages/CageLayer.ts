@@ -319,6 +319,14 @@ export class CageLayer {
     if (u.uShowOverlaps) u.uShowOverlaps.value = options.showOverlaps ? 1 : 0
   }
 
+  /**
+   * Kept off the notes by the stencil (NoteMask), or, at Minimal (milestone 11 Phase 3), plain
+   * quads behind the notes: no stencil test, so translucent notes may take the cage's tint.
+   */
+  setStencil(on: boolean): void {
+    this.mesh.material.stencilWrite = on
+  }
+
   /** Strength of carried (rest) bars, 0–1: a uniform, so the setting never rebuilds. */
   setCarried(strength: number): void {
     const u = this.mesh.material.uniforms.uCarried
@@ -374,8 +382,7 @@ function geometry(quads: readonly CageQuad[]): InstancedBufferGeometry {
 }
 
 /** In time order (stable): what culling windows need. */
-const inOrder = (quads: readonly CageQuad[]) =>
-  [...quads].sort((a, b) => a.startTick - b.startTick)
+const inOrder = (quads: readonly CageQuad[]) => [...quads].sort((a, b) => a.startTick - b.startTick)
 
 const KIND = { cage: 0, ribbon: 1, shared: 2 } as const
 

@@ -1014,7 +1014,12 @@ export class Engine {
         (pedal.show && (pedal.fillOpacity > 0 || pedal.border)) ||
         song.handCages.right.mesh.visible ||
         song.handCages.left.mesh.visible
-      for (const mask of song.masks) mask.sync(cageShown)
+      // Minimal draws cages as plain quads behind the notes: no stencil pass, no note masks.
+      const stencil = QUALITY_LEVELS[settings.render.quality].draw.cages === 'stencil'
+      for (const cage of [song.pedals, song.handCages.right, song.handCages.left]) {
+        cage.setStencil(stencil)
+      }
+      for (const mask of song.masks) mask.sync(cageShown && stencil)
     }
     if (this.pipeline !== null) {
       this.pipeline.configure(settings.render, settings.highway.vignette)
