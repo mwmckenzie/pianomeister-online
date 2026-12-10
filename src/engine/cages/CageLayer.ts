@@ -38,6 +38,7 @@ attribute vec4 aRect;    // x0, x1 at the start; start tick, end tick
 attribute vec2 aRectEnd; // x0, x1 at the end (sloped sides: rolling outlines, ribbons)
 attribute vec4 aInner;   // the comfortable position's x0, x1 at the start, then at the end
 attribute vec4 aEdges;   // per end, the x range with no border: start lo, hi; end lo, hi
+attribute vec4 aInset;   // borders inset onto the cage's side: left, right, start, end (0/1)
 attribute vec2 aSpan;    // the region's start and end ticks (pieces of one region share it)
 attribute vec3 aKind;    // carried (0/1), deck, kind (0 cage, 1 move ribbon, 2 shared keys)
 varying float vX;
@@ -58,6 +59,7 @@ varying float vXWorld;
 varying float vFromStart;
 varying float vToEnd;
 varying vec4 vEdges;
+varying vec4 vInset;
 void main() {
   // The border is centred on the outline (milestone 11 Phase 1d fix): the quad reaches half its
   // width beyond every closed edge, so the outer half has somewhere to draw.
@@ -97,6 +99,7 @@ void main() {
   vFromStart = (tick - aRect.z) * uUnitsPerTick;
   vToEnd = (aRect.w - tick) * uUnitsPerTick;
   vEdges = aEdges;
+  vInset = aInset;
   gl_Position = projectionMatrix * viewMatrix * vec4(x, uY, tickToZ(tick), 1.0);
 }
 `
@@ -139,6 +142,7 @@ varying float vXWorld;
 varying float vFromStart;
 varying float vToEnd;
 varying vec4 vEdges;
+varying vec4 vInset;
 void main() {
   bool ribbon = vKind > 0.5 && vKind < 1.5;
   bool shared = vKind > 1.5;
@@ -152,10 +156,15 @@ void main() {
   // Signed distance inside the cage's outline (world units; negative outside), rounded at the
   // corners. An end's border runs only outside its gap (a step, a join: milestone 11.5), a
   // half width into it so it meets the side it turns into.
-  float dx = min(vX * vCosL, (vWidth - vX) * vCosR);
+  // Where the hands' cages touch (milestone 11.5, review round 6), a side's or a step's border
+  // is inset onto the cage's own side: measured half a border width further in.
+  float dx = min(vX * vCosL - vInset.x * halfWidth, (vWidth - vX) * vCosR - vInset.y * halfWidth);
   float startHere = vStartEdge * max(step(vXWorld, vEdges.x + halfWidth), step(vEdges.y - halfWidth, vXWorld));
   float endHere = vEndEdge * max(step(vXWorld, vEdges.z + halfWidth), step(vEdges.w - halfWidth, vXWorld));
-  float dz = min(mix(1e3, vFromStart, startHere), mix(1e3, vToEnd, endHere));
+  float dz = min(
+    mix(1e3, vFromStart - vInset.z * halfWidth, startHere),
+    mix(1e3, vToEnd - vInset.w * halfWidth, endHere)
+  );
   float inside = min(dx, dz);
   if (uRadius > 0.0 && dx < uRadius && dz < uRadius) {
     inside = uRadius - length(vec2(uRadius - dx, uRadius - dz));
@@ -337,6 +346,7 @@ function geometry(quads: readonly CageQuad[]): InstancedBufferGeometry {
   attribute('aRectEnd', 2, (q) => [q.x0End, q.x1End])
   attribute('aInner', 4, (q) => q.inner)
   attribute('aEdges', 4, (q) => [...gap(q.startGap, q.openStart), ...gap(q.endGap, q.openEnd)])
+  attribute('aInset', 4, (q) => q.inset ?? [0, 0, 0, 0])
   attribute('aSpan', 2, (q) => [q.spanStart, q.spanEnd])
   attribute('aKind', 3, (q) => [q.carried ? 1 : 0, q.deck, KIND[q.kind]])
   g.instanceCount = quads.length

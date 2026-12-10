@@ -32,6 +32,12 @@ export interface CageQuad {
    */
   readonly startGap?: readonly [number, number]
   readonly endGap?: readonly [number, number]
+  /**
+   * Borders inset onto the cage's own side (1) instead of centred on the edge (0): its left
+   * side, right side, start and end. Where two hands' rolling cages touch (review round 6),
+   * so both borders show.
+   */
+  readonly inset?: readonly [number, number, number, number]
   readonly spanStart: number
   readonly spanEnd: number
   readonly carried: boolean

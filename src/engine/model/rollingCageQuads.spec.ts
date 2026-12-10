@@ -1,11 +1,31 @@
 // @vitest-environment node
+import { readdirSync, readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
+import { mulberry32 } from '@/core/bench/mulberry32'
+import { DEFAULT_ROLLING_SETTINGS } from '@/core/cages/rolling/DEFAULT_ROLLING_SETTINGS'
+import { planRollingCages } from '@/core/cages/rolling/planRollingCages'
 import type { RollingCages } from '@/core/cages/rolling/RollingCages'
+import type { Note } from '@/core/song/Note'
+import { parseMidi } from '@/core/song/parseMidi'
+import { BarMap } from '@/core/timing/BarMap'
+import { TempoMap } from '@/core/timing/TempoMap'
 
+import type { CageQuad } from './cageQuads'
 import { keyLayout } from './keyLayout'
 import { KEYBOARD } from './KEYBOARD'
+import { rollingBorderFaults } from './rollingBorderFaults'
 import { rollingCageQuads } from './rollingCageQuads'
+
+const FAR = 1e4
+/** Every .mid in a repo folder, read from disk. */
+const folder = (path: string) => {
+  const url = new URL(`../../../${path}/`, import.meta.url)
+  return readdirSync(url)
+    .filter((f) => f.endsWith('.mid'))
+    .map((f) => [`${path}/${f}`, new Uint8Array(readFileSync(new URL(f, url)))] as const)
+}
 
 const BEAT = 480
 const left = (midi: number) => keyLayout()[midi - KEYBOARD.lowest]?.x ?? NaN
@@ -193,5 +213,153 @@ describe('rollingCageQuads', () => {
   it('draws shared keys with the right hand only', () => {
     expect(quads.filter((q) => q.kind === 'shared')).toHaveLength(1)
     expect(rollingCageQuads(plan, 'left', () => BEAT)).toEqual([])
+  })
+
+  describe('every outline drawn is one closed loop; touching borders both show (review round 6)', () => {
+    const faultsOf = (cages: RollingCages, beat: (tick: number) => number) =>
+      (['right', 'left'] as const).flatMap((hand) =>
+        rollingBorderFaults(rollingCageQuads(cages, hand, beat), KEYBOARD.blackWidth).map(
+          (f) => `${hand} ${f.kind} ${f.tick}`,
+        ),
+      )
+
+    /**
+     * Sides where the hands' cages touch (the same x, within half a black key) without both
+     * borders inset onto their own sides: one would hide the other.
+     */
+    const bareTouches = (cages: RollingCages, beat: (tick: number) => number) => {
+      const of = (hand: 'right' | 'left') =>
+        rollingCageQuads(cages, hand, beat).filter((q) => q.kind === 'cage')
+      const at = (q: CageQuad, t: number, side: 0 | 1) => {
+        const f = (t - q.startTick) / (q.endTick - q.startTick)
+        return side === 0 ? q.x0 + (q.x0End - q.x0) * f : q.x1 + (q.x1End - q.x1) * f
+      }
+      const near = KEYBOARD.blackWidth / 2 + 1e-6
+      let bare = 0
+      const lefts = of('left')
+      for (const r of of('right')) {
+        for (const l of lefts) {
+          const from = Math.max(r.startTick, l.startTick)
+          const to = Math.min(r.endTick, l.endTick)
+          if (to <= from) continue
+          const m = (from + to) / 2
+          // The right hand above (its left side on the left hand's right), or crossed over.
+          if (
+            Math.abs(at(r, m, 0) - at(l, m, 1)) <= near &&
+            (r.inset?.[0] !== 1 || l.inset?.[1] !== 1)
+          ) {
+            bare++
+          }
+          if (
+            Math.abs(at(l, m, 0) - at(r, m, 1)) <= near &&
+            (l.inset?.[0] !== 1 || r.inset?.[1] !== 1)
+          ) {
+            bare++
+          }
+        }
+      }
+      return bare
+    }
+
+    it('checks what it should: a missing step, a border inside, a pinch, a sliver', () => {
+      const kinds = (q: CageQuad[]) => rollingBorderFaults(q, 0.5).map((f) => f.kind)
+      const slice = (a: number, b: number, x0: number, x1: number): CageQuad => ({
+        x0,
+        x1,
+        x0End: x0,
+        x1End: x1,
+        inner: [x0, x1, x0, x1],
+        kind: 'cage',
+        startTick: a,
+        endTick: b,
+        openStart: a !== 0,
+        openEnd: b !== 20,
+        spanStart: 0,
+        spanEnd: 20,
+        carried: false,
+        deck: -1,
+      })
+      expect(kinds([slice(0, 10, 0, 4), slice(10, 20, 0, 4)])).toEqual([])
+      // Wider after the cut, the step not bordered: missing.
+      expect(kinds([slice(0, 10, 0, 4), slice(10, 20, 0, 6)])).toEqual(['missing'])
+      expect(kinds([slice(0, 10, 0, 4), { ...slice(10, 20, 0, 6), startGap: [-FAR, 4] }])).toEqual(
+        [],
+      )
+      // A border across the inside: extra.
+      expect(kinds([{ ...slice(0, 10, 0, 4), openEnd: false }, slice(10, 20, 0, 4)])).toEqual([
+        'extra',
+      ])
+      // Two ranges touching nowhere: a pinch.
+      expect(
+        kinds([
+          { ...slice(0, 10, 0, 4), endGap: [FAR, FAR] },
+          { ...slice(10, 20, 6, 9), startGap: [FAR, FAR] },
+        ]),
+      ).toEqual(['pinch'])
+      expect(kinds([slice(0, 10, 0, 0.3), slice(10, 20, 0, 0.3)])).toContain('narrow')
+    })
+
+    it('holds for every bundled song and fixture', () => {
+      const files = [...folder('public/songs'), ...folder('test-fixtures/midi')]
+      expect(files.length).toBeGreaterThan(5)
+      for (const [name, bytes] of files) {
+        const song = parseMidi(bytes, { fileName: name })
+        const barMap = BarMap.fromSong(song, null)
+        const cages = planRollingCages(
+          song.notes,
+          (n) => (n.channel % 2 === 0 ? 'right' : 'left'),
+          { tempoMap: new TempoMap(song.ppq, song.tempoEvents), barMap },
+          DEFAULT_ROLLING_SETTINGS,
+        )
+        const beat = (t: number) =>
+          barMap.ticksPerBeat(Math.max(barMap.firstBar, barMap.tickToPosition(t).bar))
+        expect({ name, faults: faultsOf(cages, beat) }).toEqual({ name, faults: [] })
+        expect({ name, bare: bareTouches(cages, beat) }).toEqual({ name, bare: 0 })
+      }
+    }, 30_000)
+
+    it('holds for random passages', () => {
+      const random = mulberry32(611)
+      const maps = {
+        tempoMap: new TempoMap(480, [{ tick: 0, microsPerQuarter: 500_000 }]),
+        barMap: BarMap.fromSong(
+          {
+            ppq: 480,
+            durationTicks: 64 * 4 * 480,
+            timeSignatureEvents: [{ tick: 0, numerator: 4, denominator: 4 }],
+          },
+          null,
+        ),
+      }
+      for (let c = 0; c < 40; c++) {
+        const notes: Note[] = []
+        for (const channel of [0, 1]) {
+          let at = 0
+          let key = channel === 0 ? 64 : 52
+          for (let i = 0; i < 40; i++) {
+            at += [0, 0.25, 0.5, 1, 2][Math.floor(random() * 5)] as number
+            key = Math.min(100, Math.max(28, key + Math.round((random() - 0.5) * 14)))
+            const length = [0.25, 0.5, 1, 3][Math.floor(random() * 4)] as number
+            notes.push({
+              id: `${c}:${channel}:${i}`,
+              track: 0,
+              midi: key,
+              channel,
+              startTick: Math.round(at * 480),
+              endTick: Math.round((at + length) * 480),
+              velocity: 80,
+            })
+          }
+        }
+        const cages = planRollingCages(
+          notes,
+          (n) => (n.channel === 0 ? 'right' : 'left'),
+          maps,
+          DEFAULT_ROLLING_SETTINGS,
+        )
+        expect({ c, faults: faultsOf(cages, () => 480) }).toEqual({ c, faults: [] })
+        expect({ c, bare: bareTouches(cages, () => 480) }).toEqual({ c, bare: 0 })
+      }
+    })
   })
 })
