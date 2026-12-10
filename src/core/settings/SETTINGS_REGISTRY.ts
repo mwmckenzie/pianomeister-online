@@ -148,6 +148,7 @@ const pedalStriped = (s: PlayerSettings) => s.pedal.show && s.pedal.fill === 'st
 const pedalStripes = stripeShape('Stripes', sidebar('cages'), 1, pedalStriped)
 
 const handCagesOn = (s: PlayerSettings) => s.handCages.show
+const rollingOn = (s: PlayerSettings) => s.handCages.show && s.handCages.style === 'rolling'
 const handCageOn = (hand: 'right' | 'left') => (s: PlayerSettings) =>
   s.handCages.show && s.handCages[hand]
 const handCageBorder = (hand: 'right' | 'left') => (s: PlayerSettings) =>
@@ -868,6 +869,68 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
 
     // Hand cages (milestone 10): each hand's keys per bar; Classic keeps them off.
     'handCages.show': { ...bool('Hand cages', true, cages), group: HAND_CAGES },
+    // Milestone 11.5: new players get Rolling; stored settings and saved looks from before keep
+    // By bar (migration v12), so nothing changes under anyone.
+    'handCages.style': {
+      kind: 'choice',
+      label: 'Cage style',
+      default: 'rolling' as 'byBar' | 'rolling',
+      home: cages,
+      options: [
+        { value: 'byBar', label: 'By bar' },
+        { value: 'rolling', label: 'Rolling' },
+      ],
+      group: HAND_CAGES,
+      visible: handCagesOn,
+    },
+    'handCages.comfortSpan': {
+      ...num('Comfortable hand span (semitones)', 7, cages, [5, 9, 1], 'none', 0),
+      ...whole,
+      group: HAND_CAGES,
+      visible: rollingOn,
+    },
+    'handCages.maxStretch': {
+      ...num('Maximum stretch (semitones)', 12, cages, [10, 16, 1], 'none', 0),
+      ...whole,
+      group: HAND_CAGES,
+      visible: rollingOn,
+    },
+    'handCages.balance': {
+      ...num('Prefer moving ↔ prefer stretching', 0.5, cages, [0, 1, 0.05]),
+      ...percent,
+      group: HAND_CAGES,
+      visible: rollingOn,
+      // Within the maximum stretch the hand never moves (review rounds 6 and 7).
+      limitHint: (s) =>
+        `Changes the cages' widths, and the moves past the maximum stretch (${s.handCages.maxStretch} semitones); within it the hand never moves.`,
+    },
+    'handCages.minWidth': {
+      ...num('Minimum width (semitones)', 5, cages, [5, 8, 1], 'none', 0),
+      ...whole,
+      group: HAND_CAGES,
+      visible: rollingOn,
+      // At most the comfortable span (milestone 11.5): constrainHandCages.
+      limitHint: (s) =>
+        s.handCages.comfortSpan < 8
+          ? `At most the comfortable hand span (${s.handCages.comfortSpan} semitones).`
+          : null,
+    },
+    'handCages.showMoves': {
+      ...bool('Show moves', true, cages),
+      group: HAND_CAGES,
+      visible: rollingOn,
+    },
+    'handCages.moveOpacity': {
+      ...num('Move ribbon opacity', 0.5, cages, [0, 1, 0.05]),
+      ...percent,
+      group: HAND_CAGES,
+      visible: (s) => rollingOn(s) && s.handCages.showMoves,
+    },
+    'handCages.showOverlaps': {
+      ...bool('Mark shared keys', true, cages),
+      group: HAND_CAGES,
+      visible: rollingOn,
+    },
     'handCages.right': {
       ...bool('Right hand', true, cages),
       group: HAND_CAGES,

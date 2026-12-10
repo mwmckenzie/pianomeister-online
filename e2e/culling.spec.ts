@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { type Page } from '@playwright/test'
 
 import { BUILT_IN_LOOKS } from '../src/core/looks/BUILT_IN_LOOKS'
+import { DEFAULT_SETTINGS } from '../src/core/settings/DEFAULT_SETTINGS'
 import { SETTINGS_VERSION } from '../src/core/settings/loadSettings'
 import { QUALITY_PRESETS } from '../src/core/settings/QUALITY_PRESETS'
 import { LONG_DEMO, openSong, type Settings } from './contactSheet'
@@ -19,6 +20,10 @@ import { seedPractice, SONG_IDS, watchErrors } from './support'
  * - `-full` (`@pixels-full`, `@exact-full`): once, before a pull request.
  */
 const DENSE_SHORT = fileURLToPath(new URL('../test-fixtures/midi/dense-short.mid', import.meta.url))
+const CAGES_DEMO = fileURLToPath(new URL('../test-fixtures/midi/cages-demo.mid', import.meta.url))
+/** Both cage styles (milestone 11.5): culled cages, By bar's and Rolling's, must not show. */
+const STYLES = ['byBar', 'rolling'] as const
+type CageStyleName = (typeof STYLES)[number]
 /** Pixels over the measured noise that don't count. */
 const NOISE_MARGIN = 24
 /**
@@ -26,9 +31,15 @@ const NOISE_MARGIN = 24
  * docs/reports/fix-m11-gpu-pixels.md): the first frame drawn right after a culling window's
  * buffer is refilled may differ from the whole song at black-head and outline edges, by at
  * most a few levels; drawn again it matches. Capped tightly over the run's redraw noise, and
- * only that first draw.
+ * only that first draw (the second draw's culling check stays strict).
+ *
+ * Level 5, not 3 (milestone 11.5, review round 9): the known ANGLE/D3D11 refill flip on note
+ * heads is 5 levels where they lie over the dark highway, 3 where a cage's fill lightens what is
+ * behind them. It is independent of the cage style: By bar with its cages hidden shows the same
+ * 11 px at level 5 as Rolling (dense chords, bar 10; docs/reports/feat-m11-5-rolling-cages.md,
+ * round 9). The pixel limit is unchanged.
  */
-const REFILL_CAP = { pixels: 48, level: 3 }
+const REFILL_CAP = { pixels: 48, level: 5 }
 /**
  * Software WebGL draws a frame the same way every time (noise 0 px in every Phase 1a case), so
  * one redraw shows its noise is still 0; the GPU keeps 20. More only cost time: 2.6 h in Phase 1a.
@@ -201,6 +212,53 @@ async function openCanon(page: Page): Promise<void> {
   await expect(page.getByTestId('hud-title')).toHaveText('Canon in D')
 }
 
+/**
+ * A look's settings with a cage style, opened, and for Rolling its plan drawn (it comes from
+ * the hands worker) before anything is compared.
+ */
+async function openStyled(
+  page: Page,
+  look: string,
+  style: CageStyleName,
+  over: Settings,
+  title: string,
+): Promise<void> {
+  await openWith(page, settingsOf(look, { ...over, handCages: { style } }), '&stats=1', title)
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as unknown as { pianomeisterCages: () => { style: string } | null }
+          ).pianomeisterCages()?.style ?? null,
+      ),
+    )
+    .toBe(style)
+}
+
+/**
+ * Canon in a look and view, opened with its cages drawn: a look with Rolling cages has them
+ * planned in a worker, so the frames compared wait for its plan (review round 10), as the
+ * per-style cases do; By bar's draw at once.
+ */
+async function openCanonViewed(page: Page, look: string, view: Settings): Promise<void> {
+  const settings = settingsOf(look, view)
+  await openWith(page, settings, '&stats=1', 'Canon in D')
+  const style =
+    (settings.handCages as { style?: string } | undefined)?.style ??
+    DEFAULT_SETTINGS.handCages.style
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as unknown as { pianomeisterCages: () => { style: string } | null }
+          ).pianomeisterCages()?.style ?? null,
+      ),
+    )
+    .toBe(style)
+}
+
 async function openWith(page: Page, settings: Settings, query = '', title = ''): Promise<void> {
   await page.evaluate(
     (value) => localStorage.setItem('pianomeister.settings', value),
@@ -278,6 +336,7 @@ const JOURNEY = (b: { far: number; loop: readonly [number, number]; last: number
 ]
 const CANON = JOURNEY({ far: 40, loop: [20, 21], last: 100 })
 const DENSE = JOURNEY({ far: 9, loop: [10, 10], last: 26 })
+const CAGES_JOURNEY = JOURNEY({ far: 6, loop: [5, 6], last: 14 })
 
 async function acrossSeam(page: Page, settings: Settings): Promise<Step[]> {
   await page.goto('./')
@@ -333,34 +392,50 @@ async function acrossSeam(page: Page, settings: Settings): Promise<Step[]> {
 
 // ── The fast loop ────────────────────────────────────────────────────────────────────────────
 
-test('@exact culling: Canon on software WebGL', async ({ page }) => {
-  const errors = watchErrors(page)
-  await openCanon(page)
-  await openWith(page, settingsOf('study', LONGEST), '', 'Canon in D')
-  const steps: Step[] = [
-    { kind: 'at', bar: 20, seconds: 0.2 },
-    { kind: 'at', bar: 40, seconds: 0.31, paused: true },
-  ]
-  check('Canon, software', await compare(page, steps, true, SOFTWARE_REDRAWS), true)
-  expect(errors).toEqual([])
-})
-
-for (const look of ['study', 'classic']) {
-  test(`@pixels culling: Canon, ${look}`, async ({ page }) => {
+for (const style of STYLES) {
+  test(`@exact culling: Canon on software WebGL, ${style}`, async ({ page }) => {
     const errors = watchErrors(page)
     await openCanon(page)
-    await openWith(page, settingsOf(look, LONGEST), '', 'Canon in D')
-    check(`Canon ${look}`, await compare(page, CANON, look === 'study'), false)
+    await openStyled(page, 'study', style, LONGEST, 'Canon in D')
+    const steps: Step[] = [
+      { kind: 'at', bar: 20, seconds: 0.2 },
+      { kind: 'at', bar: 40, seconds: 0.31, paused: true },
+    ]
+    check(`Canon, software, ${style}`, await compare(page, steps, true, SOFTWARE_REDRAWS), true)
     expect(errors).toEqual([])
   })
+}
 
-  test(`@pixels culling: dense chords, ${look}`, async ({ page }) => {
-    const errors = watchErrors(page)
-    await openSong(page, DENSE_SHORT, 'Dense short')
-    await openWith(page, settingsOf(look, LONGEST), '', 'Dense short')
-    check(`dense ${look}`, await compare(page, DENSE, look === 'study'), false)
-    expect(errors).toEqual([])
-  })
+for (const look of ['study', 'classic']) {
+  for (const style of STYLES) {
+    test(`@pixels culling: Canon, ${look}, ${style}`, async ({ page }) => {
+      const errors = watchErrors(page)
+      await openCanon(page)
+      await openStyled(page, look, style, LONGEST, 'Canon in D')
+      check(`Canon ${look} ${style}`, await compare(page, CANON, look === 'study'), false)
+      expect(errors).toEqual([])
+    })
+
+    test(`@pixels culling: dense chords, ${look}, ${style}`, async ({ page }) => {
+      const errors = watchErrors(page)
+      await openSong(page, DENSE_SHORT, 'Dense short')
+      await openStyled(page, look, style, LONGEST, 'Dense short')
+      check(`dense ${look} ${style}`, await compare(page, DENSE, look === 'study'), false)
+      expect(errors).toEqual([])
+    })
+
+    test(`@pixels culling: the cages demo, ${look}, ${style}`, async ({ page }) => {
+      const errors = watchErrors(page)
+      await openSong(page, CAGES_DEMO, 'Cages demo')
+      await openStyled(page, look, style, LONGEST, 'Cages demo')
+      check(
+        `cages demo ${look} ${style}`,
+        await compare(page, CAGES_JOURNEY, look === 'study'),
+        false,
+      )
+      expect(errors).toEqual([])
+    })
+  }
 
   test(`@pixels culling: a crossfade, ${look}`, async ({ page }) => {
     const errors = watchErrors(page)
@@ -429,14 +504,14 @@ for (const look of ['study', 'classic']) {
     test(`@full-pixels culling: Canon, ${look}, ${name}`, async ({ page }) => {
       test.setTimeout(600_000)
       await openCanon(page)
-      await openWith(page, settingsOf(look, view), '', 'Canon in D')
+      await openCanonViewed(page, look, view)
       check(`${look} ${name}`, await compare(page, CANON, false), false)
     })
     test(`@full-exact culling: Canon, ${look}, ${name}`, async ({ page }) => {
       // Software WebGL at the longest look-ahead takes seconds per frame.
       test.setTimeout(900_000)
       await openCanon(page)
-      await openWith(page, settingsOf(look, view), '', 'Canon in D')
+      await openCanonViewed(page, look, view)
       check(`${look} ${name}, software`, await compare(page, CANON, false, SOFTWARE_REDRAWS), true)
     })
   }

@@ -17,6 +17,7 @@ export function noteInstances(notes: readonly HandNote[], ppq: number): NoteInst
     const key = keys.get(note.midi)
     if (key === undefined) continue
     out.push({
+      id: note.id,
       midi: note.midi,
       x: key.x,
       width: key.width,

@@ -1,7 +1,16 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
-import { choose, openSidebarSection, setting, watchErrors } from './support'
+import {
+  choose,
+  openSidebarSection,
+  seedPractice,
+  segment,
+  setLoopBars,
+  setting,
+  SONG_IDS,
+  watchErrors,
+} from './support'
 
 /**
  * Milestone 10: hand cages. Each hand's keys per bar on the highway, from the song's hand
@@ -12,6 +21,8 @@ interface CageInfo {
   right: { count: number; visible: boolean }
   left: { count: number; visible: boolean }
   order: { pedal: number; cages: number; notes: number }
+  style: 'byBar' | 'rolling' | 'none'
+  rollingLoop: { startTick: number; endTick: number } | null
 }
 
 const cages = (page: Page) =>
@@ -67,6 +78,36 @@ test('@cages the global and per-hand toggles apply at once, without rebuilding',
   expect((await cages(page))?.left.visible).toBe(true)
 })
 
+test('@cages Rolling: drawn once its plan arrives; switching style swaps only the cages', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  // Seeded settings are from before milestone 11.5: they keep By bar.
+  await openPlayer(page)
+  const byBar = await cages(page)
+  expect(byBar?.style).toBe('byBar')
+  await openSidebarSection(page, 'cages')
+  await expect(setting(page, 'handCages.comfortSpan')).toBeHidden()
+  await segment(page, 'handCages.style', 'Rolling')
+  // The plan comes from the hands worker.
+  await expect.poll(async () => (await cages(page))?.style).toBe('rolling')
+  const rolling = await cages(page)
+  expect(rolling?.right.visible).toBe(true)
+  expect(rolling?.left.count).toBeGreaterThan(0)
+  // Rolling's own settings show with it.
+  await expect(setting(page, 'handCages.comfortSpan')).toBeVisible()
+  await expect(setting(page, 'handCages.showMoves')).toBeVisible()
+  await segment(page, 'handCages.style', 'By bar')
+  await expect.poll(async () => (await cages(page))?.style).toBe('byBar')
+  const back = await cages(page)
+  expect([back?.right.count, back?.left.count]).toEqual([byBar?.right.count, byBar?.left.count])
+  // Stored: Rolling again after a reload.
+  await segment(page, 'handCages.style', 'Rolling')
+  await page.reload()
+  await expect.poll(async () => (await cages(page))?.style).toBe('rolling')
+  expect(errors).toEqual([])
+})
+
 test('@cages @library a change of hand assignment in the Library updates the cages', async ({
   page,
 }) => {
@@ -85,4 +126,108 @@ test('@cages @library a change of hand assignment in the Library updates the cag
   await choose(page, page.getByTestId('hand-voice-1:1'), 'Left')
   await openPlayer(page)
   expect((await cages(page))?.left.count).toBe(both?.left.count)
+})
+
+test('@cages @loop Rolling: a loop gets a plan of its own inside it, the song’s back when it goes', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openPlayer(page)
+  await openSidebarSection(page, 'cages')
+  await segment(page, 'handCages.style', 'Rolling')
+  await expect.poll(async () => (await cages(page))?.style).toBe('rolling')
+  expect((await cages(page))?.rollingLoop).toBeNull()
+  await page.keyboard.press('Escape')
+  // Every frame until the loop's plan arrives: the song's cages stay up, never blank (round 8).
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      pianomeisterCages: () => {
+        style: string
+        right: { count: number; visible: boolean }
+      } | null
+      cageFrames: { style: string; count: number; visible: boolean }[]
+    }
+    w.cageFrames = []
+    const sample = () => {
+      const info = w.pianomeisterCages()
+      if (info !== null) w.cageFrames.push({ style: info.style, ...info.right })
+      if (w.cageFrames.length < 600) requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
+  await setLoopBars(page, 5, 8)
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('loop-value')).toHaveText('bars 5–8')
+  // The Minuet is in 3/4 at 480 ticks a beat: bars 5–8 are ticks 5760 to 11520.
+  await expect
+    .poll(async () => (await cages(page))?.rollingLoop)
+    .toEqual({ startTick: 5760, endTick: 11520 })
+  expect((await cages(page))?.style).toBe('rolling')
+  const frames = await page.evaluate(
+    () =>
+      (window as unknown as { cageFrames: { style: string; count: number; visible: boolean }[] })
+        .cageFrames,
+  )
+  expect(frames.length).toBeGreaterThan(0)
+  // Rolling throughout: not blank, and not By bar's cages standing in.
+  expect(frames.filter((f) => f.style !== 'rolling' || f.count === 0 || !f.visible)).toEqual([])
+  await page.getByTestId('toggle-loop').click()
+  await expect(page.getByTestId('loop-value')).toBeHidden()
+  await expect.poll(async () => (await cages(page))?.rollingLoop ?? null).toBeNull()
+  // The same loop again: its plan is kept, so the cages have it by the next frame (no poll).
+  await page.getByTestId('toggle-loop').click()
+  await expect(page.getByTestId('loop-value')).toHaveText('bars 5–8')
+  const next = await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() =>
+          resolve(
+            (
+              window as unknown as {
+                pianomeisterCages: () => { rollingLoop: unknown } | null
+              }
+            ).pianomeisterCages()?.rollingLoop,
+          ),
+        ),
+      ),
+  )
+  expect(next).toEqual({ startTick: 5760, endTick: 11520 })
+  expect(errors).toEqual([])
+})
+
+test('@cages @playlists Rolling in listening: each song’s own plan, placed on the timeline', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openPlayer(page)
+  await seedPractice(page, {
+    playlists: [
+      {
+        id: 'p',
+        profileId: 'default',
+        name: 'Two',
+        // Study has Rolling cages.
+        lookId: 'builtin:study',
+        entries: [SONG_IDS.minuet, SONG_IDS.invention].map((songId) => ({ songId, lookId: null })),
+        shuffle: false,
+        repeat: 'off',
+        createdAt: 1,
+        updatedAt: 1,
+        lastPlayedAt: null,
+      },
+    ],
+  })
+  await page.reload()
+  await page.waitForFunction(() => 'pianomeisterListening' in window)
+  await page.evaluate(() =>
+    (
+      window as unknown as { pianomeisterListening: { play(id: string): void } }
+    ).pianomeisterListening.play('p'),
+  )
+  await expect(page.getByTestId('listening-hud')).toBeVisible()
+  await expect.poll(async () => (await cages(page))?.style).toBe('rolling')
+  const info = await cages(page)
+  expect(info?.right.count).toBeGreaterThan(0)
+  expect(info?.left.count).toBeGreaterThan(0)
+  expect(errors).toEqual([])
 })

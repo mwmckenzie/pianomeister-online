@@ -33,7 +33,10 @@ import IconButton from '../components/IconButton.vue'
 import { formatTime } from '../format/formatTime'
 import { isTypingTarget } from '../input/isTypingTarget'
 import { keyCapture } from '../input/keyCapture'
+import type { PlaylistTimeline } from '@/core/playlists/PlaylistTimeline'
 import type { LoadedSong } from '../playback/LoadedSong'
+import { RollingCagePlanner } from '../playback/RollingCagePlanner'
+import { spliceLoopPlan } from '@/core/cages/rolling/spliceLoopPlan'
 import type { PlaybackSession } from '../playback/PlaybackSession'
 import { attachPlayLog } from '../playback/playLog'
 import { sceneSnapshot } from '../playback/sceneSnapshot'
@@ -445,7 +448,11 @@ function showSong(
   return sameEntry
 }
 
+/** The playlist timeline on the highway, with its songs (listening mode), for its cages. */
+let shownTimeline: { timeline: PlaylistTimeline; songs: readonly LoadedSong[] } | null = null
+
 function showOnHighway(prepared: LoadedSong): void {
+  shownTimeline = null
   engine?.setSong({
     notes: prepared.notes,
     ppq: prepared.song.ppq,
@@ -453,8 +460,115 @@ function showOnHighway(prepared: LoadedSong): void {
     pedalIntervals: prepared.pedalIntervals,
     endTick: prepared.song.durationTicks,
     handCages: prepared.handCages,
+    rolling: true,
   })
+  planCages()
 }
+
+const cagePlanner = new RollingCagePlanner()
+
+/** The planner's settings, as a key: a plan is for one song and these. */
+function rollingKey(): string {
+  const c = settingsStore.settings.handCages
+  return [c.comfortSpan, c.maxStretch, c.balance, c.minWidth].join()
+}
+
+/**
+ * Plans the loaded song's rolling hand cages in the worker (milestone 11.5) when they're shown;
+ * the engine draws none until the plan arrives. A plan that arrives after the song or the
+ * planner settings changed is dropped (a newer one is on its way).
+ */
+function planCages(): void {
+  if (listening.active && shownTimeline !== null) {
+    planTimelineCages()
+    return
+  }
+  const prepared = loaded.value
+  const cages = settingsStore.settings.handCages
+  if (prepared === null || !cages.show || cages.style !== 'rolling') return
+  const key = rollingKey()
+  // A loop is planned as its own passage (plan question 6): its plan replaces the song's inside
+  // it, and its Next repeats copy it.
+  const range = loop.value
+  const region =
+    range === null
+      ? null
+      : {
+          startTick: prepared.barMap.barStartTick(range.startBar),
+          endTick: prepared.barMap.barEndTick(range.endBar),
+        }
+  Promise.all([
+    cagePlanner.plan(prepared, cages),
+    region === null ? null : cagePlanner.plan(prepared, cages, region),
+  ])
+    .then(([song, inLoop]) => {
+      if (loaded.value !== prepared || rollingKey() !== key || loopKey() !== keyOf(range)) return
+      engine?.setRollingCages(
+        inLoop === null || region === null ? song : spliceLoopPlan(song, inLoop, region),
+        inLoop === null ? null : region,
+      )
+    })
+    .catch((e: unknown) => console.warn('Rolling cages could not be planned', e))
+}
+
+/**
+ * A playlist timeline's rolling cages (milestone 11.5, plan question 10): each song's own plan
+ * (cached per song), placed on the timeline as its notes are. A plan for a timeline that is no
+ * longer shown, or for other settings, is dropped.
+ */
+function planTimelineCages(): void {
+  const shown = shownTimeline
+  const cages = settingsStore.settings.handCages
+  if (shown === null || !cages.show || cages.style !== 'rolling') return
+  const key = rollingKey()
+  Promise.all(shown.songs.map((song) => cagePlanner.plan(song, cages)))
+    .then((plans) => {
+      if (shownTimeline !== shown || rollingKey() !== key) return
+      engine?.setRollingTimeline(
+        shown.timeline.placements.flatMap((placement, i) => {
+          const plan = plans[i]
+          const song = shown.songs[i]
+          if (plan === undefined || song === undefined) return []
+          return [{ plan, ...placement, beat: beatOf(song) }]
+        }),
+      )
+    })
+    .catch((e: unknown) => console.warn('Rolling cages could not be planned', e))
+}
+
+/** Ticks a beat at a song tick, from the song's own bar map. */
+function beatOf(song: LoadedSong): (tick: number) => number {
+  const { barMap } = song
+  return (tick) => barMap.ticksPerBeat(Math.max(barMap.firstBar, barMap.tickToPosition(tick).bar))
+}
+
+/**
+ * A playlist's next song, queued: its rolling plan and cage quads are made now (milestone 11.5),
+ * so the seam only places them on the timeline.
+ */
+function prepareTimelineCages(song: LoadedSong): void {
+  const cages = settingsStore.settings.handCages
+  if (!cages.show || cages.style !== 'rolling') return
+  cagePlanner
+    .plan(song, cages)
+    .then((plan) => engine?.prepareRolling(plan, beatOf(song)))
+    .catch((e: unknown) => console.warn('Rolling cages could not be planned', e))
+}
+
+const keyOf = (range: LoopRange | null) =>
+  range === null ? '' : `${range.startBar}-${range.endBar}`
+/** The loop the plan is for, as a key: a plan for another loop is dropped. */
+const loopKey = () => keyOf(loop.value)
+
+watch(
+  () => [
+    settingsStore.settings.handCages.show,
+    settingsStore.settings.handCages.style,
+    rollingKey(),
+    loopKey(),
+  ],
+  planCages,
+)
 
 function listenerFor(playback: PlaybackSession): ListeningController {
   listener ??= new ListeningController({
@@ -469,7 +583,8 @@ function listenerFor(playback: PlaybackSession): ListeningController {
     setTrackingSuspended: (on) => (statsStore.trackingSuspended = on || benching),
     crossfadeSec: () => settingsStore.settings.audio.crossfade,
     crossfadeCurve: () => settingsStore.settings.audio.crossfadeCurve,
-    showTimeline: (timeline, shiftTicks) => {
+    songPrepared: prepareTimelineCages,
+    showTimeline: (timeline, shiftTicks, songs) => {
       const started = performance.now()
       engine?.setSong(
         {
@@ -479,10 +594,13 @@ function listenerFor(playback: PlaybackSession): ListeningController {
           pedalIntervals: timeline.pedalIntervals,
           endTick: timeline.song.endTick,
           handCages: timeline.handCages,
+          rolling: true,
         },
         shiftTicks === null ? null : { shiftTicks },
       )
       engine?.setLoop(null)
+      shownTimeline = { timeline, songs }
+      planTimelineCages()
       return performance.now() - started
     },
     setSeam: (seam, band) => engine?.setPlaylistSeam(seam, band),

@@ -16,8 +16,10 @@ import { LIGHT_GLSL } from '../sceneLight'
 import { TIME_GLSL } from '../timeGlsl'
 import type { TimeUniforms } from '../TimeUniforms'
 import { NOTE_FILL_GLSL } from './NOTE_FILL_GLSL'
+import { PEDAL_TAIL } from './PEDAL_TAIL'
 import type { NoteColors } from '../NoteColors'
-import { noteGeometry, recolorNotes } from './noteGeometry'
+import type { LetGo } from './LetGo'
+import { noteGeometry, recolorNotes, setLetGo } from './noteGeometry'
 import { InstanceWindow } from './InstanceWindow'
 import type { NoteStyleUniforms } from './NoteStyleUniforms'
 
@@ -40,6 +42,7 @@ attribute vec3 aTicks;
 attribute vec3 aColor;
 attribute float aVelocity;
 attribute float aDeck;
+attribute float aLetGo;
 
 varying vec3 vNormal;
 varying vec3 vWorld;
@@ -53,9 +56,11 @@ varying float vVelocity;
 varying float vClipped;
 varying float vSeed;
 varying float vBand;
+varying float vLetGo;
 
 void main() {
   vBand = bandStrength(aDeck, aTicks.x);
+  vLetGo = aLetGo;
   // The head spans its visible ticks: clipped at the now line, so it sinks into the key. A ridge
   // (a raised sustain) spans the rest of the note, from the head's end.
 #ifdef RIDGE
@@ -100,6 +105,7 @@ const FRAGMENT = /* glsl */ `
 ${TIME_GLSL}
 ${LIGHT_GLSL}
 ${NOTE_FILL_GLSL}
+#define PEDAL_TAIL ${PEDAL_TAIL.toFixed(2)}
 uniform float uSideShade;   // 0–1: how much darker the vertical faces are than the top
 uniform float uOpacity;     // ridges: the top's opacity, the sustain's (heads: 1)
 uniform vec3 uDimColor;     // outside the loop, blocks fade toward the highway's colour
@@ -115,6 +121,7 @@ varying float vVelocity;
 varying float vClipped;
 varying float vSeed;
 varying float vBand;
+varying float vLetGo;
 
 void main() {
   float haze = hazeAlpha(vTick);
@@ -157,6 +164,13 @@ void main() {
   color *= 1.0 - uSideShade * side;
   // A ridge's top takes the sustain's transparency; its sides are opaque, so it reads as a block.
   float alpha = f.alpha * mix(uOpacity, 1.0, step(0.5, side));
+#ifdef RIDGE
+  // Past the hand's let-go the pedal holds the note (milestone 11.5): its top as light as a
+  // sustain's tail, its sides half faded toward the highway's colour.
+  float pedal = pedalTail(vTick, vLetGo);
+  alpha *= mix(1.0, mix(PEDAL_TAIL, 1.0, step(0.5, side)), pedal);
+  color = mix(color, uDimColor, 0.5 * pedal * step(0.5, side));
+#endif
   // Dimmed like an overlay in the highway's colour (opaque blocks: mix, not fade).
   color = mix(color, uDimColor, loopDim(vTick));
   // The ending song in the crossfade band fades toward the highway's colour, like its audio.
@@ -178,6 +192,8 @@ export class HeadLayer {
   readonly twin: GlowTwin<InstancedBufferGeometry>
   readonly window: InstanceWindow
   private readonly notes: readonly NoteInstance[]
+  /** The pedal's let-go ticks, written again when the geometry is replaced. */
+  private letGo: LetGo | null = null
 
   constructor(
     notes: readonly NoteInstance[],
@@ -247,6 +263,12 @@ export class HeadLayer {
     this.uniform('uOpacity', opacity)
   }
 
+  /** Ridges: where each note's hand lets go of it (by note id; others: never), the pedal's tail. */
+  setLetGo(letGo: LetGo): void {
+    this.letGo = letGo
+    if (setLetGo(this.window.song, this.notes, letGo)) this.window.touch()
+  }
+
   /** Takes the palette's current colours (after a change of note colours). */
   recolor(): void {
     recolorNotes(this.window.song, this.notes, this.colors)
@@ -260,6 +282,7 @@ export class HeadLayer {
     const wasRounded = this.mesh.geometry.getAttribute('aOffset').count === shapeCount(true)
     if (wasRounded !== rounded) {
       this.window.replace(noteGeometry(this.notes, shape(rounded), this.colors))
+      if (this.letGo !== null) this.setLetGo(this.letGo)
     }
     this.uniform('uRadius', rounded ? HEAD_EDGE_RADIUS : 0)
   }

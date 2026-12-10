@@ -120,4 +120,26 @@ describe('InstanceWindow', () => {
       [1, 100],
     ])
   })
+
+  it('takes new instances and their spans at reset (a cage layer’s new regions)', () => {
+    const { window, mesh } = layer()
+    window.update({ from: 1000, to: 1500 })
+    const later = Array.from({ length: 50 }, (_, i) => ({
+      startTick: 5000 + i * 100,
+      endTick: 5100 + i * 100,
+    }))
+    const full = new InstancedBufferGeometry()
+    packInstances(full, later.length, {
+      aTicks: [later.flatMap((n) => [n.startTick, n.endTick]), 2],
+      aColor: [later.map(() => 0), 1],
+    })
+    full.instanceCount = later.length
+    window.reset(full, later)
+    expect(window.song).toBe(full)
+    // The old window finds none of the new instances; a window over them finds them.
+    window.update({ from: 1000, to: 1500 })
+    expect(starts(mesh)).toEqual([])
+    window.update({ from: 5000, to: 5300 })
+    expect(starts(mesh)).toContain(5200)
+  })
 })

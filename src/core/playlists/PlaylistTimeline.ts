@@ -18,4 +18,14 @@ export interface PlaylistTimeline {
   /** Each song's hand cages in timeline ticks, with the song's deck (milestone 10). */
   readonly handCages: Readonly<Record<Hand, readonly (HandCage & { readonly deck: number })[]>>
   readonly segments: readonly PlaylistTimelineSegment[]
+  /**
+   * How each song (in order) is placed (milestone 11.5): its deck, its ticks on the timeline,
+   * and whether something of it starting at a song tick is still placed (from the middle of an
+   * overlap the ending song starts nothing new). For what's placed later: rolling cages.
+   */
+  readonly placements: readonly {
+    readonly deck: number
+    readonly toTick: (songTick: number) => number
+    readonly starts: (songTick: number) => boolean
+  }[]
 }

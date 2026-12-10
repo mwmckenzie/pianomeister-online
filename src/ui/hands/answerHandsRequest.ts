@@ -1,3 +1,4 @@
+import { planSongCages } from '@/core/cages/rolling/planSongCages'
 import { detectSongHands } from '@/core/hands/detectSongHands'
 import { exportSongHands } from '@/core/hands/exportSongHands'
 import { resolveSongHands } from '@/core/hands/resolveSongHands'
@@ -15,5 +16,7 @@ export function answerHandsRequest(request: HandsRequest): HandsResult {
       return reviewSongHands(request.bytes, request.settings)
     case 'export':
       return exportSongHands(request.bytes, request.settings, request.options)
+    case 'cages':
+      return planSongCages(request.input)
   }
 }

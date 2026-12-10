@@ -100,6 +100,7 @@ export class PlaybackSession {
       pedalIntervals: song.pedalIntervals.filter((p) => shown.has(p.channel)),
       // Recomputed only here: on song load and a change of hands, never on tempo or seek.
       handCages: computeHandCages(notes, barMap, (n) => n.hand),
+      override: options.override ?? null,
     }
   }
 

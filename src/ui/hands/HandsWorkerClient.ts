@@ -1,3 +1,5 @@
+import type { CagePlanInput } from '@/core/cages/rolling/CagePlanInput'
+import type { RollingCages } from '@/core/cages/rolling/RollingCages'
 import type { HandExportOptions } from '@/core/hands/applyHandAssignment'
 import type { CachedHands } from '@/core/hands/CachedHands'
 import type { DetectedHands } from '@/core/hands/DetectedHands'
@@ -12,7 +14,7 @@ interface Waiting {
   readonly reject: (error: Error) => void
 }
 
-/** Runs hand detection and splits in a worker, started on first use; without one, here. */
+/** Runs hand detection, splits and cage plans in a worker, started on first use; without one, here. */
 export class HandsWorkerClient {
   private worker: Worker | null = null
   private failed = false
@@ -37,6 +39,11 @@ export class HandsWorkerClient {
     options: HandExportOptions,
   ): Promise<Uint8Array> {
     return this.ask({ kind: 'export', bytes, settings, options }) as Promise<Uint8Array>
+  }
+
+  /** A song's rolling hand cages (milestone 11.5): a long song's plan takes up to a second. */
+  planCages(input: CagePlanInput): Promise<RollingCages> {
+    return this.ask({ kind: 'cages', input }) as Promise<RollingCages>
   }
 
   private ask(request: HandsRequest): Promise<HandsResult> {

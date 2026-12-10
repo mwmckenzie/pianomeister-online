@@ -395,6 +395,19 @@ describe('loadSettings', () => {
     expect(loaded.hands).toEqual({ detectOnUpload: true, hintBelow: 70, defaultAlgorithm: 'beam' })
   })
 
+  it('migrates v11 to v12: stored settings and saved looks keep By bar; new players get Rolling', () => {
+    expect(DEFAULT_SETTINGS.handCages.style).toBe('rolling')
+    const loaded = loadSettings({ version: 11, settings: { handCages: { show: true } } })
+    expect(loaded.handCages.show).toBe(true)
+    expect(loaded.handCages.style).toBe('byBar')
+    expect(loaded.handCages.comfortSpan).toBe(7)
+    expect(loadSettings({ version: 11, settings: {} }).handCages.style).toBe('byBar')
+    const look = captureLook(DEFAULT_SETTINGS, 'look-1', 'Study copy')
+    const { 'handCages.style': _style, ...values } = look.values
+    const raw = { version: 11, settings: {}, looks: { active: null, saved: [{ ...look, values }] } }
+    expect(loadLooks(raw).saved[0]?.values['handCages.style']).toBe('byBar')
+  })
+
   it('migrates saved looks and look files from v8', () => {
     const look = captureLook(DEFAULT_SETTINGS, 'look-1', 'Lifted')
     const { 'notes.whiteHeadHeight': _w, ...rest } = look.values

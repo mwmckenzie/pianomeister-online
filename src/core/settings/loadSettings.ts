@@ -7,6 +7,7 @@ import { EMPTY_LOOKS } from '../looks/EMPTY_LOOKS'
 import type { LooksState } from '../looks/LooksState'
 import { readLooks } from '../looks/readLooks'
 import { coerceSetting } from './coerceSetting'
+import { constrainHandCages } from './constrainHandCages'
 import { constrainKeyboard } from './constrainKeyboard'
 import { defaultSettings } from './DEFAULT_SETTINGS'
 import type { DeviceClass } from './DeviceClass'
@@ -15,7 +16,7 @@ import { SETTING_KEYS } from './SETTING_KEYS'
 import { defaultValue, settingDefinition } from './settingValues'
 
 /** Bump on every schema change and add a migration from the previous version. */
-export const SETTINGS_VERSION = 11
+export const SETTINGS_VERSION = 12
 
 /** The first version that stored shortcut overrides (brief decision 88). */
 const SHORTCUTS_SINCE = 5
@@ -144,6 +145,12 @@ const MIGRATIONS: Record<number, (settings: Raw) => Raw> = {
   9: (settings) => settings,
   // v11 (milestone 10.6) stores the note colour sets beside the settings; looks carry a copy.
   10: (settings) => settings,
+  // v12 (milestone 11.5) adds rolling hand cages, the new default; settings and looks stored
+  // before keep By bar, so nothing changes under anyone.
+  11: (settings) => {
+    const handCages = isRecord(settings.handCages) ? settings.handCages : {}
+    return { ...settings, handCages: { ...handCages, style: handCages.style ?? 'byBar' } }
+  },
 }
 
 /** The contact shadow's default strength before v9. */
@@ -265,8 +272,13 @@ export function loadSettings(raw: unknown, device: DeviceClass = 'desktop'): Pla
     )
   }
   const settings = out as unknown as PlayerSettings
-  // Limits that depend on other settings (black height vs thickness, press depths).
-  return { ...settings, keyboard: constrainKeyboard(settings.keyboard) }
+  // Limits that depend on other settings (black height vs thickness, press depths; the cages'
+  // minimum width vs the comfortable span).
+  return {
+    ...settings,
+    keyboard: constrainKeyboard(settings.keyboard),
+    handCages: constrainHandCages(settings.handCages),
+  }
 }
 
 function isKnownVersion(raw: unknown, since: number): raw is Raw {

@@ -60,6 +60,7 @@ export function buildTimeline(
   const pedalIntervals: PedalInterval[] = []
   const handCages: Record<Hand, (HandCage & { deck: number })[]> = { right: [], left: [] }
   const segments: PlaylistTimelineSegment[] = []
+  const placements: PlaylistTimeline['placements'][number][] = []
   const meterParts: { startTick: number; events: TimeSignatureEvent[] }[] = []
   parts.forEach(({ source, startSec, deck }, i) => {
     const endSec = startSec + songEndSec(source.notes, source.tempoMap)
@@ -67,6 +68,7 @@ export function buildTimeline(
     const lastSec = nextSec < endSec ? (nextSec + endSec) / 2 : Infinity
     const starts = (songTick: number) =>
       startSec + source.tempoMap.tickToSeconds(songTick) <= lastSec
+    placements.push({ deck, toTick: (songTick) => toTick(source, startSec, songTick), starts })
     for (const n of source.notes) {
       if (!starts(n.startTick)) continue
       notes.push({
@@ -114,6 +116,7 @@ export function buildTimeline(
     pedalIntervals,
     handCages,
     segments,
+    placements,
     song: { notes, tempoMap, barMap: BarMap.joined(ppq, endTick, meterParts), endTick },
   }
 }

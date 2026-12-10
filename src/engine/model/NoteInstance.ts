@@ -2,6 +2,8 @@ import type { Hand } from '@/core/hands/Hand'
 
 /** Per-note render data for the instanced note mesh (lane in world units, time in ticks). */
 export interface NoteInstance {
+  /** The song note's id (rolling cages' pedal holds name notes by it). */
+  readonly id: string
   readonly midi: number
   readonly x: number
   readonly width: number

@@ -70,6 +70,8 @@ async function frames(page: Page, count: number): Promise<void> {
 /**
  * One frame with `settings` stored (merged over the defaults), the animation clock pinned
  * (`?animTime=3`, or `animTime`) and the song stepped to the start of `bar`; canvas only.
+ * `then.ready` waits for anything that arrives after the load (a worker's rolling cage plan),
+ * with `then.query` added to the URL (`&stats=1` for the test hooks).
  */
 export async function frameWith(
   page: Page,
@@ -77,16 +79,18 @@ export async function frameWith(
   bar: number,
   crop?: Crop,
   animTime = 3,
+  then: { readonly ready?: (page: Page) => Promise<void>; readonly query?: string } = {},
 ): Promise<Buffer> {
   await page.evaluate(
     (value) => localStorage.setItem('pianomeister.settings', value),
     JSON.stringify({ version: SETTINGS_VERSION, settings }),
   )
-  await page.goto(`./#/?animTime=${animTime}`)
+  await page.goto(`./#/?animTime=${animTime}${then.query ?? ''}`)
   await page.reload()
   await expect(page.getByTestId('hud-bar-beat')).toHaveText('1:1')
   for (let i = 1; i < bar; i++) await page.getByRole('button', { name: 'Next bar' }).click()
   await expect(page.getByTestId('hud-bar-beat')).toHaveText(`${bar}:1`)
+  await then.ready?.(page)
   await page.mouse.move(2, 300)
   await frames(page, 40)
   const hide = await page.addStyleTag({

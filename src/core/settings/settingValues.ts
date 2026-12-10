@@ -1,4 +1,5 @@
 import { applyQualityPreset } from './applyQualityPreset'
+import { constrainHandCages } from './constrainHandCages'
 import { constrainKeyboard } from './constrainKeyboard'
 import type { DeviceClass } from './DeviceClass'
 import type { PlayerSettings } from './PlayerSettings'
@@ -36,7 +37,12 @@ export function withSetting<K extends SettingKey>(
   // Choosing a quality preset sets its cost settings (brief decision 110), however it's chosen.
   const render =
     key === 'render.quality' ? applyQualityPreset(next.render, next.render.quality) : next.render
-  return { ...next, render, keyboard: constrainKeyboard(next.keyboard) }
+  return {
+    ...next,
+    render,
+    keyboard: constrainKeyboard(next.keyboard),
+    handCages: constrainHandCages(next.handCages),
+  }
 }
 
 /** A setting's default on a kind of device (brief decision 110). */

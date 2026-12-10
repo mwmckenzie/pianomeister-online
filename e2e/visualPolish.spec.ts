@@ -649,6 +649,12 @@ async function loopFrame(
     api.loop(r, 2)
     // The practice watcher applies the loop to the transport and the engine before the next task.
     await new Promise((resolve) => setTimeout(resolve, 0))
+    // Rolling cages plan a loop of their own in the worker (milestone 11.5): they follow once
+    // it's back, so each frame compared waits for the cages to have the loop (or none).
+    const cages = (window as unknown as { pianomeisterCages: () => { rollingLoop: unknown } })
+      .pianomeisterCages
+    while ((cages().rollingLoop === null) !== (r === null))
+      await new Promise((resolve) => setTimeout(resolve, 10))
     api.step(api.tickAt(2, 0.2), 0)
   }, range)
   const canvas = page.locator('canvas').first()
@@ -659,7 +665,18 @@ test('@looks @smoke the first frame after a loop change shows it: no stale or fl
   page,
 }) => {
   const errors = watchErrors(page)
-  await openPlayer(page, '?capture=1')
+  await openPlayer(page, '?capture=1&stats=1')
+  // Rolling cages come from a worker: the frames compared must all have them.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as unknown as { pianomeisterCages: () => { style: string } | null }
+          ).pianomeisterCages()?.style ?? null,
+      ),
+    )
+    .toBe('rolling')
   await page.evaluate(() =>
     (window as unknown as { pianomeisterCapture: Capture }).pianomeisterCapture.start(1),
   )

@@ -32,7 +32,7 @@ const FIRST_CAPACITY = 64
  * geometry per window would set one up for nearly every frame of dense music.
  */
 export class InstanceWindow {
-  private readonly spans: NoteSpans
+  private spans: NoteSpans
   private readonly slots = new Map<number, Slot>()
   /** The windows that need no change to the layer's own geometry. */
   private same: RangeBounds | null = null
@@ -48,6 +48,12 @@ export class InstanceWindow {
     descending: boolean,
     /** What shows the layer itself: the mesh, its glow twin, its mask. */
     private readonly meshes: LayerMesh[],
+    /**
+     * How its buffers are uploaded: dynamic for notes (refilled as they scroll); static for
+     * layers refilled rarely (cages, milestone 11.5): drawn from a dynamic buffer, a loop
+     * repeat's cages differed from the whole song's by a level on the GPU, static ones don't.
+     */
+    private readonly usage: 'dynamic' | 'static' = 'dynamic',
   ) {
     this.spans = new NoteSpans(notes, descending)
   }
@@ -152,6 +158,25 @@ export class InstanceWindow {
     for (const s of this.slots.values()) if (s.version !== this.version) this.fill(s)
   }
 
+  /**
+   * New instances altogether (a cage layer's new regions, milestone 11.5): the song data and its
+   * spans. The slots are kept and refilled; the engine presizes them again.
+   */
+  reset(
+    full: InstancedBufferGeometry,
+    notes: readonly { readonly startTick: number; readonly endTick: number }[],
+    descending = false,
+  ): void {
+    const old = this.full
+    this.full = full
+    this.spans = new NoteSpans(notes, descending)
+    this.version++
+    this.same = null
+    this.mine = null
+    for (const mesh of this.meshes) mesh.geometry = full
+    old.dispose()
+  }
+
   /** New song data (rounded or square heads); the old buffers are freed. */
   replace(full: InstancedBufferGeometry): void {
     this.dispose()
@@ -184,7 +209,7 @@ export class InstanceWindow {
   private build(capacity: number): Slot {
     const { stride } = packed(this.full)
     const data = new InstancedInterleavedBuffer(new Float32Array(capacity * stride), stride)
-    data.setUsage(DynamicDrawUsage)
+    if (this.usage === 'dynamic') data.setUsage(DynamicDrawUsage)
     const geometry = new InstancedBufferGeometry()
     geometry.setIndex(this.full.index)
     for (const [name, attribute] of Object.entries(this.full.attributes)) {

@@ -388,6 +388,14 @@ float notePulse(float startTick, float velocity) {
   return p * p * uPulseAmount * velocityFactor(velocity);
 }
 
+/**
+ * 1 past where the note's hand let go of it (milestone 11.5: the pedal holds the tail, drawn
+ * lighter with a dashed rim), else 0.
+ */
+float pedalTail(float tick, float letGo) {
+  return step(letGo, tick);
+}
+
 /** Extra brightness while the note sounds, with optional breathing. */
 float noteSounding(float startTick, float endTick) {
   if (uSoundingOn < 0.5 || uTick < startTick || uTick >= endTick) return 0.0;

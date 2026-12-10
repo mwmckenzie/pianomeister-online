@@ -261,7 +261,12 @@ describe('PianoMeisterDb upgrade to v6', () => {
     v6.close()
     const db = new PianoMeisterDb(name)
     const look = await db.looks.get('look-1')
-    expect(look?.values).toEqual({ 'notes.whiteHeadHeight': 0.6, 'camera.tiltDeg': 30 })
+    // Settings v12 (milestone 11.5): a look from before keeps By bar cages.
+    expect(look?.values).toEqual({
+      'notes.whiteHeadHeight': 0.6,
+      'camera.tiltDeg': 30,
+      'handCages.style': 'byBar',
+    })
     db.close()
   })
 })
