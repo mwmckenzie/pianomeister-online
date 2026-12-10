@@ -2,7 +2,7 @@
 import { computed, provide, ref } from 'vue'
 
 import { allLooks, lookValue, sameSettingValue } from '@/core/looks/lookValues'
-import { isQualityModified } from '@/core/settings/applyQualityLevel'
+import { qualityLine as qualityLineOf } from '@/core/settings/qualityLine'
 import type { SettingKey } from '@/core/settings/SettingKey'
 import type { SidebarSectionId, SidebarTabId } from '@/core/settings/SettingHome'
 import { settingGroupKeys } from '@/core/settings/settingGroups'
@@ -95,13 +95,15 @@ provide(setForAllKey, {
   },
 })
 
-/** The Device tab's line under the preset: what it sets, and whether that's changed since. */
-const qualityLine = computed(() => {
-  const q = settings.settings.render.quality
-  const name = q.charAt(0).toUpperCase() + q.slice(1)
-  const sets = `${name} sets bloom, particles, shader detail and resolution.`
-  return isQualityModified(settings.settings.render) ? `${name} · modified. ${sets}` : sets
-})
+/** The Device tab's line under Quality: what the level does, and "· modified" since. */
+const qualityLine = computed(() => qualityLineOf(settings.settings.render))
+
+/** Reduce motion isn't repeated here: Settings → Appearance → Motion (decision 54). */
+function openMotion(): void {
+  ui.settingsSectionRequest = 'motion'
+  ui.settingsTabRequest = 'appearance'
+  emit('openSettings')
+}
 
 const resetLabels: Record<SidebarTabId, string> = {
   stage: 'Reset stage settings',
@@ -228,10 +230,23 @@ async function onDrop(event: DragEvent): Promise<void> {
               :group="{ kind: 'group', section: 'render', title: block.title }"
               :testid="`group-render-${block.title.toLowerCase()}`"
             />
-            <SettingRow v-for="key in block.keys" :key="key" :setting-key="key" />
-            <p v-if="block.title === undefined" class="quality-line" data-testid="quality-status">
-              {{ qualityLine }}
-            </p>
+            <template v-for="key in block.keys" :key="key">
+              <SettingRow :setting-key="key" />
+              <!-- What the level does, right under it (mockup QGQuality). -->
+              <p v-if="key === 'render.quality'" class="quality-line" data-testid="quality-status">
+                {{ qualityLine }}
+              </p>
+            </template>
+            <div v-if="block.title === undefined" class="device-links">
+              <AppButton
+                variant="text"
+                size="sm"
+                data-testid="open-motion-settings"
+                @click="openMotion"
+              >
+                Motion settings…
+              </AppButton>
+            </div>
           </template>
           <RenderReadout :render-status="renderStatus" />
         </section>
@@ -326,6 +341,13 @@ async function onDrop(event: DragEvent): Promise<void> {
   margin: 0 0 var(--space-2);
   color: var(--text-3);
   font-size: var(--text-sm);
+}
+
+.device-links {
+  display: flex;
+  justify-content: space-between;
+  /* The text button's own padding out, so its words line up with the row labels. */
+  margin: var(--space-1) calc(-1 * var(--space-1)) var(--space-2);
 }
 
 .bottom {

@@ -1,3 +1,4 @@
+import { QUALITY_LEVEL_TEXT } from './QUALITY_LEVEL_TEXT'
 import { SPLIT_ALGORITHMS } from '../hands/SPLIT_ALGORITHMS'
 import type { NoteFill } from './NoteFill'
 import type { PlayerSettings } from './PlayerSettings'
@@ -1279,11 +1280,11 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       home: render,
       control: 'select',
       options: [
-        { value: 'ultra', label: 'Ultra' },
-        { value: 'high', label: 'High' },
-        { value: 'balanced', label: 'Balanced' },
-        { value: 'lite', label: 'Lite' },
-        { value: 'minimal', label: 'Minimal' },
+        { value: 'ultra', label: 'Ultra', hint: QUALITY_LEVEL_TEXT.ultra.hint },
+        { value: 'high', label: 'High', hint: QUALITY_LEVEL_TEXT.high.hint },
+        { value: 'balanced', label: 'Balanced', hint: QUALITY_LEVEL_TEXT.balanced.hint },
+        { value: 'lite', label: 'Lite', hint: QUALITY_LEVEL_TEXT.lite.hint },
+        { value: 'minimal', label: 'Minimal', hint: QUALITY_LEVEL_TEXT.minimal.hint },
       ],
     },
     'render.frameRate': {

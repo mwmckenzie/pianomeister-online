@@ -26,6 +26,8 @@ const props = defineProps<{
     readonly value: V
     readonly label: string
     readonly group?: string
+    /** A short line under the option in the list (not in the closed select). */
+    readonly hint?: string
   }[]
   readonly label: string
   readonly disabled?: boolean
@@ -76,7 +78,11 @@ function update(value: unknown): void {
               {{ option.group }}
             </SelectLabel>
             <SelectItem :value="option.value" class="select-item">
-              <SelectItemText>{{ option.label }}</SelectItemText>
+              <span v-if="option.hint !== undefined" class="select-item-two">
+                <SelectItemText>{{ option.label }}</SelectItemText>
+                <span class="select-hint">{{ option.hint }}</span>
+              </span>
+              <SelectItemText v-else>{{ option.label }}</SelectItemText>
               <SelectItemIndicator class="select-check">
                 <AppIcon name="check" :size="16" />
               </SelectItemIndicator>
@@ -153,6 +159,19 @@ function update(value: unknown): void {
   outline: none;
   cursor: pointer;
   user-select: none;
+}
+
+/* An option with a hint: its name, and a short line under it (the quality levels). */
+.select-item-two {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 0;
+}
+
+.select-hint {
+  color: var(--text-3);
+  font-size: var(--text-xs);
 }
 
 .select-item[data-highlighted] {

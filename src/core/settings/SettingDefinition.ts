@@ -57,7 +57,8 @@ export interface BooleanSetting extends BaseSetting<boolean> {
 
 export interface ChoiceSetting<V extends string> extends BaseSetting<V> {
   readonly kind: 'choice'
-  readonly options: readonly { readonly value: V; readonly label: string }[]
+  /** `hint`: a short line under the option in a select's list (the quality levels). */
+  readonly options: readonly { readonly value: V; readonly label: string; readonly hint?: string }[]
   /** Segmented buttons (default) or a drop-down select. */
   readonly control?: 'segmented' | 'select'
 }

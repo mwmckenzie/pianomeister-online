@@ -50,6 +50,15 @@ watch(
     if (!isOpen || tab === null) return
     active.value = tab as TabId
     ui.settingsTabRequest = null
+    const section = ui.settingsSectionRequest
+    ui.settingsSectionRequest = null
+    if (section !== null) {
+      void nextTick(() =>
+        document
+          .querySelector(`[data-testid="section-${section}"]`)
+          ?.scrollIntoView({ block: 'start' }),
+      )
+    }
     const set = ui.colourSetRequest
     ui.colourSetRequest = null
     // After the tab and window changes above, which leave the editor.
