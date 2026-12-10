@@ -9,6 +9,8 @@ import { lookSettings } from '../src/core/looks/lookValues'
 import { DEFAULT_SETTINGS } from '../src/core/settings/DEFAULT_SETTINGS'
 import { QUALITY_PRESETS } from '../src/core/settings/QUALITY_PRESETS'
 import { type Cell, frameWith, openSong, type Settings, writeSheet } from './contactSheet'
+import { openSidebarSection, setting } from './support'
+import { SETTINGS_VERSION } from '../src/core/settings/loadSettings'
 
 /**
  * Milestone 11.5 review shots (npm run test:visual -- -g "rolling cages sheet"), written to
@@ -96,6 +98,9 @@ test('@visual rolling cages sheet: By bar and Rolling on the highway', async ({
   await pair(page, cells, 'Canon · bar 3', 3)
   await pair(page, cells, 'Canon · bar 3 · 85°', 3, 85)
   await pair(page, cells, 'Canon · bar 47', 47)
+  // Pedal tails (milestone 11.5): where a hand lets go of a note, its tail is the pedal's.
+  await openBundled(page, 'Invention No. 1 in C major, BWV 772')
+  await pair(page, cells, 'Invention · bar 3 · 85° · pedal tails', 3, 85)
   await writeSheet(
     browser,
     `${OUT}/rolling.highway.jpg`,
@@ -104,7 +109,7 @@ test('@visual rolling cages sheet: By bar and Rolling on the highway', async ({
     2,
     560,
   )
-  expect(cells).toHaveLength(14)
+  expect(cells).toHaveLength(16)
 })
 
 test('@visual rolling cages sheet: detail, a stronger fill and border', async ({
@@ -191,4 +196,21 @@ test('@visual rolling cages sheet: local passages', async ({ page, browser }) =>
     800,
   )
   expect(cells).toHaveLength(LOCAL_PASSAGES.reduce((n, p) => n + 2 * p.bars.length, 0))
+})
+
+test('@visual rolling cages settings: the notes under the balance and the minimum width', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await openBundled(page, 'Minuet in G')
+  const settings = merge(study(), { handCages: { style: 'rolling', comfortSpan: 6 } })
+  await page.evaluate(
+    (value) => localStorage.setItem('pianomeister.settings', value),
+    JSON.stringify({ version: SETTINGS_VERSION, settings }),
+  )
+  await page.reload()
+  await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
+  await openSidebarSection(page, 'cages')
+  await setting(page, 'handCages.minWidth').scrollIntoViewIfNeeded()
+  await page.getByTestId('playfield-sidebar').screenshot({ path: `${OUT}/rolling.settings.png` })
 })
