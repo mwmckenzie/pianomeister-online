@@ -152,19 +152,23 @@ describe('suites', () => {
     }
   })
 
-  it('the clock suite: Study at Lite, each condition in two rounds of 10 s cells', () => {
+  it('the clock suite: Study at Lite, each condition in two rounds of 10 s cells, frozen last', () => {
     const cells = buildSuite('clock', 'high')
     expect(cells).toHaveLength(10)
     expect(cells.every((c) => c.look === 'builtin:study' && c.quality === 'lite')).toBe(true)
     expect(cells.every((c) => c.seconds === 10)).toBe(true)
-    expect(cells.slice(0, 5).map((c) => [c.segment, c.probe])).toEqual([
-      ['dense', null],
-      ['dense', 'no voices'],
-      ['dense', 'no frames'],
-      ['idle', null],
-      ['dense', 'main thread blocked'],
+    expect(cells.map((c) => [c.segment, c.probe, c.round])).toEqual([
+      ['dense', null, 1],
+      ['dense', 'no voices', 1],
+      ['idle', null, 1],
+      ['dense', 'main thread blocked', 1],
+      ['dense', null, 2],
+      ['dense', 'no voices', 2],
+      ['idle', null, 2],
+      ['dense', 'main thread blocked', 2],
+      ['dense', 'no frames', 1],
+      ['dense', 'no frames', 2],
     ])
-    expect(cells.slice(5).every((c) => c.round === 2)).toBe(true)
     expect(suiteSec(cells) / 60).toBeLessThan(3)
   })
 

@@ -92,23 +92,24 @@ function probes(): BenchCell[] {
 
 /**
  * The audio clock under load (milestone 11 Phase 4, step 1): Study at Lite, each condition in
- * turn, in two rounds (the drift came and went on the tablet).
+ * turn, in two rounds (the drift came and went on the tablet). "No frames" runs last, apart from
+ * the rest, so a frozen page can't carry over into them.
  */
 function clock(): BenchCell[] {
+  const at = (segment: BenchSegment, probe: string | null, round: number): BenchCell => ({
+    ...cell(STUDY, 'lite', segment, round, probe),
+    seconds: CLOCK_CELL_SEC,
+  })
   const cells: BenchCell[] = []
   for (const round of [1, 2]) {
-    const at = (segment: BenchSegment, probe: string | null): BenchCell => ({
-      ...cell(STUDY, 'lite', segment, round, probe),
-      seconds: CLOCK_CELL_SEC,
-    })
     cells.push(
-      at('dense', null),
-      at('dense', CLOCK_PROBES.noVoices),
-      at('dense', CLOCK_PROBES.noFrames),
-      at('idle', null),
-      at('dense', CLOCK_PROBES.blocked),
+      at('dense', null, round),
+      at('dense', CLOCK_PROBES.noVoices, round),
+      at('idle', null, round),
+      at('dense', CLOCK_PROBES.blocked, round),
     )
   }
+  for (const round of [1, 2]) cells.push(at('dense', CLOCK_PROBES.noFrames, round))
   return cells
 }
 
