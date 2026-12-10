@@ -1270,13 +1270,13 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
 
     // Render quality (decision 48)
-    // Quality levels (milestone 11 Phase 3, brief decision 136): High on a desktop and Balanced
-    // on a tablet until Auto (3b).
+    // Quality levels (milestone 11 Phase 3, brief decision 136): High on a desktop and Lite on a
+    // tablet (the Tab S4 run: Balanced drops to ~20 fps in dense passages) until Auto (3b).
     'render.quality': {
       kind: 'choice',
       label: 'Quality',
       default: 'high',
-      tabletDefault: 'balanced',
+      tabletDefault: 'lite',
       home: render,
       control: 'select',
       options: [
@@ -1302,7 +1302,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       kind: 'choice',
       label: 'Bloom resolution',
       default: 'half',
-      tabletDefault: 'quarter',
+      tabletDefault: 'off',
       home: render,
       group: DETAIL,
       options: [
@@ -1315,14 +1315,14 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     'render.particleBudget': {
       ...num('Particle budget', 2048, render, [256, 4096, 256], 'none', 0),
       ...whole,
-      tabletDefault: 1024,
+      tabletDefault: 512,
       group: DETAIL,
     },
     'render.shaderDetail': {
       kind: 'choice',
       label: 'Shader detail',
       default: 'medium',
-      tabletDefault: 'low',
+      tabletDefault: 'minimal',
       home: render,
       group: DETAIL,
       options: [
@@ -1343,8 +1343,8 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
     'render.maxPixelRatio': {
       ...num('Max pixel ratio', 1.5, render, [1, 4, 0.25], 'times'),
-      // High's on a desktop, Balanced's on a tablet (QUALITY_LEVELS).
-      tabletDefault: 1.25,
+      // High's on a desktop, Lite's on a tablet (QUALITY_LEVELS).
+      tabletDefault: 1,
       group: RESOLUTION,
     },
     'render.antialias': {

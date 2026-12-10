@@ -37,7 +37,7 @@ Each level adds to the cuts of the one above it. The table is the target; the pl
 | **Minimal** | no glow | solid and gradient only | box (12 triangles) | plain quads behind the notes, no stencil | 0.75–1.0 | 30 fps |
 
 - **Particles and shader detail** follow the levels in steps. The plan proposes the values: start from today's presets (High → Ultra, Medium → High, Low → Balanced, Off → Lite and Minimal).
-- **Migration:** a stored High becomes Ultra, Medium High, Low Balanced, Off Lite. A device that never chose stays on its default, which becomes **Auto** (3b). Until 3b ships, the default is High on a desktop and Balanced on a tablet.
+- **Migration:** a stored High becomes Ultra, Medium High, Low Balanced, Off Lite. A device that never chose stays on its default, which becomes **Auto** (3b). Until 3b ships, the default is High on a desktop and Lite on a tablet (Balanced at first; changed after the Galaxy Tab S4 run, round 3 of the report).
 - **"· modified"** stays as today: changing a DETAIL or RESOLUTION setting by hand shows "⟨Level⟩ · modified". Auto never touches a hand-changed detail.
 
 ### The cuts in detail

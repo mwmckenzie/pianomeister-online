@@ -94,17 +94,17 @@ describe('quality levels (milestone 11 Phase 3)', () => {
     expect(back.render).toEqual(DEFAULT_SETTINGS.render)
   })
 
-  it('the defaults are High on a desktop and Balanced on a tablet, unmodified', () => {
+  it('the defaults are High on a desktop and Lite on a tablet, unmodified', () => {
     expect(defaultSettings('desktop').render.quality).toBe('high')
-    expect(defaultSettings('tablet').render.quality).toBe('balanced')
+    expect(defaultSettings('tablet').render.quality).toBe('lite')
     expect(isQualityModified(defaultSettings('desktop').render)).toBe(false)
     expect(isQualityModified(defaultSettings('tablet').render)).toBe(false)
   })
 
   it('reset and "changed" use the device defaults', () => {
     const tablet = defaultSettings('tablet')
-    expect(isDefaultValue('render.quality', 'balanced', 'tablet')).toBe(true)
-    expect(isDefaultValue('render.quality', 'balanced', 'desktop')).toBe(false)
+    expect(isDefaultValue('render.quality', 'lite', 'tablet')).toBe(true)
+    expect(isDefaultValue('render.quality', 'lite', 'desktop')).toBe(false)
     const ultra = withSetting(tablet, 'render.quality', 'ultra')
     expect(resetGroup(ultra, { kind: 'section', id: 'render' }, 'tablet').settings.render).toEqual(
       tablet.render,

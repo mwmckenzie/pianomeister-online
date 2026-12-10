@@ -283,14 +283,15 @@ describe('loadSettings', () => {
 
   it('uses the tablet defaults for values a tablet has stored nothing for', () => {
     expect(loadSettings(null, 'tablet').render).toMatchObject({
-      quality: 'balanced',
-      bloomResolution: 'quarter',
-      particleBudget: 1024,
-      shaderDetail: 'low',
+      quality: 'lite',
+      maxPixelRatio: 1,
+      bloomResolution: 'off',
+      particleBudget: 512,
+      shaderDetail: 'minimal',
     })
     const partial = loadSettings(stored({ render: { quality: 'ultra' } }), 'tablet')
     expect(partial.render.quality).toBe('ultra')
-    expect(partial.render.particleBudget).toBe(1024)
+    expect(partial.render.particleBudget).toBe(512)
     expect(loadSettings(null).render.quality).toBe('high')
   })
 
