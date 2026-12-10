@@ -1,4 +1,5 @@
 import type { BenchRun } from './BenchResult'
+import { cellKey } from './cellKey'
 import { groupCells, isNoisy } from './groupCells'
 
 const ms = (x: number | null) => (x === null ? 'n/a' : x.toFixed(1))
@@ -29,6 +30,30 @@ export function summaryText(run: BenchRun): string {
         g.key + (isNoisy(g) ? ' (noisy)' : ''),
       ].join(' | '),
     )
+  }
+  const clocked = run.cells.filter((c) => c.audio.clock != null)
+  if (clocked.length > 0) {
+    // The audio clock (milestone 11 Phase 4): rate 1 is right; wall time lost in stalls or evenly.
+    lines.push(
+      '',
+      'clock rate | stalls (ms, longest) | even loss ms | catch-ups | speaker rate | lag ms | underruns | cell',
+    )
+    for (const c of clocked) {
+      const k = c.audio.clock
+      if (k == null) continue
+      lines.push(
+        [
+          k.rate.toFixed(3),
+          `${k.stalls} (${k.stalledMs.toFixed(0)}, ${k.longestStallMs.toFixed(0)})`,
+          k.evenLossMs.toFixed(0),
+          String(k.catchUps),
+          k.outputRate === null ? 'n/a' : k.outputRate.toFixed(3),
+          ms(k.outputLagMs),
+          k.underruns === null ? 'n/a' : `${k.underruns} (${(k.underrunMs ?? 0).toFixed(0)} ms)`,
+          `${cellKey(c.cell)} · round ${c.cell.round}`,
+        ].join(' | '),
+      )
+    }
   }
   return lines.join('\n')
 }
