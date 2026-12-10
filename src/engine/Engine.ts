@@ -15,12 +15,14 @@ import { EMPTY_COLOUR_SETS } from '@/core/color/EMPTY_COLOUR_SETS'
 import type { NoteColourSets } from '@/core/color/NoteColourSets'
 import { notePaletteColors } from '@/core/color/notePaletteColors'
 import { DEFAULT_SETTINGS } from '@/core/settings/DEFAULT_SETTINGS'
+import { frameCapMs } from '@/core/settings/frameCapMs'
 import type { PlayerSettings } from '@/core/settings/PlayerSettings'
 import { loopRepeatCount, MAX_LOOP_REPEATS, repeatActive } from '@/core/transport/loopRepeat'
 import type { LoopWindow } from '@/core/transport/LoopWindow'
 
 import type { CrossfadeBand } from '@/core/playlists/CrossfadeBand'
 import type { BarMap } from '@/core/timing/BarMap'
+import { frameDue } from '@/core/timing/frameDue'
 import type { ProtectedZone } from '@/core/zone/ProtectedZone'
 import { CageLayer } from './cages/CageLayer'
 import { type CageQuad, cageQuads } from './model/cageQuads'
@@ -217,6 +219,9 @@ export class Engine {
   private rendered = 0
   private lastTick: number | null = null
   private lastFrameAt: number | null = null
+  /** The frame cap's interval (milestone 11 Phase 3), or null; and when a frame was last drawn. */
+  private capMs: number | null = null
+  private drawnAt: number | null = null
   private readonly frameMs: number[] = []
   private readonly intervalMs: number[] = []
   /** Called after every drawn frame (the benchmark, the perf overlay): its timestamp and CPU ms. */
@@ -906,6 +911,7 @@ export class Engine {
     this.applyNoteColors(settings)
     this.effects.group.visible = settings.effects.enabled
     this.effects.setBudget(settings.render.particleBudget)
+    this.capMs = frameCapMs(settings.render)
     const keyboardKey = JSON.stringify(settings.keyboard)
     if (keyboardKey !== this.keyboardKey) {
       this.keyboardKey = keyboardKey
@@ -1258,6 +1264,13 @@ export class Engine {
 
   private readonly loop = (now: number): void => {
     this.frame = 0
+    // Capped (Lite, Minimal, or a frame rate set by hand): a display frame that isn't due is
+    // skipped and the next one asked for. Frozen frames (tests) are never capped.
+    if (!this.frozen && !frameDue(now, this.drawnAt, this.capMs)) {
+      this.frame = requestAnimationFrame(this.loop)
+      return
+    }
+    this.drawnAt = now
     // Asked for before drawing, so an error in one frame doesn't stop the ones after it.
     if (!this.frozen && (this.playing || this.alwaysDraw)) this.invalidate()
     if (this.frozen) this.lastFrameAt = null

@@ -46,10 +46,11 @@ describe('LOOK_KEYS', () => {
     expect(LOOK_KEYS).toHaveLength(sidebar.length - GLOBAL_KEYS.size)
   })
 
-  it('cost keys are the quality preset, what it sets, and resolution', () => {
+  it('cost keys are the quality level, the frame rate, what the level sets, and resolution', () => {
     expect([...COST_KEYS].sort()).toEqual(
       [
         'render.antialias',
+        'render.frameRate',
         'render.bloomResolution',
         'render.maxPixelRatio',
         'render.particleBudget',

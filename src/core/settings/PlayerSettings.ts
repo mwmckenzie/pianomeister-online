@@ -373,6 +373,8 @@ export interface PlayerSettings {
      * (`QUALITY_LEVELS`) and decides how much of the look is drawn.
      */
     readonly quality: QualityLevel
+    /** Frame cap: Auto is the level's (30 at Lite and Minimal, else the display's). */
+    readonly frameRate: 'auto' | '60' | '30'
     /** Glow-target resolution relative to the drawing buffer; off = no bloom passes. */
     readonly bloomResolution: 'off' | 'quarter' | 'half' | 'full'
     /** Most particles alive at once. */

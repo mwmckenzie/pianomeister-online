@@ -1286,6 +1286,17 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
         { value: 'minimal', label: 'Minimal' },
       ],
     },
+    'render.frameRate': {
+      kind: 'choice',
+      label: 'Frame rate',
+      default: 'auto',
+      home: render,
+      options: [
+        { value: 'auto', label: 'Auto' },
+        { value: '60', label: '60' },
+        { value: '30', label: '30' },
+      ],
+    },
     'render.bloomResolution': {
       kind: 'choice',
       label: 'Bloom resolution',

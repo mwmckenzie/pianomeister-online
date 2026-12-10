@@ -7,6 +7,7 @@ import type { SettingKey } from '../settings/SettingKey'
  */
 export const COST_KEYS: ReadonlySet<SettingKey> = new Set<SettingKey>([
   'render.quality',
+  'render.frameRate',
   'render.bloomResolution',
   'render.particleBudget',
   'render.shaderDetail',
