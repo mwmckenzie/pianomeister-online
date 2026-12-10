@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { COST_KEYS } from '../looks/COST_KEYS'
 import { LOOK_KEYS } from '../looks/LOOK_KEYS'
 import { settingGroupKeys } from '../settings/settingGroups'
+import { settingDefinition } from '../settings/settingValues'
 import { GLOBAL_KEYS } from './GLOBAL_KEYS'
 import { STAGE_KEYS } from './STAGE_KEYS'
 
@@ -42,5 +43,9 @@ describe('the playfield key partition (milestone 11.6)', () => {
       expect(LOOK_KEYS).toContain(key)
       expect(settingGroupKeys({ kind: 'section', id: 'effects' })).toContain(key)
     }
+  })
+
+  it('every look setting sits under a subheading in its fold (review round 1)', () => {
+    expect(LOOK_KEYS.filter((key) => settingDefinition(key).group === undefined)).toEqual([])
   })
 })

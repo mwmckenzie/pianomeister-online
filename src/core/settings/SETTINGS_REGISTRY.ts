@@ -357,13 +357,18 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       ...num('Look-ahead', 10, sidebar('highway'), [2, 32, 1], 'beats', 0),
       ...log,
     },
-    'highway.blackLaneShading': bool('Darker black-key lanes', true, sidebar('highwayStyle')),
+    'highway.blackLaneShading': {
+      ...bool('Darker black-key lanes', true, sidebar('highwayStyle')),
+      group: 'Shading',
+    },
     'highway.blackLaneShadingStrength': {
+      group: 'Shading',
       ...num('Lane shading', 0.22, sidebar('highwayStyle'), [0, 1, 0.05]),
       ...percent,
       visible: (s) => s.highway.blackLaneShading,
     },
     'highway.vignette': {
+      group: 'Shading',
       ...num('Vignette', 0.2, sidebar('highwayStyle'), [0, 1, 0.05]),
       ...percent,
     },
@@ -426,13 +431,18 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
     'lines.nowGlow': { ...glow(0.6), group: 'Now line' },
     // Loop visibility (milestone 9.2).
-    'loop.dim': bool('Dim outside the loop', true, sidebar('loop')),
+    'loop.dim': {
+      ...bool('Dim outside the loop', true, sidebar('loop')),
+      group: 'Outside the loop',
+    },
     'loop.dimStrength': {
+      group: 'Outside the loop',
       ...num('Dim strength', 0.6, sidebar('loop'), [0, 0.95, 0.05]),
       ...percent,
       visible: (s) => s.loop.dim,
     },
     'loop.after': {
+      group: 'Outside the loop',
       kind: 'choice',
       label: 'After the loop end',
       default: 'repeat',
@@ -556,48 +566,61 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       group: NOTE_COLOURS,
       visible: (s) => s.notes.palette === 'twoTone',
     },
-    'notes.heads3d': bool('3D note heads', true, sidebar('notes')),
+    'notes.heads3d': { ...bool('3D note heads', true, sidebar('notes')), group: 'Heads' },
     'notes.whiteHeadHeight': {
+      group: 'Heads',
       ...num('White note height', 0.35, sidebar('notes'), [0.1, 0.8, 0.05], 'mm'),
       visible: (s) => s.notes.heads3d,
     },
     'notes.blackHeadHeight': {
+      group: 'Heads',
       ...num('Black note height', 0.6, sidebar('notes'), [0.1, 0.8, 0.05], 'mm'),
       visible: (s) => s.notes.heads3d,
     },
     'notes.headRounded': {
+      group: 'Heads',
       ...bool('Rounded head edges', true, sidebar('notes')),
       visible: (s) => s.notes.heads3d,
     },
     'notes.blackSideShading': {
+      group: 'Heads',
       ...num('Black side shading', 0.7, sidebar('notes'), [0, 1, 0.05]),
       ...percent,
       visible: (s) => s.notes.heads3d,
     },
     'notes.blackRidge': {
+      group: 'Heads',
       ...bool('Raised black sustains', false, sidebar('notes')),
       visible: (s) => s.notes.heads3d,
     },
     'notes.blackRidgeHeight': {
+      group: 'Heads',
       ...num('Ridge height', 0.08, sidebar('notes'), [0.02, 0.35, 0.01], 'mm'),
       visible: (s) => s.notes.heads3d && s.notes.blackRidge,
     },
-    'notes.blackOutline': bool('Black note outline', true, sidebar('notes')),
+    'notes.blackOutline': { ...bool('Black note outline', true, sidebar('notes')), group: 'Heads' },
     'notes.blackOutlineStrength': {
+      group: 'Heads',
       ...num('Outline strength', 0.8, sidebar('notes'), [0, 1, 0.05]),
       ...percent,
       visible: (s) => s.notes.blackOutline,
     },
     'notes.sustainCenterTransparency': {
+      group: 'Sustains',
       ...num('Sustain transparency, centre', 0.25, sidebar('notes'), [0, 0.85, 0.05]),
       ...percent,
     },
     'notes.sustainEdgeTransparency': {
+      group: 'Sustains',
       ...num('Sustain transparency, edges', 0.75, sidebar('notes'), [0, 1, 0.05]),
       ...percent,
     },
-    'keys.fadeBeats': num('Key fade-in', 1, sidebar('notes'), [0, 4, 0.25], 'beats'),
+    'keys.fadeBeats': {
+      ...num('Key fade-in', 1, sidebar('notes'), [0, 4, 0.25], 'beats'),
+      group: 'Keys',
+    },
     'keys.maxApproachAlpha': {
+      group: 'Keys',
       ...num('Key colour before the note', 0.7, sidebar('notes'), [0.1, 1, 0.05]),
       ...percent,
     },
@@ -678,6 +701,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
 
     // Note names (decision 114)
     'names.mode': {
+      group: 'Names',
       kind: 'choice',
       label: 'Note names',
       default: 'off',
@@ -690,6 +714,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       ],
     },
     'names.octave': {
+      group: 'Names',
       kind: 'choice',
       label: 'Octave number',
       default: 'c',
@@ -701,6 +726,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       ],
     },
     'names.accidentals': {
+      group: 'Names',
       kind: 'choice',
       label: 'Black keys',
       default: 'sharps',
@@ -820,35 +846,49 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
 
     // Pedal & cages (decisions 115–116); the defaults are the pre-milestone-9 pedal band.
-    'pedal.show': bool('Pedal sections', true, cages),
-    'pedal.fill': { ...fill('Fill', cages), visible: (s) => s.pedal.show },
-    'pedal.fillColor': { ...color('Fill colour', '#4A5468', cages), visible: (s) => s.pedal.show },
+    'pedal.show': { ...bool('Pedal sections', true, cages), group: 'Pedal sections' },
+    'pedal.fill': { ...fill('Fill', cages), visible: (s) => s.pedal.show, group: 'Pedal sections' },
+    'pedal.fillColor': {
+      ...color('Fill colour', '#4A5468', cages),
+      visible: (s) => s.pedal.show,
+      group: 'Pedal sections',
+    },
     'pedal.fillOpacity': {
+      group: 'Pedal sections',
       ...num('Fill opacity', 0.22, cages, [0, 0.8, 0.05]),
       ...percent,
       visible: (s) => s.pedal.show,
     },
-    'pedal.border': { ...bool('Border', false, cages), visible: (s) => s.pedal.show },
+    'pedal.border': {
+      ...bool('Border', false, cages),
+      visible: (s) => s.pedal.show,
+      group: 'Pedal sections',
+    },
     'pedal.borderColor': {
+      group: 'Pedal sections',
       ...lineColor('custom'),
       home: cages,
       label: 'Border colour',
       visible: (s) => s.pedal.show && s.pedal.border,
     },
     'pedal.borderCustom': {
+      group: 'Pedal sections',
       ...color('Custom border colour', '#7A86A0', cages),
       visible: (s) => s.pedal.show && s.pedal.border && s.pedal.borderColor === 'custom',
     },
     'pedal.borderWidth': {
+      group: 'Pedal sections',
       ...num('Border width', 0.06, cages, [0.02, 0.4, 0.01], 'mm'),
       ...log,
       visible: (s) => s.pedal.show && s.pedal.border,
     },
     'pedal.borderGlow': {
+      group: 'Pedal sections',
       ...glow(0.3, 'Border glow', 3, cages),
       visible: (s) => s.pedal.show && s.pedal.border,
     },
     'pedal.cornerRadius': {
+      group: 'Pedal sections',
       ...num('Corner rounding', 0, cages, [0, 2, 0.05], 'mm'),
       ...log,
       visible: (s) => s.pedal.show && s.pedal.border,
@@ -1095,12 +1135,14 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       disabledHint: BLOOM_HINT,
     },
     // Effects (decisions 47, 113, 117, 118)
-    'effects.enabled': bool('Now-line effects', true, effects),
+    'effects.enabled': { ...bool('Now-line effects', true, effects), group: 'Now-line effects' },
     'effects.velocityScaling': {
+      group: 'Now-line effects',
       ...bool('Size follows velocity', true, effects),
       visible: (s) => s.effects.enabled,
     },
     'effects.minScale': {
+      group: 'Now-line effects',
       ...num('Size at softest', 0.6, effects, [0.2, 2, 0.05], 'times'),
       ...log,
       visible: (s) => s.effects.enabled && s.effects.velocityScaling,
@@ -1108,6 +1150,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
         velocityScaleBounds(s.effects).limited ? 'Limited by Size at loudest' : null,
     },
     'effects.maxScale': {
+      group: 'Now-line effects',
       ...num('Size at loudest', 1.7, effects, [0.5, 3, 0.05], 'times'),
       ...log,
       visible: (s) => s.effects.enabled && s.effects.velocityScaling,
