@@ -177,9 +177,7 @@ test('@player playing on after a rest draws at once, compiles nothing and skips 
       }),
   )
   expect(longest).toBeLessThan(250)
-  // Functional tests run at Lite, capped at 30 fps (milestone 11 Phase 3): of 20 display frames
-  // at most every other one draws, so a few frames show it drew at once.
-  expect(await rendered(page)).toBeGreaterThan(still + 2)
+  expect(await rendered(page)).toBeGreaterThan(still + 5)
   expect(await programs(page)).toBe(compiled)
   // The engine's clock didn't take the rest for one long step.
   expect((await steps()) - stepped).toBeLessThan(3000)

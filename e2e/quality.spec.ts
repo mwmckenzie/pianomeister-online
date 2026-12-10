@@ -63,6 +63,10 @@ test('@settings the Device tab: the level select with its hints, its line, frame
 
 test('@player the frame cap holds 30 fps at Lite while playing', async ({ page }) => {
   await openPlayer(page)
+  // Functional tests run at frame rate 60 (playwright.config.ts): back to Lite's own, 30.
+  await openSidebarSection(page, 'render')
+  await segment(page, 'render.frameRate', 'Auto')
+  await page.getByTestId('close-sidebar').click()
   await page.getByTestId('play-pause').click()
   await expect(page.getByTestId('transport-state')).toHaveText('playing')
   // Past the first frames, then two seconds of playing.

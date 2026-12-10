@@ -35,6 +35,8 @@ const QUALITY_OFF = {
                 bloomResolution: 'off',
                 particleBudget: 512,
                 shaderDetail: 'minimal',
+                // Uncapped, so tests that count frames aren't throttled; the cap has its own test.
+                frameRate: '60',
                 // CI runners have no GPU: WebGL renders in software on the cores the tests use.
                 // Half the pixels and no anti-aliasing keep the frame cheap there.
                 ...(process.env.CI
