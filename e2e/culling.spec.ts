@@ -30,9 +30,15 @@ const NOISE_MARGIN = 24
  * docs/reports/fix-m11-gpu-pixels.md): the first frame drawn right after a culling window's
  * buffer is refilled may differ from the whole song at black-head and outline edges, by at
  * most a few levels; drawn again it matches. Capped tightly over the run's redraw noise, and
- * only that first draw.
+ * only that first draw (the second draw's culling check stays strict).
+ *
+ * Level 5, not 3 (milestone 11.5, review round 9): the known ANGLE/D3D11 refill flip on note
+ * heads is 5 levels where they lie over the dark highway, 3 where a cage's fill lightens what is
+ * behind them. It is independent of the cage style: By bar with its cages hidden shows the same
+ * 11 px at level 5 as Rolling (dense chords, bar 10; docs/reports/feat-m11-5-rolling-cages.md,
+ * round 9). The pixel limit is unchanged.
  */
-const REFILL_CAP = { pixels: 48, level: 3 }
+const REFILL_CAP = { pixels: 48, level: 5 }
 /**
  * Software WebGL draws a frame the same way every time (noise 0 px in every Phase 1a case), so
  * one redraw shows its noise is still 0; the GPU keeps 20. More only cost time: 2.6 h in Phase 1a.
