@@ -900,6 +900,9 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       ...percent,
       group: HAND_CAGES,
       visible: rollingOn,
+      // Within the maximum stretch the hand never moves (review rounds 6 and 7).
+      limitHint: (s) =>
+        `Changes the cages' widths, and the moves past the maximum stretch (${s.handCages.maxStretch} semitones); within it the hand never moves.`,
     },
     'handCages.minWidth': {
       ...num('Minimum width (semitones)', 5, cages, [5, 8, 1], 'none', 0),
