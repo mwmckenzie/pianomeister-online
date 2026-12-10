@@ -828,3 +828,101 @@ Engine CPU in ms a frame, weak-cpu (4× throttle), smoke suite on Canon, Study m
 - [ ] Item 2: about 3 ms now, and the account above.
 - [ ] Item 3: the list.
 - [ ] Item 4: the loop tests.
+
+## Round 10, 2026-12-10: the round-9 answers, and full validation
+
+Round 9 was approved. This round builds the answers, then runs full validation once.
+
+### What changed
+
+| Item              | Commit    | What                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Refill cap     | `8253a37` | The first draw after a refill may differ by level 5 (pixels unchanged: noise + 48). The second draw's culling check stays strict. The reason is next to `REFILL_CAP` and in `docs/performance.md`: the known ANGLE/D3D11 flip on note heads over the dark highway, independent of cage style.                                                                                |
+| 2. Bar-1 overlap  | `6a3d3ac` | `anticipateFirstNotes`: before a hand's first note, its backfilled cage is the cage it has at that note, held back to the start, rounded outwards on whole keys. The carve then splits the hands at the gap between their first notes. Spec: the nocturne-like case, with a control that shows the overlap without it. Decisions are in `docs/milestones/m11-5.md`, round 9. |
+| 3. Let-go uploads | `5b40369` | Kept.                                                                                                                                                                                                                                                                                                                                                                        |
+
+**Can-fail:** the refill cap still catches the dense Rolling case. It showed level 5 in every run this round, so a cap of 4 fails it. The near and far broken windows still fail by thousands of pixels.
+
+### `bench:cages` (215 files, 430 hands)
+
+|                                                         | Round 8       | Now           |
+| ------------------------------------------------------- | ------------- | ------------- |
+| **Other overlap**                                       | 7.1 key-beats | **2.5**       |
+| Shared                                                  | 710.3         | 710.4         |
+| Crossing                                                | 9,186.5       | 9,242.8       |
+| Gap time; pieces under one key; corners off a whole key | 0; 0; 0       | 0; 0; 0       |
+| Drawn borders missing, extra; bare touches              | 0, 0; 0       | 0, 0; 0       |
+| Notes outside their drawn outline                       | 0             | 0             |
+| Outlines split into closed pieces                       | 234           | 236           |
+| Moves; chase moves                                      | 67,264; 954   | 67,264; 954   |
+| Planner                                                 | 528 ms a file | 545 ms a file |
+
+- **The bar-1 overlap is gone** from nocturne 62/1 (3.63) and Liszt étude 1 (0.91).
+- **What's left:**
+  - Liszt étude 4 bar 52: 0.50;
+  - nocturne 48/2 bar 99: 0.47;
+  - the Hess allegretto bar 132: 0.38;
+  - crumbs of 0.01–0.17 elsewhere.
+- **Crossing is up 56 key-beats:** where the hands' first notes cross, the held first cages now cover that crossing from the start.
+
+### Full validation, on a clean build of `6a3d3ac`
+
+- **Build:** `npm run build` on a clean tree at `6a3d3ac` (577 files).
+- **Reproducible:** rebuilt from the same commit later, every file's SHA-256 is identical.
+- **Later commits are docs only:** this report. `docs/` is not part of the build.
+
+| Check                                            | Result                                                                                              |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `npm run check`                                  | pass: 1,169 unit tests in 172 files; lint 0 errors, the 4 warnings that predate the branch          |
+| `test:e2e:affected` (chromium + polish)          | 213 of 213 passed (4.1 min)                                                                         |
+| Long pixel cases (`PERF_FULL=1`, pixels + exact) | 31 of 33 passed (7.6 min). Every software-WebGL case is 0 px. The two GPU failures are below.       |
+| Floor (`--preset=floor`, median ms, two runs)    | idle 58.3, 58.3; normal 58.4, 58.4; dense 241.6, 233.3. Milestone 11: 58.3, 66.7, 233.4.            |
+| Standard suite, strong (120 Hz)                  | 80 of 84 cells without a dropped frame; engine CPU median 0.42 ms (milestone 11: 84 of 84, 0.50 ms) |
+| Standard suite, weak-cpu (120 Hz)                | 78 of 84; engine CPU median 1.91 ms (milestone 11: 82 of 84, 2.30 ms)                               |
+
+**Pixel failure 1: dense chords, classic, Rolling** (the strict second-draw check).
+
+- 90 px at level 1, against 68 (noise 44 + 24), at the play step at bar 9.
+- **A flake:** it passed 3 of 3 on `--last-failed --repeat-each=3`, culled 0 px each time. The failing run was a noisy one (44 px of noise).
+
+**Pixel failure 2: `@full-pixels` Canon, Study, square heads, ridges, outline, Off.**
+
+- **The difference:** culled vs whole song is 5 px at level 25, at bar 4, the first shot. The first draw after a refill is 13 px at level 25, at bar 22. The numbers are identical whenever it fails.
+- **This branch causes it.** Six runs each:
+  - on milestone 11's end (`ea76b16`): culled 0 px, 6 of 6;
+  - on `6a3d3ac`: 3 of 6 failed.
+- **Only with Rolling's plan in.** The view test doesn't wait for the plan, and that's what selects the failing runs. Logging the cage state at the start:
+  - plan in: 5 of 5 failed;
+  - plan not yet arrived: 1 of 1 passed.
+  - One later batch passed 3 of 3 with the plan in. So it isn't certain even then; it's GPU state.
+- **What it takes** (with Rolling's plan in, 3 runs each):
+  - cages hidden, pedal tails still on: 0 px;
+  - black ridges off, cages on: 2 px at level 1, within limits;
+  - both on: 5 px at level 25.
+  - So it's the cages and the black ridges together. Pedal tails alone don't cause it.
+- **Where:** a vertical run of 4 red pixels at x 346, y 44–47 (of 640 × 360), at the far end of the highway. It's stronger in the whole-song frame (99/19/22) than culled (83/20/25).
+- **GPU only:** software WebGL draws the same view exactly (0 px).
+- **Not traced further,** as asked: one validation run, then stop.
+- **Candidates:**
+  - the draw order of the transparent cage and ridge meshes, when culling swaps their geometry;
+  - a cage piece at the very end of the look-ahead clamp.
+
+**Standard suite: Study's crossfade drops a frame** in all four qualities, on both tiers.
+
+- **How often:** one frame in about 1,000.
+- **Longest frame:** 33–42 ms on strong, 75–83 ms on weak-cpu.
+- **Milestone 11 had none on strong,** and on weak-cpu only at Off and Low.
+- **New with this branch:** Rolling in listening mode. Likely the timeline's cages being built in one go (quads, buffers, let-go) when the playlist's next song is placed. Not traced.
+- **Two other single drops** on weak-cpu: Study medium dense and Crystal low normal, each 1 in 600. Both are within the noise milestone 11 recorded.
+
+### Questions before the PR
+
+1. **Canon square heads + ridges + outline, Off:** trace and fix before the PR, or merge with it named, as an open issue like milestone 11's GPU cases? Either way, I'd also make the view tests wait for Rolling's plan, as the per-style cases do, so what they compare doesn't depend on a race.
+2. **The crossfade frame:** fix before the PR, by building the next song's cages ahead of the crossfade or spread over frames? Or accept it as a known issue?
+3. **If either is fixed, full validation runs again** on the new commit.
+
+### Review checklist
+
+- [ ] The bench: "other" at 2.5, and bar 1 gone.
+- [ ] The cap's reason (`e2e/culling.spec.ts`, `docs/performance.md`).
+- [ ] Questions 1–2.
