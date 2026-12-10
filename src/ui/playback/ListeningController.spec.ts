@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { BUILT_IN_LOOKS } from '@/core/looks/BUILT_IN_LOOKS'
 import type { Playlist } from '@/core/playlists/Playlist'
 import { DEFAULT_SETTINGS } from '@/core/settings/DEFAULT_SETTINGS'
 
@@ -84,7 +85,7 @@ function setUp(crossfade = 2, lookB: string | null = null) {
     session,
     openSong,
     entry: () => ENTRY,
-    savedLooks: () => [],
+    looks: () => BUILT_IN_LOOKS,
     deviceClass: 'desktop',
     ownSettings: () => DEFAULT_SETTINGS,
     setOverlay: overlay,

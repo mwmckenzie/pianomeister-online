@@ -37,6 +37,7 @@ import type { PlaylistTimeline } from '@/core/playlists/PlaylistTimeline'
 import type { LoadedSong } from '../playback/LoadedSong'
 import { RollingCagePlanner } from '../playback/RollingCagePlanner'
 import { spliceLoopPlan } from '@/core/cages/rolling/spliceLoopPlan'
+import { allLooks } from '@/core/looks/lookValues'
 import type { PlaybackSession } from '../playback/PlaybackSession'
 import { attachPlayLog } from '../playback/playLog'
 import { sceneSnapshot } from '../playback/sceneSnapshot'
@@ -575,7 +576,7 @@ function listenerFor(playback: PlaybackSession): ListeningController {
     session: playback,
     openSong: (songId) => library.openSong(songId),
     entry: (songId) => library.entries.find((e) => e.songId === songId),
-    savedLooks: () => settingsStore.looks.saved,
+    looks: () => allLooks(settingsStore.looks),
     deviceClass: settingsStore.deviceClass,
     ownSettings: () => settingsStore.ownSettings(),
     setOverlay: (next) => settingsStore.setOverlay(next),

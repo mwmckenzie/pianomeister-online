@@ -1,4 +1,3 @@
-import { BUILT_IN_LOOKS } from '@/core/looks/BUILT_IN_LOOKS'
 import type { Look } from '@/core/looks/Look'
 import { easeSettings } from '@/core/looks/easeSettings'
 import { lookSettings } from '@/core/looks/lookValues'
@@ -63,7 +62,8 @@ export interface ListeningHost {
   readonly session: PlaybackSession
   openSong(songId: string): Promise<OpenedSong>
   entry(songId: string): LibraryEntry | undefined
-  savedLooks(): readonly Look[]
+  /** Every look as the pickers offer it: built-ins with their overrides, then saved ones. */
+  looks(): readonly Look[]
   readonly deviceClass: DeviceClass
   /** The user's own settings (under any listening overlay). */
   ownSettings(): PlayerSettings
@@ -199,7 +199,7 @@ export class ListeningController {
 
   /** Starts listening to `playlist` at entry `start` (Play: 0). */
   async start(playlist: Playlist, start: number): Promise<void> {
-    const looks = new Set([...BUILT_IN_LOOKS, ...this.host.savedLooks()].map((l) => l.id))
+    const looks = new Set(this.host.looks().map((l) => l.id))
     const songs = new Map<string, { durationSec: number }>()
     for (const e of playlist.entries) {
       const entry = this.host.entry(e.songId)
@@ -719,7 +719,7 @@ export class ListeningController {
     const look =
       id === null
         ? undefined
-        : [...BUILT_IN_LOOKS, ...this.host.savedLooks()].find((l) => l.id === id)
+        : this.host.looks().find((l) => l.id === id)
     const own = this.host.ownSettings()
     const target = look === undefined ? own : lookSettings(own, look, this.host.deviceClass)
     const fromPlaylist = this.lookFromPlaylist[part.prepared.entryIndex] === true

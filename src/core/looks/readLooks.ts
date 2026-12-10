@@ -4,6 +4,7 @@ import { BUILT_IN_LOOKS } from './BUILT_IN_LOOKS'
 import { EMPTY_LOOKS } from './EMPTY_LOOKS'
 import type { Look } from './Look'
 import { LOOK_KEYS } from './LOOK_KEYS'
+import type { LookOverrides } from './LookOverrides'
 import type { LooksState } from './LooksState'
 import { readLookValues } from './readLookValues'
 
@@ -40,7 +41,27 @@ export function readLooks(
     const createdAt = new Date(start + saved.length).toISOString()
     saved.push({ id: entry.id, name, builtIn: false, createdAt, updatedAt: createdAt, values })
   }
-  return { active: typeof raw.active === 'string' ? raw.active : null, saved }
+  return {
+    active: typeof raw.active === 'string' ? raw.active : null,
+    saved,
+    overrides: readLookOverrides(raw.overrides),
+  }
+}
+
+/**
+ * The built-ins' overrides (milestone 11.6): only for built-in ids, each value validated like a
+ * look's (unknown, stage and cost keys dropped, numbers clamped).
+ */
+export function readLookOverrides(raw: unknown): LookOverrides {
+  if (!isRecord(raw)) return {}
+  const builtIns = new Set(BUILT_IN_LOOKS.map((look) => look.id))
+  const out: Record<string, Partial<Record<SettingKey, unknown>>> = {}
+  for (const [id, values] of Object.entries(raw)) {
+    if (!builtIns.has(id) || !isRecord(values)) continue
+    const read = readLookValues(values)
+    if (Object.keys(read).length > 0) out[id] = read
+  }
+  return out
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

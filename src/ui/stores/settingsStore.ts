@@ -11,6 +11,8 @@ import { savedColoursOf } from '@/core/color/savedColoursOf'
 import { EMPTY_LOOKS } from '@/core/looks/EMPTY_LOOKS'
 import type { Look } from '@/core/looks/Look'
 import { LOOK_KEYS } from '@/core/looks/LOOK_KEYS'
+import { linkedLookKeys } from '@/core/looks/linkedLookKeys'
+import { resetToOriginal, setForAllLooks } from '@/core/looks/setForAllLooks'
 import { EMPTY_STAGES } from '@/core/stages/EMPTY_STAGES'
 import { migrateLooksToStages } from '@/core/stages/migrateLooksToStages'
 import type { Stage } from '@/core/stages/Stage'
@@ -61,6 +63,9 @@ const STORAGE_KEY = 'pianomeister.settings'
 
 /** Under a listening overlay, what stays the user's own: the look's and the stage's keys. */
 const OVERLAID = [...LOOK_KEYS, ...STAGE_KEYS]
+
+/** What Undo of "Set for all looks" puts back (milestone 11.6). */
+type SetForAllUndo = ReturnType<typeof setForAllLooks>['undo']
 
 /** The picked stage and the saved stages (milestone 11.6). */
 interface StagesList extends StagesState {
@@ -218,7 +223,7 @@ export const useSettingsStore = defineStore('settings', () => {
     write({
       settings: benchBase.value ?? ownSettings(),
       shortcuts: shortcuts.value,
-      looks: { active: looks.value.active, saved: unmoved },
+      looks: { active: looks.value.active, saved: unmoved, overrides: looks.value.overrides ?? {} },
       deviceClass,
       noteColourSets: noteColourSets.value,
       stages: { active: stages.value.active },
@@ -435,6 +440,46 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   /**
+   * "Set for all looks" (milestone 11.6, brief decision 135): the setting on screen, with the
+   * keys that go with it, into every saved look and, as overrides, every built-in. Returns how
+   * many looks it set and what Undo needs.
+   */
+  function setForAll(key: SettingKey): { readonly count: number; readonly undo: SetForAllUndo } {
+    const now = settings.value
+    const values = new Map(linkedLookKeys(key, now).map((k) => [k, readSetting(now, k)]))
+    // A custom set's copy as it is now, so a look on another device still has its colours.
+    if (values.has('notes.paletteSaved')) {
+      values.set(
+        'notes.paletteSaved',
+        savedColoursOf(noteColourSets.value, now.notes.palette, now.notes.paletteSaved),
+      )
+    }
+    const result = setForAllLooks(values, looks.value.saved, looks.value.overrides ?? {})
+    setLooks({ ...looks.value, saved: result.saved, overrides: result.overrides })
+    return { count: result.count, undo: result.undo }
+  }
+
+  /**
+   * Undo of "Set for all looks" or Reset to original: every look as it was (by id, so a look
+   * saved or deleted since is left so) and the overrides exactly as they were.
+   */
+  function undoSetForAll(undo: SetForAllUndo): void {
+    const before = new Map(undo.saved.map((look) => [look.id, look]))
+    setLooks({
+      ...looks.value,
+      saved: looks.value.saved.map((look) => before.get(look.id) ?? look),
+      overrides: undo.overrides,
+    })
+  }
+
+  /** Reset to original (milestone 11.6): a built-in without its overrides; Undo puts them back. */
+  function resetLookToOriginal(id: string): SetForAllUndo {
+    const undo = { saved: looks.value.saved, overrides: looks.value.overrides ?? {} }
+    setLooks({ ...looks.value, overrides: resetToOriginal(undo.overrides, id) })
+    return undo
+  }
+
+  /**
    * Replaces the stages state (pick, save, rename, delete, import, and Undo of each; milestone
    * 11.6); saved stages that changed are written to the database and removed ones deleted.
    */
@@ -480,6 +525,9 @@ export const useSettingsStore = defineStore('settings', () => {
     reloadLooks,
     stages,
     setStages,
+    setForAll,
+    undoSetForAll,
+    resetLookToOriginal,
     snapshot,
     overlayActive,
     ownSettings,
