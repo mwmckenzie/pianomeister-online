@@ -17,6 +17,7 @@ import { notePaletteColors } from '@/core/color/notePaletteColors'
 import { DEFAULT_SETTINGS } from '@/core/settings/DEFAULT_SETTINGS'
 import { fallbackFill } from '@/core/settings/fallbackFill'
 import { frameCapMs } from '@/core/settings/frameCapMs'
+import { QUALITY_LEVELS } from '@/core/settings/QUALITY_LEVELS'
 import type { PlayerSettings } from '@/core/settings/PlayerSettings'
 import { loopRepeatCount, MAX_LOOP_REPEATS, repeatActive } from '@/core/transport/loopRepeat'
 import type { LoopWindow } from '@/core/transport/LoopWindow'
@@ -982,7 +983,11 @@ export class Engine {
       ] as const) {
         layer.mesh.visible = notes.heads3d
         layer.setLift(y, top)
-        layer.setShape(height, notes.headRounded)
+        layer.setShape(
+          height,
+          notes.headRounded,
+          QUALITY_LEVELS[settings.render.quality].draw.heads,
+        )
         layer.setSideShading(sideShading)
       }
       song.ridges.mesh.visible = ridgesOn

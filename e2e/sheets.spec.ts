@@ -156,6 +156,35 @@ test('@visual sheet fallbacks close: the five changed fills, High against Lite',
   expect(cells.length).toBeGreaterThan(0)
 })
 
+test('@visual sheet heads: 2 segments (High), 1 segment (Lite), box (Minimal)', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(600_000)
+  await openSong(page, FILLS_DEMO, 'Fills demo')
+  const close: Crop = { x: 380, y: 330, width: 360, height: 300 }
+  const cells: Cell[] = []
+  for (const fill of ['solid', 'gradient']) {
+    for (const quality of ['high', 'lite', 'minimal'] as const) {
+      const settings = fillSettings(fill, {
+        highway: LANES_AHEAD,
+        notes: { heads3d: true, headRounded: true },
+        render: QUALITY[quality],
+      })
+      cells.push({ label: `${fill} · ${quality}`, png: await frameWith(page, settings, 2, close) })
+    }
+  }
+  await writeSheet(
+    browser,
+    `${OUT}/heads.png`,
+    'Heads by level: 2 bevel segments (High), 1 (Lite), a box bevelled in the shader (Minimal)',
+    cells,
+    3,
+    500,
+  )
+  expect(cells.length).toBeGreaterThan(0)
+})
+
 test('@visual sheet fills: transparency 0/25/50/75/90 %', async ({ page, browser }) => {
   test.setTimeout(600_000)
   await openSong(page, PEDAL_DEMO, 'Pedal demo')
