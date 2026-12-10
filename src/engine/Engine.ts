@@ -15,6 +15,7 @@ import { EMPTY_COLOUR_SETS } from '@/core/color/EMPTY_COLOUR_SETS'
 import type { NoteColourSets } from '@/core/color/NoteColourSets'
 import { notePaletteColors } from '@/core/color/notePaletteColors'
 import { DEFAULT_SETTINGS } from '@/core/settings/DEFAULT_SETTINGS'
+import { fallbackFill } from '@/core/settings/fallbackFill'
 import { frameCapMs } from '@/core/settings/frameCapMs'
 import type { PlayerSettings } from '@/core/settings/PlayerSettings'
 import { loopRepeatCount, MAX_LOOP_REPEATS, repeatActive } from '@/core/transport/loopRepeat'
@@ -686,7 +687,7 @@ export class Engine {
       layer.mesh.visible = cages.show && cages[hand] && layer.count > 0
       layer.setCarried(cages.carried)
       layer.setStyle({
-        fill: cages[`${hand}Fill`],
+        fill: fallbackFill(cages[`${hand}Fill`], settings.render.quality),
         fillColor: color,
         fillOpacity: cages.fillOpacity,
         border: cages.border,
@@ -937,7 +938,7 @@ export class Engine {
       const { pedal, appearance } = settings
       song.pedals.mesh.visible = pedal.show
       song.pedals.setStyle({
-        fill: pedal.fill,
+        fill: fallbackFill(pedal.fill, settings.render.quality),
         fillColor: pedal.fillColor,
         fillOpacity: pedal.fillOpacity,
         border: pedal.border,

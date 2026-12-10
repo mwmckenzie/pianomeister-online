@@ -104,6 +104,58 @@ test('@visual sheet fills: every fill, 3D heads on/off, quality Off/High', async
   expect(cells.length).toBeGreaterThan(0)
 })
 
+test('@visual sheet fallbacks: every fill at High, Balanced, Lite and Minimal', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(900_000)
+  await openSong(page, FILLS_DEMO, 'Fills demo')
+  const cells: Cell[] = []
+  for (const fill of FILLS) {
+    for (const quality of ['high', 'balanced', 'lite', 'minimal'] as const) {
+      const settings = fillSettings(fill, { highway: LANES_AHEAD, render: QUALITY[quality] })
+      cells.push({
+        label: `${fill} · ${quality}`,
+        png: await frameWith(page, settings, 2, LANES),
+      })
+    }
+  }
+  await writeSheet(
+    browser,
+    `${OUT}/fallbacks.png`,
+    'Fill fallbacks (milestone 11 Phase 3) — each fill at High (its own), Balanced, Lite and Minimal; edge glow off',
+    cells,
+    4,
+    400,
+  )
+  expect(cells.length).toBeGreaterThan(0)
+})
+
+test('@visual sheet fallbacks close: the five changed fills, High against Lite', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(600_000)
+  await openSong(page, FILLS_DEMO, 'Fills demo')
+  const close: Crop = { x: 380, y: 330, width: 360, height: 300 }
+  const cells: Cell[] = []
+  for (const fill of ['neon', 'smoke', 'crystal', 'bubbles', 'liquid']) {
+    for (const quality of ['high', 'lite'] as const) {
+      const settings = fillSettings(fill, { highway: LANES_AHEAD, render: QUALITY[quality] })
+      cells.push({ label: `${fill} · ${quality}`, png: await frameWith(page, settings, 2, close) })
+    }
+  }
+  await writeSheet(
+    browser,
+    `${OUT}/fallbacks-close.png`,
+    'Fill fallbacks, close: each changed fill at High (its own) and Lite (its fallback)',
+    cells,
+    2,
+    600,
+  )
+  expect(cells.length).toBeGreaterThan(0)
+})
+
 test('@visual sheet fills: transparency 0/25/50/75/90 %', async ({ page, browser }) => {
   test.setTimeout(600_000)
   await openSong(page, PEDAL_DEMO, 'Pedal demo')

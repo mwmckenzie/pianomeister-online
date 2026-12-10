@@ -56,6 +56,12 @@ const float FILL_STRIPES = 6.0;
 const float FILL_SMOKE = 7.0;
 const float FILL_BUBBLES = 8.0;
 const float FILL_LIQUID = 9.0;
+// Fallbacks (milestone 11 Phase 3): the heavy fills in one cheap pass, Neon without flicker.
+const float FILL_SMOKE_LITE = 10.0;
+const float FILL_LIQUID_LITE = 11.0;
+const float FILL_CRYSTAL_LITE = 12.0;
+const float FILL_BUBBLES_LITE = 13.0;
+const float FILL_NEON_FLAT = 14.0;
 
 /** How far darker "Darker note colour" is. */
 const float DARKER = 0.45;
@@ -276,6 +282,103 @@ Fill liquid(Fill f, vec3 base, float u, float halfWidth, float along, float seed
   return f;
 }
 
+/**
+ * Fallbacks (milestone 11 Phase 3, plan §3): each keeps its fill's colours and reads as it in
+ * spirit, in one pass with no noise octaves, cell loop or ripple loop.
+ */
+
+/** Smoke's fallback: a gradient with a soft, see-through edge, drifting nowhere. */
+Fill smokeLite(Fill f, vec3 base, float u, float t) {
+  float soft = 1.0 - 0.6 * smoothstep(0.35, 1.0, abs(u));
+  f.color = base * mix(1.1, 0.95, t);
+  f.alpha = mix(0.9, 0.7, t) * soft;
+  return f;
+}
+
+/** Liquid's fallback: its body with one soft highlight band moving slowly along the note. */
+Fill liquidLite(Fill f, vec3 base, float u, float halfWidth, float along, float seed) {
+  float size = max(halfWidth * 1.3, 1e-3);
+  vec2 q = vec2(u * halfWidth, along) / size;
+  // One wavering band per period: a wobble across the note keeps it from reading as stripes.
+  float v = q.y * 0.9 + 0.45 * sin(q.x * 4.0 + q.y * 1.3 + seed * 5.0) - animTime() * 0.35 + seed * 3.0;
+  float lines = pow(0.5 + 0.5 * sin(v * 2.2), 6.0);
+  lines = mix(lines, 0.15, smoothstep(0.4, 1.2, fwidth(v * 2.2)));
+  vec3 bright = fullBright(base);
+  float light = dot(bright, vec3(0.299, 0.587, 0.114));
+  vec3 body = bright * mix(0.82, 0.6, smoothstep(0.5, 0.85, light));
+  f.color = mix(body, mix(bright, vec3(1.0), 0.65), lines * 0.9);
+  f.alpha = 0.78 + 0.22 * lines;
+  f.emission = 0.3 * lines;
+  return f;
+}
+
+/**
+ * Crystal's fallback: still facets from a triangle grid (one cell, no Voronoi search), in
+ * Crystal's lighter and darker tints, with its bright seams.
+ */
+Fill crystalLite(Fill f, vec3 base, float u, float halfWidth, float along, float seed) {
+  float size = max(halfWidth * 2.2, 1e-3);
+  vec2 p = vec2(u * halfWidth, along) / size + vec2(seed * 11.0, 0.0);
+  p = vec2(p.x + 0.5 * p.y, p.y * 0.87);
+  vec2 cell = floor(p);
+  vec2 g = fract(p);
+  float upper = step(g.y, g.x);
+  float shade = hash12(cell * 2.0 + upper + 7.7);
+  vec3 bright = fullBright(base);
+  // Each facet lit by its shade and its side of the diagonal, so they read as angled planes.
+  float lightness = clamp(0.1 + 0.7 * shade + 0.15 * (upper - 0.5), 0.0, 1.0);
+  vec3 c = mix(bright * 0.65, mix(bright, vec3(1.0), 0.4), lightness);
+  float seam = min(min(g.x, g.y), min(min(1.0 - g.x, 1.0 - g.y), abs(g.x - g.y) * 0.7));
+  float edge = 0.55 * (1.0 - smoothstep(0.0, 0.015 + 1.5 * fwidth(seam), seam));
+  float far = smoothstep(0.15, 0.4, fwidth(p.y));
+  edge *= 1.0 - far;
+  c = mix(c, mix(bright, vec3(1.0), 0.35), far * 0.5);
+  f.color = mix(c, mix(bright, vec3(1.0), 0.75), edge * 0.85);
+  f.alpha = 0.88 + 0.12 * edge;
+  f.emission = 0.35 * edge;
+  return f;
+}
+
+/** Bubbles' fallback: the bright body with a few still bubbles, one per cell at most. */
+Fill bubblesLite(Fill f, vec3 base, float u, float halfWidth, float along, float seed) {
+  float size = max(halfWidth * 2.0, 1e-3);
+  vec2 p = vec2(u * halfWidth, along) / size + vec2(seed * 5.0, 0.0);
+  vec2 id = floor(p);
+  vec2 h = hash22(id + 3.3);
+  float px = max(fwidth(p.y), 1e-4);
+  float r = mix(0.12, 0.25, hash12(id + 9.1));
+  vec2 c = id + 0.5 + 0.2 * (h - 0.5);
+  float d = distance(p, c);
+  float on = step(h.x, 0.4) * smoothstep(0.0, 4.0, r / px);
+  float ring = on * (1.0 - smoothstep(0.0, 1.5 * px + 0.035, abs(d - r)));
+  float glint = on * (1.0 - smoothstep(0.0, r * 0.35 + px, distance(p, c + vec2(-0.35, 0.35) * r)));
+  vec3 bright = fullBright(base);
+  vec3 col = mix(bright, mix(bright, vec3(1.0), 0.7), ring * 0.9);
+  f.color = mix(col, vec3(1.0), glint * 0.9);
+  f.alpha = max(0.72, max(ring, glint));
+  f.emission = 0.4 * max(ring * 0.6, glint);
+  f.keep = max(0.3, 0.5 * max(ring, glint));
+  return f;
+}
+
+/** Neon drawn flat: the tube and its core line over an even haze, never flickering. */
+Fill neonFlat(Fill f, vec3 base, float halfWidth, float edge) {
+  float inset = min(0.11, halfWidth * 0.3);
+  float sigma = max(0.04, fwidth(edge) * 2.0);
+  float d = edge - inset;
+  float core = exp(-pow(d / sigma, 2.0));
+  float tube = exp(-abs(d) / (sigma * 4.0));
+  vec3 bright = fullBright(base);
+  // Without bloom the inside carries the colour: brighter than Neon's haze, evenly.
+  vec3 c = mix(bright * 0.62, bright, tube);
+  f.color = mix(c, vec3(1.0, 0.98, 0.95), smoothstep(0.25, 0.85, core));
+  f.alpha = max(0.72, tube);
+  f.emission = 0.9 * tube;
+  f.glow = bright;
+  f.keep = 0.4 * tube;
+  return f;
+}
+
 Fill noteFill(
   float style, vec3 base, float u, float halfWidth, float along, float len, float seed,
   float edge, Stripes st
@@ -352,6 +455,11 @@ Fill noteFill(
   if (isFill(style, FILL_CRYSTAL)) return crystal(f, base, u, halfWidth, along, seed);
   if (isFill(style, FILL_BUBBLES)) return bubbles(f, base, u, halfWidth, along, seed);
   if (isFill(style, FILL_LIQUID)) return liquid(f, base, u, halfWidth, along, seed);
+  if (isFill(style, FILL_SMOKE_LITE)) return smokeLite(f, base, u, t);
+  if (isFill(style, FILL_LIQUID_LITE)) return liquidLite(f, base, u, halfWidth, along, seed);
+  if (isFill(style, FILL_CRYSTAL_LITE)) return crystalLite(f, base, u, halfWidth, along, seed);
+  if (isFill(style, FILL_BUBBLES_LITE)) return bubblesLite(f, base, u, halfWidth, along, seed);
+  if (isFill(style, FILL_NEON_FLAT)) return neonFlat(f, base, halfWidth, edge);
   // Smoke: soft clouds of the note colour drifting toward the tail. Where the clouds thin out
   // the note turns see-through rather than darker (the colour itself never drops below the
   // note colour), so bright colours never go olive or brown.
@@ -364,7 +472,7 @@ Fill noteFill(
 
 /** Outline and Neon draw their own edge: the edge glow doesn't apply to them. */
 bool ownEdge(float style) {
-  return isFill(style, FILL_OUTLINE) || isFill(style, FILL_NEON);
+  return isFill(style, FILL_OUTLINE) || isFill(style, FILL_NEON) || isFill(style, FILL_NEON_FLAT);
 }
 
 /** Edge rim coverage at world distance d from the nearest edge (constant world width). */
