@@ -12,12 +12,14 @@ import { TempoMap } from '../../timing/TempoMap'
 import { DEFAULT_ROLLING_SETTINGS } from './DEFAULT_ROLLING_SETTINGS'
 import { drawnSpans } from './drawnSpans'
 import { edgeAt } from './edgeAt'
+import type { OutlinePoint } from './OutlinePoint'
 import { notesOutsideCage } from './notesOutsideCage'
 import { outlineMoves } from './outlineMoves'
 import { outlineSpans } from './outlineSpans'
 import { planRollingCages } from './planRollingCages'
 import type { RollingCages } from './RollingCages'
 import type { RollingSettings } from './RollingSettings'
+import { SHORTEST_SLOPE_BEATS } from './stepShortSlopes'
 
 const PPQ = 480
 const BEAT = PPQ
@@ -121,6 +123,18 @@ const narrow = (cages: RollingCages) => {
     [...o.lo, ...o.hi].filter((p) => !Number.isInteger(p.key)),
   ).length
   let under = 0
+  // Edge lines too short to draw (review round 6: steps drawn as slopes a tick long).
+  let slivers = 0
+  for (const o of cages.outlines) {
+    for (const edge of [o.lo, o.hi]) {
+      for (let i = 1; i < edge.length; i++) {
+        const p = edge[i - 1] as OutlinePoint
+        const q = edge[i] as OutlinePoint
+        const length = q.tick - p.tick
+        if (length > 0 && p.key !== q.key && length < BEAT * SHORTEST_SLOPE_BEATS) slivers++
+      }
+    }
+  }
   for (const o of cages.outlines) {
     for (const t of [...o.lo, ...o.hi].map((p) => p.tick)) {
       for (const after of [false, true]) {
@@ -128,7 +142,7 @@ const narrow = (cages: RollingCages) => {
       }
     }
   }
-  return { fractional, under }
+  return { fractional, under, slivers }
 }
 const NO_GAPS = [
   { hand: 'right', between: 0, after: 0 },
@@ -346,7 +360,9 @@ describe('planRollingCages', () => {
     /** The Einaudi figure: a pinky note, then thumb and finger, a bar of eighths. */
     const figure = (bar: number, pinky: number, held: boolean, top = 64) => [
       L(pinky, bar * 4, bar * 4 + (held ? 3 : 0.5)),
-      ...[60, top, 60, top, 60].map((m, i) => L(m, bar * 4 + 0.5 * (i + 1), bar * 4 + 0.5 * (i + 2))),
+      ...[60, top, 60, top, 60].map((m, i) =>
+        L(m, bar * 4 + 0.5 * (i + 1), bar * 4 + 0.5 * (i + 2)),
+      ),
     ]
     const shape = (cages: ReturnType<typeof plan>) => ({
       moves: movesOf(cages, 'left'),
@@ -492,7 +508,7 @@ describe('planRollingCages', () => {
       const cages = plan(notes, {}, 64)
       expect(outside(notes, handOf, cages).map((n) => n.id)).toEqual([])
       expect(gaps(notes, handOf, cages)).toEqual(NO_GAPS)
-      expect(narrow(cages)).toEqual({ fractional: 0, under: 0 })
+      expect(narrow(cages)).toEqual({ fractional: 0, under: 0, slivers: 0 })
     }
   })
 
@@ -524,7 +540,7 @@ describe('planRollingCages', () => {
       )
       expect({ name, seams: seams.length }).toEqual({ name, seams: 0 })
       expect({ name, gaps: gaps(song.notes, byChannel, cages) }).toEqual({ name, gaps: NO_GAPS })
-      expect({ name, ...narrow(cages) }).toEqual({ name, fractional: 0, under: 0 })
+      expect({ name, ...narrow(cages) }).toEqual({ name, fractional: 0, under: 0, slivers: 0 })
     }
   }, 30_000)
 })

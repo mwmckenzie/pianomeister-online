@@ -77,8 +77,10 @@ void main() {
   float zLength = max((aRect.w - aRect.z) * uUnitsPerTick, 1e-6);
   float slopeL = (aRectEnd.x - aRect.x) / zLength;
   float slopeR = (aRectEnd.y - aRect.y) / zLength;
-  vCosL = inversesqrt(1.0 + slopeL * slopeL);
-  vCosR = inversesqrt(1.0 + slopeR * slopeR);
+  // Floored: a near-flat side (a step drawn as a slope a tick long) would otherwise pad the
+  // quad across the whole highway (review round 6, point 3b; the planner draws those as steps).
+  vCosL = max(inversesqrt(1.0 + slopeL * slopeL), 0.05);
+  vCosR = max(inversesqrt(1.0 + slopeR * slopeR), 0.05);
   float left = mix(aRect.x, aRectEnd.x, f);
   float right = mix(aRect.y, aRectEnd.y, f);
   float x = mix(left - pad / vCosL, right + pad / vCosR, position.x);

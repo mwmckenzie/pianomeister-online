@@ -22,6 +22,7 @@ import { resolveOverlaps } from './resolveOverlaps'
 import type { RollingCages } from './RollingCages'
 import type { RollingSettings } from './RollingSettings'
 import { splitWideRuns } from './splitWideRuns'
+import { stepShortSlopes } from './stepShortSlopes'
 import { strideJumps } from './strideJumps'
 
 const HANDS: readonly Hand[] = ['right', 'left']
@@ -103,17 +104,16 @@ export function planRollingCages<N extends Note>(
   )
   // No gaps: each cage from its hand's release, or the song's (loop's) start (review round 6).
   const songStart = region?.startTick ?? Math.min(0, barMap.barStartTick(barMap.firstBar))
-  const { positions, moves, rests: drawnRests } = backfillCages(
-    resolved.positions,
-    resolved.moves,
-    byHand,
-    time.beat,
-    songStart,
-  )
+  const {
+    positions,
+    moves,
+    rests: drawnRests,
+  } = backfillCages(resolved.positions, resolved.moves, byHand, time.beat, songStart)
   const reaches = planned.flatMap((p) => p.reaches)
   const beatTicks = (from: number, to: number) => barMap.beatTicksBetween(from, to)
   // Each hand's outline on its own (rules 1, 3 and 4), then carved where the hands meet (2),
-  // kept one shape where a carve would split it (review round 6).
+  // with steps for slopes too short to draw and one shape where a carve would split it
+  // (review round 6).
   const outlines = carveOutlines(
     HANDS.flatMap((hand) =>
       cageOutlines(
@@ -129,7 +129,9 @@ export function planRollingCages<N extends Note>(
     ),
     byHand,
     until,
-  ).map(connectSteps)
+  )
+    .map((o) => stepShortSlopes(o, time.beat))
+    .map(connectSteps)
   return {
     positions,
     moves,
