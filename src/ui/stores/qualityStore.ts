@@ -120,6 +120,9 @@ export const useQualityStore = defineStore('quality', () => {
     return result.change
   }
 
+  // "Changed" and reset in the Device tab read the details against the probed level.
+  watch(probed, (level) => (settingsStore.autoBase = level), { immediate: true })
+
   // Turning Auto or its stepping off goes back to the probed level.
   watch(
     () => [auto.value, settingsStore.settings.render.autoStepDown],

@@ -41,6 +41,8 @@ const props = defineProps<{
   readonly override?: SettingOverride
   /** A select on its own line under the label, at full width (the Device tab's Quality). */
   readonly wide?: boolean
+  /** Select settings: more about the chosen option, in the closed select (SelectField). */
+  readonly detail?: { readonly text: string; readonly warning: boolean }
 }>()
 
 const store = useSettingsStore()
@@ -174,6 +176,7 @@ function reset(): void {
             :options="def.options"
             :label="def.label"
             :disabled="!enabled"
+            :detail="detail"
             :data-testid="`${testid}-control`"
             @update:model-value="set"
           />

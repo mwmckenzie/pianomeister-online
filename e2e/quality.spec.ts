@@ -10,7 +10,25 @@ import { choose, openSidebarSection, segment, watchErrors } from './support'
 
 interface Seams {
   readonly pianomeisterEngineStats: () => { readonly rendered: number }
+  readonly pianomeisterQuality: {
+    readonly probed: (level: string) => void
+    readonly stepDown: () => void
+    readonly status: () => { readonly probed: string; readonly current: string }
+  }
 }
+
+/** Auto with the probe's pick given (the seam), as if this device had been checked. */
+async function chooseAuto(page: Page, probed: string): Promise<void> {
+  await openSidebarSection(page, 'render')
+  await choose(page, page.getByTestId('setting-render-quality-control'), 'Auto')
+  await page.evaluate(
+    (level) => (window as unknown as Seams).pianomeisterQuality.probed(level),
+    probed,
+  )
+}
+
+const stepDown = (page: Page) =>
+  page.evaluate(() => (window as unknown as Seams).pianomeisterQuality.stepDown())
 
 const rendered = (page: Page): Promise<number> =>
   page.evaluate(() => (window as unknown as Seams).pianomeisterEngineStats().rendered)
@@ -79,6 +97,68 @@ test('@player the frame cap holds 30 fps at Lite while playing', async ({ page }
   expect(fps).toBeGreaterThan(5)
 })
 
+test('@settings Auto: the probed level, its details, the switch, and a step down "for now"', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openPlayer(page)
+  await chooseAuto(page, 'balanced')
+  const quality = page.getByTestId('setting-render-quality-control')
+  await expect(quality).toContainText('Auto')
+  await expect(quality.getByTestId('select-detail')).toHaveText('· Balanced on this device')
+  await expect(page.getByTestId('quality-status')).toHaveText(
+    'Balanced: quarter-resolution bloom, simpler Smoke, Liquid, Crystal and Bubbles.',
+  )
+  // The stored details are the probed level's.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const r = JSON.parse(localStorage.getItem('pianomeister.settings') ?? '{}').settings.render
+        return [r.quality, r.bloomResolution, r.particleBudget]
+      }),
+    )
+    .toEqual(['auto', 'quarter', 1024])
+  // Only with Auto: the switch and "Run the check again".
+  await expect(page.getByTestId('setting-render-autoStepDown')).toBeVisible()
+  await expect(page.getByTestId('quality-recheck')).toHaveText('Run the check again')
+  // The engine draws at Balanced: quarter-resolution bloom.
+  await expect(page.getByTestId('render-readout')).toContainText('bloom ')
+  // Playback stutters: one level down, said in the select and the line, and drawn: no bloom.
+  await stepDown(page)
+  await expect(quality.getByTestId('select-detail')).toHaveText('· Lite for now')
+  await expect(page.getByTestId('render-readout')).not.toContainText('bloom ')
+  await expect(page.getByTestId('quality-status')).toContainText(
+    'Playback stuttered, so effects are reduced',
+  )
+  // A hand-picked level: no switch, no check.
+  await choose(page, quality, 'High')
+  await expect(page.getByTestId('setting-render-autoStepDown')).toBeHidden()
+  await expect(page.getByTestId('quality-recheck')).toBeHidden()
+  expect(errors).toEqual([])
+})
+
+test('@player Auto: "Effects reduced for smooth playback" once per session; it opens the Device tab', async ({
+  page,
+}) => {
+  await openPlayer(page)
+  await chooseAuto(page, 'balanced')
+  await page.getByTestId('close-sidebar').click()
+  await stepDown(page)
+  const note = page.getByTestId('toast').filter({ hasText: 'Effects reduced for smooth playback' })
+  await expect(note).toHaveCount(1)
+  await note.getByTestId('toast-device settings').click()
+  await expect(page.getByTestId('sidebar-device')).toBeVisible()
+  await expect(note).toHaveCount(0)
+  // A second step down this session (a new play): no second note.
+  await stepDown(page)
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as unknown as Seams).pianomeisterQuality.status().current),
+    )
+    .toBe('minimal')
+  await expect(note).toHaveCount(0)
+})
+
 test.describe('Device tab next to the mockup', () => {
   test.use({ viewport: { width: 1600, height: 1050 } })
 
@@ -96,5 +176,26 @@ test.describe('Device tab next to the mockup', () => {
     await expect(page.getByRole('option', { name: /Minimal/ })).toBeVisible()
     await sidebar.screenshot({ path: 'test-results/visual/quality/device-tab-menu.png' })
     await page.screenshot({ path: 'test-results/visual/quality/device-tab-menu-page.png' })
+  })
+
+  test('@visual Device tab with Auto: on this device, for now, and the menu (mockup QGQuality)', async ({
+    page,
+  }) => {
+    await openPlayer(page)
+    await chooseAuto(page, 'balanced')
+    const quality = page.getByTestId('setting-render-quality-control')
+    await expect(quality.getByTestId('select-detail')).toHaveText('· Balanced on this device')
+    const sidebar = page.getByTestId('playfield-sidebar')
+    await sidebar.screenshot({ path: 'test-results/visual/quality/auto-on-this-device.png' })
+    await stepDown(page)
+    await expect(quality.getByTestId('select-detail')).toHaveText('· Lite for now')
+    await sidebar.screenshot({ path: 'test-results/visual/quality/auto-for-now.png' })
+    await quality.click()
+    await expect(page.getByRole('option', { name: /Auto/ })).toBeVisible()
+    // The menu fades in: shoot it once still.
+    await page.waitForFunction(() =>
+      document.getAnimations().every((a) => a.playState !== 'running'),
+    )
+    await sidebar.screenshot({ path: 'test-results/visual/quality/auto-menu.png' })
   })
 })

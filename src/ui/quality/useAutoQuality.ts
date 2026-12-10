@@ -85,6 +85,8 @@ export function useAutoQuality(deps: AutoQualityDeps) {
     }
     quality.checking = true
     probe = new AbortController()
+    // A result that arrives while this one runs (another check, a test seam) stands.
+    const before = quality.record
     try {
       const measured = await runProbe({
         levels,
@@ -95,6 +97,7 @@ export function useAutoQuality(deps: AutoQualityDeps) {
       })
       if (measured === null) return
       requested = false
+      if (quality.record !== before) return
       quality.saveRecord({
         version: 1,
         gpu: quality.gpu ?? '',
@@ -140,6 +143,18 @@ export function useAutoQuality(deps: AutoQualityDeps) {
     event({ kind: 'seam' })
   }
 
+  /**
+   * Test seam (`?stats=1`): a new play that stutters for long enough, then pauses, so the
+   * governor steps down once, as it would (and the note shows, once per session).
+   */
+  function nudgeDown(): void {
+    event({ kind: 'stop' })
+    for (let ms = 0; ms < 8000; ms += 100) {
+      quality.feed({ kind: 'frame', interval: 100, playing: true })
+    }
+    event({ kind: 'pause' })
+  }
+
   watch(() => quality.current, apply)
   watch(() => quality.needsProbe, schedule)
   watch(
@@ -158,5 +173,5 @@ export function useAutoQuality(deps: AutoQualityDeps) {
     if (engine !== null) engine.onInterval = null
   })
 
-  return { engineSettings, attachEngine, attachSession, seam }
+  return { engineSettings, attachEngine, attachSession, seam, nudgeDown }
 }

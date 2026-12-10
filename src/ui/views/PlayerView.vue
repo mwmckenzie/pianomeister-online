@@ -38,6 +38,7 @@ import type { LoadedSong } from '../playback/LoadedSong'
 import { RollingCagePlanner } from '../playback/RollingCagePlanner'
 import { spliceLoopPlan } from '@/core/cages/rolling/spliceLoopPlan'
 import { allLooks } from '@/core/looks/lookValues'
+import type { QualityLevel } from '@/core/settings/QualityLevel'
 import type { PlaybackSession } from '../playback/PlaybackSession'
 import { attachPlayLog } from '../playback/playLog'
 import { sceneSnapshot } from '../playback/sceneSnapshot'
@@ -1500,6 +1501,21 @@ onMounted(() => {
       pianomeisterNoteColors: () => engine?.noteColorHexes() ?? null,
       // Design rule 1 (milestone 11 Phase 1d): the zone on screen, whatever is showing.
       pianomeisterZone: () => engine?.protectedZone() ?? null,
+      // Auto (milestone 11 Phase 3b): a probe result without probing, a forced step down, and
+      // where Auto stands.
+      pianomeisterQuality: {
+        probed: (level: QualityLevel) =>
+          qualityStore.saveRecord({
+            version: 1,
+            gpu: qualityStore.gpu ?? '',
+            level,
+            at: new Date().toISOString(),
+            rule: 'test seam',
+            measured: [],
+          }),
+        stepDown: () => autoQuality.nudgeDown(),
+        status: () => ({ ...qualityStore.status, changes: qualityStore.changes }),
+      },
     })
   }
   if (route.query.capture === '1') {

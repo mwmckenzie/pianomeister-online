@@ -1290,10 +1290,6 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
         { value: 'minimal', label: 'Minimal', hint: QUALITY_LEVEL_TEXT.minimal.hint },
       ],
     },
-    'render.autoStepDown': {
-      ...bool('Lower quality automatically when playback stutters', true, render),
-      visible: (s) => s.render.quality === 'auto',
-    },
     'render.frameRate': {
       kind: 'choice',
       label: 'Frame rate',
@@ -1304,6 +1300,10 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
         { value: '60', label: '60' },
         { value: '30', label: '30' },
       ],
+    },
+    'render.autoStepDown': {
+      ...bool('Lower quality automatically when playback stutters', true, render),
+      visible: (s) => s.render.quality === 'auto',
     },
     'render.bloomResolution': {
       kind: 'choice',

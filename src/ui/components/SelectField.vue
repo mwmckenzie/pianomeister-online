@@ -36,6 +36,11 @@ const props = defineProps<{
    * (milestone 11.6: "Study · customised · modified").
    */
   readonly suffix?: readonly string[]
+  /**
+   * More about the chosen option, after " · " in a quieter colour, or the warning colour
+   * (milestone 11 Phase 3b: "Auto · Balanced on this device", "Auto · Lite for now").
+   */
+  readonly detail?: { readonly text: string; readonly warning: boolean }
 }>()
 /**
  * The chosen option's label, rendered here rather than left to Reka, which keeps the text it
@@ -56,7 +61,13 @@ function update(value: unknown): void {
     <SelectTrigger class="select-trigger" :aria-label="label" v-bind="$attrs">
       <SelectValue
         >{{ selectedLabel
-        }}<span v-for="word in suffix ?? []" :key="word" class="select-suffix">
+        }}<span
+          v-if="detail !== undefined"
+          class="select-detail"
+          :class="{ warning: detail.warning }"
+          data-testid="select-detail"
+          >· <span class="select-detail-text">{{ detail.text }}</span></span
+        ><span v-for="word in suffix ?? []" :key="word" class="select-suffix">
           · <span class="select-suffix-word">{{ word }}</span></span
         ></SelectValue
       >
@@ -131,6 +142,17 @@ function update(value: unknown): void {
 }
 
 .select-suffix-word {
+  color: var(--warning);
+}
+
+/* "Auto · Balanced on this device" (milestone 11 Phase 3b). */
+.select-detail {
+  margin-left: 4px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.select-detail.warning .select-detail-text {
   color: var(--warning);
 }
 
