@@ -393,10 +393,9 @@ The E2E workflow (`.github/workflows/e2e.yml`) runs on manual trigger only. On P
 
 - **A stage per song** _(after milestone 11.6)_: a stage per song in a playlist, per bookmark, or per song outside playlists, defaulting to "keep current". 11.6 has a stage per playlist only (decision 134): the song table has no room for a second column yet.
 - **Playlist seam frame** _(performance follow-up, present since milestone 11)_: when a playlist's next song is placed on the timeline, the rebuild's first draw takes 45–57 ms (about 45 ms on strong, 57 on weak-cpu), about 1 frame in 1,000 of Study's crossfade cell. It's preceded by the next song's arrival from the worker (16–21 ms on weak-cpu). Trace the frame and spread or pre-build its work. Evidence: `docs/reports/feat-m11-5-rolling-cages.md`, round 11. Rolling's own share is already built when the song is queued (milestone 11.5).
-- **GPU pixel case: Canon, Study, square heads + ridges + outline, Off quality** _(follow-up of milestone 11.5)_. The culled frame differs from the whole song by 5 px at level 25 in about half the runs (report `docs/reports/feat-m11-5-rolling-cages.md`, rounds 10–11).
-  - **Needs all three:** Rolling's plan in, the cages shown, and the black ridges on. Hiding either the cages or the ridges removes it.
-  - **GPU only** (RTX 4090, ANGLE D3D11): software WebGL draws the view exactly.
-  - **Where:** 4 px in a column at the far end of the highway (x 346, y 44–47 of 640 × 360).
-  - **Possible cause:** depth fighting between cage slices and ridges, or their draw order when culling swaps the geometry.
-  - **Fails:** `@full-pixels` only, not in the fast loop.
+- **GPU pixel case: Canon, Study and Classic, square heads + ridges + outline, Off quality** _(follow-up of milestones 11.5–11.6)_. One view, two differences on the GPU (RTX 4090, ANGLE D3D11); software WebGL draws it exactly. Both `@full-pixels` cases are marked `test.fixme` (`KNOWN_GPU_FAILURES` in `e2e/culling.spec.ts`), so validations list them and skip them by name; the fast loop never runs them. Reports: `docs/reports/feat-m11-5-rolling-cages.md` rounds 10–11, `docs/reports/feat-m11-6-global-stages.md` round 2.
+  - **Study:** the culled frame differs from the whole song by 5 px at level 25, at the far end of the highway (x 346, y 44–47 of 640 × 360). In every run since the view cases wait for Rolling's plan (11.6); about half before.
+    - **Needs all three:** Rolling's plan in, the cages shown, and the black ridges on. Hiding either the cages or the ridges removes it.
+    - **Possible cause:** depth fighting between cage slices and ridges, or their draw order when culling swaps the geometry.
+  - **Classic:** the first draw after a refill differs by 51 px at level 1, the same in every run (11.5 on `6a3d3ac`, 11.6 on `7b53376`). Against the refill cap (the run's noise + 48 px) it fails whenever that run's noise is under 3 px. The cap stays: it is traced with the Study case.
 - _(add new ideas here; they get scheduled when a milestone is planned)_
