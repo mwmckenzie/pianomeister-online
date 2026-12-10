@@ -19,6 +19,10 @@ import { seedPractice, SONG_IDS, watchErrors } from './support'
  * - `-full` (`@pixels-full`, `@exact-full`): once, before a pull request.
  */
 const DENSE_SHORT = fileURLToPath(new URL('../test-fixtures/midi/dense-short.mid', import.meta.url))
+const CAGES_DEMO = fileURLToPath(new URL('../test-fixtures/midi/cages-demo.mid', import.meta.url))
+/** Both cage styles (milestone 11.5): culled cages, By bar's and Rolling's, must not show. */
+const STYLES = ['byBar', 'rolling'] as const
+type CageStyleName = (typeof STYLES)[number]
 /** Pixels over the measured noise that don't count. */
 const NOISE_MARGIN = 24
 /**
@@ -201,6 +205,30 @@ async function openCanon(page: Page): Promise<void> {
   await expect(page.getByTestId('hud-title')).toHaveText('Canon in D')
 }
 
+/**
+ * A look's settings with a cage style, opened, and for Rolling its plan drawn (it comes from
+ * the hands worker) before anything is compared.
+ */
+async function openStyled(
+  page: Page,
+  look: string,
+  style: CageStyleName,
+  over: Settings,
+  title: string,
+): Promise<void> {
+  await openWith(page, settingsOf(look, { ...over, handCages: { style } }), '&stats=1', title)
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as unknown as { pianomeisterCages: () => { style: string } | null }
+          ).pianomeisterCages()?.style ?? null,
+      ),
+    )
+    .toBe(style)
+}
+
 async function openWith(page: Page, settings: Settings, query = '', title = ''): Promise<void> {
   await page.evaluate(
     (value) => localStorage.setItem('pianomeister.settings', value),
@@ -278,6 +306,7 @@ const JOURNEY = (b: { far: number; loop: readonly [number, number]; last: number
 ]
 const CANON = JOURNEY({ far: 40, loop: [20, 21], last: 100 })
 const DENSE = JOURNEY({ far: 9, loop: [10, 10], last: 26 })
+const CAGES_JOURNEY = JOURNEY({ far: 6, loop: [5, 6], last: 14 })
 
 async function acrossSeam(page: Page, settings: Settings): Promise<Step[]> {
   await page.goto('./')
@@ -333,34 +362,50 @@ async function acrossSeam(page: Page, settings: Settings): Promise<Step[]> {
 
 // ── The fast loop ────────────────────────────────────────────────────────────────────────────
 
-test('@exact culling: Canon on software WebGL', async ({ page }) => {
-  const errors = watchErrors(page)
-  await openCanon(page)
-  await openWith(page, settingsOf('study', LONGEST), '', 'Canon in D')
-  const steps: Step[] = [
-    { kind: 'at', bar: 20, seconds: 0.2 },
-    { kind: 'at', bar: 40, seconds: 0.31, paused: true },
-  ]
-  check('Canon, software', await compare(page, steps, true, SOFTWARE_REDRAWS), true)
-  expect(errors).toEqual([])
-})
-
-for (const look of ['study', 'classic']) {
-  test(`@pixels culling: Canon, ${look}`, async ({ page }) => {
+for (const style of STYLES) {
+  test(`@exact culling: Canon on software WebGL, ${style}`, async ({ page }) => {
     const errors = watchErrors(page)
     await openCanon(page)
-    await openWith(page, settingsOf(look, LONGEST), '', 'Canon in D')
-    check(`Canon ${look}`, await compare(page, CANON, look === 'study'), false)
+    await openStyled(page, 'study', style, LONGEST, 'Canon in D')
+    const steps: Step[] = [
+      { kind: 'at', bar: 20, seconds: 0.2 },
+      { kind: 'at', bar: 40, seconds: 0.31, paused: true },
+    ]
+    check(`Canon, software, ${style}`, await compare(page, steps, true, SOFTWARE_REDRAWS), true)
     expect(errors).toEqual([])
   })
+}
 
-  test(`@pixels culling: dense chords, ${look}`, async ({ page }) => {
-    const errors = watchErrors(page)
-    await openSong(page, DENSE_SHORT, 'Dense short')
-    await openWith(page, settingsOf(look, LONGEST), '', 'Dense short')
-    check(`dense ${look}`, await compare(page, DENSE, look === 'study'), false)
-    expect(errors).toEqual([])
-  })
+for (const look of ['study', 'classic']) {
+  for (const style of STYLES) {
+    test(`@pixels culling: Canon, ${look}, ${style}`, async ({ page }) => {
+      const errors = watchErrors(page)
+      await openCanon(page)
+      await openStyled(page, look, style, LONGEST, 'Canon in D')
+      check(`Canon ${look} ${style}`, await compare(page, CANON, look === 'study'), false)
+      expect(errors).toEqual([])
+    })
+
+    test(`@pixels culling: dense chords, ${look}, ${style}`, async ({ page }) => {
+      const errors = watchErrors(page)
+      await openSong(page, DENSE_SHORT, 'Dense short')
+      await openStyled(page, look, style, LONGEST, 'Dense short')
+      check(`dense ${look} ${style}`, await compare(page, DENSE, look === 'study'), false)
+      expect(errors).toEqual([])
+    })
+
+    test(`@pixels culling: the cages demo, ${look}, ${style}`, async ({ page }) => {
+      const errors = watchErrors(page)
+      await openSong(page, CAGES_DEMO, 'Cages demo')
+      await openStyled(page, look, style, LONGEST, 'Cages demo')
+      check(
+        `cages demo ${look} ${style}`,
+        await compare(page, CAGES_JOURNEY, look === 'study'),
+        false,
+      )
+      expect(errors).toEqual([])
+    })
+  }
 
   test(`@pixels culling: a crossfade, ${look}`, async ({ page }) => {
     const errors = watchErrors(page)
