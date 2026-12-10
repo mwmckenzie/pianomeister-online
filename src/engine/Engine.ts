@@ -1,6 +1,7 @@
 import {
   type BufferGeometry,
   type Mesh,
+  type Material,
   type Object3D,
   PerspectiveCamera,
   Scene,
@@ -233,8 +234,11 @@ export class Engine {
   /** The frame cap's interval (milestone 11 Phase 3), or null; and when a frame was last drawn. */
   private capMs: number | null = null
   private drawnAt: number | null = null
-  /** Programs compiling in the background (compileAhead): frames wait for them. */
-  private compiling: Promise<unknown> | null = null
+  /**
+   * Materials whose programs are compiling in the background (compileAhead): a frame waits for
+   * them, except while playing.
+   */
+  private compiling: Set<Material> | null = null
   private readonly frameMs: number[] = []
   private readonly intervalMs: number[] = []
   /** Called after every drawn frame (the benchmark, the perf overlay): its timestamp and CPU ms. */
@@ -397,8 +401,8 @@ export class Engine {
     }
     const outline = new BlackOutline(black, this.time, ORDER.outline)
     const fakeGlow = {
-      white: new FakeGlow(heads.white, ORDER.fakeGlow),
-      black: new FakeGlow(heads.black, ORDER.fakeGlow),
+      white: new FakeGlow(sustains.white, ORDER.fakeGlow),
+      black: new FakeGlow(sustains.black, ORDER.fakeGlow),
     }
     const masked = [sustains.white, sustains.black, ridges, heads.white, heads.black]
     const masks = masked.map((layer) => {
@@ -934,6 +938,10 @@ export class Engine {
     this.applyNoteColors(settings)
     this.effects.group.visible = settings.effects.enabled
     this.effects.setBudget(settings.render.particleBudget)
+    this.keyboard.setFakeGlow(
+      QUALITY_LEVELS[settings.render.quality].draw.glow === 'fake',
+      settings.render.bloomStrength,
+    )
     this.capMs = frameCapMs(settings.render)
     const keyboardKey = JSON.stringify(settings.keyboard)
     if (keyboardKey !== this.keyboardKey) {
@@ -1012,9 +1020,10 @@ export class Engine {
         layer.setSideShading(sideShading)
       }
       song.ridges.mesh.visible = ridgesOn
-      const fake = QUALITY_LEVELS[settings.render.quality].draw.glow === 'fake' && notes.heads3d
-      song.fakeGlow.white.set(fake, settings.render.bloomStrength)
-      song.fakeGlow.black.set(fake, settings.render.bloomStrength)
+      const fake = QUALITY_LEVELS[settings.render.quality].draw.glow === 'fake'
+      const tail = 1 - notes.sustainCenterTransparency
+      song.fakeGlow.white.set(fake, settings.render.bloomStrength, tail)
+      song.fakeGlow.black.set(fake, settings.render.bloomStrength, tail)
       const dimColor = srgb(settings.colors.highway)
       for (const layer of [song.heads.white, song.heads.black, song.ridges]) {
         layer.setDimColor(dimColor)
@@ -1064,20 +1073,56 @@ export class Engine {
     const pipeline = this.pipeline
     if (pipeline === null || this.song === null || this.capturing) return
     const { renderer } = pipeline
-    const compiling = Promise.all(
-      [this.scene, this.glowScene, this.labelScene].map((s) =>
-        renderer.compileAsync(s, this.camera),
-      ),
-    )
-    this.compiling = compiling
-    const done = () => {
-      if (this.compiling !== compiling) return
+    const pending = new Set<Material>()
+    for (const scene of [this.scene, this.glowScene, this.labelScene]) {
+      for (const material of renderer.compile(scene, this.camera)) pending.add(material)
+    }
+    const started = performance.now()
+    this.compiling = pending
+    const check = () => {
+      if (this.compiling !== pending) return
+      for (const material of pending) if (this.programReady(material)) pending.delete(material)
+      // Never longer than COMPILE_WAIT_MS: a driver that can't say when it's ready draws anyway.
+      if (pending.size > 0 && performance.now() - started < COMPILE_WAIT_MS) {
+        setTimeout(check, 10)
+        return
+      }
       this.compiling = null
       this.invalidate()
     }
-    void compiling.then(done, done)
-    // Never longer than this: a driver that can't say when it's ready draws anyway.
-    setTimeout(done, COMPILE_WAIT_MS)
+    check()
+  }
+
+  /** A material's program is built (always true without KHR_parallel_shader_compile). */
+  private programReady(material: Material): boolean {
+    const renderer = this.pipeline?.renderer
+    if (renderer === undefined) return true
+    const props = renderer.properties.get(material) as {
+      currentProgram?: { isReady(): boolean }
+    }
+    return props.currentProgram === undefined || props.currentProgram.isReady()
+  }
+
+  /**
+   * While playing, a frame never waits for compiling: what isn't built yet is left out of this
+   * frame only (round-1 answer 8). Returns the objects hidden, to show again after the draw.
+   */
+  private hideUnready(): Object3D[] {
+    const pending = this.compiling
+    if (pending === null) return []
+    const unready = new Set([...pending].filter((m) => !this.programReady(m)))
+    const hidden: Object3D[] = []
+    if (unready.size === 0) return hidden
+    for (const scene of [this.scene, this.glowScene, this.labelScene]) {
+      scene.traverseVisible((object) => {
+        const material = (object as Partial<Mesh>).material
+        if (material !== undefined && !Array.isArray(material) && unready.has(material)) {
+          hidden.push(object)
+        }
+      })
+    }
+    for (const object of hidden) object.visible = false
+    return hidden
   }
 
   /** Reduced motion (brief decision 54): no flicker, breathing, drift or moving particles. */
@@ -1326,10 +1371,11 @@ export class Engine {
 
   private readonly loop = (now: number): void => {
     this.frame = 0
+    // Programs still compiling (a song load, a new level or look while stopped): this frame is
+    // left out, and compileAhead asks for one when they're ready. Never while playing.
+    if (this.compiling !== null && !this.frozen && !this.playing) return
     // Capped (Lite, Minimal, or a frame rate set by hand): a display frame that isn't due is
     // skipped and the next one asked for. Frozen frames (tests) are never capped.
-    // Programs still compiling: this frame is left out; compileAhead asks for one when ready.
-    if (this.compiling !== null && !this.frozen) return
     if (!this.frozen && !frameDue(now, this.drawnAt, this.capMs)) {
       this.frame = requestAnimationFrame(this.loop)
       return
@@ -1343,7 +1389,12 @@ export class Engine {
     // Asked for before drawing, so an error in one frame doesn't stop the ones after it.
     if (!this.frozen && (this.playing || this.alwaysDraw)) this.invalidate()
     if (this.frozen) this.lastFrameAt = null
-    this.draw(now)
+    const hidden = this.frozen ? [] : this.hideUnready()
+    try {
+      this.draw(now)
+    } finally {
+      for (const object of hidden) object.visible = true
+    }
     if (this.frozen || this.frame !== 0) return
     if (this.busy()) this.invalidate()
     else this.rest()
