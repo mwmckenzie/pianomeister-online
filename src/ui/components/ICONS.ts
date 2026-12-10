@@ -37,6 +37,8 @@ export const ICONS = {
   },
   close: { d: 'M6.5 6.5l11 11M17.5 6.5l-11 11' },
   reset: { d: 'M5.5 12a6.5 6.5 0 1 0 1.9-4.6M5.5 4.5v3.2h3.2' },
+  /** "Set for all looks" (milestone 11.6): stacked layers. */
+  layers: { d: 'M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5' },
   chevronRight: { d: 'M10 6.5l5.5 5.5-5.5 5.5' },
   chevronLeft: { d: 'M14 6.5L8.5 12l5.5 5.5' },
   chevronDown: { d: 'M6.5 10l5.5 5.5 5.5-5.5' },

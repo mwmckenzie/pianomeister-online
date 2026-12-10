@@ -29,6 +29,8 @@ export function settingGroupKeys(group: SettingGroup): readonly SettingKey[] {
         return home.area === 'window' && home.tab === group.id
       case 'sidebarTab':
         return home.area === 'sidebar' && sidebarTabOf(home.section) === group.id
+      case 'group':
+        return home.section === group.section && settingDefinition(key).group === group.title
       case 'section':
         return home.section === group.id
     }

@@ -8,11 +8,14 @@ import type { SettingKey } from '@/core/settings/SettingKey'
 import type { SettingOverride } from './SettingOverride'
 import { settingMax } from '@/core/settings/settingMax'
 import { settingDefinition } from '@/core/settings/settingValues'
+import { LOOK_KEYS } from '@/core/looks/LOOK_KEYS'
 
 import { useSettingsStore } from '../stores/settingsStore'
 import ColorField from './ColorField.vue'
 import { sectionHintsKey } from './sectionHintsKey'
 import ResetButton from './ResetButton.vue'
+import SetForAllButton from './SetForAllButton.vue'
+import { setForAllKey } from './setForAllKey'
 import SegmentedControl from './SegmentedControl.vue'
 import SelectField from './SelectField.vue'
 import SliderField from './SliderField.vue'
@@ -65,6 +68,13 @@ const changed = computed(() =>
   props.override === undefined ? !store.isDefault(props.settingKey) : props.override.changed,
 )
 const testid = computed(() => `setting-${props.settingKey.replace('.', '-')}`)
+/** "Set for all looks" (milestone 11.6): in the playfield panel's Look tab, for look keys. */
+const lookTab = inject(setForAllKey, null)
+const forAll = computed(() =>
+  lookTab !== null && props.override === undefined && LOOK_KEYS.includes(props.settingKey)
+    ? lookTab
+    : null,
+)
 const id = useId()
 
 const number = computed(() => {
@@ -109,6 +119,13 @@ function reset(): void {
           :setting-label="def.label"
           :data-testid="`${testid}-reset`"
           @reset="reset"
+        />
+        <SetForAllButton
+          v-if="forAll !== null"
+          :differs="forAll.differs(settingKey)"
+          :setting-label="def.label"
+          :data-testid="`${testid}-for-all`"
+          @set="forAll.set(settingKey)"
         />
       </div>
       <SliderField
@@ -180,6 +197,13 @@ function reset(): void {
           :setting-label="def.label"
           :data-testid="`${testid}-reset`"
           @reset="reset"
+        />
+        <SetForAllButton
+          v-if="forAll !== null"
+          :differs="forAll.differs(settingKey)"
+          :setting-label="def.label"
+          :data-testid="`${testid}-for-all`"
+          @set="forAll.set(settingKey)"
         />
       </span>
       <p v-if="hint" class="hint" :data-testid="`${testid}-hint`">{{ hint }}</p>

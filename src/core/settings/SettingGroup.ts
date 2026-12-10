@@ -8,4 +8,10 @@ export type SettingGroup =
   | { readonly kind: 'section'; readonly id: SidebarSectionId | WindowSectionId }
   | { readonly kind: 'tab'; readonly id: SettingsTabId }
   | { readonly kind: 'sidebarTab'; readonly id: SidebarTabId }
+  /** A subheading's rows inside a section (the registry's `group`, e.g. Bloom in Effects). */
+  | {
+      readonly kind: 'group'
+      readonly section: SidebarSectionId | WindowSectionId
+      readonly title: string
+    }
   | { readonly kind: 'sidebar' }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
-import IconButton from '../components/IconButton.vue'
+import PanelHeader from '../components/PanelHeader.vue'
 import { layers } from '../input/layers'
 import { useUiStateStore } from '../stores/uiStateStore'
 import { dockedPanelOwner } from './dockedPanelOwner'
@@ -99,24 +99,19 @@ onBeforeUnmount(() => {
     <aside
       v-if="open"
       ref="panel"
-      class="docked-panel"
+      class="docked-panel side-panel"
       role="dialog"
       :aria-label="label"
       tabindex="-1"
       data-docked-panel
       v-bind="$attrs"
     >
-      <header class="head">
-        <h2 class="title">{{ label }}</h2>
-        <IconButton
-          icon="close"
-          :label="`Close ${label.toLowerCase()}`"
-          variant="filled"
-          tooltip-side="left"
-          data-testid="docked-panel-close"
-          @click="close"
-        />
-      </header>
+      <PanelHeader
+        :title="label"
+        :close-label="`Close ${label.toLowerCase()}`"
+        close-testid="docked-panel-close"
+        @close="close"
+      />
       <div class="body"><slot /></div>
     </aside>
   </Teleport>
@@ -127,35 +122,8 @@ onBeforeUnmount(() => {
   display: contents;
 }
 
-.docked-panel {
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: 380px;
-  height: 100%;
-  min-height: 0;
-  /* The page style: no card, a divider on the left edge. */
-  box-shadow: inset 1px 0 0 var(--divider);
-  color: var(--text-1);
-}
-
 .docked-panel:focus {
   outline: none;
-}
-
-.head {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: 18px 22px 10px 30px;
-}
-
-.title {
-  margin: 0;
-  font-size: var(--text-xl);
-  font-weight: var(--weight-medium);
 }
 
 .body {
