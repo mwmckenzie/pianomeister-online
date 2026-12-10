@@ -2,6 +2,7 @@ import type { Hand } from '../../hands/Hand'
 import type { Note } from '../../song/Note'
 import type { BarMap } from '../../timing/BarMap'
 import type { TempoMap } from '../../timing/TempoMap'
+import { anticipateFirstNotes } from './anticipateFirstNotes'
 import { backfillCages } from './backfillCages'
 import { cageOutlines } from './cageOutlines'
 import { carveOutlines } from './carveOutlines'
@@ -113,17 +114,21 @@ export function planRollingCages<N extends Note>(
   // Each hand's outline on its own (rules 1, 3 and 4), then carved where the hands meet (2),
   // with steps for slopes too short to draw (review round 6). A carve may split an outline into
   // closed pieces of the same hand (review round 7: minimum overlap ranks above calm).
+  // Before a hand's first note, the cage it has there (review round 9), so the carve splits it.
   const outlines = carveOutlines(
     HANDS.flatMap((hand) =>
-      cageOutlines(
-        hand,
-        positions,
-        moves,
-        reaches,
+      anticipateFirstNotes(
+        cageOutlines(
+          hand,
+          positions,
+          moves,
+          reaches,
+          byHand[hand],
+          until,
+          { beat: time.beat, beatTicks },
+          s.maxStretch,
+        ),
         byHand[hand],
-        until,
-        { beat: time.beat, beatTicks },
-        s.maxStretch,
       ),
     ),
     byHand,
