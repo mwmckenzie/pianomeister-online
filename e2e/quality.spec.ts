@@ -187,15 +187,17 @@ test.describe('Device tab next to the mockup', () => {
     await expect(quality.getByTestId('select-detail')).toHaveText('· Balanced on this device')
     const sidebar = page.getByTestId('playfield-sidebar')
     await sidebar.screenshot({ path: 'test-results/visual/quality/auto-on-this-device.png' })
-    await stepDown(page)
-    await expect(quality.getByTestId('select-detail')).toHaveText('· Lite for now')
-    await sidebar.screenshot({ path: 'test-results/visual/quality/auto-for-now.png' })
+    // The menu, open over "on this device" as in the mockup; it fades in: shot once still.
     await quality.click()
     await expect(page.getByRole('option', { name: /Auto/ })).toBeVisible()
-    // The menu fades in: shoot it once still.
     await page.waitForFunction(() =>
       document.getAnimations().every((a) => a.playState !== 'running'),
     )
     await sidebar.screenshot({ path: 'test-results/visual/quality/auto-menu.png' })
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('listbox')).toBeHidden()
+    await stepDown(page)
+    await expect(quality.getByTestId('select-detail')).toHaveText('· Lite for now')
+    await sidebar.screenshot({ path: 'test-results/visual/quality/auto-for-now.png' })
   })
 })
