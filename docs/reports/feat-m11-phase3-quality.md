@@ -203,3 +203,140 @@ Then I stop for your approval before pushing.
 - [ ] `levels-crystal.jpg`: the keys at Lite.
 - [ ] `device-tab-vs-mockup.png`: the full-width select.
 - [ ] The tablet run at `afeeeab`.
+
+## Round 3, 2026-12-10: the tablet run, Lite on tablets, driftMs, full validation
+
+You looked at round 2 and ran the tablet. The device is a **Samsung Galaxy Tab S4** (Adreno 540, Android 10, Chrome 157), not an S7; every "Tab S7" in the docs now says Tab S4 (`d997a61`: this report, `m11-plan.md`, the Phase 3 plan). `performance.md`, the Phase 3 spec and the roadmap named no model.
+
+### What changed
+
+| Commit    | What                                                                                                                                                                                                                                                                      |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `226dda6` | **Lite is the tablet default** until Auto (change 1). The tablet's level values follow it: bloom off, 512 particles, shader detail Minimal, max pixel ratio 1. Unit tests updated (`applyQualityLevel.spec`, `loadSettings.spec`). Brief 110 and the Phase 3 spec say so. |
+| `d997a61` | Tab S7 → Tab S4.                                                                                                                                                                                                                                                          |
+| `ca317a8` | Roadmap: two-pass sample loading raised (milestone 12), the seam frame's 960 ms on the tablet, and main-thread long tasks on tablets.                                                                                                                                     |
+
+### The tablet, per level
+
+`test-results/bench/bench-tablet-2026-12-10-1938.json`: Standard suite, built from `5195982` (code as `afeeeab`), 105 cells, no flags.
+
+- **The device:**
+  - viewport 1138 × 543 CSS px at device pixel ratio 2.25;
+  - GPU class weak (Adreno 3xx–5xx);
+  - no GPU timer, so GPU time is inferred: CPU time a frame against frame time.
+- **fps:** frames a second over the cell. A range covers the four looks and both rounds.
+- **Frame:** the median frame interval in ms. 16.6 is the display's 60 Hz and 33.1 is the 30 fps cap; p95 is the median of the cells' p95s.
+
+| Level    | Drawn at (px)       | normal fps  | dense fps   | light / loop / crossfade / pause-resume | idle | Frame median, p95 | Engine CPU median (ms) | Late notes | Longest frame |
+| -------- | ------------------- | ----------- | ----------- | --------------------------------------- | ---- | ----------------- | ---------------------- | ---------- | ------------- |
+| Ultra    | 2560 × 1221 (×2.25) | 13.9 – 20.5 | 7.6 – 15.9  | 20.7 / 19.2 / 15.8 / 20.4               | 23.5 | 49.7 – 116, 99    | 4.9 – 11.6             | 5          | 497 ms        |
+| High     | 1707 × 814 (×1.5)   | 24.4 – 34.3 | 15.0 – 25.8 | 35.9 / 30.2 / 27.3 / 36.3               | 45.8 | 33.1 – 66, 66     | 4.2 – 11.0             | 0          | 414 ms        |
+| Balanced | 1422 × 678 (×1.25)  | 31.9 – 43.7 | 20.3 – 23.8 | 32.6 / 35.1 / 30.6 / 41.7               | 51.0 | 16.6 – 50, 50     | 3.8 – 8.6              | 2          | 961 ms (seam) |
+| Lite     | 1138 × 543 (×1)     | 26.1 – 30.1 | 23.5 – 28.8 | 27.6 / 29.9 / 27.9 / 29.8               | 30.1 | 33.1, 50          | 3.1 – 5.3              | 12         | 298 ms        |
+| Minimal  | 853 × 407 (×0.75)   | 26.2 – 30.1 | 27.1 – 29.6 | 29.4 / 29.9 / 27.7 / 29.1               | 30.1 | 33.1, 50          | 2.7 – 5.4              | 0          | 282 ms        |
+
+Dense, by look (round 1, round 2):
+
+| Level    | Study      | Classic    | Inferno    | Crystal    |
+| -------- | ---------- | ---------- | ---------- | ---------- |
+| Ultra    | 12.4, 13.8 | 15.5, 15.9 | 11.1, 10.6 | 8.3, 7.6   |
+| High     | 20.6, 18.0 | 23.9, 25.8 | 19.8, 17.8 | 15.0, 16.6 |
+| Balanced | 20.9, 21.2 | 23.8, 23.1 | 22.5, 21.3 | 20.9, 20.3 |
+| Lite     | 24.7, 23.9 | 28.6, 28.8 | 27.8, 26.6 | 23.5, 27.4 |
+| Minimal  | 27.1, 27.3 | 28.2, 29.0 | 27.5, 29.5 | 27.8, 29.6 |
+
+**Your reading, checked:**
+
+- **GPU-bound:** yes. The engine's CPU time is 2.7–11.6 ms a frame (median of cells, playing), while frames take 33–116 ms. fps also rises with fewer pixels at every level.
+- **Ultra:** yes. It draws 2560 × 1221 at pixel ratio 2.25 (its cap of 4 lets the full 2.25 through) and gets 7.6–20.7 fps playing (23.5 idle). Crystal dense is the low end.
+- **High and Balanced:** yes, both are fine in light passages (30–44 fps) and drop to about 20 in dense ones:
+  - **Balanced:** 20.3–23.8 in every look.
+  - **High:** lower in Crystal (15.0–16.6) and up to 25.8 in Classic.
+- **Lite and Minimal hold 30, nearly.** The median frame is 33.1 ms (the cap) in every cell. The average is 26–30 fps, though, because the p95 is one frame late (50 ms):
+  - **Minimal** is the steadier: 26–30 everywhere, dense 27–30.
+  - **Lite dense** is 23.5–28.8. Study is the low end (about 24), and Crystal round 1 has a 280 ms stall with 10 late notes (below).
+  - So "steady 30" fits Minimal; Lite is about 24–30 in dense passages.
+- **The tablet's target:** only Lite and Minimal come near 30 everywhere. Lite becomes the default (`226dda6`).
+
+Startup in this run: the song opened at 5.2 s and the first frame came at 11.1 s; the samples loaded at **23.4 s**. Those numbers went to the roadmap with the other two follow-ups.
+
+### driftMs: what it means here (change 2: reported, nothing changed)
+
+**What it measures:** `CellRecorder` reads `AudioContext.currentTime` and `performance.now()` at the start and end of a cell. `driftMs` is (audio seconds elapsed − wall seconds elapsed) × 1000, so −1000 over a 5 s cell means the audio clock advanced only 4 s while 5 s passed. On the PC it stays within ±12 ms (`bench-strong-fv-7b53376`, `bench-weak-cpu-fv-7b53376`).
+
+**On the tablet it is real: the song plays slower than real time.** The transport follows the audio clock (`AudioContextClock.now()` is `context.currentTime`), so the evidence is in how much of the song each cell covered:
+
+- Each cell plays a fixed 5 s of wall time from the same point of the same song. On the PC, a dense cell hands **440 notes** to the sampler.
+- On the tablet, it hands 190–410. In every cell, notes ÷ 440 ≈ 1 + driftMs ÷ 5000:
+
+  | Cell                  | driftMs | Notes ÷ 440      | 1 + drift ÷ 5000 |
+  | --------------------- | ------- | ---------------- | ---------------- |
+  | Study, Minimal, dense | −2804   | 190 ÷ 440 = 0.43 | 0.44             |
+  | Study, Ultra, dense   | −2388   | 0.52             | 0.52             |
+  | Classic, Ultra, dense | −377    | 0.93             | 0.92             |
+
+- So in the worst cell the song advanced 2.2 s in 5 s.
+- `expected` (computed from the song position) equals `handed` in every dense cell, so nothing was dropped; the whole timeline ran slow.
+
+**It is not audio/visual drift.** The picture follows the same clock, so picture and sound stay together:
+
+- the notes' scheduling margins stay positive;
+- late notes are near 0, apart from the stalls named above.
+
+What runs slow is the audio clock against the wall clock.
+
+**The likely cause** (not yet proven): Android's audio output misses its render deadlines (underruns). Chrome's `currentTime` counts rendered audio, so each missed buffer stops the clock and is heard as a gap or crackle.
+
+- **Against the graphics:** it isn't driven by the graphics level. Minimal drifts as much as Ultra (−2.8 s in Study dense), and an idle cell, paused, still loses 5–9 %.
+- **It comes and goes over time:** from the second crossfade cell through the second pause-resume cell it was about 0 (−63.5 to +0.9 ms), then it rose again (−158, −705, −632, then −530 to −910 in idle).
+
+**What would tell us:**
+
+1. **Your ear** on the tablet: does a dense passage sound slowed, gapped or crackly? If drift is underruns, it should be audible.
+2. **A run with sound off** (master volume 0 is still rendered; muting the output device isn't), to see if the voice count matters.
+3. **A per-second log** of `currentTime` against `performance.now()` with `context.baseLatency` and `outputLatency`, to see whether the clock stops in steps (underruns) or runs evenly slow.
+
+I would put the measurement on the roadmap as a tablet item for milestone 12 rather than this PR; your call.
+
+**One consequence for the numbers above:** the tablet's dense cells covered less of the song than the PC's (190–410 notes, not 440). So **the dense fps above are flattering**: at real speed a dense passage puts more notes on screen at once.
+
+### Full validation, on a clean build of `ca317a8`
+
+- **The build:** `npm run build` on a clean tree at **`ca317a8`**: 579 files, and the SHA-256 of the sorted file hashes is `497601343de6…44e58`.
+  - The code is as at `226dda6`. The later commits are docs only (`d997a61`, `ca317a8`, and this report), and `docs/` isn't part of the build.
+  - Every run below used that `dist/`.
+
+| Run                                                   | Result                                                                                                                                                                                                                                                                                                               |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Long pixel cases (`PERF_FULL=1`, pixels + exact)      | **32 passed, 1 skipped** (8.2 min). The skipped one is the known Classic GPU case (square heads, ridges, outline, Lite; `fixme`). Every software-WebGL case was 0 px, Lite's square-heads cases included. Study's GPU case passes (fixed in round 1).                                                                |
+| Floor (`--preset=floor`, Lite, median ms, two runs)   | idle 58.3, 58.3; normal 66.6, 58.4; dense **183.4, 183.3**. At `7b53376` (Off) it was 58.3 / 58.4 / 233–250: dense is about 50–65 ms a frame cheaper at Lite.                                                                                                                                                        |
+| Standard suite, strong (120 Hz)                       | **103 of 105** cells without a dropped frame, both one frame each: Classic Minimal normal (58 ms, a 64 ms long task) and Study Ultra crossfade (the known seam frame). Lite and Minimal draw at their 30 fps cap (median frame 33.3 ms).                                                                             |
+| Standard suite, weak-cpu (CPU 4×, 120 Hz)             | **92 of 105**. The 13, each 0.2–2.4 % of frames:<br>• Study's crossfade at every level (the seam frame, 58–92 ms);<br>• Lite dense ×4 (one 50–58 ms frame each, a 54–59 ms long task);<br>• Classic High dense, Inferno High normal and Study Ultra light (25–34 ms, no long task);<br>• Study Minimal idle (75 ms). |
+| Cold start (`perf:first-frame`, CPU 4×, medians of 3) | Cold first frame **2399 ms** (848 ms after the song); warm 1649 ms (122 ms after). Round 1: 2359 / 782 and 1933 / 180.                                                                                                                                                                                               |
+
+**Engine CPU looked higher than at `7b53376`, and it is this machine today, not the branch.**
+
+- **What the runs showed:**
+  - On strong, 0.7 ms against 0.4 at the same content: High (old Medium) has the same draw calls and triangles in every cell.
+  - On weak-cpu it was 3.0–3.6 against 2.0.
+- **The check:** a smoke A/B on strong, run now, alternating main (`f9609e3`, Medium) and this branch (High), twice each, on their own clean builds.
+- **The result:** main measured normal 0.63 / 0.66 ms, dense 0.65 / 0.63, idle 0.59 / 0.59. This branch measured normal 0.61 / 0.63, dense 0.73 / 0.65, idle 0.58 / 0.61. GPU time was 5.5–7.6 ms for both.
+- **Conclusion:** both are equally higher than this afternoon, so the baseline moved, not the code. Weak-cpu rose by the same ratio; I didn't A/B it separately.
+
+### Checks
+
+- `npm run check`: passes, 1235 unit tests.
+- `npm run test:e2e:affected` (chromium + polish): **164 passed, 0 failed**, 3.9 min, at `ca317a8`.
+
+### Questions
+
+1. **driftMs:** put the audio-clock measurement (the three steps above) on the roadmap for milestone 12, or look at it before 3b? And did the tablet's dense passages sound slowed or gapped?
+2. **Lite at 24–30 in dense passages** on the Tab S4: enough for the tablet default, or should 3b's Auto be allowed to step down to Minimal there?
+
+### Review checklist
+
+- [ ] The per-level table and my check of your reading.
+- [ ] The driftMs explanation and question 1.
+- [ ] Lite as the tablet default (`226dda6`).
+- [ ] The three roadmap items (`ca317a8`).
+- [ ] Full validation on `ca317a8`, then approval to push.
