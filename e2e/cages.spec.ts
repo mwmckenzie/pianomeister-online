@@ -138,6 +138,23 @@ test('@cages @loop Rolling: a loop gets a plan of its own inside it, the song’
   await expect.poll(async () => (await cages(page))?.style).toBe('rolling')
   expect((await cages(page))?.rollingLoop).toBeNull()
   await page.keyboard.press('Escape')
+  // Every frame until the loop's plan arrives: the song's cages stay up, never blank (round 8).
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      pianomeisterCages: () => {
+        style: string
+        right: { count: number; visible: boolean }
+      } | null
+      cageFrames: { style: string; count: number; visible: boolean }[]
+    }
+    w.cageFrames = []
+    const sample = () => {
+      const info = w.pianomeisterCages()
+      if (info !== null) w.cageFrames.push({ style: info.style, ...info.right })
+      if (w.cageFrames.length < 600) requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
   await setLoopBars(page, 5, 8)
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('loop-value')).toHaveText('bars 5–8')
@@ -146,9 +163,35 @@ test('@cages @loop Rolling: a loop gets a plan of its own inside it, the song’
     .poll(async () => (await cages(page))?.rollingLoop)
     .toEqual({ startTick: 5760, endTick: 11520 })
   expect((await cages(page))?.style).toBe('rolling')
+  const frames = await page.evaluate(
+    () =>
+      (window as unknown as { cageFrames: { style: string; count: number; visible: boolean }[] })
+        .cageFrames,
+  )
+  expect(frames.length).toBeGreaterThan(0)
+  // Rolling throughout: not blank, and not By bar's cages standing in.
+  expect(frames.filter((f) => f.style !== 'rolling' || f.count === 0 || !f.visible)).toEqual([])
   await page.getByTestId('toggle-loop').click()
   await expect(page.getByTestId('loop-value')).toBeHidden()
   await expect.poll(async () => (await cages(page))?.rollingLoop ?? null).toBeNull()
+  // The same loop again: its plan is kept, so the cages have it by the next frame (no poll).
+  await page.getByTestId('toggle-loop').click()
+  await expect(page.getByTestId('loop-value')).toHaveText('bars 5–8')
+  const next = await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() =>
+          resolve(
+            (
+              window as unknown as {
+                pianomeisterCages: () => { rollingLoop: unknown } | null
+              }
+            ).pianomeisterCages()?.rollingLoop,
+          ),
+        ),
+      ),
+  )
+  expect(next).toEqual({ startTick: 5760, endTick: 11520 })
   expect(errors).toEqual([])
 })
 
