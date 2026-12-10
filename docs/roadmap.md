@@ -398,9 +398,9 @@ The E2E workflow (`.github/workflows/e2e.yml`) runs on manual trigger only. On P
   - **Study:** the culled frame differs from the whole song by 5 px at level 25, in one column at the right edge of a raised black ridge (the red C♯ sustain) at the far end of the highway (x 346, y 43–47 of 640 × 360, bar 4).
     - **Cause:** a depth tie between the ridge's translucent top and its opaque side at the edge column, resolved differently with the depth-stencil state the note-mask pass leaves.
     - **Evidence:** removing the ridges' stencil mask makes it pass, though the mask covers the same pixels in both frames. No depth writes on the ridges halves it (level 12).
-    - **Proposed fix:** draw the top without depth write after the sides, or a polygon offset between top and sides, so there's no equal-depth second fragment.
+    - **Fixed in milestone 11 Phase 3** (`feat/m11-phase3-quality`): the ridge draws its opaque sides first, writing depth, then its translucent top without, in a second draw. Now 2 px at level 1; with the fix taken out the test fails again (5 px, level 25, bar 4). Its `fixme` is gone.
   - **Classic:** a separate cause. The first draw after a refill differs by 51 px at level 1 along a horizontal line at the far end (y 76–79, bar 20), the same in every run (11.5 on `6a3d3ac`, 11.6 on `7b53376`). Against the refill cap (the run's noise + 48 px) it fails whenever that run's noise is under 3 px.
     - **Cause:** tied to the cage layers at the refill. Hiding the hand and pedal cages removes it.
-    - **Next:** a layer-by-layer look at the cage border (pedal, left hand, right hand). The cap stays.
+    - **Layer by layer (Phase 3):** still 52 px at level 1 at bar 20 at Lite. Hiding the pedal cage, the right-hand cage or the cage border changes nothing; hiding the **left-hand cage or its fill** (opacity 0) makes it pass. So it is the left-hand cage's translucent fill on the first draw after its refill: the documented refill effect (`docs/performance.md`), just over its 48 px. Why that first draw rounds differently isn't found. Its `fixme` stays; the cap stays.
   - **Both move to bar 40 (level 8–9)** when the stencil pass is removed, rather than going away.
 - _(add new ideas here; they get scheduled when a milestone is planned)_

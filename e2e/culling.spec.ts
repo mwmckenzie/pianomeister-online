@@ -494,25 +494,31 @@ const VIEWS: Record<string, Settings> = {
     camera: { tiltDeg: 85 },
     names: { offset: 2, anchor: 'behind', avoidOverlaps: false },
   },
-  'square heads, ridges, outline, Off': {
+  'square heads, ridges, outline, Lite': {
     notes: { headRounded: false, blackRidge: true, blackOutline: true },
     render: { quality: 'lite', ...QUALITY_LEVELS.lite.cost },
   },
 }
 /**
- * Known GPU failures (milestones 11.5–11.6), listed and skipped by name: Canon in this view on
- * the GPU differs from the whole song — Study by 5 px at level 25 with Rolling cages and black
- * ridges, Classic by 51 px at level 1 on the first draw after a refill. One open issue, in
- * docs/roadmap.md, "Other ideas": "GPU pixel case: Canon, Study and Classic, square heads +
- * ridges + outline, Off quality". Software WebGL draws the view exactly (`@full-exact` still runs).
+ * Known GPU failures, listed and skipped by look and view. Study's (5 px at level 25, a depth
+ * tie between a black ridge's translucent top and opaque sides) is fixed since milestone 11
+ * Phase 3: the ridge draws its sides, then its top without depth write. Classic's remains: on
+ * the first draw after a refill (bar 20) the left-hand cage's translucent fill differs by level
+ * 1 over 51–52 px, just past the refill allowance of 48 px. Hiding that cage or its fill removes
+ * it; the pedal cage, the right-hand cage and the cage border don't matter. Why the first draw
+ * after a refill rounds differently isn't found (the refill effect, docs/performance.md). Open
+ * in docs/roadmap.md, "Other ideas": "GPU pixel case: Canon, Study and Classic, square heads +
+ * ridges + outline, Off quality". Software WebGL draws the view exactly (`@full-exact` runs).
  */
-const KNOWN_GPU_FAILURES: ReadonlySet<string> = new Set(['square heads, ridges, outline, Off'])
+const KNOWN_GPU_FAILURES: ReadonlySet<string> = new Set([
+  'classic square heads, ridges, outline, Lite',
+])
 
 for (const look of ['study', 'classic']) {
   for (const [name, view] of Object.entries(VIEWS)) {
     test(`@full-pixels culling: Canon, ${look}, ${name}`, async ({ page }) => {
       test.fixme(
-        KNOWN_GPU_FAILURES.has(name),
+        KNOWN_GPU_FAILURES.has(`${look} ${name}`),
         'Known GPU pixel case (roadmap: "GPU pixel case: Canon, Study and Classic, square heads + ridges + outline, Off quality")',
       )
       test.setTimeout(600_000)

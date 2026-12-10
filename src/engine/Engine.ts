@@ -720,6 +720,7 @@ export class Engine {
       song.sustains.white.mesh,
       song.sustains.black.mesh,
       song.ridges.mesh,
+      ...(song.ridges.top === null ? [] : [song.ridges.top]),
       song.heads.white.mesh,
       song.heads.black.mesh,
       song.outline.mesh,

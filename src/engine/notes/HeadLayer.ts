@@ -37,6 +37,9 @@ const HEAD_ROUNDED_SEGMENTS = 2
  */
 export type HeadDetail = 2 | 1 | 'box'
 
+/** A ridge's top draws just after its sides, before anything at the next layer's order. */
+const RIDGE_TOP_AFTER = 0.001
+
 const VERTEX = /* glsl */ `
 ${TIME_GLSL}
 uniform float uLift;
@@ -182,6 +185,14 @@ void main() {
   color *= 1.0 - uSideShade * side;
   // A ridge's top takes the sustain's transparency; its sides are opaque, so it reads as a block.
   float alpha = f.alpha * mix(uOpacity, 1.0, step(0.5, side));
+#ifdef RIDGE_SIDES
+  // The ridge draws in two passes (milestone 11 Phase 3): its opaque sides first, writing
+  // depth, then its translucent top without, so the two never tie in depth at an edge pixel.
+  if (side < 0.5) discard;
+#endif
+#ifdef RIDGE_TOP
+  if (side >= 0.5) discard;
+#endif
 #ifdef RIDGE
   // Past the hand's let-go the pedal holds the note (milestone 11.5): its top as light as a
   // sustain's tail, its sides half faded toward the highway's colour.
@@ -209,6 +220,8 @@ export class HeadLayer {
   /** On the glow layer the blocks occlude what's behind them. */
   readonly twin: GlowTwin<InstancedBufferGeometry>
   readonly window: InstanceWindow
+  /** A ridge's translucent top, drawn after its sides (null for heads). */
+  readonly top: Mesh<InstancedBufferGeometry, ShaderMaterial> | null = null
   private readonly notes: readonly NoteInstance[]
   /** The bevel template drawn now (see templateKey). */
   private shapeKey = templateKey(true, HEAD_ROUNDED_SEGMENTS)
@@ -242,7 +255,7 @@ export class HeadLayer {
           uShaderBevel: { value: 0 },
           uDimColor: { value: new Color(0, 0, 0) },
         },
-        defines: ridge ? { RIDGE: '' } : {},
+        defines: ridge ? { RIDGE: '', RIDGE_SIDES: '' } : {},
         transparent: true,
         depthWrite: true,
         side: FrontSide,
@@ -252,6 +265,30 @@ export class HeadLayer {
     this.mesh.renderOrder = renderOrder
     this.twin = new GlowTwin(this.mesh, 'occluder')
     const meshes = [this.mesh, this.twin.mesh]
+    if (ridge) {
+      // The glow occluder is the whole ridge, as before.
+      delete this.twin.mesh.material.defines.RIDGE_SIDES
+      // The top: the same geometry and uniforms, drawn right after the sides without writing
+      // depth. A child, so it shows and hides with the ridge.
+      const main = this.mesh.material
+      const top = new Mesh(
+        this.mesh.geometry,
+        new ShaderMaterial({
+          vertexShader: main.vertexShader,
+          fragmentShader: main.fragmentShader,
+          uniforms: main.uniforms,
+          defines: { RIDGE: '', RIDGE_TOP: '' },
+          transparent: true,
+          depthWrite: false,
+          side: FrontSide,
+        }),
+      )
+      top.frustumCulled = false
+      top.renderOrder = renderOrder + RIDGE_TOP_AFTER
+      this.mesh.add(top)
+      this.top = top
+      meshes.push(top)
+    }
     this.window = new InstanceWindow(this.mesh.geometry, this.notes, true, meshes)
   }
 
@@ -266,6 +303,7 @@ export class HeadLayer {
   setLift(y: number, winsTies = false): void {
     this.uniform('uLift', y)
     biasToward(this.mesh.material, winsTies)
+    if (this.top !== null) biasToward(this.top.material, winsTies)
   }
 
   /** How much darker the vertical faces are than the top, 0–1. */
@@ -323,6 +361,7 @@ export class HeadLayer {
   dispose(): void {
     this.window.dispose()
     this.mesh.material.dispose()
+    this.top?.material.dispose()
     this.twin.dispose()
   }
 
