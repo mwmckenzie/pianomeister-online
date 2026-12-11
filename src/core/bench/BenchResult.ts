@@ -47,6 +47,51 @@ export interface AudioStats {
   /** How far the audio clock ran from the wall clock over the cell, in ms. */
   readonly driftMs: number
   readonly outputLatencyMs: number | null
+  /** The audio clock over the cell, sampled (milestone 11 Phase 4); absent in older runs. */
+  readonly clock?: ClockSummary | null
+}
+
+/**
+ * One reading of the audio clock against the wall clock (milestone 11 Phase 4, step 1). What
+ * the browser doesn't offer is null.
+ */
+export interface ClockSample {
+  /** `performance.now()`, ms. */
+  readonly wall: number
+  /** `AudioContext.currentTime`, s. */
+  readonly audio: number
+  /** `getOutputTimestamp()`: the audio time leaving the speaker (s) at a wall time (ms). */
+  readonly outAudio: number | null
+  readonly outWall: number | null
+  readonly baseLatencyMs: number | null
+  readonly outputLatencyMs: number | null
+  /** Chrome's `playbackStats`, cumulative since the context started. */
+  readonly underruns: number | null
+  readonly underrunMs: number | null
+}
+
+/** The audio clock over a cell: evenly slow, stalling in steps, or neither. */
+export interface ClockSummary {
+  readonly samples: number
+  /** Audio seconds per wall second over the cell: 1 is right. */
+  readonly rate: number
+  /** Wall time the audio clock lost, in ms: in stalls, and spread evenly over the rest. */
+  readonly stalls: number
+  readonly stalledMs: number
+  readonly longestStallMs: number
+  readonly evenLossMs: number
+  /** Readings where the audio clock moved on faster than the wall clock (catching up). */
+  readonly catchUps: number
+  /** The speaker's audio seconds per wall second, from `getOutputTimestamp()`. */
+  readonly outputRate: number | null
+  /** How far `currentTime` is ahead of what leaves the speaker, in ms: median and most. */
+  readonly outputLagMs: number | null
+  readonly outputLagMaxMs: number | null
+  /** Underruns over the cell (Chrome's `playbackStats`), and the time they took. */
+  readonly underruns: number | null
+  readonly underrunMs: number | null
+  readonly baseLatencyMs: number | null
+  readonly outputLatencyMs: number | null
 }
 
 export interface CellResult {
@@ -79,6 +124,8 @@ export interface CellResult {
   readonly heapEnd: number | null
   /** Raw frame intervals, ms; left out of stored summaries. */
   readonly intervals?: readonly number[]
+  /** The raw audio-clock readings; only in a `clock` suite run (milestone 11 Phase 4). */
+  readonly clockTrace?: readonly ClockSample[]
 }
 
 export interface DeviceInfo {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { SETTING_KEYS } from '../settings/SETTING_KEYS'
 import { BENCH_SCHEMA, BENCH_VERSION, type BenchRun, type CellResult } from './BenchResult'
 import { buildSuite, suiteSec } from './buildSuite'
+import { cellKey } from './cellKey'
 import { classifyGpu } from './classifyGpu'
 import { compareRuns } from './compareRuns'
 import { densestSecond } from './densestSecond'
@@ -152,6 +153,34 @@ describe('suites', () => {
     }
   })
 
+  it('the clock suite: each condition in two rounds of 10 s cells, muted then audible', () => {
+    const cells = buildSuite('clock', 'high')
+    expect(cells).toHaveLength(20)
+    expect(cells.every((c) => c.look === 'builtin:study' && c.quality === 'lite')).toBe(true)
+    expect(cells.every((c) => c.seconds === 10)).toBe(true)
+    const half = [
+      ['dense', null, 1],
+      ['dense', 'no voices', 1],
+      ['idle', null, 1],
+      ['dense', 'main thread blocked', 1],
+      ['dense', null, 2],
+      ['dense', 'no voices', 2],
+      ['idle', null, 2],
+      ['dense', 'main thread blocked', 2],
+      ['dense', 'no frames', 1],
+      ['dense', 'no frames', 2],
+    ]
+    expect(cells.slice(0, 10).map((c) => [c.segment, c.probe, c.round])).toEqual(half)
+    expect(cells.slice(10).map((c) => [c.segment, c.probe, c.round])).toEqual(half)
+    expect(cells.slice(0, 10).every((c) => c.audible === false)).toBe(true)
+    expect(cells.slice(10).every((c) => c.audible === true)).toBe(true)
+    expect(suiteSec(cells) / 60).toBeLessThan(5)
+    // The halves are separate measurements; other suites' keys don't change.
+    expect(cells.map(cellKey)[0]).toBe('study | lite | dense |  | muted')
+    expect(cells.map(cellKey)[10]).toBe('study | lite | dense |  | audible')
+    expect(buildSuite('smoke', 'lite').map(cellKey)[0]).toBe('study | lite | normal | ')
+  })
+
   it('covers every look, in the time the page promises', () => {
     const full = buildSuite('full', 'high')
     expect(new Set(full.map((c) => c.look)).size).toBe(14)
@@ -200,6 +229,31 @@ describe('reading and comparing', () => {
     const normal = { ...result(1).cell, segment: 'normal' as const }
     const text = summaryText(run([result(17), result(30, { cell: normal })]))
     expect(text.indexOf('normal')).toBeLessThan(text.indexOf('dense'))
+    expect(text).not.toContain('clock rate')
+  })
+
+  it('adds the audio clock per cell where it was read (milestone 11 Phase 4)', () => {
+    const clock = {
+      samples: 101,
+      rate: 0.93,
+      stalls: 2,
+      stalledMs: 700,
+      longestStallMs: 500,
+      evenLossMs: 0,
+      catchUps: 0,
+      outputRate: null,
+      outputLagMs: 42.5,
+      outputLagMaxMs: 60,
+      underruns: null,
+      underrunMs: null,
+      baseLatencyMs: null,
+      outputLatencyMs: 40,
+    }
+    const cell = result(17)
+    const text = summaryText(run([{ ...cell, audio: { ...cell.audio, clock } }]))
+    expect(text).toContain(
+      '0.930 | 2 (700, 500) | 0 | 0 | n/a | 42.5 | n/a | study | high | dense |  · round 1',
+    )
   })
 })
 

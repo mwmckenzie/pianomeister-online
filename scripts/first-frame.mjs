@@ -2,18 +2,22 @@
 // Chrome with the GPU, CPU throttled, a production build, the player opening its song as on a
 // first visit. "Cold" is a fresh browser profile (no GPU program cache); "warm" reloads the same
 // profile.
-//   npm run perf:first-frame -- [--runs=3] [--throttle=4]
+// Audio goes to a real output at about -90 dB (scripts/quietAudio.mjs); --muted keeps Chrome's
+// --mute-audio instead.
+//   npm run perf:first-frame -- [--runs=3] [--throttle=4] [--muted]
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from '@playwright/test'
 
 import { benchServer } from './benchServer.mjs'
+import { QUIET_GAIN, QUIET_LAUNCH, quietAudio } from './quietAudio.mjs'
 
 const option = (name, fallback) =>
   process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? fallback
 const runs = Number(option('runs', '3'))
 const throttle = Number(option('throttle', '4'))
+const quiet = !process.argv.includes('--muted')
 
 const server = await benchServer({ port: 4181 })
 const marks = ['pm-song', 'pm-first-frame']
@@ -44,6 +48,7 @@ try {
     const context = await chromium.launchPersistentContext(
       mkdtempSync(join(tmpdir(), 'pm-first-frame-')),
       {
+        ...(quiet ? QUIET_LAUNCH : {}),
         channel: 'chrome',
         headless: false,
         viewport: { width: 1280, height: 720 },
@@ -56,6 +61,7 @@ try {
       const settings = { appearance: { homeOnNewSession: false, hideControls: false } }
       localStorage.setItem('pianomeister.settings', JSON.stringify({ version: 6, settings }))
     })
+    if (quiet) await context.addInitScript(quietAudio, QUIET_GAIN)
     const page = context.pages()[0] ?? (await context.newPage())
     const cdp = await context.newCDPSession(page)
     const cold = await open(page, cdp)

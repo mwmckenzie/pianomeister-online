@@ -42,6 +42,7 @@ const SUITES = [
   { value: 'smoke', label: 'Smoke' },
   { value: 'standard', label: 'Standard' },
   { value: 'full', label: 'Full' },
+  { value: 'clock', label: 'Clock (audio timing)' },
 ]
 const isSuite = (x: unknown): x is BenchSuite => SUITES.some((s) => s.value === x)
 
@@ -67,7 +68,7 @@ const cells = computed(() => buildSuite(suite.value, quality.value))
 const minutes = (sec: number) => (sec < 90 ? `${Math.round(sec)} s` : `${Math.round(sec / 60)} min`)
 const estimate = computed(() => minutes(suiteSec(cells.value)))
 const left = computed(() =>
-  formatTime(cells.value.slice(done.value).reduce((sum, c) => sum + cellSec(c.segment), 0)),
+  formatTime(cells.value.slice(done.value).reduce((sum, c) => sum + cellSec(c), 0)),
 )
 const groups = computed(() =>
   run.value === null ? [] : [...groupCells(run.value.cells)].sort((a, b) => b.p95 - a.p95),
@@ -96,7 +97,10 @@ async function start(): Promise<void> {
       setSettings: settings.setBench,
       onProgress: (n, cell) => {
         done.value = n
-        now.value = cellKey(cell)
+        // The clock suite's halves, plainly, so notes taken by ear match the cells.
+        const half =
+          cell.audible === undefined ? '' : cell.audible ? 'AUDIBLE half · ' : 'MUTED half · '
+        now.value = `${half}${cellKey(cell)} · round ${cell.round}`
       },
     })
     if (result === null) {

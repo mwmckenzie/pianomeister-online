@@ -29,6 +29,8 @@ export interface BenchHost {
   /** Plays a playlist that isn't stored, from `fromEndSec` before its first song's end. */
   listen(playlist: Playlist, fromEndSec: number): Promise<void>
   leaveListening(): void
+  /** The clock suite's audible half (milestone 11 Phase 4): the player unmuted; else muted. */
+  setAudible(audible: boolean): void
   /** Called with the HUD's time per frame; null stops it. */
   setHudListener(listen: ((ms: number) => void) | null): void
 }

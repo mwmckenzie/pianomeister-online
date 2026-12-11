@@ -85,6 +85,11 @@ export class SmplrOutput implements AudioOutput {
   private stopIds = 0
   /** Called with every note handed over (the benchmark): its time and the audio clock's. */
   onNote: ((time: number, now: number) => void) | null = null
+  /**
+   * The benchmark's "no voices" (milestone 11 Phase 4): notes are handed over as usual but
+   * none starts in the sampler, so the audio thread renders silence.
+   */
+  skipVoices = false
   private disposed = false
   private masterLevel = 1
   private muted = false
@@ -114,6 +119,7 @@ export class SmplrOutput implements AudioOutput {
     const generation = this.generations[this.active]
     if (generation === undefined || this.disposed) return
     this.onNote?.(note.time, this.context.currentTime)
+    if (this.skipVoices) return
     const route: DeckRoute = `${note.hand}-${note.preRoll ? 'preRoll' : 'normal'}:${note.deck === 1 ? 1 : 0}`
     // A unique stopId lets cancelPending() stop just this note, not every note of that pitch.
     const stop = generation.pianos[route].start({

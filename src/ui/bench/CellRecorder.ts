@@ -1,6 +1,7 @@
 import type { BenchSegment } from '@/core/bench/BenchCell'
-import type { AudioStats, CellResult, LongTasks } from '@/core/bench/BenchResult'
+import type { AudioStats, CellResult, ClockSample, LongTasks } from '@/core/bench/BenchResult'
 import { costStats, frameStats, percentile } from '@/core/bench/stats'
+import { summarizeClock } from '@/core/bench/summarizeClock'
 
 import type { BenchHost } from './BenchHost'
 
@@ -16,6 +17,39 @@ type LoafEntry = PerformanceEntry & { readonly scripts?: readonly LoafScript[] }
 const LATE_SEC = 0.005
 /** Segments that play straight on: notes and motion can be checked against the song. */
 const STRAIGHT: ReadonlySet<BenchSegment> = new Set(['dense', 'normal', 'light'])
+
+/** How often the audio clock is read against the wall clock (milestone 11 Phase 4). */
+const CLOCK_EVERY_MS = 100
+
+/** Chrome's experimental output statistics, where it has them. */
+interface PlaybackStats {
+  readonly underrunEvents?: number
+  /** Seconds. */
+  readonly underrunDuration?: number
+}
+
+const ms = (seconds: number | undefined): number | null =>
+  seconds === undefined || !Number.isFinite(seconds) ? null : Number((seconds * 1000).toFixed(2))
+
+/** One reading of the audio clock against the wall clock, and what the output reports. */
+function readClock(context: AudioContext): ClockSample {
+  const wall = performance.now()
+  const audio = context.currentTime
+  const stamp = typeof context.getOutputTimestamp === 'function' ? context.getOutputTimestamp() : {}
+  // Before the output has started both are 0: no reading.
+  const stamped = (stamp.performanceTime ?? 0) > 0
+  const stats = (context as AudioContext & { playbackStats?: PlaybackStats }).playbackStats
+  return {
+    wall: Number(wall.toFixed(2)),
+    audio: Number(audio.toFixed(5)),
+    outAudio: stamped ? Number((stamp.contextTime ?? 0).toFixed(5)) : null,
+    outWall: stamped ? Number((stamp.performanceTime ?? 0).toFixed(2)) : null,
+    baseLatencyMs: ms(context.baseLatency),
+    outputLatencyMs: ms(context.outputLatency),
+    underruns: stats?.underrunEvents ?? null,
+    underrunMs: ms(stats?.underrunDuration),
+  }
+}
 
 const heap = (): number | null =>
   (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ??
@@ -40,11 +74,15 @@ export class CellRecorder {
   private recording = false
   private warmUpLongest = 0
   private began = { at: 0, audio: 0, song: 0, heap: null as number | null }
+  private clock: ClockSample[] = []
+  private clockTimer = 0
 
+  /** `keepTrace`: keep the raw clock readings in the result (the `clock` suite). */
   constructor(
     private readonly host: BenchHost,
     private readonly segment: BenchSegment,
     private readonly refreshMs: number,
+    private readonly keepTrace = false,
   ) {}
 
   attach(): void {
@@ -86,6 +124,15 @@ export class CellRecorder {
       song: session?.transport.position ?? 0,
       heap: heap(),
     }
+    this.clock = []
+    window.clearInterval(this.clockTimer)
+    if (session !== null) {
+      const context = session.context
+      this.clock.push(readClock(context))
+      this.clockTimer = window.setInterval(() => {
+        if (this.recording) this.clock.push(readClock(context))
+      }, CLOCK_EVERY_MS)
+    }
   }
 
   get frameCount(): number {
@@ -101,6 +148,7 @@ export class CellRecorder {
     this.host.setHudListener(null)
     this.observer?.disconnect()
     window.clearInterval(this.sampler)
+    window.clearInterval(this.clockTimer)
     this.recording = false
   }
 
@@ -109,6 +157,8 @@ export class CellRecorder {
     const session = this.host.session()
     if (info === null || session === null) return null
     const seconds = (performance.now() - this.began.at) / 1000
+    window.clearInterval(this.clockTimer)
+    if (this.clock.length > 0) this.clock.push(readClock(session.context))
     const audio = this.audioStats(seconds, session.context.currentTime, session.transport.position)
     const result = {
       seconds,
@@ -135,6 +185,7 @@ export class CellRecorder {
       heapStart: this.began.heap,
       heapEnd: heap(),
       intervals: this.intervals.map((i) => Number(i.toFixed(2))),
+      ...(this.keepTrace ? { clockTrace: this.clock } : {}),
     }
     this.detach()
     return result
@@ -198,6 +249,7 @@ export class CellRecorder {
       missing: expected === null ? null : Math.max(0, expected - mine.length),
       driftMs: Number(((audioNow - audio - seconds) * 1000).toFixed(1)),
       outputLatencyMs: latency === undefined ? null : Math.round(latency * 1000),
+      clock: summarizeClock(this.clock),
     }
   }
 }

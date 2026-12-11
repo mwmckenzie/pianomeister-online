@@ -1396,6 +1396,9 @@ const benchHost: BenchHost = {
     session?.setMuted(benching)
   },
   setHudListener: (listen) => (onHudFrame = listen),
+  setAudible: (audible) => {
+    if (benching) session?.setMuted(!audible)
+  },
 }
 provide(benchHostKey, benchHost)
 

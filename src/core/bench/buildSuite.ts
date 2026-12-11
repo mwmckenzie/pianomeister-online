@@ -3,6 +3,7 @@ import type { NoteFill } from '../settings/NoteFill'
 import type { QualityLevel } from '../settings/QualityLevel'
 import { QUALITY_LEVEL_ORDER } from '../settings/QUALITY_LEVELS'
 import type { BenchCell, BenchSegment, BenchSuite } from './BenchCell'
+import { CLOCK_CELL_SEC, CLOCK_PROBES } from './CLOCK_PROBES'
 import { cellSec } from './SEGMENTS'
 
 const QUALITIES = QUALITY_LEVEL_ORDER
@@ -89,16 +90,44 @@ function probes(): BenchCell[] {
   ]
 }
 
+/**
+ * The audio clock under load (milestone 11 Phase 4, step 1): Study at Lite, each condition in
+ * turn, in two rounds (the drift came and went on the tablet), all of it twice: first with the
+ * app muted as in every other suite (a silent stream), then audible at the device's volume.
+ * "No frames" runs last in each half, so a frozen page can't carry over into the rest.
+ */
+function clock(): BenchCell[] {
+  const cells: BenchCell[] = []
+  for (const audible of [false, true]) {
+    const at = (segment: BenchSegment, probe: string | null, round: number): BenchCell => ({
+      ...cell(STUDY, 'lite', segment, round, probe),
+      seconds: CLOCK_CELL_SEC,
+      audible,
+    })
+    for (const round of [1, 2]) {
+      cells.push(
+        at('dense', null, round),
+        at('dense', CLOCK_PROBES.noVoices, round),
+        at('idle', null, round),
+        at('dense', CLOCK_PROBES.blocked, round),
+      )
+    }
+    for (const round of [1, 2]) cells.push(at('dense', CLOCK_PROBES.noFrames, round))
+  }
+  return cells
+}
+
 /** The cells of a suite, in running order. `quality` is the smoke suite's only one. */
 export function buildSuite(suite: BenchSuite, quality: QualityLevel): readonly BenchCell[] {
   if (suite === 'smoke') {
     return (['normal', 'dense', 'idle'] as const).map((s) => cell(STUDY, quality, s))
   }
   if (suite === 'standard') return standard()
+  if (suite === 'clock') return clock()
   const looks = BUILT_IN_LOOKS.flatMap((look) => QUALITIES.map((q) => cell(look.id, q, 'dense')))
   return [...looks, ...probes(), ...standard()]
 }
 
 /** About how long a suite takes, in seconds (slow devices take as long: cells are timed). */
 export const suiteSec = (cells: readonly BenchCell[]): number =>
-  cells.reduce((sum, c) => sum + cellSec(c.segment), 0)
+  cells.reduce((sum, c) => sum + cellSec(c), 0)

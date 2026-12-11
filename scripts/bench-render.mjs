@@ -1,5 +1,5 @@
 // npm run bench:render -- [options]: the benchmark in a browser of its own, on a production build.
-//   --suite=smoke|standard|full   (smoke)        --label=<name>   --notes=<text>
+//   --suite=smoke|standard|full|clock   (smoke)        --label=<name>   --notes=<text>
 //   --quality=ultra|high|balanced|lite|minimal (smoke's level; lite)
 //   --gpu            headed Chrome with the real GPU (else headless: software WebGL)
 //   --no-gpu         headed Chrome with --disable-gpu
@@ -11,6 +11,9 @@
 //                         two cores may be efficiency cores; 4-5x slower than the Floor, 2026-12-06)
 //   --compare=<file> prints the difference   --out=<file>
 //   --idle           main-thread and process time: playing, paused, Home
+//   --muted          Chrome's muted audio output (--mute-audio) instead of the default, a real
+//                    output at about -90 dB (scripts/quietAudio.mjs): the muted path runs the audio
+//                    clock slow after silence, so driftMs and the clock fields mean nothing there
 //   --trace          a 10 s Chrome trace of Canon playing (unminified build), summed up
 // Results are written to test-results/bench/. They compare commits on one machine.
 import { execFileSync } from 'node:child_process'
@@ -20,6 +23,7 @@ import { chromium } from '@playwright/test'
 import { runnerImport } from 'vite'
 
 import { benchServer } from './benchServer.mjs'
+import { QUIET_GAIN, QUIET_LAUNCH, quietAudio } from './quietAudio.mjs'
 import { traceSummary } from './traceSummary.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -94,7 +98,10 @@ async function limitBrowser(set) {
 if (preset !== null) console.log(`Preset ${presetName}: ${preset.args.join(' ')}, ${preset.says}`)
 const server = await benchServer({ named: flag('trace') })
 if (cores > 0) affinity(process.pid, true)
+// The audio clock is measured on a real output, inaudible (milestone 11 Phase 4).
+const quiet = !flag('muted')
 const browser = await chromium.launch({
+  ...(quiet ? QUIET_LAUNCH : {}),
   headless: !headed,
   ...(headed ? { channel: 'chrome' } : {}),
   args: [
@@ -112,6 +119,7 @@ try {
     const settings = { appearance: { homeOnNewSession: false, hideControls: false } }
     localStorage.setItem('pianomeister.settings', JSON.stringify({ version: 6, settings }))
   })
+  if (quiet) await context.addInitScript(quietAudio, QUIET_GAIN)
   // Software WebGL can take seconds a frame.
   context.setDefaultTimeout(180_000)
   const page = await context.newPage()
@@ -158,6 +166,19 @@ async function bench(page, slow) {
     flag('no-gpu') && '--disable-gpu',
     !headed && 'headless',
   ]
+  if (!quiet) limits.push('muted audio (driftMs and the clock not meaningful)')
+  else {
+    const audio = await page.evaluate(() => {
+      const a = window.pianomeisterAudio
+      return a === undefined ? null : { peak: a.peak, stopped: a.stopped, contexts: a.contexts }
+    })
+    if (audio === null) throw new Error('quiet audio: no audio reached the quiet output')
+    if (audio.stopped)
+      throw new Error(`quiet audio: the guard stopped the audio (peak ${audio.peak})`)
+    limits.push(
+      `quiet audio (${QUIET_GAIN} gain), peak ${audio.peak.toExponential(1)}, ${audio.contexts} contexts`,
+    )
+  }
   run.notes = [option('notes', ''), ...limits].filter(Boolean).join(' · ')
   const file = option('out', `${out}/bench-${label}.json`)
   writeFileSync(file, JSON.stringify(run))
