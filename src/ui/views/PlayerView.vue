@@ -1332,6 +1332,10 @@ const onGesture = () => void session?.unlock()
 // ── Benchmark and perf overlay (milestone 11) ────────────────────────────────────────────────
 /** A benchmark has the player: nothing it does is remembered. */
 let benching = false
+/** `?stats=1`'s timing record (milestone 11 Phase 4): each frame drawn while playing. */
+let timingFrames: { readonly visual: number; readonly seconds: number; readonly swaps: number }[] =
+  []
+let timingOn = false
 /** Where the player was, to go back to. */
 let benchBar: number | null = null
 /** Called with the HUD's own time per frame, while someone measures it. */
@@ -1507,6 +1511,39 @@ onMounted(() => {
       pianomeisterNoteColors: () => engine?.noteColorHexes() ?? null,
       // Design rule 1 (milestone 11 Phase 1d): the zone on screen, whatever is showing.
       pianomeisterZone: () => engine?.protectedZone() ?? null,
+      // Timing under load (milestone 11 Phase 4): each drawn frame's song position against the
+      // visual clock, a busy main thread, and a loop.
+      pianomeisterTiming: {
+        record: (on: boolean) => {
+          timingOn = on
+          if (on) timingFrames = []
+        },
+        frames: () => timingFrames,
+        stall: (ms: number) => {
+          const until = performance.now() + ms
+          while (performance.now() < until) {
+            // Spinning is the point.
+          }
+        },
+        /** A loop with no pre-roll, so a pass starts at the loop start; null turns it off. */
+        loop: (range: LoopRange | null) => {
+          practice.setPreRollBeats(0)
+          practice.setLoop(range)
+        },
+        /** The loop's start and end, song seconds. */
+        loopSec: () => {
+          const song = loaded.value
+          const range = loop.value
+          if (song === null || range === null) return null
+          const { tempoMap, barMap } = song
+          return {
+            start: tempoMap.tickToSeconds(barMap.barStartTick(range.startBar)),
+            end: tempoMap.tickToSeconds(barMap.barEndTick(range.endBar)),
+          }
+        },
+        /** Song seconds in the shown timeline now (a playlist's too). */
+        position: () => session?.transport.position ?? 0,
+      },
       // Auto (milestone 11 Phase 3b): a probe result without probing, a forced step down, and
       // where Auto stands.
       pianomeisterQuality: {
@@ -1552,7 +1589,20 @@ onMounted(() => {
       },
     })
   }
-  engine.setTimeSource(() => session?.audibleTick() ?? 0)
+  engine.setTimeSource(() => {
+    if (session === null) return 0
+    // One clock reading for both: the audio clock can tick between two reads.
+    const visual = session.visualTime()
+    const tick = session.audibleTick(visual)
+    if (timingOn && session.transport.state === 'playing') {
+      timingFrames.push({
+        visual,
+        seconds: session.song?.tempoMap.tickToSeconds(tick) ?? 0,
+        swaps: listener?.swapMs.length ?? 0,
+      })
+    }
+    return tick
+  })
   if (canvas.value !== null) {
     engine.mount(canvas.value)
     autoQuality.attachEngine(engine)
