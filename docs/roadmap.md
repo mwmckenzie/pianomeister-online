@@ -414,6 +414,10 @@ The E2E workflow (`.github/workflows/e2e.yml`) runs on manual trigger only. On P
     - **A wait per frame, weak-cpu (the control, `052cfcd`):** High 16.7 > 16.67, so Balanced at 13.8; 94–120 fps; crossfade 0.70 %, dense 0.04–0.27 %, the rest 0 %.
     - **Round 1, a wait per frame, weak-cpu:** High at 15.0 and 14.9.
   - **Evidence:** `docs/reports/feat-m11-phase3b-auto.md`, round 2; the grouped code is in `a2a1c82` (reverted).
+- **Auto's probe and the first song's load** _(performance follow-up of milestone 11 Phase 3b, review round 3, 2026-12-11)_: check whether the probe, which can start in the player's first idle second on a fresh profile, delays the first song; if so, start it only after a song has drawn its first frame.
+  - **Why:** on alternating fresh builds, the branch's time to the song was 20 ms earlier to 310 ms later than main's cold, and 90–260 ms later warm. Within that day's noise, but warm was slower every time. The time after the song was the same, so it isn't drawing.
+  - **When:** measure it again with the tablet runs (`perf:first-frame`, main against the branch, alternating).
+  - **Evidence:** `docs/reports/feat-m11-phase3b-auto.md`, round 3 (cold start).
 - _(add new ideas here; they get scheduled when a milestone is planned)_
 
 ## Tablet validation (Galaxy Tab S4) _(last on the roadmap; decided 2026-12-10)_
