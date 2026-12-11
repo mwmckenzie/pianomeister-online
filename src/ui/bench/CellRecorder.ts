@@ -1,5 +1,11 @@
 import type { BenchSegment } from '@/core/bench/BenchCell'
-import type { AudioStats, CellResult, ClockSample, LongTasks } from '@/core/bench/BenchResult'
+import type {
+  AudioStats,
+  CellResult,
+  ClockSample,
+  ControlTiming,
+  LongTasks,
+} from '@/core/bench/BenchResult'
 import { costStats, frameStats, percentile } from '@/core/bench/stats'
 import { summarizeClock } from '@/core/bench/summarizeClock'
 
@@ -76,6 +82,14 @@ export class CellRecorder {
   private began = { at: 0, audio: 0, song: 0, heap: null as number | null }
   private clock: ClockSample[] = []
   private clockTimer = 0
+  private droppedAtStart = 0
+  private controls: {
+    readonly timing: Omit<ControlTiming, 'firstNoteMs'>
+    /** Notes handed over before the call; the next one on is the first new note. */
+    readonly notesBefore: number
+    readonly audioAt: number
+    readonly replans: boolean
+  }[] = []
 
   /** `keepTrace`: keep the raw clock readings in the result (the `clock` suite). */
   constructor(
@@ -125,6 +139,8 @@ export class CellRecorder {
       heap: heap(),
     }
     this.clock = []
+    this.controls = []
+    this.droppedAtStart = session?.droppedNotes ?? 0
     window.clearInterval(this.clockTimer)
     if (session !== null) {
       const context = session.context
@@ -133,6 +149,33 @@ export class CellRecorder {
         if (this.recording) this.clock.push(readClock(context))
       }, CLOCK_EVERY_MS)
     }
+  }
+
+  /**
+   * Uses a control while recording (the `controls` cell, milestone 11 Phase 4) and times it.
+   * `replans`: the action queues notes afresh (a seek, play, tempo, a loop), so its first new
+   * note is timed.
+   */
+  control(action: string, replans: boolean, run: () => void): void {
+    const session = this.host.session()
+    if (session === null || !this.recording) return
+    const { output, context } = session
+    const seq = output.queuedSeq
+    const audioAt = context.currentTime
+    const notesBefore = this.notes.length
+    const started = performance.now()
+    run()
+    const callMs = performance.now() - started
+    this.controls.push({
+      timing: {
+        action,
+        callMs: Number(callMs.toFixed(3)),
+        stale: output.queuedBefore(seq, audioAt),
+      },
+      notesBefore,
+      audioAt,
+      replans,
+    })
   }
 
   get frameCount(): number {
@@ -186,6 +229,7 @@ export class CellRecorder {
       heapEnd: heap(),
       intervals: this.intervals.map((i) => Number(i.toFixed(2))),
       ...(this.keepTrace ? { clockTrace: this.clock } : {}),
+      ...(this.controls.length > 0 ? { controls: this.controlTimings() } : {}),
     }
     this.detach()
     return result
@@ -209,6 +253,16 @@ export class CellRecorder {
       this.motion.push(Math.abs(song - this.lastSong - interval))
     }
     this.lastSong = song
+  }
+
+  private controlTimings(): ControlTiming[] {
+    return this.controls.map(({ timing, notesBefore, audioAt, replans }) => {
+      const first = replans ? this.notes.slice(notesBefore).find((n) => n.time >= audioAt) : null
+      return {
+        ...timing,
+        firstNoteMs: first == null ? null : Number(((first.time - audioAt) * 1000).toFixed(1)),
+      }
+    })
   }
 
   private longTasks(): LongTasks | null {
@@ -245,6 +299,7 @@ export class CellRecorder {
       marginP5: margins.length === 0 ? null : Number(percentile(margins, 5).toFixed(4)),
       handed: mine.length,
       late: margins.filter((m) => m < -LATE_SEC).length,
+      dropped: session === null ? null : session.droppedNotes - this.droppedAtStart,
       expected,
       missing: expected === null ? null : Math.max(0, expected - mine.length),
       driftMs: Number(((audioNow - audio - seconds) * 1000).toFixed(1)),

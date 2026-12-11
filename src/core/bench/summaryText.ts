@@ -1,7 +1,8 @@
-import type { BenchRun } from './BenchResult'
+import type { AudioStats, BenchRun } from './BenchResult'
 import { cellKey } from './cellKey'
 import { groupCells, isNoisy } from './groupCells'
 import { percentile } from './stats'
+import { summarizeControls } from './summarizeControls'
 
 const ms = (x: number | null) => (x === null ? 'n/a' : x.toFixed(1))
 
@@ -15,7 +16,8 @@ export function summaryText(run: BenchRun): string {
     ...(run.notes === '' ? [] : [run.notes]),
     ...(run.flags.length === 0 ? [] : [`Flags: ${run.flags.join(', ')}`]),
     '',
-    'p95 ms | median | dropped | fps | engine | HUD | GPU | calls | cell',
+    // Notes: never sounded / late, over the rounds (milestone 11 Phase 4); worst first.
+    'p95 ms | median | dropped | fps | engine | HUD | GPU | calls | notes never / late | cell',
   ]
   for (const g of [...groupCells(run.cells)].sort((a, b) => b.p95 - a.p95)) {
     lines.push(
@@ -28,6 +30,7 @@ export function summaryText(run: BenchRun): string {
         g.hud.toFixed(2),
         ms(g.gpuMs),
         g.drawCalls.toFixed(0),
+        `${g.neverSounded ?? 'n/a'} / ${g.late}`,
         g.key + (isNoisy(g) ? ' (noisy)' : ''),
       ].join(' | '),
     )
@@ -67,7 +70,7 @@ export function summaryText(run: BenchRun): string {
     // The audio clock (milestone 11 Phase 4): rate 1 is right; wall time lost in stalls or evenly.
     lines.push(
       '',
-      'clock rate | stalls (ms, longest) | even loss ms | catch-ups | speaker rate | lag ms | underruns | cell',
+      'clock rate | stalls (ms, longest) | even loss ms | catch-ups | speaker rate | lag ms | underruns | notes never / late (worst ms) | cell',
     )
     for (const c of clocked) {
       const k = c.audio.clock
@@ -81,10 +84,36 @@ export function summaryText(run: BenchRun): string {
           k.outputRate === null ? 'n/a' : k.outputRate.toFixed(3),
           ms(k.outputLagMs),
           k.underruns === null ? 'n/a' : `${k.underruns} (${(k.underrunMs ?? 0).toFixed(0)} ms)`,
+          notesLine(c.audio),
           `${cellKey(c.cell)} · round ${c.cell.round}`,
         ].join(' | '),
       )
     }
   }
+  const controlled = run.cells.filter((c) => c.controls !== undefined && c.controls.length > 0)
+  for (const c of controlled) {
+    lines.push(
+      '',
+      `Controls (${cellKey(c.cell)}): call ms median, worst | stale sound | first new note ms median, worst`,
+    )
+    for (const s of summarizeControls(c.controls ?? [])) {
+      lines.push(
+        [
+          `${s.action} ×${s.count}`,
+          `${s.callMedianMs.toFixed(2)}, ${s.callWorstMs.toFixed(2)}`,
+          String(s.stale),
+          s.firstNoteMedianMs === null
+            ? 'none'
+            : `${s.firstNoteMedianMs.toFixed(1)}, ${(s.firstNoteWorstMs ?? 0).toFixed(1)}`,
+        ].join(' | '),
+      )
+    }
+  }
   return lines.join('\n')
+}
+
+/** Never sounded / late, and how late the worst handover was. */
+function notesLine(audio: AudioStats): string {
+  const worst = audio.marginMin !== null && audio.marginMin < 0 ? -audio.marginMin * 1000 : 0
+  return `${audio.dropped ?? 'n/a'} / ${audio.late} (${worst.toFixed(0)})`
 }

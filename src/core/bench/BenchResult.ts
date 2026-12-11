@@ -44,6 +44,11 @@ export interface AudioStats {
   readonly marginP5: number | null
   readonly handed: number
   readonly late: number
+  /**
+   * Notes the scheduler skipped because it reached them too late: they never sounded, the
+   * worst timing error (milestone 11 Phase 4). Absent in older runs.
+   */
+  readonly dropped?: number | null
   /** Notes the song has there; null where the segment jumps about. */
   readonly expected: number | null
   readonly missing: number | null
@@ -131,6 +136,8 @@ export interface CellResult {
   readonly clockTrace?: readonly ClockSample[]
   /** A cell played at Auto (milestone 11 Phase 3b): its level before and after, and why. */
   readonly auto?: AutoCell
+  /** The `controls` cell's actions, each timed (milestone 11 Phase 4). */
+  readonly controls?: readonly ControlTiming[]
 }
 
 /** One `auto` cell: the level Auto drew at, its changes, and the budget it was judged against. */
@@ -148,6 +155,23 @@ export interface AutoProbe {
   readonly measured: readonly ProbeMeasure[]
   /** How long the probe took, ms. */
   readonly ms: number
+}
+
+/**
+ * One control used while playing (the `controls` cell, milestone 11 Phase 4): how long the call
+ * held the main thread, and whether anything queued before it still sounded after it.
+ */
+export interface ControlTiming {
+  readonly action: string
+  /** Wall time of the call, ms. */
+  readonly callMs: number
+  /**
+   * Notes and clicks queued before the call, due after it, and still queued after it: sound
+   * from before the action. Expected for gain-only actions (the gain changes instead).
+   */
+  readonly stale: number
+  /** Audio time from the call to the first note queued after it, ms; null if none came. */
+  readonly firstNoteMs: number | null
 }
 
 export interface DeviceInfo {

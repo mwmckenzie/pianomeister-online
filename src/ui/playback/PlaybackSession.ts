@@ -147,6 +147,15 @@ export class PlaybackSession {
     this.output.setMuted(muted)
   }
 
+  /** Notes that never sounded because the main thread was too late for them (the benchmark). */
+  get droppedNotes(): number {
+    return this.scheduler.droppedNotes
+  }
+
+  get audioSettings(): AudioSettings {
+    return this.scheduler.audioSettings
+  }
+
   setAudioSettings(settings: AudioSettings): void {
     this.scheduler.setSettings(settings)
   }

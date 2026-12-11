@@ -3,7 +3,15 @@ import type { SettingKey } from '../settings/SettingKey'
 
 /** What is played while a cell is measured. `idle` is the player paused. */
 export type BenchSegment =
-  'dense' | 'normal' | 'light' | 'loop' | 'crossfade' | 'pauseResume' | 'idle'
+  | 'dense'
+  | 'normal'
+  | 'light'
+  | 'loop'
+  | 'crossfade'
+  | 'pauseResume'
+  | 'idle'
+  /** The dense stretch with the controls used in turn (milestone 11 Phase 4). */
+  | 'controls'
 
 /**
  * `clock`: the audio clock under load (milestone 11 Phase 4, step 1). `auto`: Auto's probe, then

@@ -37,6 +37,7 @@ export class AudioScheduler {
   private settings: AudioSettings = DEFAULT_AUDIO_SETTINGS
   /** Audio time up to which everything has been handed to the output; null when idle. */
   private scheduledUntil: number | null = null
+  private dropped = 0
   private unsubscribe: (() => void) | null = null
   private readonly transport: Transport
   private readonly bus: EventBus<TransportEvents>
@@ -81,6 +82,19 @@ export class AudioScheduler {
     this.unsubscribe = null
     this.output.releaseAll()
     this.scheduledUntil = null
+  }
+
+  /**
+   * Notes skipped since start because a tick came too late for them (more than STALE_SEC
+   * overdue): they never sound. The benchmark counts them as the worst timing error.
+   */
+  get droppedNotes(): number {
+    return this.dropped
+  }
+
+  /** The audio settings in use. */
+  get audioSettings(): AudioSettings {
+    return this.settings
   }
 
   setSettings(settings: AudioSettings): void {
@@ -142,7 +156,11 @@ export class AudioScheduler {
       return
     }
     const now = this.clock.now()
-    const from = Math.max(this.scheduledUntil ?? now, now - STALE_SEC)
+    const stale = now - STALE_SEC
+    if (this.scheduledUntil !== null && this.scheduledUntil < stale) {
+      this.dropped += this.countNotes(this.scheduledUntil, stale)
+    }
+    const from = Math.max(this.scheduledUntil ?? now, stale)
     const to = now + this.lookaheadSec
     if (to <= from) return
     for (const segment of this.transport.segmentsBetween(from, to)) {
@@ -150,6 +168,14 @@ export class AudioScheduler {
       this.scheduleClicks(segment)
     }
     this.scheduledUntil = to
+  }
+
+  private countNotes(from: number, to: number): number {
+    let count = 0
+    for (const segment of this.transport.segmentsBetween(from, to)) {
+      count += this.transport.notesStartingIn(segment.songStart, segment.songEnd).length
+    }
+    return count
   }
 
   private scheduleNotes(segment: TimelineSegment): void {

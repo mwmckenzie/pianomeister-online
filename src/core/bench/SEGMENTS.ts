@@ -12,6 +12,7 @@ export const SEGMENT_SEC: Readonly<Record<BenchSegment, number>> = {
   crossfade: 8,
   pauseResume: 9,
   idle: 10,
+  controls: 30,
 }
 
 /** A cell's setup (song, settings) and the pause before the next, roughly. */

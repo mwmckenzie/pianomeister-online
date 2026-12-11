@@ -5,12 +5,15 @@ import { BENCH_SCHEMA, BENCH_VERSION, type BenchRun, type CellResult } from './B
 import { buildSuite, suiteSec } from './buildSuite'
 import { cellKey } from './cellKey'
 import { classifyGpu } from './classifyGpu'
+import { blockMs } from './CLOCK_PROBES'
 import { compareRuns } from './compareRuns'
 import { densestSecond } from './densestSecond'
 import { groupCells, isNoisy } from './groupCells'
 import { mulberry32 } from './mulberry32'
 import { readBenchRun } from './readBenchRun'
+import { measuredSec } from './SEGMENTS'
 import { costStats, frameBudget, frameStats, percentile } from './stats'
+import { summarizeControls } from './summarizeControls'
 import { summaryText } from './summaryText'
 
 const result = (p95: number, over: Partial<CellResult> = {}, round = 1): CellResult => ({
@@ -153,32 +156,40 @@ describe('suites', () => {
     }
   })
 
-  it('the clock suite: each condition in two rounds of 10 s cells, muted then audible', () => {
+  it('the clock suite: each condition in two rounds of 10 s cells, then controls, muted then audible', () => {
     const cells = buildSuite('clock', 'high')
-    expect(cells).toHaveLength(20)
+    expect(cells).toHaveLength(30)
     expect(cells.every((c) => c.look === 'builtin:study' && c.quality === 'lite')).toBe(true)
-    expect(cells.every((c) => c.seconds === 10)).toBe(true)
+    const rounds = (round: number) => [
+      ['dense', null, round],
+      ['dense', 'no voices', round],
+      ['idle', null, round],
+      ['dense', 'main thread blocked 100 ms', round],
+      ['dense', 'main thread blocked 200 ms', round],
+      ['dense', 'main thread blocked 500 ms', round],
+    ]
     const half = [
-      ['dense', null, 1],
-      ['dense', 'no voices', 1],
-      ['idle', null, 1],
-      ['dense', 'main thread blocked', 1],
-      ['dense', null, 2],
-      ['dense', 'no voices', 2],
-      ['idle', null, 2],
-      ['dense', 'main thread blocked', 2],
+      ...rounds(1),
+      ...rounds(2),
+      ['controls', null, 1],
       ['dense', 'no frames', 1],
       ['dense', 'no frames', 2],
     ]
-    expect(cells.slice(0, 10).map((c) => [c.segment, c.probe, c.round])).toEqual(half)
-    expect(cells.slice(10).map((c) => [c.segment, c.probe, c.round])).toEqual(half)
-    expect(cells.slice(0, 10).every((c) => c.audible === false)).toBe(true)
-    expect(cells.slice(10).every((c) => c.audible === true)).toBe(true)
-    expect(suiteSec(cells) / 60).toBeLessThan(5)
+    expect(cells.slice(0, 15).map((c) => [c.segment, c.probe, c.round])).toEqual(half)
+    expect(cells.slice(15).map((c) => [c.segment, c.probe, c.round])).toEqual(half)
+    expect(cells.filter((c) => c.segment !== 'controls').every((c) => c.seconds === 10)).toBe(true)
+    expect(cells.filter((c) => c.segment === 'controls').map(measuredSec)).toEqual([30, 30])
+    expect(cells.slice(0, 15).every((c) => c.audible === false)).toBe(true)
+    expect(cells.slice(15).every((c) => c.audible === true)).toBe(true)
+    expect(suiteSec(cells) / 60).toBeLessThan(7)
     // The halves are separate measurements; other suites' keys don't change.
     expect(cells.map(cellKey)[0]).toBe('study | lite | dense |  | muted')
-    expect(cells.map(cellKey)[10]).toBe('study | lite | dense |  | audible')
+    expect(cells.map(cellKey)[15]).toBe('study | lite | dense |  | audible')
     expect(buildSuite('smoke', 'lite').map(cellKey)[0]).toBe('study | lite | normal | ')
+    expect(cells.map((c) => blockMs(c.probe)).filter((ms) => ms !== null)).toEqual([
+      100, 200, 500, 100, 200, 500, 100, 200, 500, 100, 200, 500,
+    ])
+    expect(blockMs('no frames')).toBeNull()
   })
 
   it('the auto suite: about 90 s at Auto, each cell its own song, a pause, a loop, a seam', () => {
@@ -298,8 +309,58 @@ describe('reading and comparing', () => {
     const cell = result(17)
     const text = summaryText(run([{ ...cell, audio: { ...cell.audio, clock } }]))
     expect(text).toContain(
-      '0.930 | 2 (700, 500) | 0 | 0 | n/a | 42.5 | n/a | study | high | dense |  · round 1',
+      '0.930 | 2 (700, 500) | 0 | 0 | n/a | 42.5 | n/a | n/a / 0 (0) | study | high | dense |  · round 1',
     )
+  })
+
+  it('shows notes that never sounded and late ones in every run (milestone 11 Phase 4)', () => {
+    const cell = result(17)
+    const late = { ...cell.audio, dropped: 30, late: 20, marginMin: -0.049 }
+    const text = summaryText(
+      run([
+        { ...cell, audio: late },
+        { ...cell, audio: late, cell: { ...cell.cell, round: 2 } },
+      ]),
+    )
+    expect(text).toContain('notes never / late')
+    expect(text).toMatch(/\| 60 \/ 40 \| study \| high \| dense/)
+    // Older files didn't count them.
+    expect(summaryText(run([cell]))).toMatch(/\| n\/a \/ 0 \| study/)
+    const [group] = groupCells([cell, { ...cell, audio: late }])
+    expect(group?.neverSounded).toBeNull()
+  })
+
+  it('times each control of a controls cell', () => {
+    const controls = [
+      { action: 'seek', callMs: 0.4, stale: 0, firstNoteMs: 120 },
+      { action: 'pause', callMs: 0.2, stale: 0, firstNoteMs: null },
+      { action: 'seek', callMs: 0.6, stale: 1, firstNoteMs: 80 },
+      { action: 'seek', callMs: 0.5, stale: 0, firstNoteMs: 100 },
+    ]
+    expect(summarizeControls(controls)).toEqual([
+      {
+        action: 'seek',
+        count: 3,
+        callMedianMs: 0.5,
+        callWorstMs: 0.6,
+        stale: 1,
+        firstNoteMedianMs: 100,
+        firstNoteWorstMs: 120,
+      },
+      {
+        action: 'pause',
+        count: 1,
+        callMedianMs: 0.2,
+        callWorstMs: 0.2,
+        stale: 0,
+        firstNoteMedianMs: null,
+        firstNoteWorstMs: null,
+      },
+    ])
+    const cell = { ...result(17), controls }
+    const text = summaryText(run([cell]))
+    expect(text).toContain('seek ×3 | 0.50, 0.60 | 1 | 100.0, 120.0')
+    expect(text).toContain('pause ×1 | 0.20, 0.20 | 0 | none')
   })
 })
 

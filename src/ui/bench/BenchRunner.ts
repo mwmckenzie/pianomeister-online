@@ -6,13 +6,14 @@ import {
   type CellResult,
 } from '@/core/bench/BenchResult'
 import { densestSecond } from '@/core/bench/densestSecond'
-import { BLOCK_EVERY_MS, BLOCK_MS, CLOCK_PROBES, INAUDIBLE_LEVEL } from '@/core/bench/CLOCK_PROBES'
+import { BLOCK_EVERY_MS, blockMs, CLOCK_PROBES, INAUDIBLE_LEVEL } from '@/core/bench/CLOCK_PROBES'
 import { measuredSec, SEGMENT_SEC, WARM_UP_SEC } from '@/core/bench/SEGMENTS'
 import { channelHandOf } from '@/core/hands/channelHandOf'
 import { DEFAULT_HAND_ASSIGNMENT } from '@/core/hands/HandAssignment'
 import { BUILT_IN_LOOKS } from '@/core/looks/BUILT_IN_LOOKS'
 import { lookSettings } from '@/core/looks/lookValues'
 import type { Playlist } from '@/core/playlists/Playlist'
+import type { AudioSettings } from '@/audio/AudioSettings'
 import { applyQualityLevel } from '@/core/settings/applyQualityLevel'
 import { budgetMs } from '@/core/quality/budgetMs'
 import { frameCapMs } from '@/core/settings/frameCapMs'
@@ -219,6 +220,7 @@ async function measure(
   const noFrames = cell.probe === CLOCK_PROBES.noFrames
   let blocker = 0
   let floor: ConstantSourceNode | null = null
+  const audioSettings = session.audioSettings
   try {
     transport.stop()
     host.setLoop(null)
@@ -240,7 +242,7 @@ async function measure(
       await host.listen(playlist(songs, cell), WARM_UP_SEC + BEFORE_SEAM_SEC + 2)
     } else {
       const song =
-        cell.segment === 'dense'
+        cell.segment === 'dense' || cell.segment === 'controls'
           ? songs.long
           : cell.segment === 'light'
             ? songs.invention
@@ -271,7 +273,8 @@ async function measure(
       await wait(1.5, signal)
     }
     if (noFrames) engine.setFrozen(true)
-    if (cell.probe === CLOCK_PROBES.blocked) blocker = window.setInterval(block, BLOCK_EVERY_MS)
+    const stall = blockMs(cell.probe)
+    if (stall !== null) blocker = window.setInterval(() => block(stall), BLOCK_EVERY_MS)
     recorder.start()
     /** Measures `share` of the cell: its seconds, or its frames on software WebGL. */
     const measured = async (share: number) => {
@@ -280,7 +283,9 @@ async function measure(
       const goal = recorder.frameCount + Math.ceil(SOFTWARE_FRAMES * share)
       while (recorder.frameCount < goal && performance.now() < until) await wait(0.05, signal)
     }
-    if (cell.segment === 'pauseResume') {
+    if (cell.segment === 'controls') {
+      await useControls(host, recorder, measuredSec(cell), signal)
+    } else if (cell.segment === 'pauseResume') {
       await measured(1 / 3)
       transport.pause()
       await measured(1 / 3)
@@ -316,6 +321,10 @@ async function measure(
     floor?.stop()
     floor?.disconnect()
     session.output.skipVoices = false
+    if (cell.segment === 'controls') {
+      session.setAudioSettings(audioSettings)
+      transport.setTempoPercent(100)
+    }
     host.setAudible(false)
     if (noFrames) engine.setFrozen(false)
     document.removeEventListener('visibilitychange', onHidden)
@@ -323,9 +332,68 @@ async function measure(
   }
 }
 
-/** Keeps the main thread busy for BLOCK_MS, as a long task would. */
-function block(): void {
-  const until = performance.now() + BLOCK_MS
+/** Seconds between controls in the `controls` cell: each one's effect settles before the next. */
+const CONTROL_EVERY_SEC = 0.75
+
+/**
+ * The `controls` cell (milestone 11 Phase 4): every control used while playing, in turn, until
+ * `seconds` are over, each timed by the recorder. Pairs undo each other, so the song plays on.
+ */
+async function useControls(
+  host: BenchHost,
+  recorder: CellRecorder,
+  seconds: number,
+  signal: AbortSignal,
+): Promise<void> {
+  const session = host.session()
+  if (session === null) return
+  const { transport } = session
+  const audio = session.audioSettings
+  const withAudio = (patch: Partial<AudioSettings>) => () =>
+    session.setAudioSettings({ ...audio, ...patch })
+  const currentBar = () => {
+    const song = session.song
+    if (song === null) return 1
+    return song.barMap.tickToPosition(song.tempoMap.secondsToTick(transport.position)).bar
+  }
+  const actions: readonly (readonly [string, boolean, () => void])[] = [
+    ['seek back 2 s', true, () => transport.seekToSeconds(transport.position - 2)],
+    ['pause', false, () => transport.pause()],
+    ['play', true, () => transport.play()],
+    ['tempo 90 %', true, () => transport.setTempoPercent(90)],
+    ['tempo 100 %', true, () => transport.setTempoPercent(100)],
+    [
+      'loop on',
+      true,
+      () => {
+        const bar = currentBar()
+        host.setLoop({ startBar: bar, endBar: bar + 1 })
+        transport.seekToLoopStart()
+      },
+    ],
+    ['loop off', true, () => host.setLoop(null)],
+    [
+      'mute right hand',
+      false,
+      withAudio({ hands: { ...audio.hands, right: { ...audio.hands.right, audio: 'muted' } } }),
+    ],
+    ['unmute right hand', false, withAudio({})],
+    ['volume 50 %', false, withAudio({ master: audio.master * 0.5 })],
+    ['volume back', false, withAudio({})],
+    ['metronome on', true, withAudio({ metronome: { ...audio.metronome, mode: 'always' } })],
+    ['metronome off', true, withAudio({})],
+  ]
+  const until = performance.now() + seconds * 1000
+  for (let i = 0; performance.now() < until; i++) {
+    const [name, replans, run] = actions[i % actions.length] as (typeof actions)[number]
+    recorder.control(name, replans, run)
+    await wait(CONTROL_EVERY_SEC, signal)
+  }
+}
+
+/** Keeps the main thread busy for `ms`, as a long task would. */
+function block(ms: number): void {
+  const until = performance.now() + ms
   while (performance.now() < until) {
     // Spinning is the point.
   }

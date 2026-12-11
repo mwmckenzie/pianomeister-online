@@ -249,6 +249,18 @@ describe('AudioScheduler — resets', () => {
     expect(plan(output)).toEqual(['72@0.000'])
   })
 
+  it('counts the notes a late tick drops, and only those', () => {
+    const { clock, transport, run, ticker, scheduler } = setup()
+    transport.play()
+    run(0.5)
+    expect(scheduler.droppedNotes).toBe(0)
+    clock.advance(1.5) // no ticks until 2.0 s: 48 (1.0 s) is dropped; 74 (2.0 s) is on time
+    ticker.tick()
+    expect(scheduler.droppedNotes).toBe(1)
+    run(2)
+    expect(scheduler.droppedNotes).toBe(1)
+  })
+
   it('stops ticking and silences on dispose', () => {
     const { transport, output, ticker, scheduler } = setup()
     transport.play()
