@@ -1114,10 +1114,10 @@ export class Engine {
     if (pipeline === null || this.song === null || this.capturing) return
     // Nothing a program depends on changed (milestone 11 Phase 4): a look easing across a
     // playlist seam applies settings every frame, and compile() would prepare every material.
-    // The render settings too: a level's targets and passes change programs, not materials.
-    const signature =
-      materialSignature([this.scene, this.glowScene, this.labelScene]) +
-      JSON.stringify(this.settings.render)
+    // The render settings that shape programs too (a level's targets and passes), not the bloom
+    // look's numbers, which a look eases through every frame.
+    const { quality, antialias, bloomResolution, shaderDetail } = this.settings.render
+    const signature = `${materialSignature([this.scene, this.glowScene, this.labelScene])}|${quality}|${antialias}|${bloomResolution}|${shaderDetail}`
     if (signature === this.compiledSignature) return
     this.compiledSignature = signature
     const { renderer } = pipeline
