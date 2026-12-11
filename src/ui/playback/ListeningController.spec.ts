@@ -43,7 +43,12 @@ function opened(songId: string, seconds: number) {
 const ENTRY = { facts: { durationSeconds: 60 }, title: '', composer: '' }
 
 /** The controller over a transport that only holds a position; song b's load waits for `release`. */
-function setUp(crossfade = 2, lookB: string | null = null, stages: readonly Stage[] = []) {
+function setUp(
+  crossfade = 2,
+  lookB: string | null = null,
+  stages: readonly Stage[] = [],
+  ahead = false,
+) {
   const clock = { now: 0 }
   const overlay = vi.fn<(s: unknown) => void>()
   const preview = vi.fn<(s: unknown) => void>()
@@ -85,7 +90,46 @@ function setUp(crossfade = 2, lookB: string | null = null, stages: readonly Stag
   const updates: ListeningUpdate[] = []
   const suspended = vi.fn<(on: boolean) => void>()
   const songPrepared = vi.fn<(loaded: { song: { id: string } }) => void>()
+  // Builds ahead (milestone 11 Phase 4): two steps each; idle steps run when the test says.
+  const builds: { timeline: unknown; steps: number; discard: () => void }[] = []
+  const idle: (() => boolean)[] = []
+  const showTimeline = vi.fn<(t: unknown, s: unknown, songs: unknown, built?: unknown) => number>(
+    () => 0,
+  )
+  const support = ahead
+    ? {
+        prepareTimeline: (timeline: unknown) => {
+          const build = {
+            timeline,
+            steps: 0,
+            song: {},
+            get done() {
+              return build.steps >= 2
+            },
+            step: () => ++build.steps >= 2,
+            discard: vi.fn<() => void>(),
+          }
+          builds.push(build)
+          return build
+        },
+        whenIdle: (step: () => boolean) => {
+          idle.push(step)
+          return () => {
+            const i = idle.indexOf(step)
+            if (i >= 0) idle.splice(i, 1)
+          }
+        },
+      }
+    : {}
+  /** Runs the idle steps queued, and any they queue, to the end. */
+  const runIdle = () => {
+    while (idle.length > 0) {
+      const step = idle[0] as () => boolean
+      if (step()) idle.splice(idle.indexOf(step), 1)
+    }
+  }
   const host = {
+    ...support,
     session,
     openSong,
     entry: () => ENTRY,
@@ -98,7 +142,7 @@ function setUp(crossfade = 2, lookB: string | null = null, stages: readonly Stag
     setTrackingSuspended: suspended,
     crossfadeSec: () => crossfade,
     crossfadeCurve: () => 'sequential',
-    showTimeline: () => 0,
+    showTimeline,
     songPrepared,
     setSeam: () => {},
     currentSettings: () => DEFAULT_SETTINGS,
@@ -141,8 +185,110 @@ function setUp(crossfade = 2, lookB: string | null = null, stages: readonly Stag
     updates,
     suspended,
     songPrepared,
+    builds,
+    idle,
+    runIdle,
+    showTimeline,
   }
 }
+
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+describe('ListeningController builds the seam ahead (milestone 11 Phase 4)', () => {
+  it('builds the rebase ahead after the next song is placed, and the rebase swaps it in', async () => {
+    const t = setUp(2, null, [], true)
+    t.release()
+    await t.listener.start(t.playlist, 0)
+    await t.listener.seekToBar(SEEK_BAR_29)
+    expect(t.listener.debugState().parts).toHaveLength(2)
+    t.runIdle()
+    const rebase = t.builds.at(-1)
+    expect(rebase?.steps).toBe(2)
+    // Past the seam and the ending song's release: b alone, rebased to 0, from the build.
+    t.transport.position = 60.6
+    t.listener.advance()
+    expect(t.listener.debugState().parts.map((p) => [p.songId, p.startSec])).toEqual([['b', 0]])
+    const shown = t.showTimeline.mock.calls.at(-1)
+    expect(shown?.[0]).toBe(rebase?.timeline)
+    expect(shown?.[3]).toBe(rebase)
+    expect(rebase?.discard).not.toHaveBeenCalled()
+  })
+
+  it('a rebase not built yet in idle time is finished when shown, from the same timeline', async () => {
+    const t = setUp(2, null, [], true)
+    t.release()
+    await t.listener.start(t.playlist, 0)
+    await t.listener.seekToBar(SEEK_BAR_29)
+    // One idle step: the timeline only; the engine's parts are built at the swap.
+    ;(t.idle[0] as () => boolean)()
+    t.transport.position = 60.6
+    t.listener.advance()
+    expect(t.listener.debugState().parts.map((p) => p.songId)).toEqual(['b'])
+    expect(t.showTimeline.mock.calls.at(-1)?.[3]).toBeNull()
+  })
+
+  it('a seek drops the build ahead, and nothing built for an old timeline is shown', async () => {
+    const t = setUp(2, null, [], true)
+    t.release()
+    await t.listener.start(t.playlist, 0)
+    await t.listener.seekToBar(SEEK_BAR_29)
+    t.runIdle()
+    const rebase = t.builds.at(-1)
+    await t.listener.seekBy(-40)
+    expect(rebase?.discard).toHaveBeenCalled()
+    expect(t.showTimeline.mock.calls.at(-1)?.[3]).not.toBe(rebase)
+  })
+
+  it('the next song is built ahead while playing, placed once built, and loaded once', async () => {
+    const t = setUp(2, null, [], true)
+    t.release()
+    await t.listener.start(t.playlist, 0)
+    t.transport.state = 'playing'
+    t.transport.position = 49 // in the prepare window, 9.5 s before the seam
+    t.listener.advance()
+    await settle()
+    expect(t.listener.debugState().parts).toHaveLength(1)
+    t.listener.advance()
+    t.listener.advance()
+    await settle()
+    expect(t.loads('b')).toBe(1)
+    t.runIdle()
+    expect(t.listener.debugState().parts.map((p) => [p.songId, p.startSec])).toEqual([
+      ['a', 0],
+      ['b', 58.5],
+    ])
+    const append = t.builds.find((b) => b.steps === 2)
+    expect(t.showTimeline.mock.calls.some((c) => c[3] === append)).toBe(true)
+  })
+
+  it('an append idle time never got to is placed by the ticks before its seam (a hidden tab)', async () => {
+    const t = setUp(2, null, [], true)
+    t.release()
+    await t.listener.start(t.playlist, 0)
+    t.transport.state = 'playing'
+    t.transport.position = 49
+    t.listener.advance()
+    await settle()
+    t.transport.position = 54
+    t.listener.advance()
+    expect(t.listener.debugState().parts).toHaveLength(1)
+    t.transport.position = 55.6 // the seam at 58.5 is under 3 s away
+    t.listener.advance()
+    expect(t.listener.debugState().parts.map((p) => p.songId)).toEqual(['a', 'b'])
+    expect(t.loads('b')).toBe(1)
+  })
+
+  it('a seam too close to wait for is built at once', async () => {
+    const t = setUp(2, null, [], true)
+    t.release()
+    await t.listener.start(t.playlist, 0)
+    t.transport.state = 'playing'
+    t.transport.position = 56 // the seam at 58.5 is 2.5 s away
+    t.listener.advance()
+    await settle()
+    expect(t.listener.debugState().parts).toHaveLength(2)
+  })
+})
 
 // Song a ends at 60.5 s (its release): the prepare window starts 12 s before that.
 const SEEK_BAR_29 = 29 // 56 s: 4.5 s before the end

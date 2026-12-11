@@ -14,12 +14,15 @@ const KINDS = [
 const kindOf = (name) => KINDS.find(([, pattern]) => pattern.test(name))?.[0] ?? null
 
 /** The CPU profile's samples on one process: [time µs, function key], in time order. */
-function samples(events, pid) {
+/** `tid`: the main thread only, so workers' samples on the same process aren't mixed in. */
+function samples(events, pid, tid) {
   const out = []
   const profiles = new Map()
   for (const e of events) {
     if (e.pid !== pid) continue
+    // A profile names the thread it samples; its chunks come from the profiler's own thread.
     if (e.name === 'Profile') {
+      if (e.tid !== tid) continue
       profiles.set(e.id, { time: e.args?.data?.startTime ?? e.ts, nodes: new Map() })
       continue
     }
@@ -62,7 +65,7 @@ export function traceLongTasks(trace, minMs = 50) {
     }
   }
   const long = tasks.filter((t) => t.dur >= minMs * 1000)
-  const sampled = samples(events, main.pid)
+  const sampled = samples(events, main.pid, main.tid)
   const lines = [`${long.length} tasks of ${minMs} ms or more on the main thread`]
   for (const task of long) {
     const end = task.ts + task.dur

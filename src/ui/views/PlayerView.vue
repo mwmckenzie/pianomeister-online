@@ -26,6 +26,7 @@ import { preRollBeat } from '@/core/transport/preRollBeat'
 import type { LoopRange } from '@/core/transport/LoopRange'
 import type { OpenedSong } from '@/data/OpenedSong'
 import { Engine } from '@/engine/Engine'
+import type { EngineSong } from '@/engine/EngineSong'
 
 import { type BenchHost, benchHostKey } from '../bench/BenchHost'
 import AppIcon from '../components/AppIcon.vue'
@@ -36,6 +37,7 @@ import { keyCapture } from '../input/keyCapture'
 import type { PlaylistTimeline } from '@/core/playlists/PlaylistTimeline'
 import type { LoadedSong } from '../playback/LoadedSong'
 import { RollingCagePlanner } from '../playback/RollingCagePlanner'
+import { runWhenIdle } from '../playback/runWhenIdle'
 import { spliceLoopPlan } from '@/core/cages/rolling/spliceLoopPlan'
 import { allLooks } from '@/core/looks/lookValues'
 import type { QualityLevel } from '@/core/settings/QualityLevel'
@@ -583,6 +585,25 @@ watch(
   planCages,
 )
 
+/** A timeline as the engine takes it, one object per timeline: a build ahead is matched by it. */
+const engineSongs = new WeakMap<PlaylistTimeline, EngineSong>()
+function engineSongOf(timeline: PlaylistTimeline): EngineSong {
+  let song = engineSongs.get(timeline)
+  if (song === undefined) {
+    song = {
+      notes: timeline.notes,
+      ppq: timeline.ppq,
+      barMap: timeline.song.barMap,
+      pedalIntervals: timeline.pedalIntervals,
+      endTick: timeline.song.endTick,
+      handCages: timeline.handCages,
+      rolling: true,
+    }
+    engineSongs.set(timeline, song)
+  }
+  return song
+}
+
 function listenerFor(playback: PlaybackSession): ListeningController {
   listener ??= new ListeningController({
     session: playback,
@@ -598,19 +619,12 @@ function listenerFor(playback: PlaybackSession): ListeningController {
     crossfadeSec: () => settingsStore.settings.audio.crossfade,
     crossfadeCurve: () => settingsStore.settings.audio.crossfadeCurve,
     songPrepared: prepareTimelineCages,
-    showTimeline: (timeline, shiftTicks, songs) => {
+    showTimeline: (timeline, shiftTicks, songs, built) => {
       const started = performance.now()
       engine?.setSong(
-        {
-          notes: timeline.notes,
-          ppq: timeline.ppq,
-          barMap: timeline.song.barMap,
-          pedalIntervals: timeline.pedalIntervals,
-          endTick: timeline.song.endTick,
-          handCages: timeline.handCages,
-          rolling: true,
-        },
+        engineSongOf(timeline),
         shiftTicks === null ? null : { shiftTicks },
+        built ?? null,
       )
       engine?.setLoop(null)
       // The next song placed on the timeline: a crossfade seam, a safe point for Auto.
@@ -619,6 +633,9 @@ function listenerFor(playback: PlaybackSession): ListeningController {
       planTimelineCages()
       return performance.now() - started
     },
+    // The seam's timelines, built ahead between frames (milestone 11 Phase 4).
+    prepareTimeline: (timeline) => engine?.prepareSong(engineSongOf(timeline)) ?? null,
+    whenIdle: runWhenIdle,
     setSeam: (seam, band) => engine?.setPlaylistSeam(seam, band),
     currentSettings: () => settingsStore.settings,
     previewSettings: (next) => engine?.applySettings(qualityStore.engineSettings(next)),
