@@ -453,6 +453,26 @@ describe.each([0.1, 0.6])(
       )
     })
 
+    it('a stall across a loop wrap drops the right notes and plays on from the loop start', () => {
+      const { clock, transport, output, ticker, scheduler, run } = setup(SIXTEENTHS, lookahead)
+      transport.setLoop({ startBar: 1, endBar: 1 }) // 0–2 s, sixteenths 0.125 s apart
+      transport.play()
+      run(1)
+      const queued = output.notes.length
+      clock.advance(1.1 - (lookahead - 0.6)) // the queue runs out before the wrap at 2 s
+      ticker.tick() // update() wraps at 2 s, then the queue is planned from where it stopped
+      const stale = clock.now() - 0.05 - T0
+      const queueEnd = 1 + lookahead
+      // Dropped: the loop pass's last notes after the queue's end, and the next pass's up to the
+      // stale line; never notes from before the loop start.
+      const ended = Math.floor((2 - 1e-9) / 0.125) - Math.ceil(queueEnd / 0.125 - 1e-9) + 1
+      const next = Math.floor((stale - 2) / 0.125 - 1e-9) + 1
+      expect(scheduler.droppedNotes).toBe(ended + next)
+      const after = output.notes.slice(queued).sort((x, y) => x.time - y.time)
+      expect(after[0]?.midi).toBe(60 + next)
+      expect((after[0]?.time ?? 0) - T0).toBeCloseTo(2 + next * 0.125, 9)
+    })
+
     it('a stall longer than the look-ahead drops only the overdue notes, and plays on', () => {
       const { clock, transport, output, ticker, scheduler, run } = setup(SIXTEENTHS, lookahead)
       transport.play()

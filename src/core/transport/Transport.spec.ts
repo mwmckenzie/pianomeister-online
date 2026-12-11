@@ -574,3 +574,90 @@ describe('Transport — look-ahead queries for the audio scheduler', () => {
     ])
   })
 })
+
+describe('Transport — the position for drawing, aware of loop wraps (milestone 11 Phase 4)', () => {
+  let clock: FakeClock
+  let transport: Transport
+
+  beforeEach(() => {
+    clock = new FakeClock(100)
+    transport = new Transport({ clock, bus: new EventBus<TransportEvents>() })
+    transport.setSong(makeSong())
+  })
+
+  it('is the held position when not playing', () => {
+    transport.seekToBar(2)
+    expect(transport.positionAt(500)).toBe(2)
+  })
+
+  it('follows the clock after a 200 ms stall with no update(): it skips ahead, never lags', () => {
+    transport.play()
+    clock.advance(0.5)
+    transport.update()
+    clock.advance(0.2)
+    expect(transport.positionAt(clock.now())).toBeCloseTo(0.7, 9)
+  })
+
+  it('wraps at the loop end before update() has run', () => {
+    transport.setLoop({ startBar: 1, endBar: 1 }) // 0–2 s
+    transport.play()
+    clock.advance(2.3)
+    expect(transport.songTimeAt(clock.now())).toBeCloseTo(2.3, 9) // the bare mapping overruns
+    expect(transport.positionAt(clock.now())).toBeCloseTo(0.3, 9)
+  })
+
+  it('wraps into the pre-roll of the next pass', () => {
+    transport.setLoop({ startBar: 2, endBar: 2 }) // 2–4 s
+    transport.setPreRoll({ beats: 2, mode: 'muted' })
+    transport.seekToBar(2)
+    transport.play() // clock 100 = song 1.0; the loop end 4 s is clock 103
+    expect(transport.positionAt(103.25)).toBeCloseTo(1.25, 9)
+  })
+
+  it('just after a wrap, a time an output latency back is the loop end, not before the loop start', () => {
+    transport.setLoop({ startBar: 1, endBar: 1 })
+    transport.play()
+    clock.advance(2.01)
+    transport.update() // wrapped at clock 102
+    expect(transport.position).toBeCloseTo(0.01, 9)
+    expect(transport.positionAt(clock.now() - 0.04)).toBeCloseTo(1.97, 9)
+    expect(transport.positionAt(clock.now())).toBeCloseTo(0.01, 9)
+  })
+
+  it('carries on at a playlist swap (replaceSong) and drops the ended pass', () => {
+    transport.setLoop({ startBar: 1, endBar: 1 })
+    transport.play()
+    clock.advance(2.01)
+    transport.update()
+    transport.replaceSong(makeSong(), 5)
+    expect(transport.positionAt(clock.now())).toBeCloseTo(5, 9)
+    expect(transport.positionAt(clock.now() + 0.5)).toBeCloseTo(5.5, 9)
+    expect(transport.positionAt(clock.now() - 0.04)).toBeCloseTo(4.96, 9)
+  })
+
+  it('stops at the song end when not looping', () => {
+    transport.play()
+    expect(transport.positionAt(100 + 20)).toBe(8)
+  })
+
+  it('a re-anchor (seek, tempo, a loop change) forgets the ended pass', () => {
+    transport.setLoop({ startBar: 1, endBar: 1 })
+    transport.play()
+    clock.advance(2.01)
+    transport.update()
+    transport.setTempoPercent(50)
+    expect(transport.positionAt(clock.now() - 0.04)).toBeCloseTo(0.01 - 0.02, 9)
+  })
+
+  it('plans across a wrap that update() has already made (a stall past the queue)', () => {
+    transport.setLoop({ startBar: 1, endBar: 1 })
+    transport.play()
+    clock.advance(2.1)
+    transport.update() // wrapped at clock 102; the scheduler had queued only up to 101.6
+    const segments = transport.segmentsBetween(101.6, 102.2)
+    expect(segments.map((g) => [g.clockStart, g.clockEnd, g.songStart, g.songEnd])).toEqual([
+      [101.6, 102, expect.closeTo(1.6, 9), 2],
+      [102, 102.2, 0, expect.closeTo(0.2, 9)],
+    ])
+  })
+})

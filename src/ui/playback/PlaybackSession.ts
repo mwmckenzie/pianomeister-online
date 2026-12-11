@@ -179,10 +179,9 @@ export class PlaybackSession {
   audibleTick(): number {
     const loaded = this.loaded
     if (loaded === null) return 0
-    const seconds =
-      this.transport.state === 'playing'
-        ? this.transport.songTimeAt(this.visualClock.now())
-        : this.transport.position
+    // Wrap-aware (milestone 11 Phase 4): right after a loop wrap, or after a stall across one,
+    // the picture shows the loop's end or the next pass, whether or not a tick has run since.
+    const seconds = this.transport.positionAt(this.visualClock.now())
     return loaded.tempoMap.secondsToTick(seconds)
   }
 
