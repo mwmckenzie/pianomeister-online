@@ -140,3 +140,66 @@ Then I stop for your approval before pushing.
 - [ ] The `auto` suite on strong and weak-cpu.
 - [ ] The governor's exact rules (decision 1).
 - [ ] Questions 1–3.
+
+## Round 2 (2026-12-11): the probe in groups of 4
+
+### Your answers
+
+1. **The probe's measure:** groups of 4 frames, one GPU wait per group. Done.
+2. **The switch row:** the app's layout stays.
+3. **The reason line:** the level's own words stay.
+
+### What changed
+
+- `Engine.timedSteps(ticks, dt)` (it replaces `timedStep`):
+  - draws the frames back to back, then waits for the GPU once (the one-pixel read);
+  - returns the mean time per frame.
+- `runProbe`:
+  - the 5 warm-up frames are one group of their own;
+  - then groups of 4, up to the same cap of 150 frames or 2 s (the last group is cut to fit);
+  - the p90 is over the groups' mean frame times (about 37 groups).
+- `docs/brief.md` decision 110: the probe's line says how it times.
+
+### The `auto` suite: the grouped measure
+
+The same settings as round 1: 120 Hz, quiet audio, a production build of the working tree.
+
+| Run                                   | Probe: pick, p90 / budget        | Cells: fps, dropped                                                                     |
+| ------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------- |
+| strong 1                              | **High**, 9.9 / 16.7             | 106–119 fps; crossfade 0.22 %, the rest 0 %                                             |
+| strong 2                              | **High**, 8.7 / 16.7             | 117–119 fps; crossfade 0.21 %, the rest 0 %                                             |
+| weak-cpu 1                            | **High**, 14.5 / 16.7            | 80–104 fps; **crossfade 4.40 %**; dense 0.33 / 0.55 %; the rest ≤ 0.10 %                |
+| weak-cpu 2                            | **High**, 14.5 / 16.7            | 83–104 fps; **crossfade 4.82 %**; dense 0.59 / 0.70 %; the rest ≤ 0.11 %                |
+| weak-cpu, **control** (round 1's measure, `052cfcd`) | **Balanced** (High 16.7 > 16.67; Balanced 13.8) | 94–120 fps; crossfade 0.70 %; dense 0.04 / 0.27 %; the rest 0 % |
+
+(A third weak-cpu run, 12.3 / 16.7, also picked High; its cells were overwritten by run 2's.)
+
+What it shows:
+
+- **The PC is slower today than in round 1.** Round 1's measure gave High 15.0 then and 16.7 now, so the weak-cpu tier sits right at the budget.
+- **On strong, nothing changes:** High either way.
+- **On weak-cpu, the grouped measure picks High where round 1's picks Balanced.**
+  - At High, weak-cpu **misses the weak target in the crossfade cell**: 4.4–4.8 % dropped against < 1 %. Dense comes close (0.33–0.70 %).
+  - At Balanced (the control), every cell meets it.
+- **The governor doesn't step down there.** The playing p90 stays near 16.7 ms, under its 1.25 × budget line (20.8 ms), so the drops stay.
+
+So the grouped measure does what it was meant to (it reads lower, by about 1–4 ms on these runs), and at the edge that is enough to pick a level that misses the weak target.
+
+### Checks
+
+- `npm run check`: passes, 1269 unit tests. The 4 lint warnings are in `e2e/culling.spec.ts` and were already there.
+- e2e and the fast loop: not run this round. They come after the question below.
+
+### Question
+
+4. **The probe at the edge:**
+   - **(a) Back to a wait per frame** (round 1's measure): the conservative pick, and every weak-cpu cell meets the target.
+   - **(b) Groups of 4 with a margin:** keep a level only if its p90 is under, say, 85 % of the budget. On today's runs that would be High on 2 of 3 weak-cpu runs, so it still flips at the edge, only with a different margin.
+   - **(c) Groups of 4 as they are:** accept the crossfade drops at High on weak-cpu. The crossfade seam is a known issue on the roadmap.
+
+   I recommend **(a)**: at the edge it picks the level that meets the target, and the cost is bloom.
+
+### Review checklist
+
+- [ ] The weak-cpu runs against the control.
+- [ ] Question 4.
