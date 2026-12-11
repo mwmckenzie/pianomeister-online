@@ -194,7 +194,7 @@ So the grouped measure does what it was meant to (it reads lower, by about 1–4
 
 4. **The probe at the edge:**
    - **(a) Back to a wait per frame** (round 1's measure): the conservative pick, and every weak-cpu cell meets the target.
-   - **(b) Groups of 4 with a margin:** keep a level only if its p90 is under, say, 85 % of the budget. On today's runs that would be High on 2 of 3 weak-cpu runs, so it still flips at the edge, only with a different margin.
+   - **(b) Groups of 4 with a margin:** keep a level only if its p90 is under, say, 85 % of the budget. On today's runs (p90 14.5, 14.5 and 12.3 against a line of 14.2) that would be Balanced on 2 of 3 weak-cpu runs and High on the third, so it still flips at the edge, only at a different line.
    - **(c) Groups of 4 as they are:** accept the crossfade drops at High on weak-cpu. The crossfade seam is a known issue on the roadmap.
 
    I recommend **(a)**: at the edge it picks the level that meets the target, and the cost is bloom.
