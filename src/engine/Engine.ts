@@ -1217,19 +1217,17 @@ export class Engine {
   }
 
   /**
-   * Capture mode, timed: draws the frames as captureStep() does, back to back, and then waits
-   * once for the GPU to finish them (a one-pixel read). Returns the mean time per frame in ms.
-   * One wait per group lets the CPU build a frame while the GPU draws the one before, as in
-   * real playing; a wait per frame would add the two up and read slower than the device is.
+   * Capture mode, timed: draws one frame as captureStep() does and waits for the GPU to finish
+   * it (a one-pixel read). Returns the frame's time in ms, CPU and GPU together.
    */
-  timedSteps(ticks: readonly number[], dt: number): number {
+  timedStep(tick: number, dt: number): number {
     const pipeline = this.pipeline
-    if (pipeline === null || !this.capturing || ticks.length === 0) return 0
+    if (pipeline === null || !this.capturing) return 0
     const started = performance.now()
-    for (const tick of ticks) this.captureStep(tick, dt)
+    this.captureStep(tick, dt)
     const gl = pipeline.renderer.getContext()
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.syncPixel)
-    return (performance.now() - started) / ticks.length
+    return performance.now() - started
   }
 
   private readonly syncPixel = new Uint8Array(4)
