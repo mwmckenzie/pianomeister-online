@@ -99,6 +99,12 @@ interface Onset {
 
 interface SongParts {
   readonly ppq: number
+  readonly barMap: BarMap
+  /**
+   * The look-ahead and label reach its culling windows were sized for ('' none yet): a song built
+   * ahead is sized ahead too (milestone 11 Phase 4), so showing it doesn't.
+   */
+  presizedFor: string
   readonly highway: Highway
   readonly pedals: CageLayer
   /** Each hand's cages (milestone 10); visibility is set per frame from the settings. */
@@ -201,7 +207,6 @@ export class Engine {
   /** Test seam: cuts the window short at one edge, to prove the pixel comparison notices. */
   private breakWindow: 'near' | 'far' | null = null
   /** What the window buffers were last sized for (look-ahead and label reach), per song. */
-  private presizedFor = ''
   /** The materials compileAhead last compiled (materialSignature). */
   private compiledSignature = ''
   /** Each rolling plan's cage quads (prepareRolling); a plan is per song and settings. */
@@ -341,7 +346,6 @@ export class Engine {
     const old = this.song
     if (old !== null) this.removeSong(old)
     this.barMap = song.barMap
-    this.presizedFor = ''
     this.song = parts
     this.shownSong = song
     const s = this.song
@@ -379,7 +383,15 @@ export class Engine {
    * until it returns true; nothing is shown until setSong. A build not shown: discard() it.
    */
   prepareSong(song: EngineSong): SongBuild {
-    return new PendingSong(song, this.buildSteps(song), (parts) => this.releaseSong(parts))
+    return new PendingSong(song, this.preparedSteps(song), (parts) => this.releaseSong(parts))
+  }
+
+  /** A song built ahead, its culling windows sized too, so the seam's swap doesn't size them. */
+  private *preparedSteps(song: EngineSong): Generator<void, SongParts> {
+    const parts = yield* this.buildSteps(song)
+    yield
+    yield* this.presizeSteps(parts, false)
+    return parts
   }
 
   /** A song's parts, each layer a step: nothing here touches the scenes. */
@@ -524,6 +536,8 @@ export class Engine {
         planned: song.rolling === true,
         shown: 'byBar',
       },
+      barMap: song.barMap,
+      presizedFor: '',
       handCages,
       sustains,
       heads,
@@ -691,9 +705,11 @@ export class Engine {
       /** Ticks a beat at a song tick (the song's own bar map). */
       readonly beat: (songTick: number) => number
     }[],
-  ): void {
-    const song = this.song
-    if (song === null || !song.cageStyles.planned) return
+    /** A song built ahead (prepareSong, finished) instead of the one shown: Phase 4. */
+    onto: SongBuild | null = null,
+  ): boolean {
+    const song = onto === null ? this.song : onto instanceof PendingSong ? onto.built : null
+    if (song === null || !song.cageStyles.planned) return false
     const quads: Record<Hand, CageQuad[]> = { right: [], left: [] }
     // A song may come back later on the timeline: its notes are told apart by their ends.
     const holds = new Map<string, number>()
@@ -718,7 +734,13 @@ export class Engine {
     song.cageStyles.loop = null
     song.cageStyles.letGo = (n) => holds.get(`${n.id}@${n.endTick}`)
     song.cageStyles.rolling = quads
-    this.showRolling(song)
+    if (song === this.song) this.showRolling(song)
+    else {
+      // Not shown yet: its cage buffers are made now, not at its swap.
+      song.cageStyles.shown = 'none'
+      this.applyHandCages(song, this.settings)
+    }
+    return true
   }
 
   /** Swaps in new rolling cages if Rolling is showing (or waiting); the glow twins follow. */
@@ -755,10 +777,9 @@ export class Engine {
               : []
         song.handCages[hand].setQuads(quads ?? [])
       }
-      // New instances: their culling buffers are sized again (not while playing, as a rule:
-      // a plan arriving while playing is the exception).
-      this.presizedFor = ''
-      this.presizeWindows()
+      // New instances: the cages' culling buffers are sized again (not while playing, as a rule:
+      // a plan arriving while playing is the exception). Only theirs: nothing else changed.
+      runSteps(this.presizeSteps(song, true))
       // The pedal's tails (milestone 11.5) go with Rolling's cages: a note outside By bar's
       // cages is never drawn as let go.
       const letGo = wanted === 'rolling' ? styles.letGo : NO_LET_GO
@@ -1741,23 +1762,33 @@ export class Engine {
    */
   private presizeWindows(): void {
     const song = this.song
-    const barMap = this.barMap
-    if (song === null || barMap === null) return
+    if (song !== null && song.presizedFor !== this.presizeKey(song)) {
+      runSteps(this.presizeSteps(song, false))
+    }
+  }
+
+  private presizeKey(song: SongParts): string {
+    return `${this.time.uLookAheadTicks.value}|${song.names.white.reachTicks(this.time.uUnitsPerTick.value)}`
+  }
+
+  /** presizeWindows' work a layer a step, for a song shown or built ahead; `cages`: theirs only. */
+  private *presizeSteps(song: SongParts, cages: boolean): Generator<void, void> {
+    const key = this.presizeKey(song)
     const ahead = this.time.uLookAheadTicks.value
-    const reach = song.names.white.reachTicks(this.time.uUnitsPerTick.value)
-    const key = `${ahead}|${reach}`
-    if (key === this.presizedFor) return
-    this.presizedFor = key
+    const { barMap } = song
     // A loop is at least a bar: as many repeats as the shortest bar fits into what shows.
     let shortestBar = Infinity
     for (let bar = barMap.firstBar; bar <= barMap.barCount; bar++) {
       shortestBar = Math.min(shortestBar, barMap.barStartTick(bar + 1) - barMap.barStartTick(bar))
     }
     const repeats = Math.min(MAX_LOOP_REPEATS, Math.ceil((1.5 * ahead) / shortestBar) + 1)
-    for (const { layer, labels } of song.windows) {
+    for (const { layer, labels, clipped } of song.windows) {
+      if (cages && clipped !== true) continue
       const { before, after } = this.viewReach(song, labels)
       layer.presize(Math.ceil(layer.largestWindow(before, after) * PRESIZE_HEADROOM), repeats)
+      yield
     }
+    if (!cages) song.presizedFor = key
   }
 
   /**
@@ -1879,6 +1910,11 @@ class PendingSong implements SongBuild {
 
   get done(): boolean {
     return this.parts !== null
+  }
+
+  /** The parts once built (and not yet shown or discarded), else null. */
+  get built(): SongParts | null {
+    return this.taken ? null : this.parts
   }
 
   step(): boolean {

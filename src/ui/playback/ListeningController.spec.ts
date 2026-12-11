@@ -92,7 +92,7 @@ function setUp(
   const songPrepared = vi.fn<(loaded: { song: { id: string } }) => void>()
   // Builds ahead (milestone 11 Phase 4): two steps each; idle steps run when the test says.
   const builds: { timeline: unknown; steps: number; discard: () => void }[] = []
-  const idle: (() => boolean)[] = []
+  const idle: (() => boolean | 'later')[] = []
   const showTimeline = vi.fn<(t: unknown, s: unknown, songs: unknown, built?: unknown) => number>(
     () => 0,
   )
@@ -112,7 +112,7 @@ function setUp(
           builds.push(build)
           return build
         },
-        whenIdle: (step: () => boolean) => {
+        whenIdle: (step: () => boolean | 'later') => {
           idle.push(step)
           return () => {
             const i = idle.indexOf(step)
@@ -123,10 +123,12 @@ function setUp(
     : {}
   /** Runs the idle steps queued, and any they queue, to the end. */
   const runIdle = () => {
-    while (idle.length > 0) {
-      const step = idle[0] as () => boolean
-      if (step()) idle.splice(idle.indexOf(step), 1)
-    }
+    while (idle.length > 0) idleOnce()
+  }
+  /** One idle period: the first step queued, once. */
+  const idleOnce = () => {
+    const step = idle[0]
+    if (step !== undefined && step() === true) idle.splice(idle.indexOf(step), 1)
   }
   const host = {
     ...support,
@@ -188,6 +190,7 @@ function setUp(
     builds,
     idle,
     runIdle,
+    idleOnce,
     showTimeline,
   }
 }
@@ -260,6 +263,24 @@ describe('ListeningController builds the seam ahead (milestone 11 Phase 4)', () 
     ])
     const append = t.builds.find((b) => b.steps === 2)
     expect(t.showTimeline.mock.calls.some((c) => c[3] === append)).toBe(true)
+  })
+
+  it("the append is swapped in an idle period of its own, after the build's last step", async () => {
+    const t = setUp(2, null, [], true)
+    t.release()
+    await t.listener.start(t.playlist, 0)
+    t.transport.state = 'playing'
+    t.transport.position = 49
+    t.listener.advance()
+    await settle()
+    t.listener.advance()
+    await settle()
+    t.idleOnce() // the timeline
+    t.idleOnce() // the build's first step
+    t.idleOnce() // its last: built, the swap queued
+    expect(t.listener.debugState().parts).toHaveLength(1)
+    t.idleOnce() // the swap
+    expect(t.listener.debugState().parts).toHaveLength(2)
   })
 
   it('an append idle time never got to is placed by the ticks before its seam (a hidden tab)', async () => {

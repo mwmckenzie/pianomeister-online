@@ -38,7 +38,9 @@ import type { PlaylistTimeline } from '@/core/playlists/PlaylistTimeline'
 import type { LoadedSong } from '../playback/LoadedSong'
 import { RollingCagePlanner } from '../playback/RollingCagePlanner'
 import { runWhenIdle } from '../playback/runWhenIdle'
+import { TimelineBuild } from '../playback/TimelineBuild'
 import { spliceLoopPlan } from '@/core/cages/rolling/spliceLoopPlan'
+import type { RollingCages } from '@/core/cages/rolling/RollingCages'
 import { allLooks } from '@/core/looks/lookValues'
 import type { QualityLevel } from '@/core/settings/QualityLevel'
 import type { PlaybackSession } from '../playback/PlaybackSession'
@@ -540,16 +542,44 @@ function planTimelineCages(): Promise<void> {
   return Promise.all(shown.songs.map((song) => cagePlanner.plan(song, cages)))
     .then((plans) => {
       if (shownTimeline !== shown || rollingKey() !== key) return
-      engine?.setRollingTimeline(
-        shown.timeline.placements.flatMap((placement, i) => {
-          const plan = plans[i]
-          const song = shown.songs[i]
-          if (plan === undefined || song === undefined) return []
-          return [{ plan, ...placement, beat: beatOf(song) }]
-        }),
-      )
+      engine?.setRollingTimeline(rollingPlacements(shown.timeline, shown.songs, plans))
     })
     .catch((e: unknown) => console.warn('Rolling cages could not be planned', e))
+}
+
+/** Each song's rolling plan placed on the timeline. */
+function rollingPlacements(
+  timeline: PlaylistTimeline,
+  songs: readonly LoadedSong[],
+  plans: readonly RollingCages[],
+) {
+  return timeline.placements.flatMap((placement, i) => {
+    const plan = plans[i]
+    const song = songs[i]
+    if (plan === undefined || song === undefined) return []
+    return [{ plan, ...placement, beat: beatOf(song) }]
+  })
+}
+
+/** A timeline built ahead, its rolling cages placed on it before its swap (Phase 4). */
+function prepareTimeline(
+  timeline: PlaylistTimeline,
+  songs: readonly LoadedSong[],
+): TimelineBuild<readonly RollingCages[]> | null {
+  const inner = engine?.prepareSong(engineSongOf(timeline))
+  if (inner === undefined) return null
+  const cages = settingsStore.settings.handCages
+  const plans =
+    cages.show && cages.style === 'rolling'
+      ? Promise.all(songs.map((song) => cagePlanner.plan(song, cages)))
+      : null
+  return new TimelineBuild<readonly RollingCages[]>(
+    inner,
+    plans,
+    (p) => engine?.setRollingTimeline(rollingPlacements(timeline, songs, p), inner) ?? false,
+    rollingKey(),
+    rollingKey,
+  )
 }
 
 /** Ticks a beat at a song tick, from the song's own bar map. */
@@ -634,17 +664,20 @@ function listenerFor(playback: PlaybackSession): ListeningController {
       engine?.setSong(
         engineSongOf(timeline),
         shiftTicks === null ? null : { shiftTicks },
-        built ?? null,
+        built instanceof TimelineBuild ? built.inner : (built ?? null),
       )
       engine?.setLoop(null)
       // The next song placed on the timeline: a crossfade seam, a safe point for Auto.
       if (shiftTicks !== null) autoQuality.seam()
       shownTimeline = { timeline, songs }
-      void planTimelineCages()
+      // Placed on the build ahead already, with today's planner settings: nothing to do.
+      if (!(built instanceof TimelineBuild && built.placedKey === rollingKey())) {
+        void planTimelineCages()
+      }
       return performance.now() - started
     },
     // The seam's timelines, built ahead between frames (milestone 11 Phase 4).
-    prepareTimeline: (timeline) => engine?.prepareSong(engineSongOf(timeline)) ?? null,
+    prepareTimeline,
     whenIdle: runWhenIdle,
     setSeam: (seam, band) => engine?.setPlaylistSeam(seam, band),
     currentSettings: () => settingsStore.settings,

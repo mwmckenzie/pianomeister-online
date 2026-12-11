@@ -7,9 +7,10 @@ const LATEST_MS = 250
 
 /**
  * Runs `step` in the browser's idle time between frames until it returns true (milestone 11
- * Phase 4: work for the playlist seam, spread out so no frame waits for it). Returns a cancel.
+ * Phase 4: work for the playlist seam, spread out so no frame waits for it); 'later' ends this
+ * idle period's steps. Returns a cancel.
  */
-export function runWhenIdle(step: () => boolean): () => void {
+export function runWhenIdle(step: () => boolean | 'later'): () => void {
   let cancelled = false
   let handle = 0
   const idle = typeof window.requestIdleCallback === 'function'
@@ -24,9 +25,13 @@ export function runWhenIdle(step: () => boolean): () => void {
     // Timed out on a busy page: one step anyway, so the work can't starve.
     const forced = deadline === null || deadline.didTimeout
     if (forced) {
-      if (step()) return
+      if (step() === true) return
     } else {
-      while (deadline.timeRemaining() > STEP_MS) if (step()) return
+      while (deadline.timeRemaining() > STEP_MS) {
+        const done = step()
+        if (done === true) return
+        if (done === 'later') break
+      }
     }
     next()
   }

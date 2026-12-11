@@ -7,8 +7,11 @@ import type { EngineSong } from './EngineSong'
 export interface SongBuild {
   readonly song: EngineSong
   readonly done: boolean
-  /** One step of the build; true once all of it is built. */
-  step(): boolean
+  /**
+   * One step of the build; true once all of it is built. 'later': nothing to do until a later
+   * idle period (waiting on something), so the caller doesn't spin.
+   */
+  step(): boolean | 'later'
   /** Lets go of what was built, for a build that won't be shown. */
   discard(): void
 }

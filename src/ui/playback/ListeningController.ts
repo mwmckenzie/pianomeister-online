@@ -124,9 +124,9 @@ export interface ListeningHost {
    * Builds a timeline's engine parts ahead, in steps, for showTimeline (milestone 11 Phase 4).
    * Without it (and whenIdle), every timeline is built when it is shown.
    */
-  prepareTimeline?(timeline: PlaylistTimeline): SongBuild | null
-  /** Runs `step` between frames until it returns true; returns a cancel. */
-  whenIdle?(step: () => boolean): () => void
+  prepareTimeline?(timeline: PlaylistTimeline, songs: readonly LoadedSong[]): SongBuild | null
+  /** Runs `step` between frames until it returns true ('later': next idle period); a cancel. */
+  whenIdle?(step: () => boolean | 'later'): () => void
   /**
    * A song is ready to be placed (the next one, queued ahead of its seam): what it needs later
    * can be made now, off the seam's frames (its rolling cages, milestone 11.5). Not waited for.
@@ -612,9 +612,20 @@ export class ListeningController {
         ahead.timeline = timelineOf(parts)
         return false
       }
-      ahead.build ??= prepareTimeline.call(this.host, ahead.timeline)
-      if (ahead.build !== null && !ahead.build.step()) return false
-      ready?.()
+      ahead.build ??= prepareTimeline.call(
+        this.host,
+        ahead.timeline,
+        parts.map((p) => p.prepared.loaded),
+      )
+      const built = ahead.build === null ? true : ahead.build.step()
+      if (built !== true) return built
+      // Shown in an idle period of its own: the build's last step and the swap never add up.
+      if (ready !== undefined) {
+        ahead.cancel = whenIdle(() => {
+          ready()
+          return true
+        })
+      }
       return true
     })
     return true
