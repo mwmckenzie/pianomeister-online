@@ -447,12 +447,10 @@ describe.each([0.1, 0.6])(
       ticker.tick()
       run(1)
       const late = handed.filter((h) => h.at > h.time + 0.005).length
-      if (lookahead >= 0.3) {
-        expect(scheduler.droppedNotes).toBe(0)
-        expect(late).toBe(0)
-      } else {
-        expect(scheduler.droppedNotes).toBeGreaterThan(0)
-      }
+      // At 100 ms the queue ends at 1.1 s and the stale line is 1.15 s: the 1.125 s note is lost.
+      expect({ dropped: scheduler.droppedNotes, late }).toEqual(
+        lookahead >= 0.3 ? { dropped: 0, late: 0 } : { dropped: 1, late: 0 },
+      )
     })
 
     it('a stall longer than the look-ahead drops only the overdue notes, and plays on', () => {
