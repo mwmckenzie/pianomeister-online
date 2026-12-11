@@ -5,6 +5,7 @@ import {
   type BenchRun,
   type CellResult,
 } from '@/core/bench/BenchResult'
+import { cellKey } from '@/core/bench/cellKey'
 import { densestSecond } from '@/core/bench/densestSecond'
 import { BLOCK_EVERY_MS, blockMs, CLOCK_PROBES, INAUDIBLE_LEVEL } from '@/core/bench/CLOCK_PROBES'
 import { measuredSec, SEGMENT_SEC, WARM_UP_SEC } from '@/core/bench/SEGMENTS'
@@ -33,6 +34,8 @@ import { measureRefresh, readDevice } from './readDevice'
 const TRIES = 3
 /** Seconds of the crossfade cell before the second song starts sounding. */
 const BEFORE_SEAM_SEC = 3
+/** Seconds of the seam-ahead cell before the seam: its measure ends 1 s short of it. */
+const AHEAD_OF_SEAM_SEC = 14
 /** A cell with fewer frames isn't worth percentiles. */
 const FEW_FRAMES = 30
 /** The most a cell goes on for that many. */
@@ -238,8 +241,9 @@ async function measure(
     }
     engine.seedEffects(1)
     recorder.attach()
-    if (cell.segment === 'crossfade') {
-      await host.listen(playlist(songs, cell), WARM_UP_SEC + BEFORE_SEAM_SEC + 2)
+    if (cell.segment === 'crossfade' || cell.segment === 'seamAhead') {
+      const before = cell.segment === 'crossfade' ? BEFORE_SEAM_SEC : AHEAD_OF_SEAM_SEC
+      await host.listen(playlist(songs, cell), WARM_UP_SEC + before + 2)
     } else {
       const song =
         cell.segment === 'dense' || cell.segment === 'controls'
@@ -276,6 +280,7 @@ async function measure(
     const stall = blockMs(cell.probe)
     if (stall !== null) blocker = window.setInterval(() => block(stall), BLOCK_EVERY_MS)
     recorder.start()
+    const measuredFrom = performance.now()
     /** Measures `share` of the cell: its seconds, or its frames on software WebGL. */
     const measured = async (share: number) => {
       if (!software || noFrames) return wait(measuredSec(cell) * share, signal)
@@ -295,12 +300,18 @@ async function measure(
       await measured(1)
       // A slow device needs longer for enough frames (a loop or a seam would come round again).
       const extendable =
-        !software && !noFrames && cell.segment !== 'loop' && cell.segment !== 'crossfade'
+        !software &&
+        !noFrames &&
+        cell.segment !== 'loop' &&
+        cell.segment !== 'crossfade' &&
+        cell.segment !== 'seamAhead'
       const until = performance.now() + EXTRA_SEC * 1000
       while (extendable && recorder.frameCount < FEW_FRAMES && performance.now() < until) {
         await wait(0.5, signal)
       }
     }
+    // The cell in a trace of the run (`bench:render --trace-run`): its measured time only.
+    performance.measure(`pm-cell ${cellKey(cell)} r${cell.round}`, { start: measuredFrom })
     const result = recorder.stop()
     if (result === null || hidden || size() !== before) return null
     if (cell.quality !== 'auto') return { cell, ...result }

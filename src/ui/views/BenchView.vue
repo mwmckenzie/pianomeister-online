@@ -8,6 +8,7 @@ import { QUALITY_LEVEL_ORDER } from '@/core/settings/QUALITY_LEVELS'
 import { buildSuite, suiteSec } from '@/core/bench/buildSuite'
 import { cellKey } from '@/core/bench/cellKey'
 import { compareRuns } from '@/core/bench/compareRuns'
+import { filterCells } from '@/core/bench/filterCells'
 import { groupCells, isNoisy } from '@/core/bench/groupCells'
 import { readBenchRun } from '@/core/bench/readBenchRun'
 import { cellSec } from '@/core/bench/SEGMENTS'
@@ -45,7 +46,7 @@ const SUITES = [
   { value: 'full', label: 'Full' },
   { value: 'clock', label: 'Clock (audio timing)' },
   { value: 'auto', label: 'Auto (probe and governor)' },
-  { value: 'seam', label: 'Playlist seam (crossfade)' },
+  { value: 'seam', label: 'Playlist seam (ahead and crossfade)' },
 ]
 const isSuite = (x: unknown): x is BenchSuite => SUITES.some((s) => s.value === x)
 
@@ -70,7 +71,9 @@ const quality = computed(() => {
     drawnLevel(settings.settings.render.quality)
   )
 })
-const cells = computed(() => buildSuite(suite.value, quality.value))
+/** A few of the suite's cells, from `bench:render --cells=` (milestone 11 Phase 4). */
+const only = typeof route.query.cells === 'string' ? route.query.cells : ''
+const cells = computed(() => filterCells(buildSuite(suite.value, quality.value), only))
 const minutes = (sec: number) => (sec < 90 ? `${Math.round(sec)} s` : `${Math.round(sec / 60)} min`)
 const estimate = computed(() => minutes(suiteSec(cells.value)))
 const left = computed(() =>

@@ -36,6 +36,25 @@ export interface LongTasks {
   readonly longestMs: number
   /** Where the long animation frames' script time went, most first. */
   readonly scripts: readonly { readonly name: string; readonly ms: number }[]
+  /**
+   * The longest frames' make-up (milestone 11 Phase 4), longest first, at most 3: so a run tells
+   * a frame of the page's tasks from one of its rendering step, without a trace.
+   */
+  readonly frames?: readonly LongFrame[]
+}
+
+/** One long animation frame, in ms. Absent where the browser doesn't say (`longtask` only). */
+export interface LongFrame {
+  readonly ms: number
+  /** Before the rendering step: tasks (script or not), from the frame's start. */
+  readonly tasksMs: number
+  /** The rendering step: animation-frame callbacks, then style, layout and paint. */
+  readonly renderMs: number
+  /** Of the rendering step, style and layout on (and the paint's main-thread part). */
+  readonly styleMs: number
+  /** Script attributed in the frame, any part. */
+  readonly scriptMs: number
+  readonly blockingMs: number
 }
 
 export interface AudioStats {

@@ -45,6 +45,18 @@ function samples(events, pid, tid) {
   return out.sort((a, b) => a[0] - b[0])
 }
 
+/** The benchmark's cells, from its user-timing measures: [name, from, to] in trace µs. */
+function cellsOf(events) {
+  const open = new Map()
+  const out = []
+  for (const e of events) {
+    if (!e.cat?.includes('blink.user_timing') || !e.name?.startsWith('pm-cell ')) continue
+    if (e.ph === 'b') open.set(e.name, e.ts)
+    else if (e.ph === 'e' && open.has(e.name)) out.push([e.name.slice(8), open.get(e.name), e.ts])
+  }
+  return out
+}
+
 export function traceLongTasks(trace, minMs = 50) {
   const events = Array.isArray(trace) ? trace : trace.traceEvents
   const main = events.find(
@@ -66,6 +78,14 @@ export function traceLongTasks(trace, minMs = 50) {
   }
   const long = tasks.filter((t) => t.dur >= minMs * 1000)
   const sampled = samples(events, main.pid, main.tid)
+  const cells = cellsOf(events)
+  // A task that runs past a cell's measured end is the cell's own wrap-up (its numbers summed).
+  const where = (ts, end) => {
+    if (cells.length === 0) return ''
+    const cell = cells.find(([, from, to]) => from <= ts && ts <= to)
+    if (cell === undefined) return ' · between cells'
+    return end > cell[2] ? ` · ending ${cell[0]} (after its measure)` : ` · in ${cell[0]}`
+  }
   const lines = [`${long.length} tasks of ${minMs} ms or more on the main thread`]
   for (const task of long) {
     const end = task.ts + task.dur
@@ -93,7 +113,8 @@ export function traceLongTasks(trace, minMs = 50) {
       `at ${((task.ts - origin) / 1000).toFixed(0)} ms: ${(task.dur / 1000).toFixed(1)} ms` +
         (invoker === undefined
           ? ''
-          : ` (${invoker.name}${invoker.args?.data?.functionName ? ' ' + invoker.args.data.functionName : ''})`),
+          : ` (${invoker.name}${invoker.args?.data?.functionName ? ' ' + invoker.args.data.functionName : ''})`) +
+        where(task.ts, task.ts + task.dur),
       '  ' +
         [...kinds]
           .filter(([, us]) => us > 0)

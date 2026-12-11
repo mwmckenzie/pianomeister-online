@@ -1,5 +1,7 @@
 // npm run bench:render -- [options]: the benchmark in a browser of its own, on a production build.
-//   --suite=smoke|standard|full|clock|auto   (smoke)        --label=<name>   --notes=<text>
+//   --suite=smoke|standard|full|clock|auto|seam   (smoke)   --label=<name>   --notes=<text>
+//   --cells=<filter> only the suite's cells it names, e.g. "classic minimal dense r1, lite crossfade":
+//                    each entry's words are a cell's look, level, segment, round (r2) or probe
 //   --quality=ultra|high|balanced|lite|minimal (smoke's level; lite)
 //   --gpu            headed Chrome with the real GPU (else headless: software WebGL)
 //   --no-gpu         headed Chrome with --disable-gpu
@@ -16,16 +18,18 @@
 //                    clock slow after silence, so driftMs and the clock fields mean nothing there
 //   --trace          a 10 s Chrome trace of Canon playing (unminified build), summed up
 //   --trace-run      the whole suite traced (unminified build; use a short one, e.g. --suite=seam),
-//                    with each long task on the main thread listed
+//                    with each long task on the main thread listed, and each long frame's make-up
 // Results are written to test-results/bench/. They compare commits on one machine.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { runnerImport } from 'vite'
 
 import { benchServer } from './benchServer.mjs'
 import { QUIET_GAIN, QUIET_LAUNCH, quietAudio } from './quietAudio.mjs'
+import { readTrace } from './readTrace.mjs'
+import { traceLongFrames } from './traceLongFrames.mjs'
 import { traceLongTasks } from './traceLongTasks.mjs'
 import { traceSummary } from './traceSummary.mjs'
 
@@ -160,10 +164,15 @@ process.exit(failed ? 1 : 0)
 
 async function bench(page, slow) {
   const query = new URLSearchParams({ auto: '1', suite, label, quality: option('quality', 'lite') })
+  const only = option('cells', '')
+  if (only !== '') query.set('cells', only)
   if (throttle > 1) await slow()
   const traceFile = `${out}/trace-run-${label}.json`
+  // Without the browser's own task plumbing ('toplevel'): the main thread's tasks are in the
+  // timeline's categories, and a whole suite stays a few GB.
+  const runCategories = TRACE_CATEGORIES.filter((c) => c !== 'toplevel')
   if (flag('trace-run'))
-    await browser.startTracing(page, { path: traceFile, categories: TRACE_CATEGORIES })
+    await browser.startTracing(page, { path: traceFile, categories: runCategories })
   await page.goto(`${server.url}#/bench?${query}`)
   const result = await page.waitForFunction(
     () => {
@@ -177,13 +186,25 @@ async function bench(page, slow) {
   const { run, error } = await result.jsonValue()
   if (flag('trace-run')) {
     await browser.stopTracing()
-    const traced = JSON.parse(readFileSync(traceFile, 'utf8'))
-    console.log(traceSummary(traced), '\n')
-    console.log(traceLongTasks(traced), `\n\n${traceFile}\n`)
+    // Past a few hundred MB, only the long frames and tasks are read (and no summary of the run).
+    const whole = statSync(traceFile).size < 400 * 2 ** 20
+    const traced = whole ? JSON.parse(readFileSync(traceFile, 'utf8')) : await readTrace(traceFile)
+    if (whole) console.log(traceSummary(traced), '\n')
+    const tracedCells = traced.traceEvents.filter(
+      (e) => e.ph === 'b' && e.name?.startsWith('pm-cell '),
+    ).length
+    if (run && tracedCells < run.cells.length) {
+      console.log(
+        `! The trace holds ${tracedCells} of ${run.cells.length} cells (Chrome's trace buffer filled): trace fewer with --cells.\n`,
+      )
+    }
+    console.log(traceLongTasks(traced), '\n')
+    console.log(traceLongFrames(traced), `\n\n${traceFile}\n`)
   }
   if (error) throw new Error(error)
   const limits = [
     preset !== null && `preset ${presetName} (${preset.says})`,
+    option('cells', '') !== '' && `only cells "${option('cells', '')}"`,
     throttle > 1 && `CPU ${throttle}×`,
     cores > 0 && `${cores} cores`,
     flag('no-gpu') && '--disable-gpu',

@@ -109,6 +109,26 @@ export function summaryText(run: BenchRun): string {
       )
     }
   }
+  // Each long frame's make-up (milestone 11 Phase 4): the page's tasks, or its rendering step.
+  const long = run.cells.flatMap((c) =>
+    (c.longTasks?.frames ?? []).map((f) => ({
+      key: `${cellKey(c.cell)} · round ${c.cell.round}`,
+      f,
+    })),
+  )
+  if (long.length > 0) {
+    lines.push(
+      '',
+      'Long frames, ms: frame | tasks before rendering | rendering (style on) | script | blocking | cell',
+    )
+    for (const { key, f } of long) {
+      lines.push(
+        [f.ms, f.tasksMs, `${f.renderMs} (${f.styleMs})`, f.scriptMs, f.blockingMs, key].join(
+          ' | ',
+        ),
+      )
+    }
+  }
   return lines.join('\n')
 }
 

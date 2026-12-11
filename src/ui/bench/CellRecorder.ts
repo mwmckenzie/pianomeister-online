@@ -4,6 +4,7 @@ import type {
   CellResult,
   ClockSample,
   ControlTiming,
+  LongFrame,
   LongTasks,
 } from '@/core/bench/BenchResult'
 import { costStats, frameStats, percentile } from '@/core/bench/stats'
@@ -17,7 +18,43 @@ interface LoafScript {
   readonly sourceFunctionName?: string
   readonly sourceURL?: string
 }
-type LoafEntry = PerformanceEntry & { readonly scripts?: readonly LoafScript[] }
+type LoafEntry = PerformanceEntry & {
+  readonly scripts?: readonly LoafScript[]
+  readonly renderStart?: number
+  readonly styleAndLayoutStart?: number
+  readonly blockingDuration?: number
+}
+
+/**
+ * Each long frame as a user-timing measure, so a trace of the run (`bench:render --trace-run`)
+ * shows where it was and its parts: the render step's start and style and layout's, from its start.
+ */
+/** A long frame's parts (LongFrame), from the long-animation-frame entry. */
+function longFrame(e: LoafEntry): LongFrame {
+  const end = e.startTime + e.duration
+  // 0: no rendering step in this frame (tasks only).
+  const render = e.renderStart === undefined || e.renderStart === 0 ? end : e.renderStart
+  const style =
+    e.styleAndLayoutStart === undefined || e.styleAndLayoutStart === 0 ? end : e.styleAndLayoutStart
+  const ms = (x: number) => Number(x.toFixed(1))
+  return {
+    ms: ms(e.duration),
+    tasksMs: ms(render - e.startTime),
+    renderMs: ms(end - render),
+    styleMs: ms(end - style),
+    scriptMs: ms((e.scripts ?? []).reduce((sum, x) => sum + x.duration, 0)),
+    blockingMs: ms(e.blockingDuration ?? 0),
+  }
+}
+
+function markLongFrame(e: LoafEntry): void {
+  const from = (at: number | undefined) =>
+    at === undefined || at === 0 ? '?' : (at - e.startTime).toFixed(0)
+  const name =
+    `pm-long-frame ${e.duration.toFixed(0)} ms, render at ${from(e.renderStart)}, ` +
+    `style at ${from(e.styleAndLayoutStart)}, blocking ${e.blockingDuration?.toFixed(0) ?? '?'}`
+  performance.measure(name, { start: e.startTime, duration: e.duration })
+}
 
 /** A handover this much after the note's time is late (an exact start is a hair behind). */
 const LATE_SEC = 0.005
@@ -116,7 +153,10 @@ export class CellRecorder {
         : null
     if (type !== null) {
       this.observer = new PerformanceObserver((list) => {
-        if (this.recording) this.long.push(...(list.getEntries() as LoafEntry[]))
+        if (!this.recording) return
+        const entries = list.getEntries() as LoafEntry[]
+        this.long.push(...entries)
+        entries.forEach(markLongFrame)
       })
       this.observer.observe({ type })
     }
@@ -282,6 +322,10 @@ export class CellRecorder {
         .map(([name, ms]) => ({ name, ms: Math.round(ms) }))
         .sort((a, b) => b.ms - a.ms)
         .slice(0, 5),
+      frames: [...mine]
+        .sort((a, b) => b.duration - a.duration)
+        .slice(0, 3)
+        .flatMap((e) => (e.renderStart === undefined ? [] : [longFrame(e)])),
     }
   }
 

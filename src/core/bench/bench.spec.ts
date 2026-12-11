@@ -8,6 +8,7 @@ import { classifyGpu } from './classifyGpu'
 import { blockMs } from './CLOCK_PROBES'
 import { compareRuns } from './compareRuns'
 import { densestSecond } from './densestSecond'
+import { filterCells } from './filterCells'
 import { groupCells, isNoisy } from './groupCells'
 import { mulberry32 } from './mulberry32'
 import { readBenchRun } from './readBenchRun'
@@ -207,14 +208,38 @@ describe('suites', () => {
     expect(suiteSec(cells) / 60).toBeLessThan(2)
   })
 
-  it('the seam suite: the Study crossfade at each level, two rounds (milestone 11 Phase 4)', () => {
+  it('the seam suite: ahead of the seam and across it at each level, two rounds (milestone 11 Phase 4)', () => {
     const cells = buildSuite('seam', 'high')
     expect(cells.map((c) => [c.segment, c.quality, c.round])).toEqual(
       [1, 2].flatMap((r) =>
-        ['ultra', 'high', 'balanced', 'lite', 'minimal'].map((q) => ['crossfade', q, r]),
+        ['ultra', 'high', 'balanced', 'lite', 'minimal'].flatMap((q) => [
+          ['seamAhead', q, r],
+          ['crossfade', q, r],
+        ]),
       ),
     )
-    expect(suiteSec(cells) / 60).toBeLessThan(2)
+    expect(cells.filter((c) => c.segment === 'seamAhead').map(measuredSec)).toEqual(
+      Array(10).fill(13),
+    )
+    expect(suiteSec(cells) / 60).toBeLessThan(5)
+  })
+
+  it('a cell filter keeps the cells it names, in the suite order', () => {
+    const standard = buildSuite('standard', 'high')
+    const picked = filterCells(
+      standard,
+      'classic minimal dense r1, Study balanced dense r2, lite crossfade',
+    )
+    expect(picked.map((c) => [c.look, c.quality, c.segment, c.round])).toEqual([
+      ['builtin:classic', 'minimal', 'dense', 1],
+      ['builtin:study', 'balanced', 'dense', 2],
+      ['builtin:study', 'lite', 'crossfade', 1],
+    ])
+    expect(filterCells(standard, ' , ')).toBe(standard)
+    expect(filterCells(standard, 'classic nonsense')).toEqual([])
+    expect(filterCells(buildSuite('full', 'high'), 'no bloom').map((c) => c.probe)).toEqual([
+      'no bloom',
+    ])
   })
 
   it('covers every look, in the time the page promises', () => {
@@ -266,6 +291,15 @@ describe('reading and comparing', () => {
     const text = summaryText(run([result(17), result(30, { cell: normal })]))
     expect(text.indexOf('normal')).toBeLessThan(text.indexOf('dense'))
     expect(text).not.toContain('clock rate')
+  })
+
+  it('lists each long frame with its make-up (milestone 11 Phase 4)', () => {
+    const frame = { ms: 66, tasksMs: 4, renderMs: 62, styleMs: 3, scriptMs: 5, blockingMs: 16 }
+    const longTasks = { count: 1, totalMs: 66, longestMs: 66, scripts: [], frames: [frame] }
+    expect(summaryText(run([result(17)]))).not.toContain('Long frames')
+    const text = summaryText(run([result(17, { longTasks }, 2)]))
+    expect(text).toContain('Long frames, ms')
+    expect(text).toContain('66 | 4 | 62 (3) | 5 | 16 | study | high | dense |  · round 2')
   })
 
   it("adds Auto: the probe, then each cell's levels and changes (milestone 11 Phase 3b)", () => {

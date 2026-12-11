@@ -10,6 +10,7 @@ export const SEGMENT_SEC: Readonly<Record<BenchSegment, number>> = {
   light: 5,
   loop: 6,
   crossfade: 8,
+  seamAhead: 13,
   pauseResume: 9,
   idle: 10,
   controls: 30,
