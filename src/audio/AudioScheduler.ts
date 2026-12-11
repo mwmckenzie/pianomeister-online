@@ -2,7 +2,7 @@ import type { EventBus } from '@/core/events/EventBus'
 import { handGains } from '@/core/practice/handGains'
 import type { Clock } from '@/core/transport/Clock'
 import type { TimelineChangeReason } from '@/core/transport/TimelineChangeReason'
-import type { TimelineSegment } from '@/core/transport/TimelineSegment'
+import { planQueue } from '@/core/transport/planQueue'
 import type { Transport } from '@/core/transport/Transport'
 import type { TransportEvents } from '@/core/transport/TransportEvents'
 
@@ -10,11 +10,14 @@ import type { AudioOutput } from './AudioOutput'
 import { type AudioSettings, DEFAULT_AUDIO_SETTINGS } from './AudioSettings'
 import type { Ticker } from './Ticker'
 
-const DEFAULT_LOOKAHEAD_SEC = 0.1
+/**
+ * How far ahead notes are queued (milestone 11 Phase 4): long enough that a main-thread stall of
+ * up to ~500 ms finds them already queued. Every control cancels and re-queues what it changes
+ * (HARD_RESETS, SOFT_RESETS) or acts on gains after the queue, so this costs no responsiveness.
+ */
+const DEFAULT_LOOKAHEAD_SEC = 0.6
 /** After a late tick, notes older than this are dropped instead of all playing at once. */
 const STALE_SEC = 0.05
-/** Keeps a release envelope from being scheduled before its own onset. */
-const MIN_DURATION_SEC = 0.01
 
 /** Position jumps or rate changes: what is sounding is wrong now and must be released. */
 const HARD_RESETS: ReadonlySet<TimelineChangeReason> = new Set([
@@ -29,7 +32,7 @@ const SOFT_RESETS: ReadonlySet<TimelineChangeReason> = new Set(['loop', 'preRoll
 
 /**
  * Look-ahead scheduler (the "two clocks" pattern): a ticker wakes it every ~25 ms, it advances
- * the transport, then hands the output every note and click due in the next ~100 ms at exact
+ * the transport, then hands the output every note and click due in the next DEFAULT_LOOKAHEAD_SEC at exact
  * audio-clock times. It sees across loop wraps through Transport.segmentsBetween, so the loop
  * start plays on time with no gap and no double trigger.
  */
@@ -156,60 +159,17 @@ export class AudioScheduler {
       return
     }
     const now = this.clock.now()
-    const stale = now - STALE_SEC
-    if (this.scheduledUntil !== null && this.scheduledUntil < stale) {
-      this.dropped += this.countNotes(this.scheduledUntil, stale)
-    }
-    const from = Math.max(this.scheduledUntil ?? now, stale)
+    const from = this.scheduledUntil ?? now
     const to = now + this.lookaheadSec
-    if (to <= from) return
-    for (const segment of this.transport.segmentsBetween(from, to)) {
-      this.scheduleNotes(segment)
-      this.scheduleClicks(segment)
-    }
-    this.scheduledUntil = to
-  }
-
-  private countNotes(from: number, to: number): number {
-    let count = 0
-    for (const segment of this.transport.segmentsBetween(from, to)) {
-      count += this.transport.notesStartingIn(segment.songStart, segment.songEnd).length
-    }
-    return count
-  }
-
-  private scheduleNotes(segment: TimelineSegment): void {
-    const toAudio = (songSec: number): number =>
-      segment.clockStart + (songSec - segment.songStart) / segment.rate
-    for (const timed of this.transport.notesStartingIn(segment.songStart, segment.songEnd)) {
-      const limit = segment.soundLimitSec
-      // Inside a loop, sound stops at the loop end so its natural release starts there.
-      const soundEnd = limit === null ? timed.soundEndSec : Math.min(timed.soundEndSec, limit)
-      this.output.playNote({
-        midi: timed.note.midi,
-        velocity: Math.min(127, Math.max(1, Math.round(timed.note.velocity))),
-        time: toAudio(timed.startSec),
-        duration: Math.max(MIN_DURATION_SEC, (soundEnd - timed.startSec) / segment.rate),
-        hand: timed.note.hand,
-        preRoll: segment.preRoll !== null && timed.startSec < segment.preRoll.endSec,
-        deck: timed.note.deck === 1 ? 1 : 0,
-      })
-    }
-  }
-
-  private scheduleClicks(segment: TimelineSegment): void {
-    const { mode } = this.settings.metronome
-    if (mode === 'off') return
-    const beats = this.transport.beatsStartingIn(
-      segment.songStart,
-      segment.songEnd,
-      segment.preRoll,
+    const plan = planQueue(
+      this.transport,
+      { from, to, staleBefore: now - STALE_SEC },
+      this.settings.metronome.mode,
     )
-    for (const beat of beats) {
-      if (mode === 'preRoll' && !beat.isPreRoll) continue
-      const time = segment.clockStart + (beat.songSec - segment.songStart) / segment.rate
-      this.output.playClick(time, beat.isDownbeat)
-    }
+    this.dropped += plan.dropped
+    for (const note of plan.notes) this.output.playNote(note)
+    for (const click of plan.clicks) this.output.playClick(click.time, click.accent)
+    this.scheduledUntil = Math.max(from, to)
   }
 }
 

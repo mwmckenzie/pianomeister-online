@@ -1,5 +1,5 @@
 import type { OutputGains } from './OutputGains'
-import type { ScheduledNote } from './ScheduledNote'
+import type { ScheduledNote } from '@/core/transport/ScheduledNote'
 
 /** What the scheduler talks to. The browser uses SmplrOutput; tests use a recording fake. */
 export interface AudioOutput {

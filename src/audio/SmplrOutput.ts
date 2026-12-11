@@ -7,7 +7,7 @@ import { crossfadeGains } from '@/core/playlists/crossfadeGains'
 import type { AudioOutput } from './AudioOutput'
 import type { OutputGains } from './OutputGains'
 import { sampleFileName } from './sampleFileName'
-import type { ScheduledNote } from './ScheduledNote'
+import type { ScheduledNote } from '@/core/transport/ScheduledNote'
 
 type Route = `${Hand}-${'normal' | 'preRoll'}`
 /** A route on one of the two playlist decks (milestone 9.5: a crossfade fades one into the other). */
