@@ -495,7 +495,7 @@ function rollingKey(): string {
  */
 function planCages(): void {
   if (listening.active && shownTimeline !== null) {
-    planTimelineCages()
+    void planTimelineCages()
     return
   }
   const prepared = loaded.value
@@ -531,12 +531,13 @@ function planCages(): void {
  * (cached per song), placed on the timeline as its notes are. A plan for a timeline that is no
  * longer shown, or for other settings, is dropped.
  */
-function planTimelineCages(): void {
+/** Resolves once they're placed (a test waits for it). */
+function planTimelineCages(): Promise<void> {
   const shown = shownTimeline
   const cages = settingsStore.settings.handCages
-  if (shown === null || !cages.show || cages.style !== 'rolling') return
+  if (shown === null || !cages.show || cages.style !== 'rolling') return Promise.resolve()
   const key = rollingKey()
-  Promise.all(shown.songs.map((song) => cagePlanner.plan(song, cages)))
+  return Promise.all(shown.songs.map((song) => cagePlanner.plan(song, cages)))
     .then((plans) => {
       if (shownTimeline !== shown || rollingKey() !== key) return
       engine?.setRollingTimeline(
@@ -639,7 +640,7 @@ function listenerFor(playback: PlaybackSession): ListeningController {
       // The next song placed on the timeline: a crossfade seam, a safe point for Auto.
       if (shiftTicks !== null) autoQuality.seam()
       shownTimeline = { timeline, songs }
-      planTimelineCages()
+      void planTimelineCages()
       return performance.now() - started
     },
     // The seam's timelines, built ahead between frames (milestone 11 Phase 4).
@@ -1603,6 +1604,12 @@ onMounted(() => {
         /** Only the notes in view (true) or the whole song (milestone 11). */
         cull: (on: boolean, broken: 'near' | 'far' | null = null) => engine?.setCulling(on, broken),
         drawn: () => engine?.drawnNotes(),
+        /** The song shown built again at once: against a build ahead (milestone 11 Phase 4). */
+        rebuild: async () => {
+          engine?.rebuildSong()
+          // As showTimeline does after its setSong: the timeline's rolling cages again.
+          await planTimelineCages()
+        },
         info: () => engine?.renderInfo(),
         /** The tick `seconds` into the loaded timeline (a playlist's too). */
         tickAtSeconds: (seconds: number) => session?.song?.tempoMap.secondsToTick(seconds) ?? 0,

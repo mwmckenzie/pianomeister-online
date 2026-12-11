@@ -181,6 +181,8 @@ export class Engine {
   private readonly keyboard = new Keyboard(this.atlas.texture, this.noteColors)
   private readonly effects = new NowLineEffects(this.time, DEFAULT_SETTINGS.render.particleBudget)
   private song: SongParts | null = null
+  /** What `song` was built from: a test rebuilds it at once to check a build ahead (Phase 4). */
+  private shownSong: EngineSong | null = null
   /** The active loop on the highway (milestone 9.2), or null. */
   private loopWindow: LoopWindow | null = null
   private readonly loopRepeat = new LoopRepeat(this.time)
@@ -341,6 +343,7 @@ export class Engine {
     this.barMap = song.barMap
     this.presizedFor = ''
     this.song = parts
+    this.shownSong = song
     const s = this.song
     this.scene.add(
       s.highway.group,
@@ -1229,6 +1232,14 @@ export class Engine {
   setFixedAnimationTime(seconds: number | null): void {
     this.fixedAnimationTime = seconds
     this.invalidate()
+  }
+
+  /**
+   * The song shown, built again now in one piece (a test's check that a song built ahead
+   * between frames draws the same as one built at once: milestone 11 Phase 4).
+   */
+  rebuildSong(): void {
+    if (this.shownSong !== null) this.setSong(this.shownSong, { shiftTicks: 0 }, null)
   }
 
   /**

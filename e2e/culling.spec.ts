@@ -73,6 +73,11 @@ interface Result {
   readonly far: Difference | null
   /** Distinct frames: a blank or stuck canvas would compare equal. */
   readonly distinct: number
+  /**
+   * The whole song built again at once against the scene as shown (a playlist's next song built
+   * ahead between frames, milestone 11 Phase 4); null where not asked.
+   */
+  readonly rebuilt: Difference | null
 }
 
 interface Api {
@@ -84,6 +89,7 @@ interface Api {
   cull(on: boolean, broken?: 'near' | 'far' | null): void
   drawn(): { drawn: number[]; notes: number }
   info(): { triangles: number; drawCalls: number }
+  rebuild(): Promise<void>
 }
 
 async function compare(
@@ -91,9 +97,10 @@ async function compare(
   steps: readonly Step[],
   canFail: boolean,
   redraws = 20,
+  rebuild = false,
 ): Promise<Result> {
   return page.evaluate(
-    async ({ steps, canFail, redraws }): Promise<Result> => {
+    async ({ steps, canFail, redraws, rebuild }): Promise<Result> => {
       const api = (window as unknown as { pianomeisterCapture: Api }).pianomeisterCapture
       const stage = document.querySelector<HTMLCanvasElement>('[data-testid=stage]')
       const gl = stage?.getContext('webgl2')
@@ -135,17 +142,33 @@ async function compare(
       // Every picture is a first frame: from a fresh start, one frame at the position before and
       // then this one, as a seek, a wrap or the next frame of playing shows it.
       let before = 0
+      const drawFirst = (
+        tick: number,
+        playing: boolean,
+        from: number,
+        cull: boolean,
+        broken: 'near' | 'far' | null = null,
+      ) => {
+        api.cull(cull, broken)
+        api.start(1)
+        api.step(from, 1 / 60)
+        api.step(tick, 1 / 60, playing)
+        return grab()
+      }
+      const shown: {
+        name: string
+        tick: number
+        playing: boolean
+        from: number
+        full: Uint8Array
+      }[] = []
       const shot = (name: string, tick: number, playing: boolean, from = before) => {
-        const first = (cull: boolean, broken: 'near' | 'far' | null = null) => {
-          api.cull(cull, broken)
-          api.start(1)
-          api.step(from, 1 / 60)
-          api.step(tick, 1 / 60, playing)
-          return grab()
-        }
+        const first = (cull: boolean, broken: 'near' | 'far' | null = null) =>
+          drawFirst(tick, playing, from, cull, broken)
         // One to settle what the last picture left behind.
         first(false)
         const full = first(false)
+        if (rebuild) shown.push({ name, tick, playing, from, full })
         // Culled twice: the first draw may follow a refill of the window's buffers (the GPU's
         // refill effect); the second, with the same windows, refills nothing.
         refill = worse(refill, difference(full, first(true), name))
@@ -177,10 +200,20 @@ async function compare(
           shot(name, where(0), s.paused !== true)
         }
       }
+      let rebuilt: Difference | null = null
+      if (rebuild) {
+        await api.rebuild()
+        rebuilt = none
+        for (const s of shown) {
+          drawFirst(s.tick, s.playing, s.from, false)
+          const again = drawFirst(s.tick, s.playing, s.from, false)
+          rebuilt = worse(rebuilt, difference(s.full, again, `${s.name}, built again`))
+        }
+      }
       api.cull(true)
-      return { frames, noise, culled, refill, near, far, distinct: hashes.size }
+      return { frames, noise, culled, refill, near, far, distinct: hashes.size, rebuilt }
     },
-    { steps, canFail, redraws },
+    { steps, canFail, redraws, rebuild },
   )
 }
 
@@ -282,7 +315,9 @@ function report(name: string, r: Result): void {
       r.culled.pixels > 0 ? ` (${r.culled.where})` : ''
     }; first after a refill ${text(r.refill)}${
       r.refill.pixels > 0 ? ` (${r.refill.where})` : ''
-    }; broken near ${text(r.near)}; broken far ${text(r.far)}`,
+    }; broken near ${text(r.near)}; broken far ${text(r.far)}${
+      r.rebuilt === null ? '' : `; built again ${text(r.rebuilt)}`
+    }`,
   )
 }
 
@@ -297,6 +332,10 @@ function check(name: string, result: Result, exact: boolean): void {
   if (exact) expect(noise, 'the same frames drawn twice').toMatchObject({ pixels: 0, level: 0 })
   expect(culled.pixels, culled.where).toBeLessThanOrEqual(limit.pixels)
   expect(culled.level, culled.where).toBeLessThanOrEqual(limit.level)
+  if (result.rebuilt !== null) {
+    expect(result.rebuilt.pixels, result.rebuilt.where).toBeLessThanOrEqual(limit.pixels)
+    expect(result.rebuilt.level, result.rebuilt.where).toBeLessThanOrEqual(limit.level)
+  }
   // Software WebGL has no refill effect. On the GPU it stays within its cap over the run's own
   // redraw noise (a noisy first frame, level 9 at times, is noise, not refill).
   const refillCap = exact
@@ -440,7 +479,8 @@ for (const look of ['study', 'classic']) {
   test(`@pixels culling: a crossfade, ${look}`, async ({ page }) => {
     const errors = watchErrors(page)
     const steps = await acrossSeam(page, settingsOf(look, LONGEST))
-    check(`crossfade ${look}`, await compare(page, steps, false), false)
+    // The next song was built ahead between frames: it must draw as one built at once.
+    check(`crossfade ${look}`, await compare(page, steps, false, 20, true), false)
     expect(errors).toEqual([])
   })
 }
