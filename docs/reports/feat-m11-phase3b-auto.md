@@ -279,3 +279,14 @@ Files: `test-results/bench/bench-fv-*.json`; the pixel and cold-start logs from 
 - [ ] The `auto` weak-cpu runs: the probe flips under load, and crossfade's 2 %.
 - [ ] Cold start and question 5.
 - [ ] Then approval to push.
+
+## Round 4 (2026-12-11): push
+
+### Question 5
+
+Taken as the recommendation (**push as it is**): the roadmap's "Other ideas" gains "Auto's probe and the first song's load", with round 3's alternating cold-start numbers, to measure again with the tablet runs. No code changes since `045127b`, so the full validation above still stands for this push (later commits are docs only).
+
+### Review checklist
+
+- [ ] The roadmap item for question 5.
+- [ ] The PR and its `check` job.
