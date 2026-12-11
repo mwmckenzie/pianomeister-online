@@ -207,6 +207,16 @@ describe('suites', () => {
     expect(suiteSec(cells) / 60).toBeLessThan(2)
   })
 
+  it('the seam suite: the Study crossfade at each level, two rounds (milestone 11 Phase 4)', () => {
+    const cells = buildSuite('seam', 'high')
+    expect(cells.map((c) => [c.segment, c.quality, c.round])).toEqual(
+      [1, 2].flatMap((r) =>
+        ['ultra', 'high', 'balanced', 'lite', 'minimal'].map((q) => ['crossfade', q, r]),
+      ),
+    )
+    expect(suiteSec(cells) / 60).toBeLessThan(2)
+  })
+
   it('covers every look, in the time the page promises', () => {
     const full = buildSuite('full', 'high')
     expect(new Set(full.map((c) => c.look)).size).toBe(14)

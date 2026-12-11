@@ -45,6 +45,7 @@ const SUITES = [
   { value: 'full', label: 'Full' },
   { value: 'clock', label: 'Clock (audio timing)' },
   { value: 'auto', label: 'Auto (probe and governor)' },
+  { value: 'seam', label: 'Playlist seam (crossfade)' },
 ]
 const isSuite = (x: unknown): x is BenchSuite => SUITES.some((s) => s.value === x)
 

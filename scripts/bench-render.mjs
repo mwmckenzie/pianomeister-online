@@ -15,6 +15,8 @@
 //                    output at about -90 dB (scripts/quietAudio.mjs): the muted path runs the audio
 //                    clock slow after silence, so driftMs and the clock fields mean nothing there
 //   --trace          a 10 s Chrome trace of Canon playing (unminified build), summed up
+//   --trace-run      the whole suite traced (unminified build; use a short one, e.g. --suite=seam),
+//                    with each long task on the main thread listed
 // Results are written to test-results/bench/. They compare commits on one machine.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -24,6 +26,7 @@ import { runnerImport } from 'vite'
 
 import { benchServer } from './benchServer.mjs'
 import { QUIET_GAIN, QUIET_LAUNCH, quietAudio } from './quietAudio.mjs'
+import { traceLongTasks } from './traceLongTasks.mjs'
 import { traceSummary } from './traceSummary.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -56,6 +59,17 @@ const option = (name, fallback) =>
 const flag = (name) => args.includes(`--${name}`)
 const load = async (path) =>
   (await runnerImport(path, { configFile: false, root, logLevel: 'error' })).module
+
+/** What a trace records: the main thread's tasks, script and its CPU profile. */
+const TRACE_CATEGORIES = [
+  '-*',
+  'devtools.timeline',
+  'v8.execute',
+  'disabled-by-default-devtools.timeline',
+  'disabled-by-default-v8.cpu_profiler',
+  'toplevel',
+  'blink.user_timing',
+]
 
 const suite = option('suite', 'smoke')
 const throttle = Number(option('throttle', '1'))
@@ -96,7 +110,7 @@ async function limitBrowser(set) {
 }
 
 if (preset !== null) console.log(`Preset ${presetName}: ${preset.args.join(' ')}, ${preset.says}`)
-const server = await benchServer({ named: flag('trace') })
+const server = await benchServer({ named: flag('trace') || flag('trace-run') })
 if (cores > 0) affinity(process.pid, true)
 // The audio clock is measured on a real output, inaudible (milestone 11 Phase 4).
 const quiet = !flag('muted')
@@ -147,6 +161,9 @@ process.exit(failed ? 1 : 0)
 async function bench(page, slow) {
   const query = new URLSearchParams({ auto: '1', suite, label, quality: option('quality', 'lite') })
   if (throttle > 1) await slow()
+  const traceFile = `${out}/trace-run-${label}.json`
+  if (flag('trace-run'))
+    await browser.startTracing(page, { path: traceFile, categories: TRACE_CATEGORIES })
   await page.goto(`${server.url}#/bench?${query}`)
   const result = await page.waitForFunction(
     () => {
@@ -158,6 +175,12 @@ async function bench(page, slow) {
     { timeout: 60 * 60_000, polling: 1000 },
   )
   const { run, error } = await result.jsonValue()
+  if (flag('trace-run')) {
+    await browser.stopTracing()
+    const traced = JSON.parse(readFileSync(traceFile, 'utf8'))
+    console.log(traceSummary(traced), '\n')
+    console.log(traceLongTasks(traced), `\n\n${traceFile}\n`)
+  }
   if (error) throw new Error(error)
   const limits = [
     preset !== null && `preset ${presetName} (${preset.says})`,
@@ -276,18 +299,7 @@ async function trace(page, slow) {
   await pause(3000)
   if (throttle > 1) await slow()
   const file = `${out}/trace-${label}.json`
-  await browser.startTracing(page, {
-    path: file,
-    categories: [
-      '-*',
-      'devtools.timeline',
-      'v8.execute',
-      'disabled-by-default-devtools.timeline',
-      'disabled-by-default-v8.cpu_profiler',
-      'toplevel',
-      'blink.user_timing',
-    ],
-  })
+  await browser.startTracing(page, { path: file, categories: TRACE_CATEGORIES })
   await pause(10_000)
   await browser.stopTracing()
   console.log(traceSummary(JSON.parse(readFileSync(file, 'utf8'))))

@@ -17,7 +17,8 @@ export type BenchSegment =
  * `clock`: the audio clock under load (milestone 11 Phase 4, step 1). `auto`: Auto's probe, then
  * playing at Auto, the governor watched (milestone 11 Phase 3b).
  */
-export type BenchSuite = 'smoke' | 'standard' | 'full' | 'clock' | 'auto'
+/** `seam`: the playlist crossfade at each level, twice (milestone 11 Phase 4). */
+export type BenchSuite = 'smoke' | 'standard' | 'full' | 'clock' | 'auto' | 'seam'
 
 /** One thing to measure: a look at a quality level over a piece of music. */
 export interface BenchCell {

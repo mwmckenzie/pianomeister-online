@@ -152,6 +152,9 @@ export function buildSuite(suite: BenchSuite, quality: QualityLevel): readonly B
   if (suite === 'standard') return standard()
   if (suite === 'clock') return clock()
   if (suite === 'auto') return autoSuite()
+  if (suite === 'seam') {
+    return [1, 2].flatMap((round) => QUALITIES.map((q) => cell(STUDY, q, 'crossfade', round)))
+  }
   const looks = BUILT_IN_LOOKS.flatMap((look) => QUALITIES.map((q) => cell(look.id, q, 'dense')))
   return [...looks, ...probes(), ...standard()]
 }
