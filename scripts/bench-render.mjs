@@ -1,5 +1,5 @@
 // npm run bench:render -- [options]: the benchmark in a browser of its own, on a production build.
-//   --suite=smoke|standard|full|clock   (smoke)        --label=<name>   --notes=<text>
+//   --suite=smoke|standard|full|clock|auto   (smoke)        --label=<name>   --notes=<text>
 //   --quality=ultra|high|balanced|lite|minimal (smoke's level; lite)
 //   --gpu            headed Chrome with the real GPU (else headless: software WebGL)
 //   --no-gpu         headed Chrome with --disable-gpu

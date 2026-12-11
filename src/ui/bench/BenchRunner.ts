@@ -14,6 +14,7 @@ import { BUILT_IN_LOOKS } from '@/core/looks/BUILT_IN_LOOKS'
 import { lookSettings } from '@/core/looks/lookValues'
 import type { Playlist } from '@/core/playlists/Playlist'
 import { applyQualityLevel } from '@/core/settings/applyQualityLevel'
+import { budgetMs } from '@/core/quality/budgetMs'
 import { frameCapMs } from '@/core/settings/frameCapMs'
 import { DEFAULT_SETTINGS } from '@/core/settings/DEFAULT_SETTINGS'
 import type { PlayerSettings } from '@/core/settings/PlayerSettings'
@@ -93,6 +94,9 @@ export async function runBench(host: BenchHost, options: BenchOptions): Promise<
   let recorder: CellRecorder | null = null
   try {
     host.begin()
+    // Auto (milestone 11 Phase 3b): the probe first, as the app runs it, with the player at
+    // rest (its frames would queue on the GPU ahead of the probe's).
+    const autoProbe = options.suite === 'auto' ? await host.probe() : undefined
     // Cells measure a frame's cost, paused ones too; what resting saves: bench-render --idle.
     engine.setAlwaysDraw(true)
     await session.unlock()
@@ -104,13 +108,16 @@ export async function runBench(host: BenchHost, options: BenchOptions): Promise<
     const device = readDevice(engine, refreshMs)
     const software = device.gpuClass === 'software'
     if (import.meta.env.DEV) flags.add('development build')
+    if (autoProbe === null) flags.add('probe aborted')
     for (const [i, cell] of options.cells.entries()) {
       options.onProgress(i, cell)
       let result: CellResult | null = null
       for (let attempt = 0; attempt < TRIES && result === null; attempt++) {
         await visible(signal)
         // A capped level (Lite, Minimal: 30 fps) is judged against its own interval.
-        const capMs = frameCapMs(cellSettings(cell).render) ?? 0
+        const render = cellSettings(cell).render
+        const level = cell.quality === 'auto' ? host.quality().current : cell.quality
+        const capMs = frameCapMs({ ...render, quality: level }) ?? 0
         recorder = new CellRecorder(
           host,
           cell.segment,
@@ -141,6 +148,7 @@ export async function runBench(host: BenchHost, options: BenchOptions): Promise<
       startUp: startUp(),
       flags: [...flags],
       cells,
+      ...(autoProbe ? { auto: autoProbe } : {}),
     }
   } catch (e) {
     if (e instanceof Cancelled) return null
@@ -215,6 +223,9 @@ async function measure(
     transport.stop()
     host.setLoop(null)
     options.setSettings(cellSettings(cell))
+    // Auto's changes from here on are this cell's (a step at its song's start included).
+    const changesBefore = host.quality().changes.length
+    const levelStart = host.quality().current
     session.output.skipVoices = cell.probe === CLOCK_PROBES.noVoices
     host.setAudible(cell.audible === true)
     if (cell.audible === true && session.output.skipVoices) {
@@ -287,7 +298,19 @@ async function measure(
     }
     const result = recorder.stop()
     if (result === null || hidden || size() !== before) return null
-    return { cell, ...result }
+    if (cell.quality !== 'auto') return { cell, ...result }
+    const { current, changes } = host.quality()
+    const frameRate = cellSettings(cell).render.frameRate
+    return {
+      cell,
+      ...result,
+      auto: {
+        levelStart,
+        levelEnd: current,
+        changes: changes.slice(changesBefore).map(({ from, to, reason }) => ({ from, to, reason })),
+        budgetMs: Number(budgetMs(current, frameRate).toFixed(2)),
+      },
+    }
   } finally {
     window.clearInterval(blocker)
     floor?.stop()

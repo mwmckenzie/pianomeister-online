@@ -20,7 +20,7 @@ import { SETTING_KEYS } from './SETTING_KEYS'
 import { defaultValue, settingDefinition } from './settingValues'
 
 /** Bump on every schema change and add a migration from the previous version. */
-export const SETTINGS_VERSION = 14
+export const SETTINGS_VERSION = 15
 
 /** The first version that stored shortcut overrides (brief decision 88). */
 const SHORTCUTS_SINCE = 5
@@ -178,6 +178,15 @@ const MIGRATIONS: Record<number, (settings: Raw) => Raw> = {
           : {}),
       },
     }
+  },
+  // v15 (milestone 11 Phase 3b): Auto becomes the default. A stored High with its details
+  // untouched (the desktop default since v14, or chosen) becomes Auto; any other level stays.
+  14: (settings) => {
+    if (!isRecord(settings.render) || settings.render.quality !== 'high') return settings
+    const render = settings.render
+    const high = QUALITY_LEVELS.high.cost
+    const untouched = Object.entries(high).every(([key, value]) => render[key] === value)
+    return untouched ? { ...settings, render: { ...render, quality: 'auto' } } : settings
   },
 }
 

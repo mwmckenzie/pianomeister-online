@@ -181,6 +181,21 @@ describe('suites', () => {
     expect(buildSuite('smoke', 'lite').map(cellKey)[0]).toBe('study | lite | normal | ')
   })
 
+  it('the auto suite: about 90 s at Auto, each cell its own song, a pause, a loop, a seam', () => {
+    const cells = buildSuite('auto', 'high')
+    expect(cells.every((c) => c.quality === 'auto' && c.look === 'builtin:study')).toBe(true)
+    expect(cells.map((c) => c.segment)).toEqual([
+      'dense',
+      'normal',
+      'loop',
+      'pauseResume',
+      'crossfade',
+      'dense',
+    ])
+    expect(new Set(cells.map(cellKey)).size).toBe(5)
+    expect(suiteSec(cells) / 60).toBeLessThan(2)
+  })
+
   it('covers every look, in the time the page promises', () => {
     const full = buildSuite('full', 'high')
     expect(new Set(full.map((c) => c.look)).size).toBe(14)
@@ -230,6 +245,37 @@ describe('reading and comparing', () => {
     const text = summaryText(run([result(17), result(30, { cell: normal })]))
     expect(text.indexOf('normal')).toBeLessThan(text.indexOf('dense'))
     expect(text).not.toContain('clock rate')
+  })
+
+  it("adds Auto: the probe, then each cell's levels and changes (milestone 11 Phase 3b)", () => {
+    const cell = result(17)
+    const auto = {
+      ...cell,
+      cell: { ...cell.cell, quality: 'auto' as const },
+      intervals: [16.7, 16.7, 33.4],
+      auto: {
+        levelStart: 'high' as const,
+        levelEnd: 'balanced' as const,
+        changes: [{ from: 'high' as const, to: 'balanced' as const, reason: 'stutter' as const }],
+        budgetMs: 16.67,
+      },
+    }
+    const text = summaryText(
+      run([auto], {
+        auto: {
+          level: 'high',
+          rule: 'GeForce GTX / RTX',
+          measured: [{ level: 'high', p90: 7.8, budgetMs: 16.67, frames: 150 }],
+          ms: 3952,
+        },
+      }),
+    )
+    expect(text).toContain(
+      'Auto: probed high (GeForce GTX / RTX) in 3952 ms · p90/budget high 7.8/16.7',
+    )
+    expect(text).toContain(
+      'high → balanced | 1 (balanced, stutter) | 16.7 | 33.4 | 16.7 | study | auto | dense',
+    )
   })
 
   it('adds the audio clock per cell where it was read (milestone 11 Phase 4)', () => {

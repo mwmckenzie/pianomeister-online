@@ -2,6 +2,7 @@
 import { computed, provide, ref } from 'vue'
 
 import { allLooks, lookValue, sameSettingValue } from '@/core/looks/lookValues'
+import { autoLabel } from '@/core/quality/autoLabel'
 import { qualityLine as qualityLineOf } from '@/core/settings/qualityLine'
 import type { SettingKey } from '@/core/settings/SettingKey'
 import type { SidebarSectionId, SidebarTabId } from '@/core/settings/SettingHome'
@@ -18,6 +19,7 @@ import SettingRow from '../components/SettingRow.vue'
 import SettingsSection from '../components/SettingsSection.vue'
 import { setForAllKey } from '../components/setForAllKey'
 import { useResetWithUndo } from '../settings/useResetWithUndo'
+import { useQualityStore } from '../stores/qualityStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useToastStore } from '../stores/toastStore'
 import { useUiStateStore } from '../stores/uiStateStore'
@@ -41,6 +43,7 @@ const emit = defineEmits<{ close: []; openSettings: [] }>()
 
 const settings = useSettingsStore()
 const ui = useUiStateStore()
+const quality = useQualityStore()
 const toasts = useToastStore()
 const resetWithUndo = useResetWithUndo()
 
@@ -95,8 +98,22 @@ provide(setForAllKey, {
   },
 })
 
+const auto = computed(() => settings.settings.render.quality === 'auto')
+
 /** The Device tab's line under Quality: what the level does, and "· modified" since. */
-const qualityLine = computed(() => qualityLineOf(settings.settings.render))
+const qualityLine = computed(() =>
+  qualityLineOf(settings.settings.render, auto.value ? quality.status : null),
+)
+
+/** In the closed select with Auto: "Balanced on this device", or "Lite for now" (warning). */
+const autoDetail = computed(() =>
+  auto.value
+    ? {
+        text: autoLabel(quality.status),
+        warning: !quality.status.checking && quality.current !== quality.probed,
+      }
+    : undefined,
+)
 
 /** Reduce motion isn't repeated here: Settings → Appearance → Motion (decision 54). */
 function openMotion(): void {
@@ -231,7 +248,11 @@ async function onDrop(event: DragEvent): Promise<void> {
               :testid="`group-render-${block.title.toLowerCase()}`"
             />
             <template v-for="key in block.keys" :key="key">
-              <SettingRow :setting-key="key" :wide="key === 'render.quality'" />
+              <SettingRow
+                :setting-key="key"
+                :wide="key === 'render.quality'"
+                :detail="key === 'render.quality' ? autoDetail : undefined"
+              />
               <!-- What the level does, right under it (mockup QGQuality). -->
               <p v-if="key === 'render.quality'" class="quality-line" data-testid="quality-status">
                 {{ qualityLine }}
@@ -245,6 +266,17 @@ async function onDrop(event: DragEvent): Promise<void> {
                 @click="openMotion"
               >
                 Motion settings…
+              </AppButton>
+              <!-- Auto's probe on demand (milestone 11 Phase 3b): at the next stopped moment. -->
+              <AppButton
+                v-if="auto"
+                variant="text"
+                size="sm"
+                :disabled="quality.checking"
+                data-testid="quality-recheck"
+                @click="quality.recheck()"
+              >
+                {{ quality.checking ? 'Checking…' : 'Run the check again' }}
               </AppButton>
             </div>
           </template>

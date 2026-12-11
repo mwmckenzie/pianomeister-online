@@ -11,6 +11,7 @@ import {
 
 import { mulberry32 } from '@/core/bench/mulberry32'
 import type { RollingCages } from '@/core/cages/rolling/RollingCages'
+import { drawnLevel } from '@/core/quality/drawnLevel'
 import type { Hand } from '@/core/hands/Hand'
 import { EMPTY_COLOUR_SETS } from '@/core/color/EMPTY_COLOUR_SETS'
 import type { NoteColourSets } from '@/core/color/NoteColourSets'
@@ -243,6 +244,8 @@ export class Engine {
   private readonly intervalMs: number[] = []
   /** Called after every drawn frame (the benchmark, the perf overlay): its timestamp and CPU ms. */
   onFrame: ((now: number, cpuMs: number) => void) | null = null
+  /** Each frame's interval and whether the song was playing (Auto's governor, Phase 3b). */
+  onInterval: ((interval: number, playing: boolean) => void) | null = null
   private sizeObserver: ResizeObserver | null = null
   /** Device pixel ratio the drawing buffer was last sized for. */
   private sizedForDpr = 0
@@ -710,7 +713,7 @@ export class Engine {
       layer.mesh.visible = cages.show && cages[hand] && layer.count > 0
       layer.setCarried(cages.carried)
       layer.setStyle({
-        fill: fallbackFill(cages[`${hand}Fill`], settings.render.quality),
+        fill: fallbackFill(cages[`${hand}Fill`], drawnLevel(settings.render.quality)),
         fillColor: color,
         fillOpacity: cages.fillOpacity,
         border: cages.border,
@@ -939,7 +942,7 @@ export class Engine {
     this.effects.group.visible = settings.effects.enabled
     this.effects.setBudget(settings.render.particleBudget)
     this.keyboard.setFakeGlow(
-      QUALITY_LEVELS[settings.render.quality].draw.glow === 'fake',
+      QUALITY_LEVELS[drawnLevel(settings.render.quality)].draw.glow === 'fake',
       settings.render.bloomStrength,
     )
     this.capMs = frameCapMs(settings.render)
@@ -968,7 +971,7 @@ export class Engine {
       const { pedal, appearance } = settings
       song.pedals.mesh.visible = pedal.show
       song.pedals.setStyle({
-        fill: fallbackFill(pedal.fill, settings.render.quality),
+        fill: fallbackFill(pedal.fill, drawnLevel(settings.render.quality)),
         fillColor: pedal.fillColor,
         fillOpacity: pedal.fillOpacity,
         border: pedal.border,
@@ -1015,12 +1018,12 @@ export class Engine {
         layer.setShape(
           height,
           notes.headRounded,
-          QUALITY_LEVELS[settings.render.quality].draw.heads,
+          QUALITY_LEVELS[drawnLevel(settings.render.quality)].draw.heads,
         )
         layer.setSideShading(sideShading)
       }
       song.ridges.mesh.visible = ridgesOn
-      const fake = QUALITY_LEVELS[settings.render.quality].draw.glow === 'fake'
+      const fake = QUALITY_LEVELS[drawnLevel(settings.render.quality)].draw.glow === 'fake'
       const tail = 1 - notes.sustainCenterTransparency
       song.fakeGlow.white.set(fake, settings.render.bloomStrength, tail)
       song.fakeGlow.black.set(fake, settings.render.bloomStrength, tail)
@@ -1047,7 +1050,7 @@ export class Engine {
         song.handCages.right.mesh.visible ||
         song.handCages.left.mesh.visible
       // Minimal draws cages as plain quads behind the notes: no stencil pass, no note masks.
-      const stencil = QUALITY_LEVELS[settings.render.quality].draw.cages === 'stencil'
+      const stencil = QUALITY_LEVELS[drawnLevel(settings.render.quality)].draw.cages === 'stencil'
       for (const cage of [song.pedals, song.handCages.right, song.handCages.left]) {
         cage.setStencil(stencil)
       }
@@ -1198,6 +1201,36 @@ export class Engine {
     this.playing = playing
     this.draw(now)
   }
+
+  /**
+   * Auto's probe (milestone 11 Phase 3b): builds the programs the scenes need at the current
+   * settings in the background (`KHR_parallel_shader_compile` where there is one), so timed
+   * frames don't include compiling. Passes the scenes don't hold compile on the first frames.
+   */
+  async compiled(): Promise<void> {
+    const pipeline = this.pipeline
+    if (pipeline === null) return
+    const { renderer } = pipeline
+    for (const scene of [this.scene, this.glowScene, this.labelScene]) {
+      await renderer.compileAsync(scene, this.camera)
+    }
+  }
+
+  /**
+   * Capture mode, timed: draws one frame as captureStep() does and waits for the GPU to finish
+   * it (a one-pixel read). Returns the frame's time in ms, CPU and GPU together.
+   */
+  timedStep(tick: number, dt: number): number {
+    const pipeline = this.pipeline
+    if (pipeline === null || !this.capturing) return 0
+    const started = performance.now()
+    this.captureStep(tick, dt)
+    const gl = pipeline.renderer.getContext()
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.syncPixel)
+    return performance.now() - started
+  }
+
+  private readonly syncPixel = new Uint8Array(4)
 
   /** Particle counts against the budget (capture mode's "where it hits the budget"). */
   particleStats() {
@@ -1353,7 +1386,9 @@ export class Engine {
     this.effects.setRandom(seed === null ? Math.random : mulberry32(seed))
   }
 
-  dispose(): void {
+  /** `loseContext`: give the WebGL context back at once (an engine made for a moment, the probe). */
+  dispose(loseContext = false): void {
+    const renderer = this.pipeline?.renderer
     cancelAnimationFrame(this.frame)
     this.sizeObserver?.disconnect()
     this.dprQuery?.removeEventListener('change', this.watchDpr)
@@ -1367,6 +1402,7 @@ export class Engine {
     this.atlas.dispose()
     this.pipeline?.dispose()
     this.pipeline = null
+    if (loseContext) renderer?.forceContextLoss()
   }
 
   private readonly loop = (now: number): void => {
@@ -1435,7 +1471,10 @@ export class Engine {
     if (window.devicePixelRatio !== this.sizedForDpr) this.resize()
     const started = performance.now()
     const dt = this.lastFrameAt === null ? 0 : (now - this.lastFrameAt) / 1000
-    if (this.lastFrameAt !== null) this.record(this.intervalMs, now - this.lastFrameAt)
+    if (this.lastFrameAt !== null) {
+      this.record(this.intervalMs, now - this.lastFrameAt)
+      if (!this.capturing) this.onInterval?.(now - this.lastFrameAt, this.playing)
+    }
     this.lastFrameAt = now
 
     const tick = this.timeSource()

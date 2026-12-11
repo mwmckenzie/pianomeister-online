@@ -38,6 +38,7 @@ import type { LoadedSong } from '../playback/LoadedSong'
 import { RollingCagePlanner } from '../playback/RollingCagePlanner'
 import { spliceLoopPlan } from '@/core/cages/rolling/spliceLoopPlan'
 import { allLooks } from '@/core/looks/lookValues'
+import type { QualityLevel } from '@/core/settings/QualityLevel'
 import type { PlaybackSession } from '../playback/PlaybackSession'
 import { attachPlayLog } from '../playback/playLog'
 import { sceneSnapshot } from '../playback/sceneSnapshot'
@@ -73,10 +74,12 @@ import { useLibraryStore } from '../stores/libraryStore'
 import { usePracticeStore } from '../stores/practiceStore'
 import { loopWindowFor } from '@/core/transport/loopWindowFor'
 import { useProfileStore } from '../stores/profileStore'
+import { useQualityStore } from '../stores/qualityStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useReducedMotion } from '../theme/useReducedMotion'
 import { useToastStore } from '../stores/toastStore'
 import { useUiStateStore } from '../stores/uiStateStore'
+import { useAutoQuality } from '../quality/useAutoQuality'
 
 // Dialogs aren't needed to play: separate chunks (keeps the main bundle small), fetched when the
 // player mounts (see onMounted) so the first open doesn't wait.
@@ -111,6 +114,14 @@ const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
 // The playback session is shared and outlives this view (brief decision 38).
 let session: PlaybackSession | null = null
 let engine: Engine | null = null
+// Auto (milestone 11 Phase 3b): the level the engine draws, the governor, the probe.
+const qualityStore = useQualityStore()
+const autoQuality = useAutoQuality({
+  engine: () => engine,
+  session: () => session,
+  canvas: () => canvas.value,
+  benching: () => benching,
+})
 let resizeObserver: ResizeObserver | null = null
 let stopProgress: (() => void) | null = null
 let hudFrame = 0
@@ -366,6 +377,7 @@ function attachSession(): PlaybackSession {
   const playback = sharedSession()
   session = playback
   attachPlayLog(playback)
+  autoQuality.attachSession(playback)
   // Remember where playback stopped, for Welcome's Resume (m7-7 decision 6).
   stopBarWatch = playback.bus.on('timelineChange', ({ reason }) => {
     if (reason === 'pause' || reason === 'stop' || reason === 'end') rememberBar()
@@ -601,13 +613,15 @@ function listenerFor(playback: PlaybackSession): ListeningController {
         shiftTicks === null ? null : { shiftTicks },
       )
       engine?.setLoop(null)
+      // The next song placed on the timeline: a crossfade seam, a safe point for Auto.
+      if (shiftTicks !== null) autoQuality.seam()
       shownTimeline = { timeline, songs }
       planTimelineCages()
       return performance.now() - started
     },
     setSeam: (seam, band) => engine?.setPlaylistSeam(seam, band),
     currentSettings: () => settingsStore.settings,
-    previewSettings: (next) => engine?.applySettings(next),
+    previewSettings: (next) => engine?.applySettings(qualityStore.engineSettings(next)),
     reducedMotion: () => reducedMotion.value,
     now: () => performance.now(),
     update: applyListeningUpdate,
@@ -1396,6 +1410,12 @@ const benchHost: BenchHost = {
     session?.setMuted(benching)
   },
   setHudListener: (listen) => (onHudFrame = listen),
+  probe: () => autoQuality.probeNow(),
+  quality: () => ({
+    probed: qualityStore.probed,
+    current: qualityStore.current,
+    changes: qualityStore.changes,
+  }),
   setAudible: (audible) => {
     if (benching) session?.setMuted(!audible)
   },
@@ -1423,7 +1443,7 @@ watch(() => [loaded.value, listening.active, settingsStore.settings], wakeHud)
 watch(
   () => settingsStore.settings,
   (settings, previous) => {
-    engine?.applySettings(settingsStore.snapshot())
+    engine?.applySettings(autoQuality.engineSettings())
     if (settings.audio !== previous.audio) applyAudio()
   },
 )
@@ -1452,7 +1472,7 @@ watch(
 onMounted(() => {
   engine = new Engine()
   engine.setColourSets(settingsStore.noteColourSets)
-  engine.applySettings(settingsStore.snapshot())
+  engine.applySettings(autoQuality.engineSettings())
   engine.setGuides(route.query.guides === '1')
   engine.setReducedMotion(reducedMotion.value)
   // Debug-only (like ?guides=1): pins the animation clock so visual shots are repeatable.
@@ -1487,6 +1507,21 @@ onMounted(() => {
       pianomeisterNoteColors: () => engine?.noteColorHexes() ?? null,
       // Design rule 1 (milestone 11 Phase 1d): the zone on screen, whatever is showing.
       pianomeisterZone: () => engine?.protectedZone() ?? null,
+      // Auto (milestone 11 Phase 3b): a probe result without probing, a forced step down, and
+      // where Auto stands.
+      pianomeisterQuality: {
+        probed: (level: QualityLevel) =>
+          qualityStore.saveRecord({
+            version: 1,
+            gpu: qualityStore.gpu ?? '',
+            level,
+            at: new Date().toISOString(),
+            rule: 'test seam',
+            measured: [],
+          }),
+        stepDown: () => autoQuality.nudgeDown(),
+        status: () => ({ ...qualityStore.status, changes: qualityStore.changes }),
+      },
     })
   }
   if (route.query.capture === '1') {
@@ -1520,6 +1555,7 @@ onMounted(() => {
   engine.setTimeSource(() => session?.audibleTick() ?? 0)
   if (canvas.value !== null) {
     engine.mount(canvas.value)
+    autoQuality.attachEngine(engine)
     engine.setFrozen(sceneStill.value)
     protectedZone.setSource(zoneNow)
     resizeObserver = new ResizeObserver(() => engine?.resize())

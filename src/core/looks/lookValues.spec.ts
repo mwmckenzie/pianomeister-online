@@ -50,6 +50,7 @@ describe('LOOK_KEYS', () => {
     expect([...COST_KEYS].sort()).toEqual(
       [
         'render.antialias',
+        'render.autoStepDown',
         'render.frameRate',
         'render.bloomResolution',
         'render.maxPixelRatio',

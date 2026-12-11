@@ -1,17 +1,21 @@
-import type { QualityLevel } from '../settings/QualityLevel'
+import type { QualityChoice } from '../settings/QualityChoice'
 import type { SettingKey } from '../settings/SettingKey'
 
 /** What is played while a cell is measured. `idle` is the player paused. */
 export type BenchSegment =
   'dense' | 'normal' | 'light' | 'loop' | 'crossfade' | 'pauseResume' | 'idle'
 
-/** `clock`: the audio clock under load (milestone 11 Phase 4, step 1). */
-export type BenchSuite = 'smoke' | 'standard' | 'full' | 'clock'
+/**
+ * `clock`: the audio clock under load (milestone 11 Phase 4, step 1). `auto`: Auto's probe, then
+ * playing at Auto, the governor watched (milestone 11 Phase 3b).
+ */
+export type BenchSuite = 'smoke' | 'standard' | 'full' | 'clock' | 'auto'
 
 /** One thing to measure: a look at a quality level over a piece of music. */
 export interface BenchCell {
   readonly look: string
-  readonly quality: QualityLevel
+  /** A level, or Auto (the `auto` suite). */
+  readonly quality: QualityChoice
   readonly segment: BenchSegment
   /** A feature probe's name ("no bloom", "fill smoke"), or null. */
   readonly probe: string | null

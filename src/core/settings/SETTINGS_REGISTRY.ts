@@ -1,3 +1,4 @@
+import { AUTO_HINT } from './AUTO_HINT'
 import { QUALITY_LEVEL_TEXT } from './QUALITY_LEVEL_TEXT'
 import { SPLIT_ALGORITHMS } from '../hands/SPLIT_ALGORITHMS'
 import type { NoteFill } from './NoteFill'
@@ -1270,16 +1271,18 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
 
     // Render quality (decision 48)
-    // Quality levels (milestone 11 Phase 3, brief decision 136): High on a desktop and Lite on a
-    // tablet (the Tab S4 run: Balanced drops to ~20 fps in dense passages) until Auto (3b).
+    // Quality levels (milestone 11 Phase 3, brief decision 136): Auto on a desktop (3b); Lite on
+    // a tablet (the Tab S4 run: Balanced drops to ~20 fps in dense passages) until the tablet
+    // validation at the end of the roadmap.
     'render.quality': {
       kind: 'choice',
       label: 'Quality',
-      default: 'high',
+      default: 'auto',
       tabletDefault: 'lite',
       home: render,
       control: 'select',
       options: [
+        { value: 'auto', label: 'Auto', hint: AUTO_HINT },
         { value: 'ultra', label: 'Ultra', hint: QUALITY_LEVEL_TEXT.ultra.hint },
         { value: 'high', label: 'High', hint: QUALITY_LEVEL_TEXT.high.hint },
         { value: 'balanced', label: 'Balanced', hint: QUALITY_LEVEL_TEXT.balanced.hint },
@@ -1297,6 +1300,10 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
         { value: '60', label: '60' },
         { value: '30', label: '30' },
       ],
+    },
+    'render.autoStepDown': {
+      ...bool('Lower quality automatically when playback stutters', true, render),
+      visible: (s) => s.render.quality === 'auto',
     },
     'render.bloomResolution': {
       kind: 'choice',

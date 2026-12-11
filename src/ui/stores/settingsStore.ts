@@ -22,7 +22,10 @@ import type { LooksState } from '@/core/looks/LooksState'
 import { withSavedColours } from '@/core/looks/withSavedColours'
 import type { CustomSetId } from '@/core/settings/CustomSetId'
 import type { NoteColourSetId } from '@/core/settings/NoteColourSetId'
+import { autoAsDefaults } from '@/core/quality/autoAsDefaults'
 import { defaultSettings } from '@/core/settings/DEFAULT_SETTINGS'
+import { QUALITY_LEVELS, type QualityCost } from '@/core/settings/QUALITY_LEVELS'
+import type { QualityLevel } from '@/core/settings/QualityLevel'
 import type { DeviceClass } from '@/core/settings/DeviceClass'
 import { applyShortcutEdit } from '@/core/commands/applyShortcutEdit'
 import type { Binding } from '@/core/commands/Binding'
@@ -287,6 +290,22 @@ export const useSettingsStore = defineStore('settings', () => {
     return first === undefined ? '' : keyLabel(first)
   }
 
+  /**
+   * Auto's level for the details (milestone 11 Phase 3b, set by the quality store): under Auto
+   * a detail at that level's value counts as unchanged, and resetting one gives it that value.
+   */
+  const autoBase = shallowRef<QualityLevel>('high')
+  const asSeen = () => autoAsDefaults(settings.value, autoBase.value)
+  /** Under Auto, a level detail's own value at Auto's level; else null. */
+  function autoDetail(key: SettingKey): unknown {
+    const [section, field = ''] = key.split('.')
+    const cost = QUALITY_LEVELS[autoBase.value].cost
+    if (section !== 'render' || settings.value.render.quality !== 'auto' || !(field in cost)) {
+      return null
+    }
+    return cost[field as keyof QualityCost]
+  }
+
   function get<K extends SettingKey>(key: K): SettingValue<K> {
     return readSetting(settings.value, key)
   }
@@ -296,14 +315,15 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   function isDefault(key: SettingKey): boolean {
-    return isDefaultValue(key, readSetting(settings.value, key), deviceClass)
+    return isDefaultValue(key, readSetting(asSeen(), key), deviceClass)
   }
 
   function reset(key: SettingKey): void {
+    const auto = autoDetail(key)
     settings.value = withSetting(
       settings.value,
       key,
-      readSetting(defaultSettings(deviceClass), key),
+      (auto ?? readSetting(defaultSettings(deviceClass), key)) as never,
     )
   }
 
@@ -311,6 +331,15 @@ export const useSettingsStore = defineStore('settings', () => {
   function resetGroup(group: SettingGroup): SettingValues {
     const { settings: next, previous } = resetGroupValues(settings.value, group, deviceClass)
     settings.value = next
+    // Under Auto, a reset detail takes Auto's level's value, not High's (the default).
+    if (next.render.quality === 'auto') {
+      const cost = QUALITY_LEVELS[autoBase.value].cost
+      const render: Record<string, unknown> = { ...next.render }
+      for (const key of Object.keys(cost) as (keyof QualityCost)[]) {
+        if (previous.has(`render.${key}` as SettingKey)) render[key] = cost[key]
+      }
+      settings.value = { ...next, render: render as PlayerSettings['render'] }
+    }
     return previous
   }
 
@@ -319,7 +348,7 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   function changedCount(group: SettingGroup): number {
-    return countChanged(settings.value, group, deviceClass) + changedSets(group)
+    return countChanged(asSeen(), group, deviceClass) + changedSets(group)
   }
 
   /** Built-in colour sets changed by the player count in Appearance and its section. */
@@ -503,6 +532,7 @@ export const useSettingsStore = defineStore('settings', () => {
 
   return {
     settings,
+    autoBase,
     shortcuts,
     looks,
     noteColourSets,
