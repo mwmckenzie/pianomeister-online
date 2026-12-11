@@ -320,3 +320,142 @@ The `seam` suite: Study's crossfade at each level, two rounds, quiet audio. Befo
 - [ ] The remaining long tasks, and question 8.
 - [ ] Step 4's A/B.
 - [ ] Questions 9 and 10.
+
+## Round 4 (2026-12-12): your answers, the seam-ahead fix, full validation
+
+### Your answers
+
+1. Validate as it stands. The crossfade's 1–4 dropped frames on weak-cpu are accepted for this phase; the three next steps go into the roadmap's seam item with round 3's numbers.
+2. Add a cell filter to `bench:render`, trace the 5 unattributed cells once and classify them.
+3. Add the "seam ahead" cell.
+4. Show one test failing with the build-ahead deliberately broken.
+
+Then full validation on a clean build of the exact commit, update the brief, and stop before pushing.
+
+### What was done
+
+| Commit    | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `d2d8b35` | **The bench:**<br>• `bench:render --cells=<filter>` (also `?cells=` on `#/bench`). Entries are split by ","; a cell is kept when every word of an entry matches its look, level, segment, round (`r2`) or probe. `src/core/bench/filterCells.ts`, with tests.<br>• **The seam-ahead cell:** 13 s, from 14 s to 1 s before the seam. The seam suite is now seam-ahead and crossfade × the 5 levels × 2 rounds.<br>• **Every long frame's make-up:** tasks before rendering, rendering (style and layout), script and blocking time. The 3 longest frames per cell are stored, and the summary lists them.<br>• Each cell gets a `pm-cell` user-timing measure, so a trace can tell which cell a task belongs to.<br>• Scripts: `readTrace.mjs` streams a large trace; `traceLongFrames.mjs` lists each long frame's cell, main-thread busy and idle time, GC and tasks. `bench:render` warns when Chrome's trace buffer filled before the run ended. |
+| `80f1163` | **The crossfade pixel case checks the build ahead:** after the crossfade, the song is built again at once (`rebuild` in the capture hook, `Engine.rebuildSong()`). The frames built ahead must match it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `59fa142` | **Docs:**<br>• Brief decision 137, "Timing safety under load": 600 ms queued ahead, with the 50 ms stale drop and the counting; controls stay immediate, with the accepted cost; the picture's position at a loop wrap; the next song made ready ahead. The Timing row is updated.<br>• Roadmap: the "Playlist seam frame" item has before, after Phase 4, and the three next steps with round 3's numbers, plus a tablet re-measure.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `d58d9b2` | **The append's swap moved off playback's frames** (below):<br>• the culling windows are sized in the build ahead (`presizeSteps`, one step per layer), once per song (`SongParts.presizedFor`);<br>• the timeline's cages are planned and placed on the build before the swap (`TimelineBuild`);<br>• the swap gets an idle period of its own (a build step may return `'later'`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+
+### Answer 2: the 5 unattributed long frames
+
+- **Not reproduced:**
+  - the 5 cells run alone with `--cells=` and traced: no long frame; every long task fell between cells;
+  - a traced run of the whole standard suite on weak-cpu: 0 cells with a long frame out of 105. The trace (612 MB) held only the first 46 cells (Chrome's buffer), but the run's own results covered all 105.
+- **So they can't be classified by trace.** Instead, every run now records each long frame's make-up, so any that return classify themselves without a trace.
+- **Full validation had 2 again** (standard suite, weak-cpu). The make-up:
+
+  | Cell                     | Frame | Tasks before rendering | Rendering (style) | Script | Blocking |
+  | ------------------------ | ----- | ---------------------- | ----------------- | ------ | -------- |
+  | Classic Minimal dense r1 | 58    | 56.2                   | 1.8 (0.8)         | 0      | 0        |
+  | Inferno Minimal dense r2 | 74.5  | 73                     | 1.5 (0.5)         | 0      | 0        |
+  - **Not our rendering:** rendering took 1.5–1.8 ms.
+  - **Not our script:** no script was attributed, and no single task blocked (blocking 0, so no task over 50 ms).
+  - **What it was:** the frame waited 56–73 ms on browser work before it could render. The make-up can't tell GC from presentation; only a trace can, and these don't reproduce under one.
+  - The clock suite had one more of the same kind (Study Lite idle r2, weak-cpu, 54 ms, script 0).
+  - By your rule ("GC or browser presentation: done"), I count them as browser work, not ours. Say if you want them chased further (question 11).
+
+### Answer 3: the seam-ahead cell found a long task, now fixed
+
+- **Found:** on weak-cpu, every seam-ahead cell had one long task of 51–74 ms about 10 s before the seam. It was an `IdleRequestCallback` with 22–48 ms of script: the swap that adds the next song to the timeline (the append).
+- **What it did, all in one task:**
+  - sized every culling window, twice (about 15 ms each);
+  - placed the timeline's cages (`setRollingTimeline`, 15–26 ms);
+  - ran the last build step.
+- **It isn't GC, so by the exit it had to go.** I fixed it without asking first, under the exit rule (decision 1 below).
+- **The fix (`d58d9b2`):**
+  - the windows are sized during the build ahead, one layer per idle step, and only once per song;
+  - the cages are planned off the main path, and placed on the build before the swap if the timeline hasn't changed;
+  - the swap waits for an idle period of its own.
+- **Before and after, weak-cpu, the seam suite (20 cells):**
+
+  |                              | Before (`seam-r4-weak`) | After (full validation) |
+  | ---------------------------- | ----------------------- | ----------------------- |
+  | Cells with a long frame      | 10 of 20                | **0 of 20**             |
+  | Seam ahead, dropped per cell | 0.06–0.26 %             | 0–0.06 % (one cell)     |
+  | Crossfade, dropped per cell  | 0–0.32 %                | 0–0.11 % (one cell)     |
+  | Longest frame                | 51–74 ms                | 33.7 ms                 |
+
+- **Strong:** 0 long frames and 0 dropped frames in all 20 cells.
+
+### Answer 4: a test failing with the build-ahead broken
+
+- **No existing test would have caught it:** a wrong build ahead was replaced at the swap before any pixel case looked.
+- **So the crossfade pixel case now checks it** (`80f1163`): it keeps each frame built ahead, builds the song again at once, redraws and diffs.
+- **Broken on purpose** (`prepareSong` built the song on screen instead of the next one): **fails**:
+  - Study: 145,885 px over (limit 24–26);
+  - Classic: 43,468 px over.
+- **Restored:** passes, Study 0 px, Classic 2 px (within the noise).
+
+### Full validation
+
+**On `d58d9b2`, a clean tree** (`git status --porcelain -uno` empty). Every result is stamped `d58d9b2` with no "+".
+
+- **Build:** `npm run build`, 578 files in `dist`. SHA-256 over the sorted file hashes: `5d9ad6efe62739d164ce8fb8dcfcb944166039cf0eb64b7a9d366c375e2366cf`.
+- **The long pixel cases** (`PERF_FULL=1`, projects pixels and exact): **32 passed, 1 skipped** (7.2 min).
+- **The Floor,** twice (software WebGL, CPU 4×, 1280×720):
+
+  | Cell   | Run 1: p95 ms, dropped | Run 2                |
+  | ------ | ---------------------- | -------------------- |
+  | dense  | 166.8, 100 % (6 fps)   | 200.1, 100 % (6 fps) |
+  | normal | 58.5, 50 %             | 66.9, 90.9 %         |
+  | idle   | 50.2, 27.3 %           | 58.5, 90.9 %         |
+
+  Notes never / late: 0 / 0 in every cell. The clock rate is 0.999–1.012. Run 2 was slower throughout, about 1.7× the engine time.
+
+- **The exit, per suite** (strong = RTX 4090; weak-cpu = the same with CPU 4×):
+
+  | Suite (cells)  | Long frames, strong    | Long frames, weak-cpu                    | Crossfade dropped, strong | Crossfade dropped, weak-cpu | Notes never / late |
+  | -------------- | ---------------------- | ---------------------------------------- | ------------------------- | --------------------------- | ------------------ |
+  | Standard (105) | 0                      | 2 (browser work, above)                  | 0 in 5 cells              | 0 in 5 cells                | 0 / 0 both         |
+  | Seam (20)      | 0                      | 0                                        | 0 in 10 cells             | 0.11 % in one, 0 in 9       | 0 / 0 both         |
+  | Clock (30)     | only the blocked cells | the blocked cells, plus 1 (browser work) | –                         | –                           | below              |
+
+- **The standard suite's dropped frames, weak-cpu:** 5 of 105 cells, 0.17–0.68 % (1–4 frames), in normal and dense cells, not the crossfade. The two longest are the two long frames above. Strong: 0 of 105.
+- **The clock suite:**
+  - stall cells of 100, 200 and 500 ms: **0 never / 0 late** in all, on both tiers. The clock rate is 0.998–1.003. 0 underruns.
+  - the controls cell: **0 never; late 5 on strong (worst 5 ms), 9–10 on weak-cpu (worst 11 ms).** These are notes at the moment of a control (seek, play), late by the call's own time. Round 2's runs had the same on weak-cpu (100 ms: 0–24 late; 600 ms: 9–18); strong had 0 then.
+  - Stale sound: 0 for every control that re-plans. Call times moved both ways against round 2: loop on is 8.2 ms median on weak-cpu (11.4 in round 2) but 3.6–4.5 on strong (2.0, worst 5.6). Every call is under 10 ms median; the worst is 9.6 ms on weak-cpu.
+
+**Against the exit criterion:**
+
+- "No long tasks during playback on weak-cpu, apart from GC": met, if the 3 frames of browser work count as you ruled. None has our script or rendering in it.
+- "The crossfade has no dropped frame on strong and weak-cpu": met on strong (0 in 15 cells). On weak-cpu, 1 of 15 crossfade cells dropped one frame (0.11 %, longest 25.1 ms), which is inside the 1–4 per crossfade you accepted for this phase.
+
+### Checks
+
+- `npm run check`: passes, **1326 unit tests** in 191 files. The 4 lint warnings are the old ones in `e2e/culling.spec.ts`.
+- The crossfade pixel cases: 2 passed. Timing, playlists and cages e2e: 18 passed.
+- `npm run test:e2e:affected` on `d58d9b2`: **155 passed, 0 failed** (3.7 min).
+- **The fast loop:**
+  - on `59fa142`: all stages ok;
+  - on `d58d9b2`: all ok (2.8 min). That run is stamped `d58d9b2+` from a stale index flag with no content change; full validation above ran on a clean tree.
+
+### Decisions not in the instructions
+
+1. **The seam-ahead fix was done without asking.** The exit has no room for a long task that isn't GC, and the fix stayed within the seam's build-ahead.
+2. **`TimelineBuild`** (`src/ui/playback/TimelineBuild.ts`) wraps the next song's build and adds placing the timeline's cages as its last step. It places them only if the timeline's key still matches when the plans arrive; otherwise the swap plans them as before.
+3. **A build step may return `'later'`:** it ends the idle period early, so the swap starts in a fresh one.
+4. **`Engine.rebuildSong()`** exists for the pixel test's check (through the capture hook). Nothing in the app calls it.
+5. **The cell filter** matches words, not exact keys, so `--cells="classic minimal dense r1, study lite crossfade"` works.
+
+### Known issues and questions
+
+11. **The browser-work long frames** (3 in full validation, 54–75 ms, no script, 1.5–1.8 ms rendering): counted as not ours by your rule. Chase them further, for example by tracing a run of only the dense cells, or leave them?
+12. **The crossfade on weak-cpu:** one frame in one cell in this run. The three next steps are in the roadmap.
+13. **The controls cell on strong** now shows 5 notes late by up to 5 ms (0 in round 2). They're at the moment of a control, like weak-cpu's. Leave them under the accepted cost?
+
+**Ready to push `feat/m11-phase4-timing`** (on your approval).
+
+### Review checklist
+
+- [ ] Answer 2: the make-up of the 2 standard-suite long frames, and question 11.
+- [ ] Answer 3: the seam-ahead long task and the fix (`d58d9b2`, `TimelineBuild`).
+- [ ] Answer 4: the crossfade pixel case failing with the build-ahead broken.
+- [ ] Brief decision 137 and the roadmap's seam item.
+- [ ] Full validation: the commit, the build hash, the exit table.
+- [ ] Questions 12 and 13.
