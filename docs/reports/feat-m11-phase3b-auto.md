@@ -203,3 +203,79 @@ So the grouped measure does what it was meant to (it reads lower, by about 1–4
 
 - [ ] The weak-cpu runs against the control.
 - [ ] Question 4.
+
+## Round 3 (2026-12-11): a wait per frame again; full validation
+
+### Your answer to question 4
+
+**(a):** back to a GPU wait after every frame.
+
+- `1c1bc7f` reverts `a2a1c82`: the code and decision 110's wording are as at `052cfcd`.
+- `045127b` adds the roadmap item "Governor: step down on sustained dropped frames, then the grouped probe", with round 2's numbers (Other ideas).
+
+### Checks
+
+- `npm run check`: passes, 1269 unit tests. The 4 lint warnings are the ones already in `e2e/culling.spec.ts`.
+- `npm run test:e2e:affected` (chromium + polish): **157 passed, 0 failed**, 4.0 min.
+- **The fast loop** (`perf:fast`):
+  - engine unit tests: 165 passed;
+  - exact on software WebGL: 2 passed;
+  - smoke strong: ok, 112–120 fps;
+  - smoke weak-cpu: ok, 99–120 fps, the audio clock at 0.998–1.000;
+  - counters and GPU pixels: **14 passed, 1 failed**.
+    - The failing test's name and numbers are lost: the next stage's run overwrote Playwright's last-failed list.
+    - Run again at once, the project gave **15 passed**, and the long cases below passed too.
+    - The code is the same as `052cfcd`'s, which passed this stage in round 1, so I read it as GPU pixel noise. Name it if it shows up again.
+
+### Full validation, on a clean build of `045127b`
+
+- **The build:** `npm run build` on a clean tree at **`045127b`**: 578 files, and the SHA-256 of the sorted file hashes is `cac96241…a017`.
+  - The benchmark scripts build their own copy from the same clean tree, and every result file records `045127b`.
+  - Later commits are this report only.
+
+| Run | Result |
+| --- | --- |
+| Long pixel cases (`PERF_FULL=1`, pixels + exact) | **32 passed, 1 skipped** (8.1 min). The skipped one is the known Classic GPU case (`fixme`). Every software-WebGL case was 0 px. |
+| Floor (`--preset=floor`, Lite, median ms, two runs) | idle 58.4, 58.2; normal 50.0, 66.6; dense **166.7, 175.0**. 3a's were 58.3 / 58.4, 66.6 / 58.4 and 183.4 / 183.3. |
+| Standard suite, strong (120 Hz) | **102 of 105** cells without a dropped frame. The 3 are Study's crossfade at Ultra, High and Balanced, 0.1–0.2 % each, longest 33–42 ms (the seam frame). |
+| Standard suite, weak-cpu (CPU 4×, 120 Hz) | **97 of 105**, 3a's was 92. The 8, each 0.1–0.7 % of frames:<br>• Study's crossfade at all 5 levels (the seam frame, 75–83 ms);<br>• Study Lite normal (0.7 %, longest 50 ms);<br>• Crystal Balanced dense and Classic High normal (0.2–0.3 %, 33 ms). |
+| `auto`, strong ×2 | Probe **High** both times (p90 11.5 and 13.7 / 16.7 ms, 2.8–2.9 s). 118–120 fps; crossfade 0.21 %, dense ≤ 0.04 %, the rest 0 %. No changes. **The target is met.** |
+| `auto`, weak-cpu ×2, + a third | Run 1: High 18.9, then **Balanced** 11.5 (6.4 s). Run 2: High 23.5, Balanced 20.4, then **Lite** 11.1 / 33.3 (9.4 s). Run 3: High 24.5, then **Balanced** 11.3. Cells and changes are below the table. |
+| `auto`, the Floor ×2 | **Minimal without probing** (software renderer), both runs. Medians 33.3–58.3 ms; 17–28 fps, except dense at 7–8 fps on its first cell (p95 0.8–0.9 s). No changes: Minimal is the floor. |
+| Cold start (`perf:first-frame`, CPU 4×, medians of 3) | Cold first frame **3082 ms** (910 ms after the song); warm 2588 ms (168 ms after). 3a's was 2399 / 848 and 1649 / 122. See below. |
+
+**The `auto` suite on weak-cpu:**
+
+- **The probe flips between Balanced and Lite.** High read 18.9–24.5 ms in these runs, against 14.9–16.7 earlier today and in round 1. So the PC was slower during this part. That is the conservative measure doing its job.
+- **At Lite** (run 2), 28.8–30 fps, dropped ≤ 0.87 %. Every cell meets the weak target, except crossfade's p95 of 41.7 ms against < 34.
+- **At Balanced** (runs 1 and 3), 94–118 fps. Every cell is under 1 % dropped except **crossfade: 2.27 % and 1.99 %**. Each has one long task of 113–127 ms (`Worker.onmessage`, then the frame: the seam) and more missed frames around it.
+- **For comparison:** the standard suite's Study Balanced crossfade on weak-cpu was 0.2 %, run just before, and round 2's control was 0.70 %.
+- **What I read from this:** the crossfade cell is the seam on the roadmap, made worse on a busier PC. It isn't Auto's pick: at Balanced and High alike, the other cells meet the target.
+- **The governor made no changes in any run.** The 3 s window's p90 never passed 1.25 × the budget. The roadmap item from round 2 covers this case.
+
+**Cold start: today's machine, and perhaps a little of the branch.** All four runs below are on fresh builds, alternating:
+
+| Build | Cold first frame (after the song) | Warm first frame (after the song) |
+| --- | --- | --- |
+| main `c20832f` | 3234 (936) | 2166 (188) |
+| branch `045127b` | 3546 (995) | 2315 (183) |
+| main `c20832f` | 3430 (959) | 2223 (182) |
+| branch `045127b` | 3413 (934) | 2481 (173) |
+
+- **Main is just as far above 3a's numbers today**, so most of the rise is the machine.
+- **Cold, the branch is 20 ms earlier to 310 ms later than main; warm, 90–260 ms later.** That is within today's spread, but warm is on the slow side every time.
+- **The time after the song is the same,** so it isn't drawing. It's the time to the song, where the probe could be starting during the player's first idle second on a fresh profile.
+- **Question 5** asks whether to look at this before the PR.
+
+Files: `test-results/bench/bench-fv-*.json`; the pixel and cold-start logs from the run were kept outside the repo.
+
+### Questions
+
+5. **Cold start:** look at whether the probe overlaps the first song's load before the PR, for example by delaying it until a song has drawn its first frame? Or record it as a roadmap item and push as it is? I'd **push as it is** and measure it once more with the tablet runs: the difference is within today's noise.
+
+### Review checklist
+
+- [ ] Full validation on `045127b`, the table above.
+- [ ] The `auto` weak-cpu runs: the probe flips under load, and crossfade's 2 %.
+- [ ] Cold start and question 5.
+- [ ] Then approval to push.
