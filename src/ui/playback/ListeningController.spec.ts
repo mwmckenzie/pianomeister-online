@@ -193,6 +193,7 @@ function setUp(
 }
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+const lastOf = <T>(xs: readonly T[]): T | undefined => xs[xs.length - 1]
 
 describe('ListeningController builds the seam ahead (milestone 11 Phase 4)', () => {
   it('builds the rebase ahead after the next song is placed, and the rebase swaps it in', async () => {
@@ -202,13 +203,13 @@ describe('ListeningController builds the seam ahead (milestone 11 Phase 4)', () 
     await t.listener.seekToBar(SEEK_BAR_29)
     expect(t.listener.debugState().parts).toHaveLength(2)
     t.runIdle()
-    const rebase = t.builds.at(-1)
+    const rebase = lastOf(t.builds)
     expect(rebase?.steps).toBe(2)
     // Past the seam and the ending song's release: b alone, rebased to 0, from the build.
     t.transport.position = 60.6
     t.listener.advance()
     expect(t.listener.debugState().parts.map((p) => [p.songId, p.startSec])).toEqual([['b', 0]])
-    const shown = t.showTimeline.mock.calls.at(-1)
+    const shown = lastOf(t.showTimeline.mock.calls)
     expect(shown?.[0]).toBe(rebase?.timeline)
     expect(shown?.[3]).toBe(rebase)
     expect(rebase?.discard).not.toHaveBeenCalled()
@@ -224,7 +225,7 @@ describe('ListeningController builds the seam ahead (milestone 11 Phase 4)', () 
     t.transport.position = 60.6
     t.listener.advance()
     expect(t.listener.debugState().parts.map((p) => p.songId)).toEqual(['b'])
-    expect(t.showTimeline.mock.calls.at(-1)?.[3]).toBeNull()
+    expect(lastOf(t.showTimeline.mock.calls)?.[3]).toBeNull()
   })
 
   it('a seek drops the build ahead, and nothing built for an old timeline is shown', async () => {
@@ -233,10 +234,10 @@ describe('ListeningController builds the seam ahead (milestone 11 Phase 4)', () 
     await t.listener.start(t.playlist, 0)
     await t.listener.seekToBar(SEEK_BAR_29)
     t.runIdle()
-    const rebase = t.builds.at(-1)
+    const rebase = lastOf(t.builds)
     await t.listener.seekBy(-40)
     expect(rebase?.discard).toHaveBeenCalled()
-    expect(t.showTimeline.mock.calls.at(-1)?.[3]).not.toBe(rebase)
+    expect(lastOf(t.showTimeline.mock.calls)?.[3]).not.toBe(rebase)
   })
 
   it('the next song is built ahead while playing, placed once built, and loaded once', async () => {
