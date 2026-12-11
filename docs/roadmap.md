@@ -406,6 +406,14 @@ The E2E workflow (`.github/workflows/e2e.yml`) runs on manual trigger only. On P
     - **Layer by layer (Phase 3):** still 52 px at level 1 at bar 20 at Lite. Hiding the pedal cage, the right-hand cage or the cage border changes nothing; hiding the **left-hand cage or its fill** (opacity 0) makes it pass. So it is the left-hand cage's translucent fill on the first draw after its refill: the documented refill effect (`docs/performance.md`), just over its 48 px. Why that first draw rounds differently isn't found. Its `fixme` stays; the cap stays.
   - **Both move to bar 40 (level 8–9)** when the stencil pass is removed, rather than going away.
 - **Look preview at the current quality** _(from milestone 11 Phase 3, answer 7)_: a look editor preview showing the look at this device's quality level, with a note when the level reduces the look's effects (fallback fills, fake glow, no glow). Out of Phase 3's scope.
+- **Governor: step down on sustained dropped frames, then the grouped probe** _(performance follow-up of milestone 11 Phase 3b, review round 2, 2026-12-11)_: also step down on sustained dropped frames (e.g. more than 2 % over 3 s), then reconsider the grouped probe measure (4 frames per GPU wait), which read 1–4 ms more realistically.
+  - **Why:** the grouped measure only helps if the governor corrects a pick that is too high, and at the edge it doesn't. On weak-cpu, High plays at a p90 near 16.7 ms, under the governor's 1.25 × budget line (20.8 ms), while the crossfade cell drops 4.4–4.8 % of frames.
+  - **Round 2's numbers** (`auto` suite, 120 Hz, quiet audio; the PC slower that day than in round 1):
+    - **Grouped, strong:** High at p90 9.9 and 8.7 / 16.7 ms; 106–119 fps; crossfade 0.21–0.22 % dropped, the rest 0 %.
+    - **Grouped, weak-cpu:** High at p90 14.5, 14.5 and 12.3 / 16.7 ms; 80–104 fps; crossfade 4.40 and 4.82 % dropped; dense 0.33–0.70 %; the rest ≤ 0.11 %.
+    - **A wait per frame, weak-cpu (the control, `052cfcd`):** High 16.7 > 16.67, so Balanced at 13.8; 94–120 fps; crossfade 0.70 %, dense 0.04–0.27 %, the rest 0 %.
+    - **Round 1, a wait per frame, weak-cpu:** High at 15.0 and 14.9.
+  - **Evidence:** `docs/reports/feat-m11-phase3b-auto.md`, round 2; the grouped code is in `a2a1c82` (reverted).
 - _(add new ideas here; they get scheduled when a milestone is planned)_
 
 ## Tablet validation (Galaxy Tab S4) _(last on the roadmap; decided 2026-12-10)_
