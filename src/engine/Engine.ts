@@ -200,6 +200,8 @@ export class Engine {
   private breakWindow: 'near' | 'far' | null = null
   /** What the window buffers were last sized for (look-ahead and label reach), per song. */
   private presizedFor = ''
+  /** The materials compileAhead last compiled (materialSignature). */
+  private compiledSignature = ''
   /** Each rolling plan's cage quads (prepareRolling); a plan is per song and settings. */
   private readonly rollingQuads = new WeakMap<
     RollingCages,
@@ -1110,6 +1112,14 @@ export class Engine {
   private compileAhead(): void {
     const pipeline = this.pipeline
     if (pipeline === null || this.song === null || this.capturing) return
+    // Nothing a program depends on changed (milestone 11 Phase 4): a look easing across a
+    // playlist seam applies settings every frame, and compile() would prepare every material.
+    // The render settings too: a level's targets and passes change programs, not materials.
+    const signature =
+      materialSignature([this.scene, this.glowScene, this.labelScene]) +
+      JSON.stringify(this.settings.render)
+    if (signature === this.compiledSignature) return
+    this.compiledSignature = signature
     const { renderer } = pipeline
     const pending = new Set<Material>()
     for (const scene of [this.scene, this.glowScene, this.labelScene]) {
@@ -1788,6 +1798,29 @@ export class Engine {
     window.push(value)
     if (window.length > STATS_WINDOW) window.shift()
   }
+}
+
+/**
+ * What renderer.compile() would prepare in `scenes`: every drawable object, its materials and
+ * their versions (a changed shader bumps the version). Equal signatures, nothing new to compile.
+ */
+function materialSignature(scenes: readonly Object3D[]): string {
+  let hash = 0
+  let count = 0
+  const add = (n: number) => (hash = (Math.imul(hash, 31) + n) | 0)
+  for (const scene of scenes) {
+    scene.traverse((object) => {
+      const { material } = object as Object3D & { material?: Material | Material[] }
+      if (material === undefined) return
+      add(object.id)
+      for (const m of Array.isArray(material) ? material : [material]) {
+        add(m.id)
+        add(m.version)
+        count++
+      }
+    })
+  }
+  return `${count}:${hash}`
 }
 
 /** Runs a build's steps to the end. */
