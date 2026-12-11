@@ -566,7 +566,16 @@ function prepareTimelineCages(song: LoadedSong): void {
   if (!cages.show || cages.style !== 'rolling') return
   cagePlanner
     .plan(song, cages)
-    .then((plan) => engine?.prepareRolling(plan, beatOf(song)))
+    .then((plan) => {
+      // One hand per step between frames (milestone 11 Phase 4): this runs while a song plays.
+      const steps = (['right', 'left'] as const).map(
+        (hand) => () => engine?.prepareRollingHand(plan, beatOf(song), hand),
+      )
+      runWhenIdle(() => {
+        steps.shift()?.()
+        return steps.length === 0
+      })
+    })
     .catch((e: unknown) => console.warn('Rolling cages could not be planned', e))
 }
 

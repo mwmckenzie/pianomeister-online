@@ -207,6 +207,11 @@ export class Engine {
     RollingCages,
     Readonly<Record<Hand, readonly CageQuad[]>>
   >()
+  /** One hand's quads made ahead (prepareRollingHand), until the plan has both. */
+  private readonly rollingHands = new WeakMap<
+    RollingCages,
+    Partial<Record<Hand, readonly CageQuad[]>>
+  >()
   private reducedMotion = false
   private fixedAnimationTime: number | null = null
   /** Capture mode (test seam): frames come only from captureStep(), on a synthetic clock. */
@@ -647,11 +652,30 @@ export class Engine {
     let quads = this.rollingQuads.get(plan)
     if (quads === undefined) {
       quads = {
-        right: rollingCageQuads(plan, 'right', beat),
-        left: rollingCageQuads(plan, 'left', beat),
+        right: this.prepareRollingHand(plan, beat, 'right'),
+        left: this.prepareRollingHand(plan, beat, 'left'),
       }
       this.rollingQuads.set(plan, quads)
+      this.rollingHands.delete(plan)
     }
+    return quads
+  }
+
+  /**
+   * One hand of prepareRolling (milestone 11 Phase 4): a playlist's next song has its hands made
+   * in separate steps between frames, so neither holds a frame up.
+   */
+  prepareRollingHand(
+    plan: RollingCages,
+    beat: (songTick: number) => number,
+    hand: Hand,
+  ): readonly CageQuad[] {
+    const done = this.rollingQuads.get(plan)?.[hand]
+    if (done !== undefined) return done
+    const hands = this.rollingHands.get(plan) ?? {}
+    this.rollingHands.set(plan, hands)
+    const quads = hands[hand] ?? rollingCageQuads(plan, hand, beat)
+    hands[hand] = quads
     return quads
   }
 
