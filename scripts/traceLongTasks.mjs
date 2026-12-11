@@ -51,7 +51,7 @@ export function traceLongTasks(trace, minMs = 50) {
   const mine = events
     .filter((e) => e.pid === main.pid && e.tid === main.tid && e.ph === 'X' && e.dur > 0)
     .sort((a, b) => a.ts - b.ts || b.dur - a.dur)
-  const origin = Math.min(...mine.map((e) => e.ts))
+  const origin = mine.reduce((min, e) => Math.min(min, e.ts), Infinity)
   // Top-level tasks: events not inside another.
   const tasks = []
   let until = -Infinity

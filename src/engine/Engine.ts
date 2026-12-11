@@ -316,7 +316,11 @@ export class Engine {
    */
   setSong(song: EngineSong, continuity: { readonly shiftTicks: number } | null = null): void {
     const lastTick = this.lastTick
-    this.disposeSong()
+    // The old song leaves the scene now but is disposed only after the new one has compiled
+    // (milestone 11 Phase 4): its materials keep their programs alive, so the new song's
+    // identical materials reuse them instead of building them again (the playlist seam).
+    const old = this.song
+    if (old !== null) this.removeSong(old)
     this.barMap = song.barMap
     const instances = noteInstances(song.notes, song.ppq)
     const white = instances.filter((n) => !n.isBlack)
@@ -500,6 +504,7 @@ export class Engine {
       this.time.uJumpTick.value -= continuity.shiftTicks
     }
     this.applySettings(this.settings)
+    if (old !== null) this.releaseSong(old)
     this.invalidate()
   }
 
@@ -1721,41 +1726,55 @@ export class Engine {
   private disposeSong(): void {
     const song = this.song
     if (song === null) return
-    const parts = [
-      song.sustains.white,
-      song.sustains.black,
-      song.heads.white,
-      song.heads.black,
-      song.ridges,
-      song.outline,
-      song.pedals,
-      song.handCages.right,
-      song.handCages.left,
-      song.names.white,
-      song.names.black,
-    ]
+    this.removeSong(song)
+    this.releaseSong(song)
+  }
+
+  /** Takes a song's parts out of the scenes; they are still alive. */
+  private removeSong(song: SongParts): void {
     this.scene.remove(
       song.highway.group,
-      ...parts.map((p) => p.mesh),
+      ...songLayers(song).map((p) => p.mesh),
       ...song.masks.map((m) => m.mesh),
       song.fakeGlow.white.mesh,
       song.fakeGlow.black.mesh,
     )
     this.labelScene.remove(song.names.white.mesh, song.names.black.mesh)
+    this.loopRepeat.setSources([])
+    if (this.song === song) this.song = null
+    this.syncGlow()
+  }
+
+  /** Disposes a song's parts, out of the scenes already. */
+  private releaseSong(song: SongParts): void {
     for (const mask of song.masks) mask.dispose()
     song.fakeGlow.white.dispose()
     song.fakeGlow.black.dispose()
-    this.loopRepeat.setSources([])
     song.highway.dispose()
-    for (const part of parts) part.dispose()
-    this.song = null
-    this.syncGlow()
+    for (const part of songLayers(song)) part.dispose()
   }
 
   private record(window: number[], value: number): void {
     window.push(value)
     if (window.length > STATS_WINDOW) window.shift()
   }
+}
+
+/** A song's layers with a mesh and a dispose(). */
+function songLayers(song: SongParts) {
+  return [
+    song.sustains.white,
+    song.sustains.black,
+    song.heads.white,
+    song.heads.black,
+    song.ridges,
+    song.outline,
+    song.pedals,
+    song.handCages.right,
+    song.handCages.left,
+    song.names.white,
+    song.names.black,
+  ] as const
 }
 
 function onsetsOf(notes: readonly NoteInstance[]): Onset[] {
