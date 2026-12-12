@@ -19,6 +19,7 @@ import type { PlayerSettings } from '@/core/settings/PlayerSettings'
 import type { Song } from '@/core/song/Song'
 import type { LibraryEntry } from '@/core/library/LibraryEntry'
 import type { OpenedSong } from '@/data/OpenedSong'
+import type { SongBuild } from '@/engine/SongBuild'
 
 import type { ListeningBars, ListeningSong } from '../stores/listeningStore'
 import type { LoadedSong } from './LoadedSong'
@@ -53,6 +54,38 @@ interface Part {
   readonly deck: 0 | 1
 }
 
+/**
+ * A timeline built ahead of its swap (milestone 11 Phase 4): the parts it is for, then the
+ * timeline, then the engine's parts in steps, all between frames, so the seam only swaps.
+ */
+interface Ahead {
+  readonly parts: readonly Part[]
+  timeline: PlaylistTimeline | null
+  build: SongBuild | null
+  cancel: () => void
+  /** Shows it (the next song's append); null for a rebase, which is taken when due. */
+  readonly ready: (() => void) | null
+}
+
+/** The playlist timeline of `parts`, in order. */
+function timelineOf(parts: readonly Part[]): PlaylistTimeline {
+  return buildTimeline(
+    parts.map((p) => ({
+      source: {
+        song: p.prepared.loaded.song,
+        tempoMap: p.prepared.loaded.tempoMap,
+        notes: p.prepared.loaded.notes,
+        handCages: p.prepared.loaded.handCages,
+      },
+      startSec: p.startSec,
+      deck: p.deck,
+    })),
+  )
+}
+
+/** A swap this close (song seconds) is built at once, not ahead. */
+const AHEAD_MIN_SEC = 3
+
 /** The song after the current one, ready to be placed. */
 interface NextSong {
   readonly prepared: Prepared
@@ -85,7 +118,15 @@ export interface ListeningHost {
     timeline: PlaylistTimeline,
     shiftTicks: number | null,
     songs: readonly LoadedSong[],
+    built?: SongBuild | null,
   ): number
+  /**
+   * Builds a timeline's engine parts ahead, in steps, for showTimeline (milestone 11 Phase 4).
+   * Without it (and whenIdle), every timeline is built when it is shown.
+   */
+  prepareTimeline?(timeline: PlaylistTimeline, songs: readonly LoadedSong[]): SongBuild | null
+  /** Runs `step` between frames until it returns true ('later': next idle period); a cancel. */
+  whenIdle?(step: () => boolean | 'later'): () => void
   /**
    * A song is ready to be placed (the next one, queued ahead of its seam): what it needs later
    * can be made now, off the seam's frames (its rolling cages, milestone 11.5). Not waited for.
@@ -240,6 +281,7 @@ export class ListeningController {
     if (this.playlist === null) return null
     const last = this.nowPlaying
     this.generation++
+    this.dropAhead()
     const { session } = this.host
     session.transport.stop()
     session.setMuted(false)
@@ -286,6 +328,13 @@ export class ListeningController {
     }
     // The rebase moved the timeline: read the position again.
     const at = transport.position
+    // An append still building near its seam (idle time is scarce in a hidden tab): now.
+    const pending = this.ahead
+    const seam = pending?.parts[1]?.startSec
+    if (pending?.ready != null && seam !== undefined && seam - at < AHEAD_MIN_SEC) {
+      pending.cancel()
+      pending.ready()
+    }
     this.maybePrepareNext(at)
     this.syncFade(at)
     // The setting changed while a band shows.
@@ -320,6 +369,7 @@ export class ListeningController {
   }
 
   private wasPlaying = false
+  private ahead: Ahead | null = null
   /** The curve the band on the highway shows. */
   private bandCurve: CrossfadeCurve = 'sequential'
   /** A look easing across a seam (milestone 9.5 D6), wall-clock ms. */
@@ -460,6 +510,7 @@ export class ListeningController {
     const index = order.order[order.position]
     if (index === undefined) return
     const generation = ++this.generation
+    this.dropAhead()
     this.seekTarget = null
     const prepared = await this.prepare(index)
     if (generation !== this.generation || prepared === null) return
@@ -509,18 +560,8 @@ export class ListeningController {
     // song), its start for a rebase (the next song moved to 0).
     const kept = this.parts.findIndex((p) => p.prepared === parts[0]?.prepared)
     const shiftTicks = swap && !seek ? (this.lastTimeline?.segments[kept]?.startTick ?? 0) : null
-    const timeline = buildTimeline(
-      parts.map((p) => ({
-        source: {
-          song: p.prepared.loaded.song,
-          tempoMap: p.prepared.loaded.tempoMap,
-          notes: p.prepared.loaded.notes,
-          handCages: p.prepared.loaded.handCages,
-        },
-        startSec: p.startSec,
-        deck: p.deck,
-      })),
-    )
+    const ahead = this.takeAhead(parts)
+    const timeline = ahead?.timeline ?? timelineOf(parts)
     const shownAt = this.current
     this.parts = parts
     this.current = Math.min(shownAt, parts.length - 1)
@@ -539,11 +580,84 @@ export class ListeningController {
         timeline,
         shiftTicks,
         parts.map((p) => p.prepared.loaded),
+        ahead?.build ?? null,
       ),
     )
     this.lastTimeline = timeline
     this.publishSeam(timeline, parts)
+    // Two songs: the next one alone at 0 follows their seam (the rebase), built ahead now.
+    const next = parts[1]
+    if (parts.length === 2 && next !== undefined) this.buildAhead([{ ...next, startSec: 0 }])
     this.fadeKey = ''
+  }
+
+  /**
+   * Builds `parts`' timeline ahead between frames (milestone 11 Phase 4); `ready` runs once it
+   * is built. Replaces any other build ahead. False without the host's support (nothing built).
+   */
+  private buildAhead(parts: readonly Part[], ready?: () => void): boolean {
+    this.dropAhead()
+    const { prepareTimeline, whenIdle } = this.host
+    if (prepareTimeline === undefined || whenIdle === undefined) return false
+    const ahead: Ahead = {
+      parts,
+      timeline: null,
+      build: null,
+      cancel: () => {},
+      ready: ready ?? null,
+    }
+    this.ahead = ahead
+    ahead.cancel = whenIdle(() => {
+      if (ahead.timeline === null) {
+        ahead.timeline = timelineOf(parts)
+        return false
+      }
+      ahead.build ??= prepareTimeline.call(
+        this.host,
+        ahead.timeline,
+        parts.map((p) => p.prepared.loaded),
+      )
+      const built = ahead.build === null ? true : ahead.build.step()
+      if (built !== true) return built
+      // Shown in an idle period of its own: the build's last step and the swap never add up.
+      if (ready !== undefined) {
+        ahead.cancel = whenIdle(() => {
+          ready()
+          return true
+        })
+      }
+      return true
+    })
+    return true
+  }
+
+  /** The build ahead, if it is for exactly `parts` (finished when shown); any other is dropped. */
+  private takeAhead(parts: readonly Part[]): Ahead | null {
+    const ahead = this.ahead
+    if (ahead === null) return null
+    this.ahead = null
+    ahead.cancel()
+    const same =
+      ahead.parts.length === parts.length &&
+      ahead.parts.every((p, i) => {
+        const q = parts[i]
+        return (
+          q !== undefined &&
+          p.prepared === q.prepared &&
+          p.startSec === q.startSec &&
+          p.deck === q.deck
+        )
+      })
+    if (same && ahead.timeline !== null) return ahead
+    ahead.build?.discard()
+    return null
+  }
+
+  private dropAhead(): void {
+    const ahead = this.ahead
+    this.ahead = null
+    ahead?.cancel()
+    ahead?.build?.discard()
   }
 
   /** Whether `at` is close enough to the current song's end for the next one to be made ready. */
@@ -587,18 +701,36 @@ export class ListeningController {
   private maybePrepareNext(t: number): void {
     const part = this.parts[this.current]
     if (this.playlist === null || part === undefined || this.loading !== null) return
+    // The next song is being built ahead already.
+    if (this.ahead !== null && this.ahead.parts.length === 2) return
     if (this.current !== this.parts.length - 1 || !this.inPrepareWindow(part, t)) return
     const generation = this.generation
     void this.loadNext(part).then((next) => {
       const now = this.parts[this.current]
       if (generation !== this.generation || next === null || now === undefined) return
       if (this.current !== this.parts.length - 1) return
-      const at = this.host.session.transport.position
+      const position = () => this.host.session.transport.position
       // Ready too late for its place: the seam waits rather than glitch.
-      this.rebuild([now, this.placed(now, next, at, LATE_SEAM_SEC)], at, true)
-      this.current = 0
-      this.openNextDeck()
-      this.publishPosition()
+      const parts = [now, this.placed(now, next, position(), LATE_SEAM_SEC)]
+      const append = () => {
+        if (generation !== this.generation || this.parts[this.current] !== now) {
+          this.dropAhead()
+          return
+        }
+        const at = position()
+        // Built for a place that has gone by: placed again, built now.
+        const placedNext = parts[1] as Part
+        const use =
+          placedNext.startSec - at >= LATE_SEAM_SEC
+            ? parts
+            : [now, this.placed(now, next, at, LATE_SEAM_SEC)]
+        this.rebuild(use, at, true)
+        this.current = 0
+        this.openNextDeck()
+        this.publishPosition()
+      }
+      const seamIn = (parts[1] as Part).startSec - position()
+      if (seamIn < AHEAD_MIN_SEC || !this.buildAhead(parts, append)) append()
     })
   }
 

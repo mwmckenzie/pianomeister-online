@@ -147,6 +147,15 @@ export class PlaybackSession {
     this.output.setMuted(muted)
   }
 
+  /** Notes that never sounded because the main thread was too late for them (the benchmark). */
+  get droppedNotes(): number {
+    return this.scheduler.droppedNotes
+  }
+
+  get audioSettings(): AudioSettings {
+    return this.scheduler.audioSettings
+  }
+
   setAudioSettings(settings: AudioSettings): void {
     this.scheduler.setSettings(settings)
   }
@@ -166,14 +175,18 @@ export class PlaybackSession {
     else await this.play()
   }
 
-  /** Song position in ticks as currently heard (output latency removed), for rendering. */
-  audibleTick(): number {
+  /** The audio clock minus the output latency: the time the picture is drawn for. */
+  visualTime(): number {
+    return this.visualClock.now()
+  }
+
+  /** Song position in ticks as heard at visual time `at` (now by default), for rendering. */
+  audibleTick(at: number = this.visualClock.now()): number {
     const loaded = this.loaded
     if (loaded === null) return 0
-    const seconds =
-      this.transport.state === 'playing'
-        ? this.transport.songTimeAt(this.visualClock.now())
-        : this.transport.position
+    // Wrap-aware (milestone 11 Phase 4): right after a loop wrap, or after a stall across one,
+    // the picture shows the loop's end or the next pass, whether or not a tick has run since.
+    const seconds = this.transport.positionAt(at)
     return loaded.tempoMap.secondsToTick(seconds)
   }
 

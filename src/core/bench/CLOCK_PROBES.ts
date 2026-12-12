@@ -7,12 +7,19 @@ export const CLOCK_PROBES = {
   noVoices: 'no voices',
   /** The playfield frozen: nothing drawn while the song plays. */
   noFrames: 'no frames',
-  /** A busy main thread: BLOCK_MS of work every BLOCK_EVERY_MS. */
-  blocked: 'main thread blocked',
+  /** A busy main thread: so many ms of work every BLOCK_EVERY_MS. */
+  blocked100: 'main thread blocked 100 ms',
+  blocked200: 'main thread blocked 200 ms',
+  blocked500: 'main thread blocked 500 ms',
 } as const
 
-export const BLOCK_MS = 200
 export const BLOCK_EVERY_MS = 2000
+
+/** The stall of a blocked cell, ms; null for any other probe. */
+export function blockMs(probe: string | null): number | null {
+  const match = /^main thread blocked (\d+) ms$/.exec(probe ?? '')
+  return match === null ? null : Number(match[1])
+}
 
 /**
  * Under "no voices" in the audible half: a constant this small (-90 dB) keeps the output from

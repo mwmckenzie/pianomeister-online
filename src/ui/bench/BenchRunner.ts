@@ -5,14 +5,16 @@ import {
   type BenchRun,
   type CellResult,
 } from '@/core/bench/BenchResult'
+import { cellKey } from '@/core/bench/cellKey'
 import { densestSecond } from '@/core/bench/densestSecond'
-import { BLOCK_EVERY_MS, BLOCK_MS, CLOCK_PROBES, INAUDIBLE_LEVEL } from '@/core/bench/CLOCK_PROBES'
+import { BLOCK_EVERY_MS, blockMs, CLOCK_PROBES, INAUDIBLE_LEVEL } from '@/core/bench/CLOCK_PROBES'
 import { measuredSec, SEGMENT_SEC, WARM_UP_SEC } from '@/core/bench/SEGMENTS'
 import { channelHandOf } from '@/core/hands/channelHandOf'
 import { DEFAULT_HAND_ASSIGNMENT } from '@/core/hands/HandAssignment'
 import { BUILT_IN_LOOKS } from '@/core/looks/BUILT_IN_LOOKS'
 import { lookSettings } from '@/core/looks/lookValues'
 import type { Playlist } from '@/core/playlists/Playlist'
+import type { AudioSettings } from '@/audio/AudioSettings'
 import { applyQualityLevel } from '@/core/settings/applyQualityLevel'
 import { budgetMs } from '@/core/quality/budgetMs'
 import { frameCapMs } from '@/core/settings/frameCapMs'
@@ -32,6 +34,8 @@ import { measureRefresh, readDevice } from './readDevice'
 const TRIES = 3
 /** Seconds of the crossfade cell before the second song starts sounding. */
 const BEFORE_SEAM_SEC = 3
+/** Seconds of the seam-ahead cell before the seam: its measure ends 1 s short of it. */
+const AHEAD_OF_SEAM_SEC = 14
 /** A cell with fewer frames isn't worth percentiles. */
 const FEW_FRAMES = 30
 /** The most a cell goes on for that many. */
@@ -219,6 +223,7 @@ async function measure(
   const noFrames = cell.probe === CLOCK_PROBES.noFrames
   let blocker = 0
   let floor: ConstantSourceNode | null = null
+  const audioSettings = session.audioSettings
   try {
     transport.stop()
     host.setLoop(null)
@@ -236,11 +241,12 @@ async function measure(
     }
     engine.seedEffects(1)
     recorder.attach()
-    if (cell.segment === 'crossfade') {
-      await host.listen(playlist(songs, cell), WARM_UP_SEC + BEFORE_SEAM_SEC + 2)
+    if (cell.segment === 'crossfade' || cell.segment === 'seamAhead') {
+      const before = cell.segment === 'crossfade' ? BEFORE_SEAM_SEC : AHEAD_OF_SEAM_SEC
+      await host.listen(playlist(songs, cell), WARM_UP_SEC + before + 2)
     } else {
       const song =
-        cell.segment === 'dense'
+        cell.segment === 'dense' || cell.segment === 'controls'
           ? songs.long
           : cell.segment === 'light'
             ? songs.invention
@@ -271,8 +277,10 @@ async function measure(
       await wait(1.5, signal)
     }
     if (noFrames) engine.setFrozen(true)
-    if (cell.probe === CLOCK_PROBES.blocked) blocker = window.setInterval(block, BLOCK_EVERY_MS)
+    const stall = blockMs(cell.probe)
+    if (stall !== null) blocker = window.setInterval(() => block(stall), BLOCK_EVERY_MS)
     recorder.start()
+    const measuredFrom = performance.now()
     /** Measures `share` of the cell: its seconds, or its frames on software WebGL. */
     const measured = async (share: number) => {
       if (!software || noFrames) return wait(measuredSec(cell) * share, signal)
@@ -280,7 +288,9 @@ async function measure(
       const goal = recorder.frameCount + Math.ceil(SOFTWARE_FRAMES * share)
       while (recorder.frameCount < goal && performance.now() < until) await wait(0.05, signal)
     }
-    if (cell.segment === 'pauseResume') {
+    if (cell.segment === 'controls') {
+      await useControls(host, recorder, measuredSec(cell), signal)
+    } else if (cell.segment === 'pauseResume') {
       await measured(1 / 3)
       transport.pause()
       await measured(1 / 3)
@@ -290,12 +300,18 @@ async function measure(
       await measured(1)
       // A slow device needs longer for enough frames (a loop or a seam would come round again).
       const extendable =
-        !software && !noFrames && cell.segment !== 'loop' && cell.segment !== 'crossfade'
+        !software &&
+        !noFrames &&
+        cell.segment !== 'loop' &&
+        cell.segment !== 'crossfade' &&
+        cell.segment !== 'seamAhead'
       const until = performance.now() + EXTRA_SEC * 1000
       while (extendable && recorder.frameCount < FEW_FRAMES && performance.now() < until) {
         await wait(0.5, signal)
       }
     }
+    // The cell in a trace of the run (`bench:render --trace-run`): its measured time only.
+    performance.measure(`pm-cell ${cellKey(cell)} r${cell.round}`, { start: measuredFrom })
     const result = recorder.stop()
     if (result === null || hidden || size() !== before) return null
     if (cell.quality !== 'auto') return { cell, ...result }
@@ -316,6 +332,10 @@ async function measure(
     floor?.stop()
     floor?.disconnect()
     session.output.skipVoices = false
+    if (cell.segment === 'controls') {
+      session.setAudioSettings(audioSettings)
+      transport.setTempoPercent(100)
+    }
     host.setAudible(false)
     if (noFrames) engine.setFrozen(false)
     document.removeEventListener('visibilitychange', onHidden)
@@ -323,9 +343,68 @@ async function measure(
   }
 }
 
-/** Keeps the main thread busy for BLOCK_MS, as a long task would. */
-function block(): void {
-  const until = performance.now() + BLOCK_MS
+/** Seconds between controls in the `controls` cell: each one's effect settles before the next. */
+const CONTROL_EVERY_SEC = 0.75
+
+/**
+ * The `controls` cell (milestone 11 Phase 4): every control used while playing, in turn, until
+ * `seconds` are over, each timed by the recorder. Pairs undo each other, so the song plays on.
+ */
+async function useControls(
+  host: BenchHost,
+  recorder: CellRecorder,
+  seconds: number,
+  signal: AbortSignal,
+): Promise<void> {
+  const session = host.session()
+  if (session === null) return
+  const { transport } = session
+  const audio = session.audioSettings
+  const withAudio = (patch: Partial<AudioSettings>) => () =>
+    session.setAudioSettings({ ...audio, ...patch })
+  const currentBar = () => {
+    const song = session.song
+    if (song === null) return 1
+    return song.barMap.tickToPosition(song.tempoMap.secondsToTick(transport.position)).bar
+  }
+  const actions: readonly (readonly [string, boolean, () => void])[] = [
+    ['seek back 2 s', true, () => transport.seekToSeconds(transport.position - 2)],
+    ['pause', false, () => transport.pause()],
+    ['play', true, () => transport.play()],
+    ['tempo 90 %', true, () => transport.setTempoPercent(90)],
+    ['tempo 100 %', true, () => transport.setTempoPercent(100)],
+    [
+      'loop on',
+      true,
+      () => {
+        const bar = currentBar()
+        host.setLoop({ startBar: bar, endBar: bar + 1 })
+        transport.seekToLoopStart()
+      },
+    ],
+    ['loop off', true, () => host.setLoop(null)],
+    [
+      'mute right hand',
+      false,
+      withAudio({ hands: { ...audio.hands, right: { ...audio.hands.right, audio: 'muted' } } }),
+    ],
+    ['unmute right hand', false, withAudio({})],
+    ['volume 50 %', false, withAudio({ master: audio.master * 0.5 })],
+    ['volume back', false, withAudio({})],
+    ['metronome on', true, withAudio({ metronome: { ...audio.metronome, mode: 'always' } })],
+    ['metronome off', true, withAudio({})],
+  ]
+  const until = performance.now() + seconds * 1000
+  for (let i = 0; performance.now() < until; i++) {
+    const [name, replans, run] = actions[i % actions.length] as (typeof actions)[number]
+    recorder.control(name, replans, run)
+    await wait(CONTROL_EVERY_SEC, signal)
+  }
+}
+
+/** Keeps the main thread busy for `ms`, as a long task would. */
+function block(ms: number): void {
+  const until = performance.now() + ms
   while (performance.now() < until) {
     // Spinning is the point.
   }

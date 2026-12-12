@@ -151,7 +151,9 @@ export function useAutoQuality(deps: AutoQualityDeps) {
     quality.setGpu(engine.gpuInfo()?.renderer ?? null)
     engine.onInterval = (interval, isPlaying) =>
       quality.feed({ kind: 'frame', interval, playing: isPlaying })
-    schedule()
+    // Not before the first song has drawn (milestone 11 Phase 4): on a fresh profile the probe's
+    // own engine would compile and draw while the song is still loading.
+    afterFirstSongFrame(schedule)
   }
 
   function attachSession(session: PlaybackSession): void {
@@ -206,4 +208,18 @@ export function useAutoQuality(deps: AutoQualityDeps) {
   })
 
   return { engineSettings, attachEngine, attachSession, seam, nudgeDown, probeNow }
+}
+
+/** Runs `then` once the page's first frame with a song is drawn (the 'pm-first-frame' mark). */
+function afterFirstSongFrame(then: () => void): void {
+  if (performance.getEntriesByName('pm-first-frame').length > 0) {
+    then()
+    return
+  }
+  const observer = new PerformanceObserver((list) => {
+    if (list.getEntriesByName('pm-first-frame').length === 0) return
+    observer.disconnect()
+    then()
+  })
+  observer.observe({ type: 'mark' })
 }

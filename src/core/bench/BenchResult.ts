@@ -36,6 +36,25 @@ export interface LongTasks {
   readonly longestMs: number
   /** Where the long animation frames' script time went, most first. */
   readonly scripts: readonly { readonly name: string; readonly ms: number }[]
+  /**
+   * The longest frames' make-up (milestone 11 Phase 4), longest first, at most 3: so a run tells
+   * a frame of the page's tasks from one of its rendering step, without a trace.
+   */
+  readonly frames?: readonly LongFrame[]
+}
+
+/** One long animation frame, in ms. Absent where the browser doesn't say (`longtask` only). */
+export interface LongFrame {
+  readonly ms: number
+  /** Before the rendering step: tasks (script or not), from the frame's start. */
+  readonly tasksMs: number
+  /** The rendering step: animation-frame callbacks, then style, layout and paint. */
+  readonly renderMs: number
+  /** Of the rendering step, style and layout on (and the paint's main-thread part). */
+  readonly styleMs: number
+  /** Script attributed in the frame, any part. */
+  readonly scriptMs: number
+  readonly blockingMs: number
 }
 
 export interface AudioStats {
@@ -44,6 +63,11 @@ export interface AudioStats {
   readonly marginP5: number | null
   readonly handed: number
   readonly late: number
+  /**
+   * Notes the scheduler skipped because it reached them too late: they never sounded, the
+   * worst timing error (milestone 11 Phase 4). Absent in older runs.
+   */
+  readonly dropped?: number | null
   /** Notes the song has there; null where the segment jumps about. */
   readonly expected: number | null
   readonly missing: number | null
@@ -131,6 +155,8 @@ export interface CellResult {
   readonly clockTrace?: readonly ClockSample[]
   /** A cell played at Auto (milestone 11 Phase 3b): its level before and after, and why. */
   readonly auto?: AutoCell
+  /** The `controls` cell's actions, each timed (milestone 11 Phase 4). */
+  readonly controls?: readonly ControlTiming[]
 }
 
 /** One `auto` cell: the level Auto drew at, its changes, and the budget it was judged against. */
@@ -148,6 +174,23 @@ export interface AutoProbe {
   readonly measured: readonly ProbeMeasure[]
   /** How long the probe took, ms. */
   readonly ms: number
+}
+
+/**
+ * One control used while playing (the `controls` cell, milestone 11 Phase 4): how long the call
+ * held the main thread, and whether anything queued before it still sounded after it.
+ */
+export interface ControlTiming {
+  readonly action: string
+  /** Wall time of the call, ms. */
+  readonly callMs: number
+  /**
+   * Notes and clicks queued before the call, due after it, and still queued after it: sound
+   * from before the action. Expected for gain-only actions (the gain changes instead).
+   */
+  readonly stale: number
+  /** Audio time from the call to the first note queued after it, ms; null if none came. */
+  readonly firstNoteMs: number | null
 }
 
 export interface DeviceInfo {

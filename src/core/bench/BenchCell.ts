@@ -3,13 +3,27 @@ import type { SettingKey } from '../settings/SettingKey'
 
 /** What is played while a cell is measured. `idle` is the player paused. */
 export type BenchSegment =
-  'dense' | 'normal' | 'light' | 'loop' | 'crossfade' | 'pauseResume' | 'idle'
+  | 'dense'
+  | 'normal'
+  | 'light'
+  | 'loop'
+  | 'crossfade'
+  /**
+   * The playlist's next song made ready while the first plays (milestone 11 Phase 4): from 14 s
+   * before the seam to 1 s before it, so the append, its build and the cage plan fall inside.
+   */
+  | 'seamAhead'
+  | 'pauseResume'
+  | 'idle'
+  /** The dense stretch with the controls used in turn (milestone 11 Phase 4). */
+  | 'controls'
 
 /**
  * `clock`: the audio clock under load (milestone 11 Phase 4, step 1). `auto`: Auto's probe, then
  * playing at Auto, the governor watched (milestone 11 Phase 3b).
  */
-export type BenchSuite = 'smoke' | 'standard' | 'full' | 'clock' | 'auto'
+/** `seam`: the playlist seam at each level, ahead of it and across it, twice (milestone 11 Phase 4). */
+export type BenchSuite = 'smoke' | 'standard' | 'full' | 'clock' | 'auto' | 'seam'
 
 /** One thing to measure: a look at a quality level over a piece of music. */
 export interface BenchCell {

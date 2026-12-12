@@ -20,12 +20,24 @@ const MIN_TEMPO_PERCENT = 1
 const MAX_TEMPO_PERCENT = 200
 // Guards segmentsBetween against pathological tiny loops; real windows span one or two wraps.
 const MAX_SEGMENTS = 64
+/** A clock span short enough to find the segment holding one instant. */
+const POSITION_EPSILON = 1e-9
 
 interface PreparedSong {
   readonly source: TransportSong
   /** Sorted by startSec. */
   readonly notes: readonly TimedNote[]
   readonly endSec: number
+}
+
+/** The clock → song mapping of the loop pass that just ended, while it can still be asked for. */
+interface BeforeWrap {
+  readonly clockAnchor: number
+  readonly songAnchor: number
+  readonly window: PreRollWindow | null
+  /** The clock time of the wrap: the mapping holds for clock times before it. */
+  readonly wrapAt: number
+  readonly loopEnd: number
 }
 
 interface PendingEvent {
@@ -55,6 +67,12 @@ export class Transport {
   private preRollConfig: PreRollConfig = { beats: 0, mode: 'muted' }
   private window: PreRollWindow | null = null
   private loopRange: LoopRange | null = null
+  /**
+   * Set by update() at a loop wrap (milestone 11 Phase 4): clock times just before the wrap still
+   * map into the loop's last moments, not before the loop start. The picture asks for such times
+   * (it runs an output latency behind), and so does the scheduler after a long stall.
+   */
+  private beforeWrap: BeforeWrap | null = null
   /** Notes that got a noteOn and still owe a noteOff, with their onset's pre-roll flag. */
   private readonly sounding = new Map<TimedNote, boolean>()
   private readonly clock: Clock
@@ -136,6 +154,7 @@ export class Transport {
     this.prepared = { source: song, notes, endSec: tempoMap.tickToSeconds(song.endTick) }
     this.loopRange = null
     this.window = null
+    this.beforeWrap = null
     // Notes still sounding belong to the old song's objects: their note-offs would never match.
     this.sounding.clear()
     if (this.currentState === 'playing') {
@@ -249,6 +268,8 @@ export class Transport {
   }
 
   setLoop(range: LoopRange | null): void {
+    // The pass that ended belongs to the old loop.
+    this.beforeWrap = null
     if (range === null) {
       this.loopRange = null
       this.changed('loop')
@@ -298,6 +319,19 @@ export class Transport {
     return this.songAnchor + (clockTime - this.clockAnchor) * (this.tempo / 100)
   }
 
+  /**
+   * Song position at a clock time, wrapping at the loop end as update() will (milestone 11
+   * Phase 4), so it doesn't depend on update() having run since the wrap. A time just before the
+   * last wrap maps into the loop's last moments. Past the song end (not looping): the end. Not
+   * playing: the held position. For drawing; events still come from update().
+   */
+  positionAt(clockTime: number): number {
+    const song = this.prepared
+    if (song === null || this.currentState !== 'playing') return this.heldPosition
+    const [segment] = this.segmentsBetween(clockTime, clockTime + POSITION_EPSILON)
+    return segment?.songStart ?? Math.min(song.endSec, this.songTimeAt(clockTime))
+  }
+
   /** Notes with startSec in [fromSec, toSec), in start order. */
   notesStartingIn(fromSec: number, toSec: number): readonly TimedNote[] {
     const notes = this.prepared?.notes ?? []
@@ -332,10 +366,29 @@ export class Transport {
     const limit = loopEnd ?? song.endSec
 
     const out: TimelineSegment[] = []
+    let clock = clockFrom
+    // Before the last wrap, the pass that ended still maps (a stall across the wrap, or the
+    // picture's latency just after it).
+    const before = this.beforeWrap
+    if (before !== null && clock < before.wrapAt) {
+      const segEnd = Math.min(clockTo, before.wrapAt)
+      out.push({
+        clockStart: clock,
+        clockEnd: segEnd,
+        songStart: Math.min(
+          before.loopEnd,
+          before.songAnchor + (clock - before.clockAnchor) * rate,
+        ),
+        songEnd: Math.min(before.loopEnd, before.songAnchor + (segEnd - before.clockAnchor) * rate),
+        rate,
+        preRoll: before.window,
+        soundLimitSec: before.loopEnd,
+      })
+      clock = segEnd
+    }
     let clockAnchor = this.clockAnchor
     let songAnchor = this.songAnchor
     let window = this.window
-    let clock = clockFrom
     for (let i = 0; i < MAX_SEGMENTS && clock < clockTo; i++) {
       const clockAtLimit = clockAnchor + (limit - songAnchor) / rate
       const segEnd = Math.min(clockTo, clockAtLimit)
@@ -375,12 +428,18 @@ export class Transport {
         this.process(this.lastPos, loopEnd, true)
         this.silence()
         this.bus.emit('loopWrap', { ...this.loopRange })
+        const ended = {
+          clockAnchor: this.clockAnchor,
+          songAnchor: this.songAnchor,
+          window: this.window,
+        }
         this.startFrom(barMap.barStartTick(this.loopRange.startBar))
         // Carry the overshoot into the new iteration so the loop doesn't drift, unless the
         // frame gap was longer than a whole iteration (e.g. a background tab).
         const overshoot = newPos - loopEnd
         if (this.songAnchor + overshoot < loopEnd) {
           this.clockAnchor = now - overshoot / (this.tempo / 100)
+          this.beforeWrap = { ...ended, wrapAt: this.clockAnchor, loopEnd }
           this.process(this.lastPos, this.songTimeAt(now))
         } else {
           // A whole iteration was skipped, so the mapping no longer matches the prediction.
@@ -450,6 +509,7 @@ export class Transport {
   private anchor(songPosition: number): void {
     this.clockAnchor = this.clock.now()
     this.songAnchor = songPosition
+    this.beforeWrap = null
   }
 
   private silence(): void {

@@ -112,9 +112,13 @@ function clock(): BenchCell[] {
         at('dense', null, round),
         at('dense', CLOCK_PROBES.noVoices, round),
         at('idle', null, round),
-        at('dense', CLOCK_PROBES.blocked, round),
+        at('dense', CLOCK_PROBES.blocked100, round),
+        at('dense', CLOCK_PROBES.blocked200, round),
+        at('dense', CLOCK_PROBES.blocked500, round),
       )
     }
+    // The controls in turn, each timed (Phase 4): its own length, not CLOCK_CELL_SEC.
+    cells.push({ ...cell(STUDY, 'lite', 'controls', 1), audible })
     for (const round of [1, 2]) cells.push(at('dense', CLOCK_PROBES.noFrames, round))
   }
   return cells
@@ -148,6 +152,14 @@ export function buildSuite(suite: BenchSuite, quality: QualityLevel): readonly B
   if (suite === 'standard') return standard()
   if (suite === 'clock') return clock()
   if (suite === 'auto') return autoSuite()
+  if (suite === 'seam') {
+    return [1, 2].flatMap((round) =>
+      QUALITIES.flatMap((q) => [
+        cell(STUDY, q, 'seamAhead', round),
+        cell(STUDY, q, 'crossfade', round),
+      ]),
+    )
+  }
   const looks = BUILT_IN_LOOKS.flatMap((look) => QUALITIES.map((q) => cell(look.id, q, 'dense')))
   return [...looks, ...probes(), ...standard()]
 }

@@ -7,7 +7,7 @@ import { crossfadeGains } from '@/core/playlists/crossfadeGains'
 import type { AudioOutput } from './AudioOutput'
 import type { OutputGains } from './OutputGains'
 import { sampleFileName } from './sampleFileName'
-import type { ScheduledNote } from './ScheduledNote'
+import type { ScheduledNote } from '@/core/transport/ScheduledNote'
 
 type Route = `${Hand}-${'normal' | 'preRoll'}`
 /** A route on one of the two playlist decks (milestone 9.5: a crossfade fades one into the other). */
@@ -56,6 +56,8 @@ interface Generation {
 interface Pending {
   readonly time: number
   readonly cancel: () => void
+  /** Order of queueing, so the benchmark can tell what was queued before an action. */
+  readonly seq: number
 }
 
 /**
@@ -83,6 +85,7 @@ export class SmplrOutput implements AudioOutput {
   private active = 0
   private pending: Pending[] = []
   private stopIds = 0
+  private queuedCount = 0
   /** Called with every note handed over (the benchmark): its time and the audio clock's. */
   onNote: ((time: number, now: number) => void) | null = null
   /**
@@ -129,7 +132,7 @@ export class SmplrOutput implements AudioOutput {
       duration: note.duration,
       stopId: ++this.stopIds,
     })
-    this.track({ time: note.time, cancel: () => stop() })
+    this.track(note.time, () => stop())
   }
 
   playClick(time: number, accent: boolean): void {
@@ -146,7 +149,17 @@ export class SmplrOutput implements AudioOutput {
     osc.start(time)
     osc.stop(time + 0.06)
     osc.onended = () => envelope.disconnect()
-    this.track({ time, cancel: () => osc.stop() })
+    this.track(time, () => osc.stop())
+  }
+
+  /** How many notes and clicks have been queued so far (the benchmark's `controls` cell). */
+  get queuedSeq(): number {
+    return this.queuedCount
+  }
+
+  /** Notes and clicks queued up to `seq`, due at or after `time`, and not cancelled. */
+  queuedBefore(seq: number, time: number): number {
+    return this.pending.filter((p) => p.seq <= seq && p.time >= time).length
   }
 
   cancelPending(time: number): void {
@@ -310,10 +323,10 @@ export class SmplrOutput implements AudioOutput {
     return node
   }
 
-  private track(item: Pending): void {
+  private track(time: number, cancel: () => void): void {
     // Drop entries that have started; only future ones can still be cancelled.
     const now = this.context.currentTime
     if (this.pending.length > 256) this.pending = this.pending.filter((p) => p.time >= now)
-    this.pending.push(item)
+    this.pending.push({ time, cancel, seq: ++this.queuedCount })
   }
 }

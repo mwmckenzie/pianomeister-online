@@ -17,6 +17,8 @@ export interface CellGroup {
   readonly gpuMs: number | null
   readonly drawCalls: number
   readonly late: number
+  /** Notes that never sounded, over the rounds; null where a round didn't count them. */
+  readonly neverSounded: number | null
   readonly missing: number | null
   /** Largest round over the smallest, minus one, of the p95 (0 with one round). */
   readonly spread: number
@@ -52,6 +54,9 @@ export function groupCells(cells: readonly CellResult[]): readonly CellGroup[] {
       gpuMs: nullable((c) => c.gpuMs),
       drawCalls: mean((c) => c.renderer.drawCalls),
       late: rounds.reduce((sum, c) => sum + c.audio.late, 0),
+      neverSounded: rounds.some((c) => c.audio.dropped == null)
+        ? null
+        : rounds.reduce((sum, c) => sum + (c.audio.dropped ?? 0), 0),
       missing: nullable((c) => c.audio.missing),
       spread: low <= 0 ? 0 : Math.max(...p95s) / low - 1,
     }

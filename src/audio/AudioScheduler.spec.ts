@@ -49,7 +49,8 @@ const NOTES: HandNote[] = [
   note(77, 3 * BAR, 4 * BAR),
 ]
 
-function setup(notes: HandNote[] = NOTES) {
+/** `lookaheadSec`: the scheduler's own default when left out (600 ms since milestone 11 Phase 4). */
+function setup(notes: HandNote[] = NOTES, lookaheadSec?: number) {
   const clock = new FakeClock(T0)
   const bus = new EventBus<TransportEvents>()
   const transport = new Transport({ clock, bus })
@@ -62,7 +63,14 @@ function setup(notes: HandNote[] = NOTES) {
   })
   const output = new RecordingOutput(clock)
   const ticker = new ManualTicker()
-  const scheduler = new AudioScheduler({ transport, bus, clock, output, ticker })
+  const scheduler = new AudioScheduler({
+    transport,
+    bus,
+    clock,
+    output,
+    ticker,
+    ...(lookaheadSec === undefined ? {} : { lookaheadSec }),
+  })
   scheduler.start()
   output.releaseCount = 0
   output.log.length = 0
@@ -249,6 +257,18 @@ describe('AudioScheduler — resets', () => {
     expect(plan(output)).toEqual(['72@0.000'])
   })
 
+  it('counts the notes a late tick drops, and only those', () => {
+    const { clock, transport, run, ticker, scheduler } = setup(NOTES, 0.1)
+    transport.play()
+    run(0.5)
+    expect(scheduler.droppedNotes).toBe(0)
+    clock.advance(1.5) // no ticks until 2.0 s: 48 (1.0 s) is dropped; 74 (2.0 s) is on time
+    ticker.tick()
+    expect(scheduler.droppedNotes).toBe(1)
+    run(2)
+    expect(scheduler.droppedNotes).toBe(1)
+  })
+
   it('stops ticking and silences on dispose', () => {
     const { transport, output, ticker, scheduler } = setup()
     transport.play()
@@ -302,7 +322,7 @@ describe('AudioScheduler — gains', () => {
 
 describe('AudioScheduler — metronome', () => {
   const clicksFor = (mode: MetronomeMode) => {
-    const { transport, output, scheduler, run } = setup()
+    const { transport, output, scheduler, run } = setup(NOTES, 0.1)
     scheduler.setSettings(settings({ metronome: { mode, volume: 0.5 } }))
     transport.setPreRoll({ beats: 2, mode: 'muted' })
     transport.seekToBar(2)
@@ -329,3 +349,142 @@ describe('AudioScheduler — metronome', () => {
     expect(output.gains?.metronome).toBe(0.3)
   })
 })
+
+/** Sixteenths (0.125 s apart) on alternate hands over 8 bars: dense enough to see drops. */
+const SIXTEENTHS: HandNote[] = Array.from({ length: 128 }, (_, i) =>
+  note(60 + (i % 12), i * 120, i * 120 + 100, i % 2 === 0 ? 'right' : 'left'),
+)
+
+describe.each([0.1, 0.6])(
+  'AudioScheduler — controls at a look-ahead of %s s (milestone 11 Phase 4)',
+  (lookahead) => {
+    /** Sound queued before `act` and due after it that `act` left queued. */
+    const leftOver = (output: RecordingOutput, now: number, act: () => void) => {
+      const before = new Set([...output.notes, ...output.clicks])
+      act()
+      return [...output.notes, ...output.clicks].filter((n) => before.has(n) && n.time >= now)
+        .length
+    }
+    const playing = () => {
+      const s = setup(SIXTEENTHS, lookahead)
+      s.scheduler.setSettings(settings({ metronome: { mode: 'always', volume: 0.5 } }))
+      s.transport.play()
+      s.run(1.05)
+      return s
+    }
+
+    it.each([
+      ['seek', (t: Transport) => t.seekToBar(3)],
+      ['pause', (t: Transport) => t.pause()],
+      ['stop', (t: Transport) => t.stop()],
+      ['tempo', (t: Transport) => t.setTempoPercent(80)],
+      ['loop set', (t: Transport) => t.setLoop({ startBar: 1, endBar: 1 })],
+      ['pre-roll', (t: Transport) => t.setPreRoll({ beats: 2, mode: 'quiet' })],
+    ])('%s leaves nothing from before it queued', (_, act) => {
+      const { transport, output, clock } = playing()
+      expect(output.notes.filter((n) => n.time >= clock.now()).length).toBeGreaterThan(0)
+      expect(leftOver(output, clock.now(), () => act(transport))).toBe(0)
+    })
+
+    it('a metronome change re-plans the clicks at once', () => {
+      const { output, scheduler, clock } = playing()
+      expect(
+        leftOver(output, clock.now(), () =>
+          scheduler.setSettings(settings({ metronome: { mode: 'off', volume: 0.5 } })),
+        ),
+      ).toBe(0)
+      expect(output.clicks.filter((c) => c.time >= clock.now())).toEqual([])
+    })
+
+    it('mute, solo and volume change the gains at once, whatever is queued', () => {
+      const { output, scheduler } = playing()
+      scheduler.setSettings(
+        settings({
+          master: 0.5,
+          hands: { right: { volume: 1, audio: 'muted' }, left: { volume: 1, audio: 'on' } },
+        }),
+      )
+      expect(output.gains).toMatchObject({ master: 0.5, right: 0 })
+    })
+
+    it('queues the first note after a seek or play in the same call', () => {
+      const { transport, output, clock } = playing()
+      transport.seekToBar(2)
+      expect(output.notes.some((n) => Math.abs(n.time - clock.now()) < 1e-9)).toBe(true)
+      transport.pause()
+      transport.play()
+      expect(output.notes.filter((n) => n.time >= clock.now()).length).toBeGreaterThan(0)
+    })
+
+    it('plays every note exactly once across re-plans (loop, metronome, a looped wrap)', () => {
+      const { transport, output, scheduler, run } = playing()
+      transport.setLoop({ startBar: 1, endBar: 2 })
+      run(0.5)
+      scheduler.setSettings(settings({ metronome: { mode: 'off', volume: 0.5 } }))
+      run(0.5)
+      transport.setLoop(null)
+      run(6)
+      const times = output.audible.map((n) => `${n.midi}@${n.time.toFixed(6)}`)
+      expect(new Set(times).size).toBe(times.length)
+      // Song order with no gaps: the sixteenths, plus bars 1-2's repeat while looping.
+      const span = output.audible.map((n) => n.time)
+      for (let i = 1; i < span.length; i++) {
+        expect((span[i] ?? 0) - (span[i - 1] ?? 0)).toBeLessThan(0.125 + 1e-9)
+      }
+    })
+
+    it(`a 200 ms stall finds its notes queued ${lookahead >= 0.3 ? '(none dropped or late)' : '(some dropped: the old look-ahead)'}`, () => {
+      const { clock, transport, output, ticker, scheduler, run } = setup(SIXTEENTHS, lookahead)
+      transport.play()
+      run(1)
+      const handed: { time: number; at: number }[] = []
+      const playNote = output.playNote.bind(output)
+      output.playNote = (n) => {
+        handed.push({ time: n.time, at: clock.now() })
+        playNote(n)
+      }
+      clock.advance(0.2)
+      ticker.tick()
+      run(1)
+      const late = handed.filter((h) => h.at > h.time + 0.005).length
+      // At 100 ms the queue ends at 1.1 s and the stale line is 1.15 s: the 1.125 s note is lost.
+      expect({ dropped: scheduler.droppedNotes, late }).toEqual(
+        lookahead >= 0.3 ? { dropped: 0, late: 0 } : { dropped: 1, late: 0 },
+      )
+    })
+
+    it('a stall across a loop wrap drops the right notes and plays on from the loop start', () => {
+      const { clock, transport, output, ticker, scheduler, run } = setup(SIXTEENTHS, lookahead)
+      transport.setLoop({ startBar: 1, endBar: 1 }) // 0–2 s, sixteenths 0.125 s apart
+      transport.play()
+      run(1)
+      const queued = output.notes.length
+      clock.advance(1.1 - (lookahead - 0.6)) // the queue runs out before the wrap at 2 s
+      ticker.tick() // update() wraps at 2 s, then the queue is planned from where it stopped
+      const stale = clock.now() - 0.05 - T0
+      const queueEnd = 1 + lookahead
+      // Dropped: the loop pass's last notes after the queue's end, and the next pass's up to the
+      // stale line; never notes from before the loop start.
+      const ended = Math.floor((2 - 1e-9) / 0.125) - Math.ceil(queueEnd / 0.125 - 1e-9) + 1
+      const next = Math.floor((stale - 2) / 0.125 - 1e-9) + 1
+      expect(scheduler.droppedNotes).toBe(ended + next)
+      const after = output.notes.slice(queued).sort((x, y) => x.time - y.time)
+      expect(after[0]?.midi).toBe(60 + next)
+      expect((after[0]?.time ?? 0) - T0).toBeCloseTo(2 + next * 0.125, 9)
+    })
+
+    it('a stall longer than the look-ahead drops only the overdue notes, and plays on', () => {
+      const { clock, transport, output, ticker, scheduler, run } = setup(SIXTEENTHS, lookahead)
+      transport.play()
+      run(1)
+      // Queued up to 1 s + the look-ahead. A stall 0.3 s longer puts the stale line 0.25 s past
+      // that: the two sixteenths in between are dropped, nothing else.
+      clock.advance(lookahead + 0.3)
+      ticker.tick()
+      expect(scheduler.droppedNotes).toBe(2)
+      run(0.5)
+      expect(scheduler.droppedNotes).toBe(2)
+      expect(output.notes.some((n) => n.time > clock.now())).toBe(true)
+    })
+  },
+)

@@ -1,5 +1,12 @@
 import type { BenchSegment } from '@/core/bench/BenchCell'
-import type { AudioStats, CellResult, ClockSample, LongTasks } from '@/core/bench/BenchResult'
+import type {
+  AudioStats,
+  CellResult,
+  ClockSample,
+  ControlTiming,
+  LongFrame,
+  LongTasks,
+} from '@/core/bench/BenchResult'
 import { costStats, frameStats, percentile } from '@/core/bench/stats'
 import { summarizeClock } from '@/core/bench/summarizeClock'
 
@@ -11,7 +18,43 @@ interface LoafScript {
   readonly sourceFunctionName?: string
   readonly sourceURL?: string
 }
-type LoafEntry = PerformanceEntry & { readonly scripts?: readonly LoafScript[] }
+type LoafEntry = PerformanceEntry & {
+  readonly scripts?: readonly LoafScript[]
+  readonly renderStart?: number
+  readonly styleAndLayoutStart?: number
+  readonly blockingDuration?: number
+}
+
+/**
+ * Each long frame as a user-timing measure, so a trace of the run (`bench:render --trace-run`)
+ * shows where it was and its parts: the render step's start and style and layout's, from its start.
+ */
+/** A long frame's parts (LongFrame), from the long-animation-frame entry. */
+function longFrame(e: LoafEntry): LongFrame {
+  const end = e.startTime + e.duration
+  // 0: no rendering step in this frame (tasks only).
+  const render = e.renderStart === undefined || e.renderStart === 0 ? end : e.renderStart
+  const style =
+    e.styleAndLayoutStart === undefined || e.styleAndLayoutStart === 0 ? end : e.styleAndLayoutStart
+  const ms = (x: number) => Number(x.toFixed(1))
+  return {
+    ms: ms(e.duration),
+    tasksMs: ms(render - e.startTime),
+    renderMs: ms(end - render),
+    styleMs: ms(end - style),
+    scriptMs: ms((e.scripts ?? []).reduce((sum, x) => sum + x.duration, 0)),
+    blockingMs: ms(e.blockingDuration ?? 0),
+  }
+}
+
+function markLongFrame(e: LoafEntry): void {
+  const from = (at: number | undefined) =>
+    at === undefined || at === 0 ? '?' : (at - e.startTime).toFixed(0)
+  const name =
+    `pm-long-frame ${e.duration.toFixed(0)} ms, render at ${from(e.renderStart)}, ` +
+    `style at ${from(e.styleAndLayoutStart)}, blocking ${e.blockingDuration?.toFixed(0) ?? '?'}`
+  performance.measure(name, { start: e.startTime, duration: e.duration })
+}
 
 /** A handover this much after the note's time is late (an exact start is a hair behind). */
 const LATE_SEC = 0.005
@@ -76,6 +119,14 @@ export class CellRecorder {
   private began = { at: 0, audio: 0, song: 0, heap: null as number | null }
   private clock: ClockSample[] = []
   private clockTimer = 0
+  private droppedAtStart = 0
+  private controls: {
+    readonly timing: Omit<ControlTiming, 'firstNoteMs'>
+    /** Notes handed over before the call; the next one on is the first new note. */
+    readonly notesBefore: number
+    readonly audioAt: number
+    readonly replans: boolean
+  }[] = []
 
   /** `keepTrace`: keep the raw clock readings in the result (the `clock` suite). */
   constructor(
@@ -102,7 +153,10 @@ export class CellRecorder {
         : null
     if (type !== null) {
       this.observer = new PerformanceObserver((list) => {
-        if (this.recording) this.long.push(...(list.getEntries() as LoafEntry[]))
+        if (!this.recording) return
+        const entries = list.getEntries() as LoafEntry[]
+        this.long.push(...entries)
+        entries.forEach(markLongFrame)
       })
       this.observer.observe({ type })
     }
@@ -125,6 +179,8 @@ export class CellRecorder {
       heap: heap(),
     }
     this.clock = []
+    this.controls = []
+    this.droppedAtStart = session?.droppedNotes ?? 0
     window.clearInterval(this.clockTimer)
     if (session !== null) {
       const context = session.context
@@ -133,6 +189,33 @@ export class CellRecorder {
         if (this.recording) this.clock.push(readClock(context))
       }, CLOCK_EVERY_MS)
     }
+  }
+
+  /**
+   * Uses a control while recording (the `controls` cell, milestone 11 Phase 4) and times it.
+   * `replans`: the action queues notes afresh (a seek, play, tempo, a loop), so its first new
+   * note is timed.
+   */
+  control(action: string, replans: boolean, run: () => void): void {
+    const session = this.host.session()
+    if (session === null || !this.recording) return
+    const { output, context } = session
+    const seq = output.queuedSeq
+    const audioAt = context.currentTime
+    const notesBefore = this.notes.length
+    const started = performance.now()
+    run()
+    const callMs = performance.now() - started
+    this.controls.push({
+      timing: {
+        action,
+        callMs: Number(callMs.toFixed(3)),
+        stale: output.queuedBefore(seq, audioAt),
+      },
+      notesBefore,
+      audioAt,
+      replans,
+    })
   }
 
   get frameCount(): number {
@@ -186,6 +269,7 @@ export class CellRecorder {
       heapEnd: heap(),
       intervals: this.intervals.map((i) => Number(i.toFixed(2))),
       ...(this.keepTrace ? { clockTrace: this.clock } : {}),
+      ...(this.controls.length > 0 ? { controls: this.controlTimings() } : {}),
     }
     this.detach()
     return result
@@ -211,6 +295,16 @@ export class CellRecorder {
     this.lastSong = song
   }
 
+  private controlTimings(): ControlTiming[] {
+    return this.controls.map(({ timing, notesBefore, audioAt, replans }) => {
+      const first = replans ? this.notes.slice(notesBefore).find((n) => n.time >= audioAt) : null
+      return {
+        ...timing,
+        firstNoteMs: first == null ? null : Number(((first.time - audioAt) * 1000).toFixed(1)),
+      }
+    })
+  }
+
   private longTasks(): LongTasks | null {
     if (this.observer === null) return null
     const mine = this.long.filter((e) => e.startTime >= this.began.at)
@@ -228,6 +322,10 @@ export class CellRecorder {
         .map(([name, ms]) => ({ name, ms: Math.round(ms) }))
         .sort((a, b) => b.ms - a.ms)
         .slice(0, 5),
+      frames: [...mine]
+        .sort((a, b) => b.duration - a.duration)
+        .slice(0, 3)
+        .flatMap((e) => (e.renderStart === undefined ? [] : [longFrame(e)])),
     }
   }
 
@@ -245,6 +343,7 @@ export class CellRecorder {
       marginP5: margins.length === 0 ? null : Number(percentile(margins, 5).toFixed(4)),
       handed: mine.length,
       late: margins.filter((m) => m < -LATE_SEC).length,
+      dropped: session === null ? null : session.droppedNotes - this.droppedAtStart,
       expected,
       missing: expected === null ? null : Math.max(0, expected - mine.length),
       driftMs: Number(((audioNow - audio - seconds) * 1000).toFixed(1)),

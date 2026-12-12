@@ -50,6 +50,7 @@ import { mergeSpans } from './model/mergeSpans'
 import type { NoteInstance } from './model/NoteInstance'
 import { noteInstances } from './model/noteInstances'
 import { songClock } from './model/songClock'
+import type { SongBuild } from './SongBuild'
 import { unitsPerTick } from './model/unitsPerTick'
 import { velocityScale } from './model/velocityScale'
 import type { GlowTwin } from './GlowTwin'
@@ -98,6 +99,12 @@ interface Onset {
 
 interface SongParts {
   readonly ppq: number
+  readonly barMap: BarMap
+  /**
+   * The look-ahead and label reach its culling windows were sized for ('' none yet): a song built
+   * ahead is sized ahead too (milestone 11 Phase 4), so showing it doesn't.
+   */
+  presizedFor: string
   readonly highway: Highway
   readonly pedals: CageLayer
   /** Each hand's cages (milestone 10); visibility is set per frame from the settings. */
@@ -180,6 +187,8 @@ export class Engine {
   private readonly keyboard = new Keyboard(this.atlas.texture, this.noteColors)
   private readonly effects = new NowLineEffects(this.time, DEFAULT_SETTINGS.render.particleBudget)
   private song: SongParts | null = null
+  /** What `song` was built from: a test rebuilds it at once to check a build ahead (Phase 4). */
+  private shownSong: EngineSong | null = null
   /** The active loop on the highway (milestone 9.2), or null. */
   private loopWindow: LoopWindow | null = null
   private readonly loopRepeat = new LoopRepeat(this.time)
@@ -198,11 +207,17 @@ export class Engine {
   /** Test seam: cuts the window short at one edge, to prove the pixel comparison notices. */
   private breakWindow: 'near' | 'far' | null = null
   /** What the window buffers were last sized for (look-ahead and label reach), per song. */
-  private presizedFor = ''
+  /** The materials compileAhead last compiled (materialSignature). */
+  private compiledSignature = ''
   /** Each rolling plan's cage quads (prepareRolling); a plan is per song and settings. */
   private readonly rollingQuads = new WeakMap<
     RollingCages,
     Readonly<Record<Hand, readonly CageQuad[]>>
+  >()
+  /** One hand's quads made ahead (prepareRollingHand), until the plan has both. */
+  private readonly rollingHands = new WeakMap<
+    RollingCages,
+    Partial<Record<Hand, readonly CageQuad[]>>
   >()
   private reducedMotion = false
   private fixedAnimationTime: number | null = null
@@ -312,12 +327,75 @@ export class Engine {
   /**
    * A new song. `continuity` (a playlist timeline swapped mid-song, milestone 9.5) keeps what's in
    * flight: particles and pulses go on, and the tick history moves by `shiftTicks` (the rebased
-   * timeline's ticks are the old ones minus that), so the swap isn't read as a seek.
+   * timeline's ticks are the old ones minus that), so the swap isn't read as a seek. `built`: the
+   * song's parts, built ahead in steps by prepareSong (milestone 11 Phase 4, the playlist seam).
    */
-  setSong(song: EngineSong, continuity: { readonly shiftTicks: number } | null = null): void {
+  setSong(
+    song: EngineSong,
+    continuity: { readonly shiftTicks: number } | null = null,
+    built: SongBuild | null = null,
+  ): void {
     const lastTick = this.lastTick
-    this.disposeSong()
+    const parts =
+      built instanceof PendingSong && built.song === song
+        ? built.finish()
+        : runSteps(this.buildSteps(song))
+    // The old song leaves the scene now but is disposed only after the new one has compiled
+    // (milestone 11 Phase 4): its materials keep their programs alive, so the new song's
+    // identical materials reuse them instead of building them again (the playlist seam).
+    const old = this.song
+    if (old !== null) this.removeSong(old)
     this.barMap = song.barMap
+    this.song = parts
+    this.shownSong = song
+    const s = this.song
+    this.scene.add(
+      s.highway.group,
+      s.pedals.mesh,
+      s.handCages.right.mesh,
+      s.handCages.left.mesh,
+      s.sustains.white.mesh,
+      s.heads.white.mesh,
+      s.outline.mesh,
+      s.sustains.black.mesh,
+      s.ridges.mesh,
+      s.heads.black.mesh,
+      s.fakeGlow.white.mesh,
+      s.fakeGlow.black.mesh,
+      ...s.masks.map((m) => m.mesh),
+    )
+    this.labelScene.add(s.names.white.mesh, s.names.black.mesh)
+    this.loopRepeat.setSources(this.repeatSources(s))
+    if (continuity === null) {
+      this.lastTick = null
+      this.effects.clear()
+    } else {
+      this.lastTick = lastTick === null ? null : lastTick - continuity.shiftTicks
+      this.time.uJumpTick.value -= continuity.shiftTicks
+    }
+    this.applySettings(this.settings)
+    if (old !== null) this.releaseSong(old)
+    this.invalidate()
+  }
+
+  /**
+   * Builds a song's parts in steps, for setSong (milestone 11 Phase 4): call step() between frames
+   * until it returns true; nothing is shown until setSong. A build not shown: discard() it.
+   */
+  prepareSong(song: EngineSong): SongBuild {
+    return new PendingSong(song, this.preparedSteps(song), (parts) => this.releaseSong(parts))
+  }
+
+  /** A song built ahead, its culling windows sized too, so the seam's swap doesn't size them. */
+  private *preparedSteps(song: EngineSong): Generator<void, SongParts> {
+    const parts = yield* this.buildSteps(song)
+    yield
+    yield* this.presizeSteps(parts, false)
+    return parts
+  }
+
+  /** A song's parts, each layer a step: nothing here touches the scenes. */
+  private *buildSteps(song: EngineSong): Generator<void, SongParts> {
     const instances = noteInstances(song.notes, song.ppq)
     const white = instances.filter((n) => !n.isBlack)
     const black = instances.filter((n) => n.isBlack)
@@ -356,6 +434,7 @@ export class Engine {
     const beats = barMap
       .beatTicksBetween(-PRE_SONG_BARS * barTicks, song.endTick + barTicks)
       .map((tick) => ({ tick, isBar: barMap.tickToPosition(tick).beat === 1 }))
+    yield
     const sustains = {
       white: new SustainLayer(
         white,
@@ -372,10 +451,12 @@ export class Engine {
         this.noteColors,
       ),
     }
+    yield
     const heads = {
       white: new HeadLayer(white, this.time, this.noteStyle, ORDER.whiteHeads, this.noteColors),
       black: new HeadLayer(black, this.time, this.noteStyle, ORDER.blackHeads, this.noteColors),
     }
+    yield
     const ridges = new HeadLayer(
       black,
       this.time,
@@ -384,6 +465,7 @@ export class Engine {
       this.noteColors,
       true,
     )
+    yield
     const names = {
       white: new NoteNameLayer(
         white,
@@ -402,6 +484,7 @@ export class Engine {
         ranksOf(true),
       ),
     }
+    yield
     const outline = new BlackOutline(black, this.time, ORDER.outline)
     const fakeGlow = {
       white: new FakeGlow(sustains.white, ORDER.fakeGlow),
@@ -413,6 +496,7 @@ export class Engine {
       layer.window.follow(mask.mesh)
       return mask
     })
+    yield
     // The pedal cage (brief decision 116): full width while the pedal is down.
     const pedals = new CageLayer(
       mergeSpans(song.pedalIntervals).map((s) => ({
@@ -426,6 +510,7 @@ export class Engine {
       { y: 0.003, renderOrder: ORDER.pedalCages },
     )
     // Just above the pedal cage, so the two never z-fight.
+    yield
     const handCages = {
       right: new CageLayer(handCageRegions(song.handCages.right), this.time, this.noteStyle, {
         y: 0.0036,
@@ -436,8 +521,7 @@ export class Engine {
         renderOrder: ORDER.leftHandCage,
       }),
     }
-    this.presizedFor = ''
-    this.song = {
+    return {
       ppq: song.ppq,
       highway: new Highway(beats, this.time),
       pedals,
@@ -452,6 +536,8 @@ export class Engine {
         planned: song.rolling === true,
         shown: 'byBar',
       },
+      barMap: song.barMap,
+      presizedFor: '',
       handCages,
       sustains,
       heads,
@@ -474,33 +560,6 @@ export class Engine {
       keyStates: new KeyStates(instances),
       onsets: onsetsOf(instances),
     }
-    const s = this.song
-    this.scene.add(
-      s.highway.group,
-      s.pedals.mesh,
-      s.handCages.right.mesh,
-      s.handCages.left.mesh,
-      s.sustains.white.mesh,
-      s.heads.white.mesh,
-      s.outline.mesh,
-      s.sustains.black.mesh,
-      s.ridges.mesh,
-      s.heads.black.mesh,
-      s.fakeGlow.white.mesh,
-      s.fakeGlow.black.mesh,
-      ...s.masks.map((m) => m.mesh),
-    )
-    this.labelScene.add(s.names.white.mesh, s.names.black.mesh)
-    this.loopRepeat.setSources(this.repeatSources(s))
-    if (continuity === null) {
-      this.lastTick = null
-      this.effects.clear()
-    } else {
-      this.lastTick = lastTick === null ? null : lastTick - continuity.shiftTicks
-      this.time.uJumpTick.value -= continuity.shiftTicks
-    }
-    this.applySettings(this.settings)
-    this.invalidate()
   }
 
   /**
@@ -610,11 +669,30 @@ export class Engine {
     let quads = this.rollingQuads.get(plan)
     if (quads === undefined) {
       quads = {
-        right: rollingCageQuads(plan, 'right', beat),
-        left: rollingCageQuads(plan, 'left', beat),
+        right: this.prepareRollingHand(plan, beat, 'right'),
+        left: this.prepareRollingHand(plan, beat, 'left'),
       }
       this.rollingQuads.set(plan, quads)
+      this.rollingHands.delete(plan)
     }
+    return quads
+  }
+
+  /**
+   * One hand of prepareRolling (milestone 11 Phase 4): a playlist's next song has its hands made
+   * in separate steps between frames, so neither holds a frame up.
+   */
+  prepareRollingHand(
+    plan: RollingCages,
+    beat: (songTick: number) => number,
+    hand: Hand,
+  ): readonly CageQuad[] {
+    const done = this.rollingQuads.get(plan)?.[hand]
+    if (done !== undefined) return done
+    const hands = this.rollingHands.get(plan) ?? {}
+    this.rollingHands.set(plan, hands)
+    const quads = hands[hand] ?? rollingCageQuads(plan, hand, beat)
+    hands[hand] = quads
     return quads
   }
 
@@ -627,9 +705,11 @@ export class Engine {
       /** Ticks a beat at a song tick (the song's own bar map). */
       readonly beat: (songTick: number) => number
     }[],
-  ): void {
-    const song = this.song
-    if (song === null || !song.cageStyles.planned) return
+    /** A song built ahead (prepareSong, finished) instead of the one shown: Phase 4. */
+    onto: SongBuild | null = null,
+  ): boolean {
+    const song = onto === null ? this.song : onto instanceof PendingSong ? onto.built : null
+    if (song === null || !song.cageStyles.planned) return false
     const quads: Record<Hand, CageQuad[]> = { right: [], left: [] }
     // A song may come back later on the timeline: its notes are told apart by their ends.
     const holds = new Map<string, number>()
@@ -654,7 +734,13 @@ export class Engine {
     song.cageStyles.loop = null
     song.cageStyles.letGo = (n) => holds.get(`${n.id}@${n.endTick}`)
     song.cageStyles.rolling = quads
-    this.showRolling(song)
+    if (song === this.song) this.showRolling(song)
+    else {
+      // Not shown yet: its cage buffers are made now, not at its swap.
+      song.cageStyles.shown = 'none'
+      this.applyHandCages(song, this.settings)
+    }
+    return true
   }
 
   /** Swaps in new rolling cages if Rolling is showing (or waiting); the glow twins follow. */
@@ -691,10 +777,9 @@ export class Engine {
               : []
         song.handCages[hand].setQuads(quads ?? [])
       }
-      // New instances: their culling buffers are sized again (not while playing, as a rule:
-      // a plan arriving while playing is the exception).
-      this.presizedFor = ''
-      this.presizeWindows()
+      // New instances: the cages' culling buffers are sized again (not while playing, as a rule:
+      // a plan arriving while playing is the exception). Only theirs: nothing else changed.
+      runSteps(this.presizeSteps(song, true))
       // The pedal's tails (milestone 11.5) go with Rolling's cages: a note outside By bar's
       // cages is never drawn as let go.
       const letGo = wanted === 'rolling' ? styles.letGo : NO_LET_GO
@@ -1075,6 +1160,14 @@ export class Engine {
   private compileAhead(): void {
     const pipeline = this.pipeline
     if (pipeline === null || this.song === null || this.capturing) return
+    // Nothing a program depends on changed (milestone 11 Phase 4): a look easing across a
+    // playlist seam applies settings every frame, and compile() would prepare every material.
+    // The render settings that shape programs too (a level's targets and passes), not the bloom
+    // look's numbers, which a look eases through every frame.
+    const { quality, antialias, bloomResolution, shaderDetail } = this.settings.render
+    const signature = `${materialSignature([this.scene, this.glowScene, this.labelScene])}|${quality}|${antialias}|${bloomResolution}|${shaderDetail}`
+    if (signature === this.compiledSignature) return
+    this.compiledSignature = signature
     const { renderer } = pipeline
     const pending = new Set<Material>()
     for (const scene of [this.scene, this.glowScene, this.labelScene]) {
@@ -1160,6 +1253,14 @@ export class Engine {
   setFixedAnimationTime(seconds: number | null): void {
     this.fixedAnimationTime = seconds
     this.invalidate()
+  }
+
+  /**
+   * The song shown, built again now in one piece (a test's check that a song built ahead
+   * between frames draws the same as one built at once: milestone 11 Phase 4).
+   */
+  rebuildSong(): void {
+    if (this.shownSong !== null) this.setSong(this.shownSong, { shiftTicks: 0 }, null)
   }
 
   /**
@@ -1661,23 +1762,33 @@ export class Engine {
    */
   private presizeWindows(): void {
     const song = this.song
-    const barMap = this.barMap
-    if (song === null || barMap === null) return
+    if (song !== null && song.presizedFor !== this.presizeKey(song)) {
+      runSteps(this.presizeSteps(song, false))
+    }
+  }
+
+  private presizeKey(song: SongParts): string {
+    return `${this.time.uLookAheadTicks.value}|${song.names.white.reachTicks(this.time.uUnitsPerTick.value)}`
+  }
+
+  /** presizeWindows' work a layer a step, for a song shown or built ahead; `cages`: theirs only. */
+  private *presizeSteps(song: SongParts, cages: boolean): Generator<void, void> {
+    const key = this.presizeKey(song)
     const ahead = this.time.uLookAheadTicks.value
-    const reach = song.names.white.reachTicks(this.time.uUnitsPerTick.value)
-    const key = `${ahead}|${reach}`
-    if (key === this.presizedFor) return
-    this.presizedFor = key
+    const { barMap } = song
     // A loop is at least a bar: as many repeats as the shortest bar fits into what shows.
     let shortestBar = Infinity
     for (let bar = barMap.firstBar; bar <= barMap.barCount; bar++) {
       shortestBar = Math.min(shortestBar, barMap.barStartTick(bar + 1) - barMap.barStartTick(bar))
     }
     const repeats = Math.min(MAX_LOOP_REPEATS, Math.ceil((1.5 * ahead) / shortestBar) + 1)
-    for (const { layer, labels } of song.windows) {
+    for (const { layer, labels, clipped } of song.windows) {
+      if (cages && clipped !== true) continue
       const { before, after } = this.viewReach(song, labels)
       layer.presize(Math.ceil(layer.largestWindow(before, after) * PRESIZE_HEADROOM), repeats)
+      yield
     }
+    if (!cages) song.presizedFor = key
   }
 
   /**
@@ -1721,41 +1832,127 @@ export class Engine {
   private disposeSong(): void {
     const song = this.song
     if (song === null) return
-    const parts = [
-      song.sustains.white,
-      song.sustains.black,
-      song.heads.white,
-      song.heads.black,
-      song.ridges,
-      song.outline,
-      song.pedals,
-      song.handCages.right,
-      song.handCages.left,
-      song.names.white,
-      song.names.black,
-    ]
+    this.removeSong(song)
+    this.releaseSong(song)
+  }
+
+  /** Takes a song's parts out of the scenes; they are still alive. */
+  private removeSong(song: SongParts): void {
     this.scene.remove(
       song.highway.group,
-      ...parts.map((p) => p.mesh),
+      ...songLayers(song).map((p) => p.mesh),
       ...song.masks.map((m) => m.mesh),
       song.fakeGlow.white.mesh,
       song.fakeGlow.black.mesh,
     )
     this.labelScene.remove(song.names.white.mesh, song.names.black.mesh)
+    this.loopRepeat.setSources([])
+    if (this.song === song) this.song = null
+    this.syncGlow()
+  }
+
+  /** Disposes a song's parts, out of the scenes already. */
+  private releaseSong(song: SongParts): void {
     for (const mask of song.masks) mask.dispose()
     song.fakeGlow.white.dispose()
     song.fakeGlow.black.dispose()
-    this.loopRepeat.setSources([])
     song.highway.dispose()
-    for (const part of parts) part.dispose()
-    this.song = null
-    this.syncGlow()
+    for (const part of songLayers(song)) part.dispose()
   }
 
   private record(window: number[], value: number): void {
     window.push(value)
     if (window.length > STATS_WINDOW) window.shift()
   }
+}
+
+/**
+ * What renderer.compile() would prepare in `scenes`: every drawable object, its materials and
+ * their versions (a changed shader bumps the version). Equal signatures, nothing new to compile.
+ */
+function materialSignature(scenes: readonly Object3D[]): string {
+  let hash = 0
+  let count = 0
+  const add = (n: number) => (hash = (Math.imul(hash, 31) + n) | 0)
+  for (const scene of scenes) {
+    scene.traverse((object) => {
+      const { material } = object as Object3D & { material?: Material | Material[] }
+      if (material === undefined) return
+      add(object.id)
+      for (const m of Array.isArray(material) ? material : [material]) {
+        add(m.id)
+        add(m.version)
+        count++
+      }
+    })
+  }
+  return `${count}:${hash}`
+}
+
+/** Runs a build's steps to the end. */
+function runSteps<T>(steps: Generator<void, T>): T {
+  for (;;) {
+    const next = steps.next()
+    if (next.done === true) return next.value
+  }
+}
+
+/** Engine.prepareSong's build: its steps, then its parts until setSong takes them. */
+class PendingSong implements SongBuild {
+  private parts: SongParts | null = null
+  private taken = false
+
+  constructor(
+    readonly song: EngineSong,
+    private readonly steps: Generator<void, SongParts>,
+    private readonly release: (parts: SongParts) => void,
+  ) {}
+
+  get done(): boolean {
+    return this.parts !== null
+  }
+
+  /** The parts once built (and not yet shown or discarded), else null. */
+  get built(): SongParts | null {
+    return this.taken ? null : this.parts
+  }
+
+  step(): boolean {
+    if (this.parts === null) {
+      const next = this.steps.next()
+      if (next.done === true) this.parts = next.value
+    }
+    return this.parts !== null
+  }
+
+  /** The parts, built to the end now if steps are left; setSong owns them from here. */
+  finish(): SongParts {
+    this.parts ??= runSteps(this.steps)
+    this.taken = true
+    return this.parts
+  }
+
+  discard(): void {
+    if (this.parts !== null && !this.taken) this.release(this.parts)
+    this.taken = true
+  }
+}
+
+/** A song's layers with a mesh and a dispose(). */
+function songLayers(song: SongParts) {
+  return [
+    song.sustains.white,
+    song.sustains.black,
+    song.heads.white,
+    song.heads.black,
+    song.ridges,
+    song.outline,
+    song.pedals,
+    song.handCages.right,
+    song.handCages.left,
+    song.names.white,
+    song.names.black,
+  ] as const
 }
 
 function onsetsOf(notes: readonly NoteInstance[]): Onset[] {

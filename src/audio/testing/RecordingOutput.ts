@@ -2,7 +2,7 @@ import type { Clock } from '@/core/transport/Clock'
 
 import type { AudioOutput } from '../AudioOutput'
 import type { OutputGains } from '../OutputGains'
-import type { ScheduledNote } from '../ScheduledNote'
+import type { ScheduledNote } from '@/core/transport/ScheduledNote'
 
 /** Records what the scheduler asks for; "pending" means scheduled but not yet started. */
 export class RecordingOutput implements AudioOutput {

@@ -46,14 +46,21 @@ function selfTimes(events) {
   return { totals, busy }
 }
 
-/** Self time per function from the CPU profile's samples. */
-function functions(events, pid) {
+/**
+ * Self time per function from the CPU profile's samples, on one thread: a profile names the thread
+ * it samples, and its chunks come from the profiler's own thread (workers have profiles too).
+ */
+function functions(events, pid, tid) {
   const self = new Map()
   const profiles = new Map()
   for (const e of events) {
+    if (e.name === 'Profile' && e.pid === pid && e.tid === tid)
+      profiles.set(e.id, { nodes: new Map() })
+  }
+  for (const e of events) {
     if (e.name !== 'ProfileChunk' || e.pid !== pid) continue
-    const p = profiles.get(e.id) ?? { nodes: new Map() }
-    profiles.set(e.id, p)
+    const p = profiles.get(e.id)
+    if (p === undefined) continue
     const data = e.args?.data
     for (const n of data?.cpuProfile?.nodes ?? []) p.nodes.set(n.id, n.callFrame)
     const samples = data?.cpuProfile?.samples ?? []
@@ -103,7 +110,8 @@ export function traceSummary(trace) {
     for (const [kind, us] of Object.entries(main.totals).sort((a, b) => b[1] - a[1])) {
       out.push(line(kind, us))
     }
-    const top = functions(events, Number(main.key.split(':')[0]))
+    const [pid, tid] = main.key.split(':').map(Number)
+    const top = functions(events, pid, tid)
     if (top.length > 0) {
       out.push('', 'Functions by self time (sampled):')
       for (const [name, us] of top.slice(0, 25)) out.push(line('', us).trim() + `  ${name}`)
