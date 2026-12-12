@@ -282,3 +282,73 @@ The targets from `docs/milestones/m11-performance.md` ("Targets" and "Further ta
 **Open with Tablet validation** (roadmap): clock runs A and B, the driftMs conclusion, Auto on the tablet, the seam frame and long tasks again, two-pass sample loading (milestone 12).
 
 **The roadmap's milestone table marks milestone 11 done** in this branch, so it reads done once Phase 5 merges.
+
+## Round 3 (2026-12-12): polish in parallel, the label tests at Lite, two green E2E runs
+
+### Your answers
+
+1. Run visualPolish.spec.ts in parallel (checked for order first); run the two note-label tests at Lite with CI's render overrides, keeping the "fewer than 3 jumps" bound. Polish stays at Balanced (it draws every fill; High's details are covered by the GPU pixel cases in the fast loop).
+2. Saved-look race: a roadmap item, fixed in its own PR right after Phase 5 merges.
+3. Close-out accepted; roadmap additions (the Floor accepted, Device validation, the unbuilt measurements).
+
+### What was done
+
+| Commit      | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `20dd1c5`   | **visualPolish.spec.ts in parallel** (`test.describe.configure({ mode: 'parallel' })`). **The two note-label (blink) tests at Lite** with chromium's frame rate and CI's overrides (`LABELS_RENDER` in `e2e/pinnedQuality.ts`; `openWithLabels` takes the render settings, and the seek-labels test stays at Balanced). The jump skip and its bound (fewer than 3) are unchanged.                                                                                         |
+| `5a99661`   | **Roadmap:**<br>• a milestone 11 close-out: the Floor's 30 fps target missed and accepted, with the numbers; one line for each unbuilt measurement;<br>• the item "Saved look lost on reload within milliseconds of saving": the cause, the fix options, the check of other settings writes, its test;<br>• "Tablet validation" renamed "Device validation (Galaxy Tab S4, plus a Weak/Mainstream laptop if available)", with the Weak and Mainstream measurements in it. |
+| this commit | This round; the parallel-mode comment corrected (below).                                                                                                                                                                                                                                                                                                                                                                                                                  |
+
+**Order independence, checked locally before pushing (`CI=1`):**
+
+- the polish project with 4 workers: 22 of 22 passed, in 1.1 min (3.7 min one test after another);
+- each of its 16 test locations alone in its own run (the 22 tests share 16 lines through the loops): 16 of 16 passed.
+
+**A correction to round 2's reasoning:**
+
+- Parallel mode didn't spread the polish tests across shards: shard 4 still has the same 60 tests. Playwright shards by file unless `fullyParallel` is on.
+- What parallel mode did: the file's tests now share that shard's two workers instead of running one after another. Shard 4's test time went from 9.3 to 5.4–6.9 min.
+- The code comment says so now.
+
+### The two E2E runs (`5a99661`, polish at Balanced, label tests at Lite)
+
+**Run 1** (`48964624169`):
+
+| Shard | Job time    | Tests (Playwright's own time) | Result |
+| ----- | ----------- | ----------------------------- | ------ |
+| 1     | 5.7 min     | 72 passed (4.3 min)           | green  |
+| 2     | 3.4 min     | 58 passed (2.3 min)           | green  |
+| 3     | 5.6 min     | 69 passed (4.3 min)           | green  |
+| 4     | **6.6 min** | 60 passed (5.4 min)           | green  |
+
+**Run 2** (`48965334279`):
+
+| Shard | Job time    | Tests (Playwright's own time) | Result |
+| ----- | ----------- | ----------------------------- | ------ |
+| 1     | 5.6 min     | 72 passed (4.1 min)           | green  |
+| 2     | 4.7 min     | 58 passed (3.2 min)           | green  |
+| 3     | 6.0 min     | 69 passed (4.3 min)           | green  |
+| 4     | **8.5 min** | 60 passed (6.9 min)           | green  |
+
+- **Both runs: 259 passed, 0 failed, 0 flaky** (no test needed its retry: no "retry #" line in any shard's log).
+- **The slowest shard: 6.6 and 8.5 min, under 10.** Shard 4 varies by about 2 min between runs on the same commit, so the margin is real but not large: a few more tests in shard 4's files would bring it back near 10. `fullyParallel` for the functional projects would spread them across shards if it does (each test file would need the same order check).
+- **Done:** two green runs, no flaky test, slowest shard under 10 min.
+
+### Checks
+
+- `npm run check`: passes, 1326 unit tests; lint has the 4 old warnings.
+- polish under `CI=1`: 22 of 22 (4 workers), and 16 of 16 locations alone.
+- No change to `src/` on the branch (`git diff dfb4496 -- src` is empty).
+
+### Known issues and questions
+
+1. **Shard 4's margin** (above): 8.5 min in run 2.
+2. **The saved-look race:** its own fix PR right after this one merges (roadmap).
+3. **Making E2E a required check:** yours, in GitHub's settings, after a few green PRs.
+
+### Review checklist
+
+- [ ] The two E2E runs: shard times and the 0 flaky.
+- [ ] Parallel mode, and the label tests at Lite (`LABELS_RENDER`).
+- [ ] The roadmap: the close-out, the saved-look item, Device validation.
+- [ ] The PR's description.

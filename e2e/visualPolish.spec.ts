@@ -18,8 +18,9 @@ import {
   watchErrors,
 } from './support'
 
-// Each test opens its own page and settings, so the file's tests run in parallel: spread over
-// the workers and CI's shards instead of one worker in one shard (milestone 11 Phase 5).
+// Each test opens its own page and settings, so the file's tests run in parallel, over every
+// worker of the shard that gets the file, not one worker in turn (milestone 11 Phase 5: CI's
+// shard 4 went from 9.3 to 5.4 min). Shards still split by file.
 test.describe.configure({ mode: 'parallel' })
 
 type Settings = Record<string, Record<string, unknown>>
