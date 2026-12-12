@@ -453,19 +453,29 @@ export const useSettingsStore = defineStore('settings', () => {
 
   /**
    * Replaces the looks state (pick, save, rename, delete, import, and Undo of each); saved looks
-   * that changed are written to the database and removed ones deleted.
+   * that changed are written to the database and removed ones deleted. A pick of a look still
+   * being written waits for its write (fix(m9.1)): the pick is stored in localStorage at once,
+   * so a reload before the database had the look left the pick pointing at nothing ("Custom").
    */
   function setLooks(next: LooksState): void {
     const before = new Map(looks.value.saved.map((look) => [look.id, look]))
     const after = new Set(next.saved.map((look) => look.id))
-    looks.value = next
+    const changed = next.saved.filter((look) => before.get(look.id) !== look)
     const writes = [
-      ...next.saved
-        .filter((look) => before.get(look.id) !== look)
-        .map((look) => savedLooks().put(look)),
+      ...changed.map((look) => savedLooks().put(look)),
       ...[...before.keys()].filter((id) => !after.has(id)).map((id) => savedLooks().delete(id)),
     ]
-    void Promise.all(writes).catch((error: unknown) => console.error('Looks not saved', error))
+    const held = changed.some((look) => look.id === next.active)
+    const waiting = looks.value.active
+    looks.value = held ? { ...next, active: waiting } : next
+    void Promise.all(writes)
+      .then(() => {
+        // Unless something else was picked meanwhile.
+        if (held && looks.value.active === waiting) {
+          looks.value = { ...looks.value, active: next.active }
+        }
+      })
+      .catch((error: unknown) => console.error('Looks not saved', error))
   }
 
   /**
@@ -515,14 +525,22 @@ export const useSettingsStore = defineStore('settings', () => {
   function setStages(next: StagesList): void {
     const before = new Map(stages.value.saved.map((stage) => [stage.id, stage]))
     const after = new Set(next.saved.map((stage) => stage.id))
-    stages.value = next
+    const changed = next.saved.filter((stage) => before.get(stage.id) !== stage)
     const writes = [
-      ...next.saved
-        .filter((stage) => before.get(stage.id) !== stage)
-        .map((stage) => savedStages().put(stage)),
+      ...changed.map((stage) => savedStages().put(stage)),
       ...[...before.keys()].filter((id) => !after.has(id)).map((id) => savedStages().delete(id)),
     ]
-    void Promise.all(writes).catch((error: unknown) => console.error('Stages not saved', error))
+    // As setLooks: a pick of a stage still being written waits for its write.
+    const held = changed.some((stage) => stage.id === next.active)
+    const waiting = stages.value.active
+    stages.value = held ? { ...next, active: waiting } : next
+    void Promise.all(writes)
+      .then(() => {
+        if (held && stages.value.active === waiting) {
+          stages.value = { ...stages.value, active: next.active }
+        }
+      })
+      .catch((error: unknown) => console.error('Stages not saved', error))
   }
 
   /** A detached copy for the (non-reactive) engine. */

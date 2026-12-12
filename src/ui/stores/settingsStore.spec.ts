@@ -1,14 +1,18 @@
 import 'fake-indexeddb/auto'
 
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { BUILT_IN_LOOKS } from '@/core/looks/BUILT_IN_LOOKS'
 import { isCustomised } from '@/core/looks/effectiveLook'
 import { allLooks, captureLook } from '@/core/looks/lookValues'
 import { withSetting } from '@/core/settings/settingValues'
+import { captureStage } from '@/core/stages/stageValues'
+import { Looks } from '@/data/Looks'
+import { Stages } from '@/data/Stages'
 
+import { appDatabase } from './appDatabase'
 import { useSettingsStore } from './settingsStore'
 
 beforeEach(() => {
@@ -65,5 +69,53 @@ describe('settings store: Set for all looks (milestone 11.6)', () => {
     await nextTick()
     setActivePinia(createPinia())
     expect(useSettingsStore().looks.overrides?.['builtin:study']).toEqual({ 'lines.nowGlow': 2 })
+  })
+})
+
+/** The picked look and stage as localStorage holds them: what a reload would read. */
+function storedPicks(): { readonly look: string | null; readonly stage: string | null } {
+  const raw = JSON.parse(localStorage.getItem('pianomeister.settings') ?? '{}') as {
+    looks?: { active?: string | null }
+    stages?: { active?: string | null }
+  }
+  return { look: raw.looks?.active ?? null, stage: raw.stages?.active ?? null }
+}
+
+describe('settings store: a pick waits for its write (fix(m9.1))', () => {
+  it('stores the pick of a new look only once the database has it', async () => {
+    const store = useSettingsStore()
+    const look = captureLook(store.settings, 'fix-m9-1-look', 'Saved just now')
+    store.setLooks({ ...store.looks, active: look.id, saved: [...store.looks.saved, look] })
+    await nextTick()
+    // A reload straight after saving reads this: never a look the database may not have yet.
+    expect(storedPicks().look).not.toBe(look.id)
+    await vi.waitFor(() => expect(store.looks.active).toBe(look.id))
+    expect((await new Looks(appDatabase()).list()).map((l) => l.id)).toContain(look.id)
+    await nextTick()
+    expect(storedPicks().look).toBe(look.id)
+  })
+
+  it('a look picked while the write is pending stays picked', async () => {
+    const store = useSettingsStore()
+    const look = captureLook(store.settings, 'fix-m9-1-later', 'Saved, then another picked')
+    store.setLooks({ ...store.looks, active: look.id, saved: [...store.looks.saved, look] })
+    store.setLooks({ ...store.looks, active: 'builtin:study' })
+    await vi.waitFor(async () =>
+      expect((await new Looks(appDatabase()).list()).map((l) => l.id)).toContain(look.id),
+    )
+    await nextTick()
+    expect(store.looks.active).toBe('builtin:study')
+  })
+
+  it('stores the pick of a new stage only once the database has it', async () => {
+    const store = useSettingsStore()
+    const stage = captureStage(store.settings, 'fix-m9-1-stage', 'Stage saved just now')
+    store.setStages({ active: stage.id, saved: [...store.stages.saved, stage] })
+    await nextTick()
+    expect(storedPicks().stage).not.toBe(stage.id)
+    await vi.waitFor(() => expect(store.stages.active).toBe(stage.id))
+    expect((await new Stages(appDatabase()).list()).map((s) => s.id)).toContain(stage.id)
+    await nextTick()
+    expect(storedPicks().stage).toBe(stage.id)
   })
 })
