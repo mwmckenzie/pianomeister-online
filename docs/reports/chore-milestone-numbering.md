@@ -81,3 +81,24 @@ From main at `273f012` (after #54). Docs only, plus two code comments (below).
 - [ ] The milestone table and the planned list.
 - [ ] The "milestone 12" changes, and the list of what's left as it was.
 - [ ] `docs/milestones/m12.md` committed as given.
+
+## Round 2 (2026-12-12): your answers; check; push and PR
+
+### Your answers, and what changed
+
+1. **MIDI input:**
+   - removed "MIDI input / play-along / scoring" from the brief's out-of-scope list;
+   - added to the scope: "MIDI input (play-along, scoring): planned, see `docs/roadmap.md`; its scope is set by its spec.";
+   - the roadmap's MIDI input entry now says it's in the brief's scope as planned.
+2. **Rule 3, sharpened** (CLAUDE.md and the roadmap): a fix PR carries the number of the milestone whose work introduced the bug, where known; otherwise the current one. So the saved-look fix is **`fix(m9.1)`**:
+   - the planned list;
+   - its Planned work entry (with why: saved looks moved to the database in 9.1);
+   - the Standalone item's heading.
+3. **Phases 1d and 1e** carry the same mark as 11.5 and 11.6 in the history table.
+
+The two `src/` comment changes stay.
+
+### Checks
+
+- Prettier: the changed files pass (`m12.md` as given).
+- `npm run check`: passes (type-check, lint with the 4 old warnings in `e2e/culling.spec.ts`, 1326 unit tests in 191 files).
