@@ -84,3 +84,119 @@ The plan's section 9:
 - [ ] The answers to the four plan questions (sections 3–6).
 - [ ] The test and benchmark list (section 7).
 - [ ] Questions A–H.
+
+## Round 2 (2026-12-12): piano-midi.de checked; the review table, checks 2, 3, 4 and 6
+
+### What you gave
+
+- **The 16 piano-midi.de files** in `C:\Users\Matt\Music\pm-candidates\piano-midi`.
+- **The licence wording** from piano-midi.de/copy.htm: CC BY-SA 3.0 Germany; attribution "Bernd Krueger, http://www.piano-midi.de". The files stay under that licence, and the app's code isn't affected by bundling them.
+
+### How the checks ran (no sound)
+
+- **Checks 2, 3 and 4** ran through the app's own code (`importMidi`, `guessSongMetadata`, `computeSongFacts`, `BarMap`, `detectSongHands` with the default split method, beam), in a throwaway Vitest file outside the commit, on all 52 files (36 Mutopia, 16 piano-midi.de).
+- **Pickups:** where each file's first note falls in bar 1, and every Mutopia `.ly` source searched for `\partial`.
+- **Check 6:**
+  - each file was uploaded in a fresh browser context at the default look (High), headless, muted, with the silent stand-in samples;
+  - screenshots at bar 1 and bar 9 went to `C:\Users\Matt\Music\pm-candidates\shots\`;
+  - **all 52 opened with no console errors;**
+  - I looked through the shots on four contact sheets.
+- **Check 1** (licence) is in the plan's section 2. **Check 5** (sound) is yours. **Check 7** (tags) comes with the list.
+
+### What the checks found
+
+1. **piano-midi.de keeps the hands on separate tracks** ("Piano right", "Piano left"), **all on MIDI channel 0**.
+   - Detection keys voices on track and channel, so it splits every file correctly: 85–90 %.
+   - `mond_1` has a third track ("right second", the triplets) and `pathetique_2` two accompaniment tracks. Detection marks those "other" and the split method assigns them; check in listening and on the highway.
+2. **No file is below the "Check hands" line (70 %).** The lowest is Bartók No. 2 at 73 %; the Mutopia files are 77–90 %.
+3. **Pickups:**
+   - **Six Mutopia files have one** (Für Elise, the Nocturne, the Venetian Boat Song, the Old French Song, Maple Leaf Rag; Tambourin's is half a bar).
+   - LilyPond's MIDI starts the pickup at tick 0 with no short bar, so **every bar line in the app is early by the pickup**. That's check 3 failing for those six (plan question I).
+   - **piano-midi.de pads its pickups** into a full first bar: Für Elise, Rondo alla Turca, Träumerei, The Happy Farmer, Chopin Op. 28 No. 4, Liebestraum. Bar lines are right; bar numbers run one ahead of the score's.
+4. **Tempo: six Mutopia files play at exactly 60 bpm throughout:**
+   - the Prelude in C (5), Elite Syncopations (1540), the Venetian Boat Song (1741), Clair de lune (1778), Gymnopédie (37) and Rumores de la Caleta (898);
+   - 60 is LilyPond's default when a score has no tempo mark, so some of these will play at the wrong speed;
+   - for your ear. A regenerated or re-tempoed file is the fix (noted in `changes`).
+5. **Title guess:** 21 of the 36 Mutopia files come out as "control track", LilyPond's conductor-track name. The manifest sets titles, so it doesn't block anything; it's a roadmap item for uploads.
+6. **On the highway:** nothing odd at the default look. The denser bands on piano-midi.de files are the alternate-bar shading at their tempo. Grieg's upper track reaches G1, which is crossed hands or staff changes in the score: check in testing.
+
+### The review table
+
+Checks 2, 3, 4 and 6 for every candidate file; 1 is in the plan, 5 and 7 are yours.
+
+- **Import:** "control track" = the title is set in the manifest; every file parsed.
+- **Bar map:** bars, main meter (+ changes), pickup.
+- **Hands:** detection's confidence, and the voices' roles.
+- **Highway:** bar 1 and bar 9 shots.
+- **Recommendation:** provisional, before your listening.
+
+| #   | File                                            | Licence           | Import (2)                     | Bar map (3)                            | Hands (4)                              | Highway (6)           | Recommendation                                     |
+| --- | ----------------------------------------------- | ----------------- | ------------------------------ | -------------------------------------- | -------------------------------------- | --------------------- | -------------------------------------------------- |
+| 1   | M5 Prelude in C                                 | PD                | "control track"                | 35 bars, 4/4; 60 bpm default           | 85 %: right, left                      | ok                    | keep; listen (tempo)                               |
+| 1   | — (P `bach_846` wasn't downloaded)              |                   |                                |                                        |                                        |                       | —                                                  |
+| 2   | M61 Invention 8                                 | PD                | "control track"                | 34, 3/4 (opens with a rest)            | 90 %                                   | ok                    | keep (also the benchmark's light song, question B) |
+| 3   | M79 Musette                                     | PD                | "control track"                | 20, 2/4                                | 90 %                                   | ok                    | keep; short (20 s)                                 |
+| 4   | M76 Minuet in G minor                           | PD                | "control track"                | 32, 3/4                                | 90 %                                   | ok                    | keep                                               |
+| 5   | M550 Prelude in C minor                         | PD                | file name                      | 38, 4/4                                | 77 %                                   | ok                    | keep                                               |
+| 6   | M487 Tambourin                                  | PD                | "control track"                | 62, 2/2; **half-bar pickup at tick 0** | 90 %                                   | ok                    | keep after the pickup fix (I)                      |
+| 7   | M804 Clementi, 1st mvt                          | PD                | "control track"                | 38, 2/2                                | 90 %                                   | ok                    | keep (1st mvt)                                     |
+| 8   | P mz_545_1                                      | CC BY-SA 3.0 DE   | "Sonate KV 545 1. Satz"        | 146, 4/4                               | 87 %                                   | ok                    | keep                                               |
+| 9   | P mz_331_3                                      | CC BY-SA 3.0 DE   | "Klaviersonate No. 11 KV 331…" | 224, 2/4; pickup padded                | 90 %                                   | ok                    | keep                                               |
+| 10  | M2034 Fantasia K. 397                           | PD (1951 edition) | "control track"                | 122, 2/2 + 1 change                    | 80 %                                   | ok                    | question D                                         |
+| 11  | M931 Für Elise                                  | PD                | "control track"                | 105, 3/8; **pickup at tick 0**         | 90 %                                   | ok                    | P preferred                                        |
+| 11  | P elise                                         | CC BY-SA 3.0 DE   | "Für Elise"                    | 126, 3/8; pickup padded                | 90 %                                   | ok                    | **keep (P)**                                       |
+| 12  | P mond_1                                        | CC BY-SA 3.0 DE   | "Sonata No. 14 in cis-Moll…"   | 69, 4/4                                | 90 %; 3 tracks, "right second" = other | ok                    | keep; check the triplets' hand                     |
+| 13  | P pathetique_2                                  | CC BY-SA 3.0 DE   | "Sonata No. 8 in C minor…"     | 73, 2/4 + 2 changes                    | 90 %; 2 accompaniment tracks = other   | ok                    | keep; check the accompaniment's hands              |
+| 14  | P scn68_10                                      | CC BY-SA 3.0 DE   | "Fröhlicher Landmann…"         | 21, 4/4; pickup padded                 | 85 %                                   | ok                    | keep                                               |
+| 15  | M354 Of Foreign Lands                           | PD                | file name                      | 22, 2/4                                | 80 %                                   | ok                    | either                                             |
+| 15  | P scn15_1                                       | CC BY-SA 3.0 DE   | "Kinderszenen Op. 15"          | 44, 2/4 (repeats written out)          | 85 %                                   | ok                    | **keep (P)**                                       |
+| 16  | P scn15_7 Träumerei                             | CC BY-SA 3.0 DE   | "Kinderszenen Op. 15"          | 33, 4/4; pickup padded                 | 87 %                                   | ok                    | keep (title to set)                                |
+| 17  | M230 Inquiétude                                 | PD                | "control track"                | 31, 2/4                                | 90 %                                   | ok                    | keep                                               |
+| 18  | P chpn-p4                                       | CC BY-SA 3.0 DE   | "Prelude No. 4, Op. 28"        | 26, 4/4; pickup padded                 | 90 %                                   | ok                    | keep                                               |
+| 19  | P chpn-p15                                      | CC BY-SA 3.0 DE   | "Prelude No. 15, Op. 28"       | 89, 4/4                                | 85 %                                   | ok                    | keep                                               |
+| 20  | P chpn_op7_1                                    | CC BY-SA 3.0 DE   | "Mazurka Op. 7 No. 1"          | 104, 3/4                               | 90 %                                   | ok                    | keep                                               |
+| 21  | M1590 Nocturne Op. 9 No. 2                      | CC BY-SA 3.0      | "control track"                | 38, 12/8; **pickup at tick 0**         | 90 %                                   | ok                    | keep after the pickup fix (I)                      |
+| 22  | P chpn_op66                                     | CC BY-SA 3.0 DE   | "Fantasie-Impromptu…"          | 138, 4/4                               | 90 %                                   | ok                    | keep                                               |
+| 23  | M1023 Moment musical 3                          | PD                | "control track"                | 78, 2/4                                | 87 %                                   | ok                    | either                                             |
+| 23  | P schumm-3                                      | CC BY-SA 3.0 DE   | "Sechs Moments Musicaux…"      | 78, 2/4                                | 85 %                                   | ok                    | **keep (P)**                                       |
+| 24  | M1741 Venetian Boat Song                        | PD                | "control track"                | 56, 6/8; **pickup at tick 0**; 60 bpm  | 90 %                                   | ok                    | keep after fixes (I, tempo)                        |
+| 25  | M2080 Old French Song                           | PD                | "control track"                | 33, 2/4; **pickup at tick 0**          | 87 %                                   | ok                    | keep after the pickup fix (I)                      |
+| 26  | M781 Wedding Day                                | PD                | file name                      | 211, 4/4 + 2 changes                   | 90 %                                   | ok (upper reaches G1) | keep; check the crossings                          |
+| 27  | P liz_liebestraum                               | CC BY-SA 3.0 DE   | "Liebestraum No. 3"            | 88, 6/4 + 5 changes; pickup padded     | 85 %                                   | ok                    | keep                                               |
+| 28  | M1778 Clair de lune                             | PD                | "control track"                | 72, 9/8; 60 bpm                        | 85 %                                   | ok                    | P preferred                                        |
+| 28  | P deb_clai                                      | CC BY-SA 3.0 DE   | "Suite bergamasque"            | 72, 9/8                                | 87 %                                   | ok                    | **keep (P)** (title to set)                        |
+| 29  | P debussy_cc_6                                  | CC BY-SA 3.0 DE   | "Childrens Corner 6"           | 128, 2/4                               | 85 %                                   | ok                    | keep (title to set)                                |
+| 30  | M37 Gymnopédie 1                                | PD                | "control track"                | 47, 3/4; 60 bpm                        | 90 %                                   | ok                    | keep; listen (tempo)                               |
+| 31  | M263 The Entertainer                            | PD                | "The Entertainer"              | 152, 2/4                               | 90 %                                   | ok                    | keep                                               |
+| 32  | M23 Maple Leaf Rag                              | PD                | "control track"                | 144, 2/4; **pickup at tick 0**         | 90 %                                   | ok                    | keep after the pickup fix (I)                      |
+| 33  | M482 Solace                                     | PD                | "control track"                | 148, 2/4                               | 90 %                                   | ok                    | keep                                               |
+| 34  | M1540 Elite Syncopations                        | PD                | "control track"                | 148, 2/4; 60 bpm                       | 90 %                                   | ok                    | keep; listen (tempo)                               |
+| 36  | M2162 Bartók No. 2                              | PD                | "Romanian Folk Dance No. 2"    | 16, 2/4 (no repeats in the source)     | 73 %                                   | ok                    | keep with Nos. 1 and 3 (ours)                      |
+| 37  | M898 Rumores de la Caleta                       | PD                | "control track"                | 167, 3/8 + 4 changes; 60 bpm           | 85 %                                   | ok                    | keep; listen (tempo)                               |
+| 38  | M831 Swedish dance nr 9                         | CC BY 2.5         | file name                      | 38, 3/4                                | 90 %                                   | ok                    | keep                                               |
+| 38  | M815 Swedish dance nr 1                         | CC BY 2.5         | file name                      | 24, 3/4                                | 85 %                                   | ok                    | keep                                               |
+| 38  | the other eight dances (816, 820, 823, 826–830) | CC BY 2.5         | file name                      | 16–32 bars, 3/4                        | 85–90 %                                | ok                    | spares                                             |
+
+Not in the table: 35 and 39 (to make), and the other two Clementi movements (`sonatina-1-1.mid`, 26 bars; `sonatina-1-2.mid`, 70 bars: both 90 %, ok).
+
+### What changed in the docs
+
+- **The plan:**
+  - section 2's piano-midi.de rows: licence, file and tracks;
+  - its summary, and the answer on tracks per hand;
+  - question C answered;
+  - **question I added** (the pickups).
+- **The roadmap:** "Uploads from LilyPond get the title 'control track'", as a finding that doesn't block milestone 12.
+- **Nothing from `pm-candidates` is committed.** The throwaway test files were deleted before the commit.
+
+### Checks
+
+- Docs only: Prettier on the changed files.
+- CI: CI_ROUND2.
+
+### Questions (new or changed)
+
+- **C:** answered.
+- **I:** the six Mutopia pickups: pad the files (my proposal), or a first-bar offset in the manifest.
+- **The P-or-M pairs** (11, 15, 23, 28): I'd take the piano-midi.de file in each (performed, with pickups padded); 15, 23 and 28 also have good Mutopia files if you prefer PD to BY-SA.
+- **Still open:** A, B, D, E, F, G, H.

@@ -498,6 +498,7 @@ The section of that name at the end of this file.
 
 ## Other ideas (unscheduled)
 
+- **Uploads from LilyPond get the title "control track"** _(found in milestone 12, round 2)_: LilyPond names its MIDI's conductor track "control track", and `guessSongMetadata` takes a conductor track's name as the title. 21 of the 36 Mutopia candidate files came out as "control track" (bundled songs set their title in the manifest, so it doesn't block milestone 12). Fix: treat "control track" as a generic name (`isGeneric`), so the file name is used.
 - **A stage per song** _(after milestone 11.6)_: a stage per song in a playlist, per bookmark, or per song outside playlists, defaulting to "keep current". 11.6 has a stage per playlist only (decision 134): the song table has no room for a second column yet.
 - **Playlist seam frame** _(performance follow-up, present since milestone 11; mostly done in milestone 11 Phase 4)_:
   - **Before Phase 4:** placing a playlist's next song on the timeline cost a 45–57 ms first draw on the PC (strong to weak-cpu), after the worker's 16–21 ms reply; **on the Galaxy Tab S4 the seam frame took 960 ms** (Study, Balanced, crossfade cell). Evidence: `docs/reports/feat-m11-5-rolling-cages.md`, round 11.
