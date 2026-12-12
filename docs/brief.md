@@ -25,10 +25,10 @@ A browser-based piano practice visualizer: MIDI songs scroll down a perspective 
   - Session stats: total sessions, songs practiced, total practice time, most practiced song, last practice, average session length, …
   - Song stats: plays, total play time, bookmark count, …
   - Bookmark stats: plays, total play time, last played, …
+- MIDI input (play-along, scoring): planned, see `docs/roadmap.md`; its scope is set by its spec.
 
 **Out (for now)**
 
-- MIDI input / play-along / scoring — but the architecture keeps a seam for it.
 - Accounts, servers, cloud sync.
 - Song editing.
 
