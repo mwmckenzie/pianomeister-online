@@ -12,9 +12,10 @@ import { QUALITY_LEVELS } from '../src/core/settings/QUALITY_LEVELS'
  * - chromium, **Lite**: no bloom and a small particle pool, so parallel headless runs don't time
  *   out rendering in software; what the project has run at since milestone 9 (stored then as
  *   Off, which v14 migrates to Lite). In CI also half the pixels and no anti-aliasing.
- * - polish, **High**: the project that checks the looks, so every fill, the bloom and the
- *   shader detail are drawn (Lite and Minimal draw fallbacks: at Minimal, Diagonal stripes is
- *   Solid). High is what its tests were written against: Auto's level on a desktop GPU.
+ * - polish, **Balanced**: the project that checks the looks, so the bloom and the fills are
+ *   drawn (Lite and Minimal draw fallbacks: at Minimal, Diagonal stripes is Solid; Balanced draws
+ *   only the four heavy fills by theirs). High was tried first (Phase 5 round 2) and made the
+ *   slowest CI shard 11.5 min, over the 10 min bound, so Balanced it is.
  */
 
 /** chromium's render settings, stored at v6 (the seed's version). */
@@ -30,8 +31,8 @@ export const CHROMIUM_RENDER_V6 = {
   ...(process.env.CI ? { scaleAuto: false, scale: 0.5, maxPixelRatio: 1, antialias: 'off' } : {}),
 } as const
 
-/** polish's render settings, stored at the current version: High with its own details. */
-export const POLISH_RENDER = { quality: 'high', ...QUALITY_LEVELS.high.cost } as const
+/** polish's render settings, stored at the current version: Balanced with its own details. */
+export const POLISH_RENDER = { quality: 'balanced', ...QUALITY_LEVELS.balanced.cost } as const
 
-/** The same, stored at v6: High was called Medium before v14. */
-export const POLISH_RENDER_V6 = { ...POLISH_RENDER, quality: 'medium' } as const
+/** The same, stored at v6: Balanced was called Low before v14. */
+export const POLISH_RENDER_V6 = { ...POLISH_RENDER, quality: 'low' } as const

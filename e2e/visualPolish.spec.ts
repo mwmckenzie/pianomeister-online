@@ -230,7 +230,8 @@ test('@looks quality levels set their device settings; a tweak shows "modified"'
   await openPlayer(page)
   await openSidebarSection(page, 'render')
   const budget = page.getByTestId('setting-render-particleBudget-value')
-  await expect(budget).toHaveText('2048')
+  // The project's pinned level (e2e/pinnedQuality.ts).
+  await expect(budget).toHaveText(String(POLISH_RENDER.particleBudget))
   const quality = page.getByTestId('setting-render-quality-control')
   await choose(page, quality, 'Ultra')
   await expect(budget).toHaveText('4096')

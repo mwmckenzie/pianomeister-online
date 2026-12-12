@@ -15,7 +15,7 @@ const baseURL = `http://localhost:${port}/pianomeister-online/`
 
 /**
  * The functional projects' stored settings: each pinned to a quality level (e2e/pinnedQuality.ts:
- * chromium Lite, polish High), so no functional test depends on the device's Auto level.
+ * chromium Lite, polish Balanced), so no functional test depends on the device's Auto level.
  * chromium's is also without "Open Home when a new session starts" (milestone 9.2), which seeded
  * old sessions would set off. This only seeds the stored settings; the app's defaults are
  * unchanged. A test that seeds its own stored settings (e.g. a migration) opts out with
@@ -106,7 +106,7 @@ export default defineConfig({
       },
     },
     {
-      // Milestone 9's controls, presets and looks: at High, every look drawn in full.
+      // Milestone 9's controls, presets and looks: at Balanced, with bloom and the fills.
       name: 'polish',
       testMatch: /visualPolish\.spec\.ts/,
       grepInvert: /@visual|@perf/,
