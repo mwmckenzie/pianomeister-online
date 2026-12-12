@@ -57,6 +57,7 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 11, fix            | 2026-12-12 | #56                               | The governor's noisy-series test in 5 trials, not 20: 5.6 s on a runner, over Vitest's 5 s                                                    |
 | 7.6, fix           | 2026-12-12 | #57                               | The e2e seed waits for the player's own last opened write, which a slow runner landed after the seed                                          |
 | —                  | 2026-12-12 | #59                               | CI: the long jobs skip on docs-only changes; a docs-only push doesn't redeploy (standalone)                                                   |
+| 9.1, fix           | 2026-12-12 | #58                               | A saved look's pick waits for its database write, so a reload straight after saving keeps it (stages too)                                     |
 
 ## Milestone plan
 
@@ -83,7 +84,7 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 
 ### Planned, in order _(numbered when each starts)_
 
-1. **Saved-look fix:** `fix(m9.1)`, next ("Saved look lost on reload within milliseconds of saving", below).
+1. ✅ **Saved-look fix:** `fix(m9.1)`, #58 ("Saved look lost on reload within milliseconds of saving", below).
 2. **Tablet and touch layouts:** narrow and portrait layouts, pinch zoom on the Review page, two-pass sample loading.
 3. **Offline:** a service worker (brief decision 33).
 4. **MIDI input.**
@@ -182,7 +183,7 @@ Where the split methods of milestone 10.5 stand, measured with `npm run bench:ha
 - **Benchmark folder:** a local folder (`%USERPROFILE%\Music\midi`).
 - **Cage-informed hand split** _(follow-up of milestone 11.5)_: use the rolling cage plan to improve the split itself. 11.5 only counts notes "likely in the wrong hand" (they force their hand beyond the maximum stretch while the other hand's cage could take them within its comfortable span) and marks them uncertain in Review hands; detection is unchanged.
 
-### Saved look lost on reload within milliseconds of saving _(a `fix(m9.1)` PR of its own, right after milestone 11 Phase 5 merges)_
+### Saved look lost on reload within milliseconds of saving ✅ _(fixed: `fix(m9.1)`, #58, report `docs/reports/fix-m9-1-saved-look-reload.md`)_
 
 Found in Phase 5 (`docs/reports/feat-m11-phase5-ci.md`, round 2): "Save as new…" shows the new look at once, but `settingsStore.setLooks` writes it to the database without waiting (`void Promise.all(writes)`), and the picked look's id is written to localStorage first. A reload or a closed tab before the write commits loses the look, and the picker then reads "Custom". The window is milliseconds; Playwright's immediate reload hit it 3 of 3 at Balanced.
 
@@ -465,7 +466,7 @@ Phase 1b made 2 bevel segments (300 triangles) the rounded head at every level; 
 
 ## Planned work _(in order; each is numbered when it starts)_
 
-### Saved-look fix _(`fix(m9.1)`, next)_
+### Saved-look fix ✅ _(`fix(m9.1)`, #58)_
 
 A `fix(m9.1)` PR: saved looks moved to the database in milestone 9.1, whose work introduced the race (rule 3). "Saved look lost on reload within milliseconds of saving", under Standalone items above.
 
