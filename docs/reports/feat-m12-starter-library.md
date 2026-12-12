@@ -319,7 +319,7 @@ Not in the table: 35 and 39 (to make), and the other two Clementi movements (`so
 ### Checks
 
 - Docs only on the branch (`pm-candidates` is outside the repo; the throwaway test file was deleted).
-- CI: CI_ROUND4.
+- CI on `06db4de` (including the merge of main): docs only: `changes` and `docs` ran, the rest skipped; mergeable.
 
 ### Questions
 
