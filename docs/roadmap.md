@@ -52,7 +52,8 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 11, Phase 3b       | 2026-12-11 | #52                               | Auto quality: the probe, the governor, the Device tab                                                                                         |
 | 11, Phase 4 timing | 2026-12-12 | #53                               | Timing safety under load                                                                                                                      |
 | 11, Phase 5        | 2026-12-12 | #54                               | CI and regression guard; the milestone 11 close-out                                                                                           |
-| 11, fix            | pending    | #56                               | The governor's noisy-series test in 5 trials, not 20: 5.6 s on a runner, over Vitest's 5 s                                                    |
+| 11, fix            | 2026-12-12 | #56                               | The governor's noisy-series test in 5 trials, not 20: 5.6 s on a runner, over Vitest's 5 s                                                    |
+| 7.6, fix           | pending    | #57                               | The e2e seed waits for the player's own last opened write, which a slow runner landed after the seed                                          |
 
 ## Milestone plan
 
