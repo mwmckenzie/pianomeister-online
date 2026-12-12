@@ -6,15 +6,20 @@ import { expect, test } from './fixtures'
 import { SETTINGS_VERSION } from '../src/core/settings/loadSettings'
 
 import { CLARITY_DEMO, LONG_DEMO, openSong } from './contactSheet'
+import { POLISH_RENDER, POLISH_RENDER_V6 } from './pinnedQuality'
 import { choose, nudge, openSidebarSection, segment, setting, watchErrors } from './support'
 
 type Settings = Record<string, Record<string, unknown>>
 
-/** Seeds v6 settings (sections merged over the defaults) before the app loads. */
+/**
+ * Seeds v6 settings (sections merged over the defaults) before the app loads, at the project's
+ * pinned level (e2e/pinnedQuality.ts) unless they set render settings of their own.
+ */
 async function seed(page: Page, settings: Settings) {
+  const render = { ...POLISH_RENDER_V6, ...settings.render }
   await page.addInitScript(
     (value) => localStorage.setItem('pianomeister.settings', value),
-    JSON.stringify({ version: 6, settings }),
+    JSON.stringify({ version: 6, settings: { ...settings, render } }),
   )
 }
 
@@ -550,7 +555,10 @@ async function openWithLabels(page: Page, file = LONG_DEMO, title = 'Long demo')
   await openSong(page, file, title)
   await page.evaluate(
     (value) => localStorage.setItem('pianomeister.settings', value),
-    JSON.stringify({ version: SETTINGS_VERSION, settings: { names: { mode: 'notes' } } }),
+    JSON.stringify({
+      version: SETTINGS_VERSION,
+      settings: { names: { mode: 'notes' }, render: POLISH_RENDER },
+    }),
   )
   await page.goto('./#/?stats=1')
   await page.reload()

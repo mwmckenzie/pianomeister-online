@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 
 import { expect, test } from './fixtures'
+import { CHROMIUM_RENDER_V6 } from './pinnedQuality'
 import { nudge, openSidebarSection, SONG_IDS, seedPractice, watchErrors } from './support'
 
 /** Milestone 11, Phase 1a: nothing is drawn while nothing moves. */
@@ -46,24 +47,27 @@ async function rest(page: Page): Promise<number> {
 }
 
 async function open(page: Page, look: 'default' | 'particles' = 'default'): Promise<void> {
-  await page.addInitScript((particles) => {
-    const raf = window.requestAnimationFrame.bind(window)
-    let requests = 0
-    window.requestAnimationFrame = (run) => {
-      requests++
-      return raf(run)
-    }
-    Object.assign(window, { frameRequests: () => requests })
-    if (!particles) return
-    const effects = { sparks: true, explosion: true, sustain: 'smoke', pulse: true }
-    localStorage.setItem(
-      'pianomeister.settings',
-      JSON.stringify({
-        version: 6,
-        settings: { effects, appearance: { homeOnNewSession: false } },
-      }),
-    )
-  }, look === 'particles')
+  await page.addInitScript(
+    ({ particles, render }) => {
+      const raf = window.requestAnimationFrame.bind(window)
+      let requests = 0
+      window.requestAnimationFrame = (run) => {
+        requests++
+        return raf(run)
+      }
+      Object.assign(window, { frameRequests: () => requests })
+      if (!particles) return
+      const effects = { sparks: true, explosion: true, sustain: 'smoke', pulse: true }
+      localStorage.setItem(
+        'pianomeister.settings',
+        JSON.stringify({
+          version: 6,
+          settings: { effects, render, appearance: { homeOnNewSession: false } },
+        }),
+      )
+    },
+    { particles: look === 'particles', render: CHROMIUM_RENDER_V6 },
+  )
   await page.goto('./#/?stats=1')
   await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 60_000 })
 }
