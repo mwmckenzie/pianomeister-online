@@ -2,6 +2,57 @@
 
 Living document. The brief (`docs/brief.md`) records _decided_ scope; this file holds the plan for upcoming milestones and ideas not yet scheduled. When a milestone starts, its items move into `docs/milestones/mN.md` and decisions go into the brief.
 
+## How milestones are numbered _(from 2026-12-12)_
+
+1. **One goal per milestone.** Anything found along the way that isn't that goal becomes its own milestone or a roadmap item, unless it blocks the goal: then it's fixed in the milestone and noted in its report. Phases only if the spec lists them at the start.
+2. **A number is given when a milestone starts** (its spec is committed), and numbers are whole: no more 9.5 or 11.6. Planned work is an ordered list of names, without numbers.
+3. **Fixes after a merge** are `fix(mN)` PRs under that milestone's number.
+
+Old names (files, branches, reports, PRs) stay as they were; the history below is the index.
+
+## Milestone history
+
+In merge order on `main`. The number is the one used at the time. Dependency bumps and docs-only PRs (#1–#6, #11, #12) aren't listed.
+
+| Number             | Merged     | PR                                | Goal                                                                                                              |
+| ------------------ | ---------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 0                  | 2026-11-15 | — (`c027fa3`, straight to `main`) | Setup: base path, hash router, check script, placeholder page                                                     |
+| 1                  | 2026-11-15 | #7                                | Core: MIDI import, bar map, transport                                                                             |
+| 2                  | 2026-11-15 | #8                                | Audio: sampled piano, look-ahead scheduler, hands, pedal, metronome                                               |
+| 3                  | 2026-11-15 | #9                                | Engine: 3D highway, keyboard, effects, player screen                                                              |
+| 4                  | 2026-11-16 | #10                               | Song library: uploads, song details, backup                                                                       |
+| 5                  | 2026-11-16 | #13                               | Visual clarity: notes, lanes and keys that read apart                                                             |
+| 6                  | 2026-11-17 | #15                               | UI foundation: design system, settings registry, HUD, sidebar                                                     |
+| 7                  | 2026-11-18 | #16                               | Profiles, bookmarks, stats                                                                                        |
+| 7.5                | 2026-11-19 | #17                               | Shortcuts: rebind every command                                                                                   |
+| 7.6                | 2026-11-19 | #18                               | Now playing and play tracking                                                                                     |
+| 7.7                | 2026-11-20 | #19                               | Welcome and stats pages                                                                                           |
+| 8                  | 2026-11-20 | #20                               | Section overview and loop editor                                                                                  |
+| 9                  | 2026-11-22 | #21                               | Visual polish: post-processing and shader styles                                                                  |
+| 9.1                | 2026-11-23 | #23                               | Looks v2 and built-in looks                                                                                       |
+| 9.2                | 2026-11-23 | #24                               | Practice clarity: loop visibility, black notes, deeper black keys                                                 |
+| —                  | 2026-11-23 | #25                               | E2e hardening and testing policy (standalone)                                                                     |
+| 9.5                | 2026-11-24 | #27                               | Playlist mode                                                                                                     |
+| 10                 | 2026-11-24 | #28                               | Hand cages                                                                                                        |
+| 10.5               | 2026-11-24 | #29                               | Hand detection and split                                                                                          |
+| 10.6               | 2026-11-25 | #31                               | Note colour set editor                                                                                            |
+| 11, Phase 0        | 2026-11-25 | #32                               | Measure performance: benchmark mode                                                                               |
+| 11, Phase 1a       | 2026-11-26 | #33                               | Draw only what's in view, nothing at rest                                                                         |
+| 11, Phase 1b       | 2026-12-05 | #38                               | Rounded note heads with 2 bevel segments                                                                          |
+| 11, Phase 1c       | 2026-12-05 | #39                               | HUD renders only what changes; Play waits for samples; MIDI parsed once                                           |
+| 11, Phase 1d       | 2026-12-06 | #42                               | Protected zone, page shell, Playback options, Esc rule, finer slider steps                                        |
+| 11, fix            | 2026-12-06 | #43                               | Right-column toggles always toggle; centred cage borders; playfield layer order                                   |
+| 11, Phase 1e       | 2026-12-06 | #44                               | Every page on the shared page shell                                                                               |
+| 11, fix            | 2026-12-07 | #45                               | GPU pixel cases: window buffers presized; the refill effect measured on its own                                   |
+| 11.5               | 2026-12-10 | #46                               | Rolling hand cages. _Not performance; would be its own milestone under the new rule._                             |
+| 11.6               | 2026-12-10 | #48                               | Global playfield, Stages and Set for all Looks. _Not performance; would be its own milestone under the new rule._ |
+| 11, fix (docs)     | 2026-12-10 | #49                               | GPU square-heads pixel cases traced, kept as known issues                                                         |
+| 11, Phase 3a       | 2026-12-10 | #50                               | Quality levels Ultra to Minimal and their cuts                                                                    |
+| 11, Phase 4 clock  | 2026-12-11 | #51                               | The audio clock in the benchmark; real, inaudible audio on the PC                                                 |
+| 11, Phase 3b       | 2026-12-11 | #52                               | Auto quality: the probe, the governor, the Device tab                                                             |
+| 11, Phase 4 timing | 2026-12-12 | #53                               | Timing safety under load                                                                                          |
+| 11, Phase 5        | 2026-12-12 | #54                               | CI and regression guard; the milestone 11 close-out                                                               |
+
 ## Milestone plan
 
 | #    | Milestone                                    | Contents                                                                                                                                                                                                                                                                                                    | Status  |
@@ -11,7 +62,7 @@ Living document. The brief (`docs/brief.md`) records _decided_ scope; this file 
 | 5    | **Visual clarity**                           | 3D note heads; lifted black-key-lane notes with contact shadow; black-key lane shading; simple built-in shading; keyboard dimensions + rounded key edges; key edge profile (none / chamfer / rounded); animated keys; velocity-scaled effects; render quality (resolution, anti-aliasing)                   | ✅ done |
 | 6    | **UI foundation**                            | Design system (tokens + Reka UI components), settings registry with reset to default everywhere; settings in two homes (playfield sidebar + settings window); Quiet player HUD with toolbar and timeline; song picker; restyled Library; animated menus (respect reduced motion)                            | ✅ done |
 | 7    | **Profiles, bookmarks, stats**               | (was milestone 5) Built on the new UI, incl. profile and bookmark management screens; bookmark manager page; picker stats and sorting (plays, time, last played, bookmarks); "Full song" tracked as a bookmark                                                                                              | ✅ done |
-| 7.5  | **Shortcuts**                                | Settings → Shortcuts tab to rebind every command (press-to-record, conflict warnings, per-command reset, reset all), built on the command registry; later reused for MIDI pedal/foot-switch mapping in milestone 12                                                                                         | ✅ done |
+| 7.5  | **Shortcuts**                                | Settings → Shortcuts tab to rebind every command (press-to-record, conflict warnings, per-command reset, reset all), built on the command registry; later reused for MIDI pedal/foot-switch mapping (planned: MIDI out and pedal/foot-switch mapping)                                                       | ✅ done |
 | 7.6  | **Now playing & play tracking**              | The HUD shows exactly what's playing (a matching bookmark, Full song, or the setup itself); plays count starts; song stats include other setups, so editing or deleting bookmarks never changes a song's totals                                                                                             | ✅ done |
 | 7.7  | **Welcome & stats** _(design session first)_ | Welcome start screen (greeting, pick up where you left off, highlights, at a glance, suggestions, quick actions); stats page (time ranges, drill-down, charts, records, CSV export)                                                                                                                         | ✅ done |
 | 8    | **Section overview & loop editor**           | Horizontal 2D song overview; select A–B bars on it; create bookmarks from a selection                                                                                                                                                                                                                       | ✅ done |
@@ -22,8 +73,20 @@ Living document. The brief (`docs/brief.md`) records _decided_ scope; this file 
 | 10   | **Hand caging**                              | Per-bar hand-position look-ahead (design session first, using code from the Unity app)                                                                                                                                                                                                                      | ✅ done |
 | 10.5 | **Hand detection and split**                 | Per-note right/left hand assignment from the MIDI (voice detection with confidence and reasons, note-level split for two-handed voices, overrides); replaces milestone 10's `handOf(note)` and feeds the hand cages. Source brief: `docs/milestones/m10-5-hand-detection-brief.md`                          | ✅ done |
 | 10.6 | **Note colour set editor** _(spec first)_    | Settings → Appearance → Note colours: edit the built-in note colour sets in place (reset per colour and per set), save, rename, duplicate and delete custom sets, live preview; looks carry the custom set they use                                                                                         | ✅ done |
-| 11   | **Performance on weak hardware**             | Benchmark mode first (Phase 0, was milestone 12), then wasted work, the renderer, quality levels with an automatic governor, timing under load, CI guard; a PR per phase. Brief: `docs/milestones/m11-performance.md`                                                                                       | ✅ done |
-| 12   | **Tablet, MIDI out, offline**                | (was milestone 11; its performance pass is now milestone 11) Touch UI, MIDI out, service worker / offline; load piano samples in two passes (middle octaves first), raised in priority: 23.4 s to load the samples on the Galaxy Tab S4                                                                     |         |
+| 11   | **Performance on weak hardware**             | Benchmark mode first (Phase 0), then wasted work, the renderer, quality levels with an automatic governor, timing under load, CI guard; a PR per phase. Brief: `docs/milestones/m11-performance.md`. Close-out: `docs/reports/feat-m11-phase5-ci.md`, "Milestone 11 close-out"                              | ✅ done |
+| 12   | **Starter library**                          | About 30 well-known piano pieces that anyone may use and redistribute (public domain compositions, freely licensed MIDI), early intermediate to advanced. Spec: `docs/milestones/m12.md`                                                                                                                    | started |
+
+### Planned, in order _(numbered when each starts)_
+
+1. **Saved-look fix:** a fix PR, next ("Saved look lost on reload within milliseconds of saving", below).
+2. **Tablet and touch layouts:** narrow and portrait layouts, pinch zoom on the Review page, two-pass sample loading.
+3. **Offline:** a service worker (brief decision 33).
+4. **MIDI input.**
+5. **Practice analysis page.**
+6. **MIDI out and pedal/foot-switch mapping.**
+7. **Device validation:** last.
+
+Details for each are under "Planned work" below.
 
 ### Why this order
 
@@ -33,8 +96,9 @@ Living document. The brief (`docs/brief.md`) records _decided_ scope; this file 
 - **Visual polish after the features settle (9, 9.1):** post-processing and shader styles change how everything looks; doing them once the screens and scene are stable avoids re-tuning. Quality presets keep tablets smooth.
 - **Practice clarity right after looks (9.2):** while practising, the loop ending is a surprise, lifted black notes read late on a tilted camera, and pressed white keys show the black keys' bottoms. It's highway and keyboard work on the freshly settled visuals, and its new settings join looks.
 - **Hand caging (10)** is exploratory and independent — it can move earlier if it becomes the priority.
-- **Performance before the tablet pass (11 → 12):** nothing can be judged without measuring, so benchmark mode comes first, as Phase 0 of milestone 11; the tablet work then starts from a renderer that holds up on weak hardware.
-- **Tablet pass (12)**, with a quick iPad check at the end of every milestone so problems surface early.
+- **Performance before the tablet pass (11 → Tablet and touch layouts):** nothing can be judged without measuring, so benchmark mode comes first, as Phase 0 of milestone 11; the tablet work then starts from a renderer that holds up on weak hardware.
+- **Starter library (12)**, then the planned list in its order (decided 2026-12-12).
+- **Tablet and touch layouts**, with a quick iPad check at the end of every milestone so problems surface early.
 
 ## Standalone items (not tied to a milestone)
 
@@ -169,7 +233,7 @@ Found in Phase 5 (`docs/reports/feat-m11-phase5-ci.md`, round 2): "Save as new�
 
 ### 7.5 Shortcuts _(milestone 7.5)_
 
-Settings → **Shortcuts** tab to rebind every command: press-to-record a key, conflict warnings (two commands on one key in the same scope), per-command reset and reset all. Built on the command registry (`src/core/commands/COMMANDS.ts`, brief decision 80), which already holds every command's id, label, default keys and scope. Later reused for MIDI pedal / foot-switch mapping in milestone 12.
+Settings → **Shortcuts** tab to rebind every command: press-to-record a key, conflict warnings (two commands on one key in the same scope), per-command reset and reset all. Built on the command registry (`src/core/commands/COMMANDS.ts`, brief decision 80), which already holds every command's id, label, default keys and scope. Later reused for MIDI pedal / foot-switch mapping (planned: MIDI out and pedal/foot-switch mapping).
 
 ### 7.6 Now playing & play tracking _(milestone 7.6)_
 
@@ -342,7 +406,7 @@ Brief decision 131. Found by reading the code, then checked on screen at 1440 ×
 | **Tempo, loop and profile popovers**: open towards the middle              | open towards the gutter or the top band, never the middle                  |
 | **Tooltips** (transport, reset buttons): placed by room                    | above or to the side, away from the zone; none over the zone while playing |
 | **The playfield panel's menus** when they have no room                     | inside the panel                                                           |
-| **HUD columns and overview strip** on narrow and portrait screens          | milestone 12's layouts (listed there too)                                  |
+| **HUD columns and overview strip** on narrow and portrait screens          | Tablet and touch layouts (planned; listed there too)                       |
 | **Perf overlay**: bottom left (a developer tool, exempt)                   | top-right corner anyway, so screenshots and runs stay clean                |
 
 Fine: the loop editor (a full page that replaces the playfield: you're editing, not reading ahead, and the engine is frozen under it), Home, the benchmark (not practising), and the playfield panel as long as the playfield reflows (highway and keyboard narrow) instead of being covered.
@@ -394,13 +458,38 @@ Phase 1b made 2 bevel segments (300 triangles) the rounded head at every level; 
   - **30-minute memory soak** (no growth while listening): a listening playlist for 30 min with quiet audio, reading the heap and `renderer.info` every minute.
 - **Mainstream and Weak on real devices:** in "Device validation" below.
 
-### Tablet, MIDI out, offline _(milestone 12)_
+## Planned work _(in order; each is numbered when it starts)_
+
+### Saved-look fix _(a fix PR, next)_
+
+"Saved look lost on reload within milliseconds of saving", under Standalone items above.
+
+### Tablet and touch layouts
 
 - Layouts for narrow and portrait screens that keep the HUD columns and the overview strip out of the protected zone (brief decision 131).
 - Touch pinch zoom on the Review page (drag pans and the buttons zoom since milestone 10.5).
 - **Two-pass sample loading, raised in priority** _(Galaxy Tab S4, milestone 11 Phase 3, `test-results/bench/bench-tablet-2026-12-10-1938.json`)_: on the tablet the samples finished loading at **23.4 s**, the first frame came at 11.1 s and the song opened at 5.2 s (production build over USB port forwarding, so no network delay is counted). Load the middle octaves first so a tablet can play within seconds; do it early in milestone 12.
 - **Sample decoding is CPU-bound (1.0–1.3 s):** consider with two-pass loading. Locally all 177 files (14.9 MB) download in 0.15–0.2 s, then take 1.0–1.3 s more to decode (milestone 11 Phase 1c report, round 1), so a first pass of fewer samples would shorten decoding as well as download.
-- Check the loop repeat's draw calls on the tablet (measured by milestone 11's benchmark, fixed in its Phase 2 if needed) (worst case 223 at Medium: one-bar loop at look-ahead 32); fallback = one instanced draw per layer, rebuilt on loop change.
+
+### Offline
+
+A service worker so the app and its songs work without a connection (brief decision 33: until then, persistent storage and the web app manifest).
+
+### MIDI input
+
+A MIDI keyboard as input: notes from the player on the same event bus as playback (brief, architecture outline). The brief's v1 scope lists "MIDI input / play-along / scoring" as out of scope; its spec decides what's in.
+
+### Practice analysis page
+
+Spec first.
+
+### MIDI out and pedal/foot-switch mapping
+
+MIDI out (WEBMIDI.js, per-hand routing), and MIDI pedals and foot switches as command bindings on the Shortcuts tab (brief decision 88: `Binding` is a tagged union so a `{ kind: 'midi', … }` binding can be added).
+
+### Device validation _(last)_
+
+The section of that name at the end of this file.
 
 ## Other ideas (unscheduled)
 
@@ -462,4 +551,5 @@ Everything that needs a real device, done together at the end. The Tab S4 (Adren
   - which level the probe picks;
   - how the governor steps during dense passages: whether it reaches Minimal, which is allowed on tablets by the governor's usual rules;
   - Lite stays the tablet default until Auto ships.
-- **Also from the 3a tablet run** (roadmap items above): two-pass sample loading (milestone 12), the playlist seam frame, and main-thread long tasks. Re-measure each after its fix.
+- Check the loop repeat's draw calls on the tablet (measured by milestone 11's benchmark, fixed in its Phase 2 if needed) (worst case 223 at Medium: one-bar loop at look-ahead 32); fallback = one instanced draw per layer, rebuilt on loop change.
+- **Also from the 3a tablet run** (roadmap items above): two-pass sample loading (Tablet and touch layouts), the playlist seam frame, and main-thread long tasks. Re-measure each after its fix.

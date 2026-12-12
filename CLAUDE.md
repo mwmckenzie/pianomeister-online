@@ -111,6 +111,14 @@ Permanent. Check every new UI against them, on every platform and form factor.
 - Tests sit next to the code: `foo.ts` → `foo.spec.ts`.
 - Comments explain _why_, not _what_.
 
+## Milestones
+
+The rules (also at the top of `docs/roadmap.md`, with the history):
+
+1. **One goal per milestone.** Anything found along the way that isn't that goal becomes its own milestone or a roadmap item, unless it blocks the goal: then fix it and note it in the report. Phases only if the spec lists them at the start.
+2. **A number is given when a milestone starts** (its spec is committed), and numbers are whole (no 9.5 or 11.6). Planned work is an ordered list of names, without numbers.
+3. **Fixes after a merge** are `fix(mN)` PRs under that milestone's number.
+
 ## Working rules
 
 - For anything touching more than one file: plan first, then implement.
