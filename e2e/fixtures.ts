@@ -42,6 +42,13 @@ function silentWav(): Buffer {
 const SILENT = silentWav()
 
 /**
+ * `PW_CPU_THROTTLE=<rate>` slows every page's main thread (DevTools' CPU throttle), to reproduce
+ * a slow CI runner on a fast PC: at 8× a local run with `CI=1` fails where the runner's did
+ * (milestone 11 Phase 5). Not set in CI.
+ */
+const CPU_THROTTLE = Number(process.env.PW_CPU_THROTTLE ?? 1)
+
+/**
  * Every test serves the piano samples from memory instead of the preview server. With several
  * workers each fresh browser downloading them all, the one server process was the shared
  * bottleneck: pages, chunks and songs queued behind samples and unrelated tests timed out under
@@ -67,6 +74,10 @@ export const test = base.extend({
         await route.fallback()
       }
     })
+    if (CPU_THROTTLE > 1) {
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_THROTTLE })
+    }
     await use(page)
   },
 })
