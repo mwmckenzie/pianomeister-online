@@ -49,7 +49,20 @@ Spec: `docs/milestones/m12.md`. Plan: `docs/milestones/m12-plan.md`. From main a
 ### Checks
 
 - Docs only: Prettier on the changed files.
-- **CI on this PR (the first live check of #59):** CI_JOBS
+- **CI on this PR (the first live check of #59),** run on `6c98339`:
+
+  | Workflow | Job                   | Result                                                |
+  | -------- | --------------------- | ----------------------------------------------------- |
+  | CI       | changes               | ran, success (8 s): docs only                         |
+  | CI       | docs                  | ran, success (12 s): Prettier on the changed Markdown |
+  | CI       | check                 | **skipped**                                           |
+  | CI       | counters              | **skipped**                                           |
+  | CI       | bench                 | **skipped**                                           |
+  | E2E      | changes               | ran, success (9 s)                                    |
+  | E2E      | e2e (the four shards) | **skipped**                                           |
+  | E2E      | report                | **skipped**                                           |
+
+  GitHub shows the PR as mergeable, state "clean": the skipped required `check` counts as passing, as #59 intended. A run that was 15–20 minutes of jobs on a code PR took about 25 s.
 
 ### Questions
 
