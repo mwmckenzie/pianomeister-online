@@ -8,15 +8,7 @@ import { SETTINGS_VERSION } from '../src/core/settings/loadSettings'
 
 import { CLARITY_DEMO, LONG_DEMO, openSong } from './contactSheet'
 import { LABELS_RENDER, POLISH_RENDER, POLISH_RENDER_V6 } from './pinnedQuality'
-import {
-  choose,
-  nudge,
-  openSidebarSection,
-  readStore,
-  segment,
-  setting,
-  watchErrors,
-} from './support'
+import { choose, nudge, openSidebarSection, segment, setting, watchErrors } from './support'
 
 // Each test opens its own page and settings, so the file's tests run in parallel, over every
 // worker of the shard that gets the file, not one worker in turn (milestone 11 Phase 5: CI's
@@ -308,11 +300,8 @@ test('@looks looks: apply with Undo, modified, save as new, persist, delete with
   await expect(select).toContainText('Neon night')
   await expect(select).not.toContainText('modified')
 
-  // The look is written to the database in the background; a reload before the write commits
-  // loses it (milestone 11 Phase 5, round 2). Reload once it's stored.
-  await expect
-    .poll(async () => (await readStore<{ name: string }>(page, 'looks')).map((l) => l.name))
-    .toContain('Neon night')
+  // Straight after the select shows it: the pick waits for the look's database write, so a
+  // reload now finds both (fix(m9.1); before, the pick was stored first and read "Custom").
   await page.reload()
   await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
   // The panel's open state is kept across reloads (brief decision 63).
