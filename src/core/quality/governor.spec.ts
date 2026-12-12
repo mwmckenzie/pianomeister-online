@@ -148,7 +148,9 @@ describe('the governor', () => {
 
   it('never flaps on noisy series: at most one change per song', () => {
     const random = mulberry32(7)
-    for (let trial = 0; trial < 20; trial++) {
+    // 5 trials of 6 songs: 14 steps down and 4 up, and a governor that steps twice in a play
+    // fails here. 20 trials took 5.6 s on a CI runner, over Vitest's 5 s (fix(m11)).
+    for (let trial = 0; trial < 5; trial++) {
       let state = initialGovernor('high')
       for (let song = 0; song < 6; song++) {
         // Noisy frames around the budget, with stutters of varying length, pauses and loops.
