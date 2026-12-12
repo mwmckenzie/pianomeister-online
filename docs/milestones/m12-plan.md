@@ -232,10 +232,20 @@ That's about a day, mostly re-measuring, and it falls out of question A anyway.
 3. **piano-midi.de**, once question C is answered: the same checks, plus tracks per hand.
 4. **Our own files**, in this order: Minuet, Canon (rounds with you), Bartók 1 and 3, Gershwin, Celtic.
 5. **Code, after you approve the list** (one round each, tests first):
-   1. the `source` fields (manifest, song details, CREDITS test, brief decision);
-   2. the stored-data mapping (section 5), once Canon's and Minuet's files are final;
-   3. adding the songs: `public/songs/`, the manifest and its tags, `CREDITS.md`, and the cost check (bundle size, manifest load, Library and picker with about 30 songs; songs load when opened).
-6. **The tests and the benchmark,** as question A decides; baselines measured again; full validation of the renderer cases on the final commit.
+   1. **the `source` fields and the first-bar offset** (I):
+      - the manifest's `source` object, the song details row, the CREDITS test, a brief decision;
+      - a `barOneStartTick` in the manifest wired to the bar map, as the meter override already is for uploads.
+   2. **the stored-data mapping** (section 5), with the bookmark manager's "song replaced: check the bars" mark (E). Hand and meter overrides on the old Canon and Minuet are dropped (F). This needs Canon's and Minuet's final files.
+   3. **the tests split** (A):
+      - the old three move to `test-fixtures/midi/` with `git mv`;
+      - `readFixture` points there; the unit tests that read files use them unchanged;
+      - a roadmap line for replacing them later.
+   4. **the songs:**
+      - `public/songs/` (Invention 1 removed), the manifest, tags, `CREDITS.md`;
+      - the six tempos set in their files (section 10);
+      - the cost check.
+   5. **the e2e tests, pixel cases, contact sheets and benchmark** move to the new Canon and Minuet, and to Invention No. 8 in the benchmark's light segment and crossfade (B).
+6. **Full validation on the final commit:** baselines measured once (counters, pixel cases, contact sheets, the benchmark).
 
 ## 9. Questions
 
@@ -243,13 +253,20 @@ That's about a day, mostly re-measuring, and it falls out of question A anyway.
   - **(a)** copy today's three into `test-fixtures/midi/`, so nothing in the tests changes now. Their unknown source stays in the public repo, as it already is in its history. Their replacement is the later roadmap item.
   - **(b)** move the tests to the new files in this milestone.
   - I'd take (a): it keeps this milestone to its goal.
+  - **Answer (round 3):** split. The e2e tests, pixel cases, contact sheets and benchmark move to the new Canon and Minuet (and Invention No. 8) in this milestone, with baselines measured again once at the end. The unit tests that read files use the old three, moved to `test-fixtures/midi/` with `git mv`. A roadmap line covers replacing those later.
 - **B. The benchmark's Invention 1** (light segment, the crossfade's second song): replace it with Invention No. 8 (candidate 2, similar texture), and re-measure those cells along with Canon's?
+  - **Answer:** yes, Invention No. 8; measured again in the final full validation.
 - **C. piano-midi.de:** answered in round 2. You downloaded the files and copied the licence wording; they're checked (the report's review table).
 - **D. Mozart K. 397 (Mutopia #2034)** comes from a 1951 edition: keep it (Mozart's notes, a plain edition) or drop it under rule 1?
+  - **Answer:** drop Mozart K. 397.
 - **E. "Flagged for review" bookmarks** need a small mark in the bookmark manager ("the song was replaced: check the bars"): in scope here, as part of the mapping?
+  - **Answer:** yes, in scope.
 - **F. Hand and meter overrides** on the old Canon and Minuet: drop them (they describe the old file), as proposed?
+  - **Answer:** yes, drop them.
 - **G. Swedish dances:** test nr 9 and nr 1 first?
+  - **Answer:** yes, nr 9 and nr 1 first.
 - **H. The saved-look fix (#58)** is open, not merged, so it has no history row here yet. It also edits `docs/roadmap.md`, which the new rule 5 gives to the milestone branch. Remove its roadmap edits before you merge it, so this branch adds its row?
+  - **Answer:** #58 is merged as it is; then main is merged into this branch and the history row sorted out. #58 was still open when round 3 was written.
 - **I. Pickups in six Mutopia files.**
   - The files: Für Elise (931), the Nocturne (1590), the Venetian Boat Song (1741), the Old French Song (2080) and Maple Leaf Rag (23) start with an eighth-note pickup; Tambourin (487) with a half-bar one.
   - LilyPond's MIDI puts the pickup at tick 0 with no short bar, so in the app every bar line sits early by the pickup's length. That's check 3 failing.
@@ -257,3 +274,43 @@ That's about a day, mostly re-measuring, and it falls out of question A anyway.
     - **(a)** pad each file with rests so the pickup ends where bar 1 begins. A small script on the MIDI, or a regenerated file if LilyPond is installed. Recorded in `changes`.
     - **(b)** let the manifest carry a first-bar offset, as the meter override already does for uploads (`barOneStartTick`). An app change.
   - I'd take (a): it keeps the app change to the licence fields. The piano-midi.de files pad their pickups already (bar numbers then run one ahead of the score's: the pickup is bar 1).
+  - **Answer:** the manifest's first-bar offset, not padding. It fixes both the six Mutopia pickups and piano-midi.de's bar numbers, and leaves every file as downloaded; wiring it to the manifest is in scope.
+- **Also answered:** where both sites have a piece (11, 15, 23, 28), the piano-midi.de file, pending your listening.
+
+## 10. Round 3 (2026-12-12): bands, tempos, repeats
+
+### The horizontal bands on the piano-midi.de highways
+
+- **They're the alternate-bar shading and the bar lines, not extra bars.**
+- **The bar counts match the scores:** Golliwogg's Cakewalk 128, the Pathétique's Adagio 73, the Moonlight's first movement 69. Moment musical No. 3 has 78 bars in both files, and its two highways at bar 9 show the same lines in the same places.
+- **The bars are in tick space,** so piano-midi.de's rubato tempo maps don't move or add them.
+- **Why the bands are denser in some shots:** short bars (2/4) put more bars in the look-ahead than 9/8 or 4/4 do. Golliwogg's Cakewalk and the Pathétique are both 2/4.
+- **Two irregular bars, both in the files' own meter and with the score's bar count:**
+  - the Pathétique has one 9/16 bar (bar 21) where the file fits a flourish;
+  - Liebestraum's 12/4 and 8/4 bars (26–27, 61–62) are its cadenzas.
+- **Check 3 holds** for both.
+
+### Tempos for the 60 bpm Mutopia files
+
+The marks are as typeset in each `.ly` (from the edition). The values are my proposals: set as tempo events in the file, and recorded in `source.changes` ("tempo set from the score's mark: ♩. = 54").
+
+| #   | File                      | The score's mark                                                                                                        | In the file now              | Proposed                                                  |
+| --- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------- |
+| 1   | M5 Prelude in C           | none (Bach marks none); the typesetter wrote `\tempo 4=60` himself                                                      | ♩ = 60                       | keep ♩ = 60 (a deliberate choice, within the usual 60–72) |
+| 24  | M1741 Venetian Boat Song  | "Allegretto tranquillo", 6/8                                                                                            | ♩ = 60, so ♩. = 40: too slow | ♩. = 54                                                   |
+| 30  | M37 Gymnopédie No. 1      | "Lent et douloureux", 3/4                                                                                               | ♩ = 60                       | ♩ = 66                                                    |
+| 34  | M1540 Elite Syncopations  | none in the `.ly`; the Stark edition's mark to check                                                                    | ♩ = 60                       | ♩ = 80, once the edition is checked                       |
+| 37  | M898 Rumores de la Caleta | sections marked "Meno tempo", "Lento", "cadenza lento"; the opening mark isn't in the `.ly`, so the edition's is needed | ♩ = 60 throughout            | one tempo per section, from the edition                   |
+| 28  | M1778 Clair de lune       |                                                                                                                         |                              | not needed: the piano-midi.de file is the one kept        |
+
+- **For 34 and 37** I need the edition's marks: a PDF of the Stark (1902) and Unión Musical Española editions in `pm-candidates`, or the marks read off by you.
+
+### Repeats: the Gymnopédie plays once through
+
+- **The file has 47 bars:** 141 s at ♩ = 60, where a performance runs about 78 bars and 3–3½ minutes.
+- **Why:** the typesetter turned the original's written-out second half into a `\repeat volta` (a comment in the source says so), and the MIDI wasn't unfolded.
+- **Others play their repeats:** Maple Leaf Rag's volta repeats come out unfolded (144 bars, AABBACCDD).
+- **The sources alone don't say which files play their repeats,** so repeats are part of your listening and of the overview check, file by file.
+- **Fix for the Gymnopédie,** with your ruling on "files as downloaded":
+  - unfold the repeat in the file (recorded in `changes`), as the tempo fix is;
+  - or keep it as it is, half length.

@@ -200,3 +200,55 @@ Not in the table: 35 and 39 (to make), and the other two Clementi movements (`so
 - **I:** the six Mutopia pickups: pad the files (my proposal), or a first-bar offset in the manifest.
 - **The P-or-M pairs** (11, 15, 23, 28): I'd take the piano-midi.de file in each (performed, with pickups padded); 15, 23 and 28 also have good Mutopia files if you prefer PD to BY-SA.
 - **Still open:** A, B, D, E, F, G, H.
+
+## Round 3 (2026-12-12): your answers; bands, tempos, repeats
+
+### Your answers (plan section 9)
+
+- **A:** split.
+  - The e2e tests, pixel cases, contact sheets and benchmark move to the new songs, with baselines once at the end.
+  - The unit tests use the old three, moved to `test-fixtures/midi/` with `git mv`; a roadmap line covers replacing them.
+- **B:** Invention No. 8.
+- **D:** Mozart K. 397 dropped.
+- **E:** the "song replaced" mark is in scope.
+- **F:** the overrides are dropped.
+- **G:** Swedish nr 9 and nr 1 first.
+- **H:** you merge #58; I then merge main and fix the row. **#58 is still open**, so that's still to do.
+- **I:** the manifest's first-bar offset, wired in if needed.
+- **The P-or-M pairs:** piano-midi.de, pending your listening.
+- **The order of work** (plan section 8, step 5) now follows these: the `source` fields and the first-bar offset first, the mapping with the review mark, the tests split, the songs, then the e2e and benchmark move.
+
+### The bands on the piano-midi.de highways (plan section 10)
+
+- **What they are:** the alternate-bar shading and the bar lines. The tempo maps make no extra bars.
+- **The bar counts match the scores:** Golliwogg 128, the Pathétique 73, the Moonlight 69.
+- **Moment musical No. 3** has 78 bars in both versions, with identical lines at bar 9.
+- **The density comes from the meter:** 2/4 bars are short, so more fit in the look-ahead.
+- **Check 3 holds.** The Pathétique's single 9/16 bar and Liebestraum's 12/4 and 8/4 cadenza bars are the files' own, with the score's bar count.
+
+### Tempos (plan section 10)
+
+- **Clair de lune** doesn't need one: the piano-midi.de file is the one kept.
+- **Proposed:**
+  - Prelude in C (5): keep ♩ = 60, the typesetter's own choice;
+  - Venetian Boat Song (1741): ♩. = 54, from "Allegretto tranquillo";
+  - Gymnopédie (37): ♩ = 66, from "Lent et douloureux".
+- **Need the edition's marks:** Elite Syncopations (1540), and Rumores de la Caleta (898), which wants one tempo per section.
+- Each is set in the file and recorded in `source.changes`.
+
+### Found: the Mutopia Gymnopédie plays once through
+
+- 47 bars (141 s), where a performance is about 78 bars.
+- The typesetter folded the written-out second half into a volta repeat that the MIDI doesn't unfold.
+- Repeats are part of the listening and overview checks for every Mutopia file. Maple Leaf Rag does play its repeats.
+
+### Checks
+
+- Docs only: Prettier on the changed files.
+- CI: CI_ROUND3.
+
+### Questions
+
+- **The two tempo marks** (Elite Syncopations, Rumores): a PDF of each edition in `pm-candidates`, or the marks from you.
+- **The Gymnopédie:** unfold its repeat in the file (recorded in `changes`), or keep it half length.
+- **Your verdict on the five files** (plan question 2).
