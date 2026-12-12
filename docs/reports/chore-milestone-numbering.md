@@ -102,3 +102,22 @@ The two `src/` comment changes stay.
 
 - Prettier: the changed files pass (`m12.md` as given).
 - `npm run check`: passes (type-check, lint with the 4 old warnings in `e2e/culling.spec.ts`, 1326 unit tests in 191 files).
+
+### The PR
+
+**#55** against main. First run of its checks:
+
+- **check failed** on a unit-test timeout, not on this change: `src/core/quality/governor.spec.ts`, "never flaps on noisy series: at most one change per song", took 5.6 s on the runner against Vitest's 5 s default (locally it passes, 10 of 10). It's milestone 11 Phase 3b's test.
+- **E2E shard 2 failed:**
+  - `e2e/longNames.spec.ts:112` "HUD line (sidebar open)… at 1280×720" failed, and its retry too;
+  - after `seedPractice` reloads, `hud-bookmark` never appears;
+  - likely cause: a race between the seeded `lastOpened` entry and the app's own write of it for the start-up song (the test waits for the HUD, not for that write);
+  - it passed in all three of #54's E2E runs, and locally 6 of 6 under `CI=1`.
+- Re-running only the failed jobs: **all checks pass** (check, counters, bench, E2E shards 1–4, report).
+
+Both are flaky tests that predate this branch. By rule 1 they're not this PR's goal, so neither is fixed here.
+
+**Proposed roadmap items** (not added yet):
+
+- `fix(m11)` for the governor test's time: Phase 3b introduced it. A smaller noisy series, or a set timeout for that one test.
+- A fix for the longNames seed race, under the milestone that introduced the test (milestone 7.6, #18: `fix(m7.6)`). The fix: wait for the app's `lastOpened` write before seeding, or seed before the first load.
