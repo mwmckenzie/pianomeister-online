@@ -245,7 +245,7 @@ Not in the table: 35 and 39 (to make), and the other two Clementi movements (`so
 ### Checks
 
 - Docs only: Prettier on the changed files.
-- CI: CI_ROUND3.
+- CI on `18c09c2`: docs only: `changes` and `docs` ran, the rest skipped; mergeable.
 
 ### Questions
 
