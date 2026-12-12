@@ -15,7 +15,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Whether anything outside the docs changed (scripts/ci-changes.mjs: docs/**, **/*.md and
+  # LICENSE are docs, unless under public/, src/, e2e/, scripts/, test-fixtures/ or .github/).
+  # On a docs-only pull request the long jobs are skipped, and GitHub counts a skipped job as
+  # passing, so the required check doesn't block the merge. They run unless this job said "docs
+  # only": if it fails, everything runs. A run by hand runs everything.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+      docs: ${{ steps.diff.outputs.docs }}
+    steps:
+      # A pull request checks out its test merge: HEAD^1 is the base, so this is its diff.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: diff
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            node scripts/ci-changes.mjs HEAD^1 HEAD >> "$GITHUB_OUTPUT"
+          else
+            node scripts/ci-changes.mjs >> "$GITHUB_OUTPUT"
+          fi
+
   check:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -33,6 +58,8 @@ jobs:
   # playwright test --project=counters` writes them again. No retry: a pass on a retry would hide
   # a race (milestone 11 Phase 5).
   counters:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -66,6 +93,8 @@ jobs:
   # never a gate: software WebGL on shared runners is too noisy and doesn't measure GPU-bound
   # cost; the fast loop on real hardware is the guard (milestone 11 Phase 5).
   bench:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     continue-on-error: true
     timeout-minutes: 15
@@ -97,3 +126,24 @@ jobs:
         if: always()
         run: |
           { echo '```'; cat bench.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # Docs-only pull requests: Prettier on the Markdown they change (the version package.json pins,
+  # without installing the rest). Not a required check.
+  docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Prettier on the changed Markdown
+        run: |
+          files=$(node scripts/ci-changes.mjs --markdown HEAD^1 HEAD)
+          if [ -z "$files" ]; then
+            echo "No Markdown changed."
+            exit 0
+          fi
+          echo "$files"
+          version=$(node -p "require('./package.json').devDependencies.prettier")
+          echo "$files" | xargs -d '\n' npx --yes "prettier@$version" --check
