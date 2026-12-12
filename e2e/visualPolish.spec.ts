@@ -3,11 +3,20 @@ import { readFile } from 'node:fs/promises'
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
+import { MAX_PLAY_STEP_QUARTERS } from '../src/engine/model/songClock'
 import { SETTINGS_VERSION } from '../src/core/settings/loadSettings'
 
 import { CLARITY_DEMO, LONG_DEMO, openSong } from './contactSheet'
 import { POLISH_RENDER, POLISH_RENDER_V6 } from './pinnedQuality'
-import { choose, nudge, openSidebarSection, segment, setting, watchErrors } from './support'
+import {
+  choose,
+  nudge,
+  openSidebarSection,
+  readStore,
+  segment,
+  setting,
+  watchErrors,
+} from './support'
 
 type Settings = Record<string, Record<string, unknown>>
 
@@ -294,6 +303,11 @@ test('@looks looks: apply with Undo, modified, save as new, persist, delete with
   await expect(select).toContainText('Neon night')
   await expect(select).not.toContainText('modified')
 
+  // The look is written to the database in the background; a reload before the write commits
+  // loses it (milestone 11 Phase 5, round 2). Reload once it's stored.
+  await expect
+    .poll(async () => (await readStore<{ name: string }>(page, 'looks')).map((l) => l.name))
+    .toContain('Neon night')
   await page.reload()
   await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
   // The panel's open state is kept across reloads (brief decision 63).
@@ -511,19 +525,26 @@ interface LabelSnapshot {
   readonly slot: number
 }
 
-/** The overlap pass's labels on each animation frame, for `ms`. */
-function sampleLabels(page: Page, ms: number): Promise<LabelSnapshot[][]> {
+/** The overlap pass's labels on each animation frame, for `ms`, with the song's position. */
+function sampleLabels(
+  page: Page,
+  ms: number,
+): Promise<{ readonly frames: LabelSnapshot[][]; readonly at: number[] }> {
   return page.evaluate(
     (duration) =>
-      new Promise<LabelSnapshot[][]>((resolve) => {
-        const read = (window as unknown as { pianomeisterLabels: () => LabelSnapshot[] })
-          .pianomeisterLabels
+      new Promise<{ frames: LabelSnapshot[][]; at: number[] }>((resolve) => {
+        const w = window as unknown as {
+          pianomeisterLabels: () => LabelSnapshot[]
+          pianomeisterTiming: { position: () => number }
+        }
         const frames: LabelSnapshot[][] = []
+        const at: number[] = []
         const end = performance.now() + duration
         const tick = () => {
-          frames.push(read())
+          frames.push(w.pianomeisterLabels())
+          at.push(w.pianomeisterTiming.position())
           if (performance.now() < end) requestAnimationFrame(tick)
-          else resolve(frames)
+          else resolve({ frames, at })
         }
         requestAnimationFrame(tick)
       }),
@@ -534,11 +555,17 @@ function sampleLabels(page: Page, ms: number): Promise<LabelSnapshot[][]> {
 /**
  * Changes between consecutive frames that would read as a blink or a jump: a shown label hiding,
  * a label fading out (other than its distance and handover fades, which aren't in `shown`), or a
- * stack slot changing.
+ * stack slot changing. A frame where the song jumped is left out: the engine takes a step of more
+ * than two quarter notes (a stall that long, on a slow runner) for a seek, which places every
+ * label afresh by design (brief decision 114; `MAX_PLAY_STEP_QUARTERS`).
  */
-function labelFlips(frames: readonly LabelSnapshot[][]): string[] {
+function labelFlips(
+  frames: readonly LabelSnapshot[][],
+  jumped: (f: number) => boolean = () => false,
+): string[] {
   const flips: string[] = []
   for (let f = 1; f < frames.length; f++) {
+    if (jumped(f)) continue
     const before = new Map((frames[f - 1] ?? []).map((l) => [l.id, l]))
     for (const label of frames[f] ?? []) {
       const prev = before.get(label.id)
@@ -569,9 +596,14 @@ async function openWithLabels(page: Page, file = LONG_DEMO, title = 'Long demo')
 
 for (const song of [
   // Ten-note chords: labels wait for room, then show for good.
-  { title: 'Long demo', file: LONG_DEMO, check: (l: LabelSnapshot) => l.state === 'hidden' },
+  {
+    title: 'Long demo',
+    file: LONG_DEMO,
+    bpm: 132,
+    check: (l: LabelSnapshot) => l.state === 'hidden',
+  },
   // Chords in neighbouring lanes: stacked labels.
-  { title: 'Clarity demo', file: CLARITY_DEMO, check: (l: LabelSnapshot) => l.slot > 0 },
+  { title: 'Clarity demo', file: CLARITY_DEMO, bpm: 90, check: (l: LabelSnapshot) => l.slot > 0 },
 ] as const) {
   test(`@looks note labels never blink or jump while playing (${song.title})`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -579,9 +611,13 @@ for (const song of [
     await openWithLabels(page, song.file, song.title)
     await page.getByRole('button', { name: 'Play', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
-    const frames = await sampleLabels(page, 5000)
+    const { frames, at } = await sampleLabels(page, 5000)
     await page.getByRole('button', { name: 'Pause', exact: true }).click()
-    expect(labelFlips(frames)).toEqual([])
+    const jumpSec = (MAX_PLAY_STEP_QUARTERS * 60) / song.bpm
+    const jumped = (f: number) => (at[f] ?? 0) - (at[f - 1] ?? 0) > jumpSec
+    expect(labelFlips(frames, jumped)).toEqual([])
+    // Nearly every frame is checked: a jump is a rare stall, not the norm.
+    expect(frames.filter((_, f) => f > 0 && jumped(f)).length).toBeLessThan(3)
     const all = frames.flat()
     expect(all.length).toBeGreaterThan(0)
     // The passage really exercises the rule (hidden labels, or stacked ones).
@@ -596,7 +632,9 @@ test('@looks a seek places note labels at once (no fades)', async ({ page }) => 
   await openWithLabels(page)
   for (let bar = 0; bar < 3; bar++) {
     await page.getByRole('button', { name: 'Next bar' }).click()
-    const [first] = await sampleLabels(page, 0)
+    const {
+      frames: [first],
+    } = await sampleLabels(page, 0)
     expect(first?.length ?? 0).toBeGreaterThan(0)
     // Paused, nothing moves: every label is fully in or out straight away.
     expect((first ?? []).filter((l) => l.shown !== 0 && l.shown !== 1)).toEqual([])
