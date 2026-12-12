@@ -39,4 +39,17 @@ So `check` must report on every pull request. A skipped job reports as passing, 
 
 ### The runs
 
-RUNS
+**Run 1: the PR as opened** (`c89f4a8`: the script, the three workflows, this report). The full set ran, as it should for a `.github/` change:
+
+| Workflow | Job         | Result                      |
+| -------- | ----------- | --------------------------- |
+| CI       | changes     | success (9 s)               |
+| CI       | check       | success                     |
+| CI       | counters    | success                     |
+| CI       | bench       | success                     |
+| CI       | docs        | **skipped** (not docs-only) |
+| E2E      | changes     | success (10 s)              |
+| E2E      | e2e (1)–(4) | success (4.8–7.9 min)       |
+| E2E      | report      | success                     |
+
+**Run 2: a docs-only commit** (this section). RUN2
