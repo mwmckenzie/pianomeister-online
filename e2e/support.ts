@@ -82,8 +82,21 @@ export interface PracticeSeed {
 /**
  * Writes practice data into the app's database, then reloads so the app reads it. The page
  * must already have opened the app once (the database exists at the current version).
+ *
+ * A seeded last opened entry waits for the app's own: the player stores the song it opened
+ * without waiting (`setLastOpened`), so on a slow runner that write could land after the seed
+ * and replace it, and the reload opened the default song instead (fix(m7.6)).
  */
 export async function seedPractice(page: Page, seed: PracticeSeed): Promise<void> {
+  const isLastOpened = (row: object) =>
+    String((row as { key?: unknown }).key).startsWith('lastOpened:')
+  if (seed.appState?.some(isLastOpened) === true) {
+    await expect
+      .poll(async () => (await readStore<{ key: string }>(page, 'appState')).some(isLastOpened), {
+        message: "the app's own last opened entry, before seeding one",
+      })
+      .toBe(true)
+  }
   await page.evaluate(
     (data) =>
       new Promise<void>((resolve, reject) => {
