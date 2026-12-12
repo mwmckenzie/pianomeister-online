@@ -50,7 +50,7 @@ The throttle doesn't reproduce the runner's order. The test's seed runs in the s
 
 - The 7 specs that seed a last opened entry or use `practiceHistory` (`longNames`, `loopEditor`, `loopJump`, `nowPlaying`, `profiles`, `welcome`, `stats`), `CI=1`: **44 passed**.
 - `npm run check`: passes, 1326 unit tests; lint has the 4 old warnings.
-- The PR's checks: PR_CHECKS.
+- The PR's checks (#57, `16efe96`): counters, bench, E2E shards 1–4 (4.4–6.0 min) and report pass. **check fails** on the governor test timeout (5.2 s against 5 s): the bug #56 fixes, not on this branch yet. It clears once #56 is merged and this branch rebased.
 
 ### Docs
 
