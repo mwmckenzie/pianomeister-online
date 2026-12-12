@@ -192,7 +192,7 @@ Not in the table: 35 and 39 (to make), and the other two Clementi movements (`so
 ### Checks
 
 - Docs only: Prettier on the changed files.
-- CI: CI_ROUND2.
+- CI on `ae9adf3`: docs only again: `changes` and `docs` ran, `check`, `counters`, `bench`, the E2E shards and `report` were skipped; the PR is mergeable ("clean").
 
 ### Questions (new or changed)
 
