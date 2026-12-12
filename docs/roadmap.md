@@ -113,6 +113,14 @@ Where the split methods of milestone 10.5 stand, measured with `npm run bench:ha
 - **Benchmark folder:** a local folder (`%USERPROFILE%\Music\midi`).
 - **Cage-informed hand split** _(follow-up of milestone 11.5)_: use the rolling cage plan to improve the split itself. 11.5 only counts notes "likely in the wrong hand" (they force their hand beyond the maximum stretch while the other hand's cage could take them within its comfortable span) and marks them uncertain in Review hands; detection is unchanged.
 
+### Saved look lost on reload within milliseconds of saving _(a fix PR of its own, right after milestone 11 Phase 5 merges)_
+
+Found in Phase 5 (`docs/reports/feat-m11-phase5-ci.md`, round 2): "Save as new…" shows the new look at once, but `settingsStore.setLooks` writes it to the database without waiting (`void Promise.all(writes)`), and the picked look's id is written to localStorage first. A reload or a closed tab before the write commits loses the look, and the picker then reads "Custom". The window is milliseconds; Playwright's immediate reload hit it 3 of 3 at Balanced.
+
+- **Fix:** await the write before the select changes, or flush pending writes on `pagehide`.
+- **Also:** check the other settings writes for the same gap (anything written to the database without being awaited while localStorage already points at it).
+- **Test:** the looks e2e test reloads straight after saving (no wait for the database), and a unit test of the store's ordering.
+
 ## Backlog — idea details
 
 ### 3D note heads _(milestone 5)_
@@ -373,6 +381,19 @@ Phase 1b made 2 bevel segments (300 triangles) the rounded head at every level; 
 - Frame-time gating dropped: software WebGL on shared runners is too noisy and doesn't measure GPU-bound cost; the fast loop on real hardware is the guard. The CI benchmark job stays report only.
 - The counters gate instead: a `counters` job in CI, exact against `e2e/counters.json`.
 
+#### Milestone 11 close-out _(2026-12-12; the targets against the latest numbers: `docs/reports/feat-m11-phase5-ci.md`, round 2)_
+
+- **The Floor's 30 fps target: missed, and accepted.** The Floor is software rendering with no GPU (SwiftShader, CPU 4×, 1280 × 720), not a supported device class; it stays as the worst case the benchmark measures.
+  - At Minimal (the Auto suite, `feat-m11-phase3b-auto.md`): median frames 33.3–58.3 ms, 17–28 fps; dense 7–8 fps on its first cell.
+  - At Lite (Phase 4 full validation, `d58d9b2`): dense 6 fps; normal p95 58.5–66.9 ms.
+  - Phase 0 had 0.8–6 s a frame there.
+- **Measurements not built yet** (built when needed):
+  - **Floor input-to-paint** (target < 100 ms): an Event Timing recorder (`PerformanceObserver`, `event` entries with `interactionId`) in the benchmark, with a cell that clicks and presses keys while playing.
+  - **Home usable mark** (target < 3 s on Weak): a mark when Home's first tile is interactive, recorded by `perf:first-frame` with Home on.
+  - **Library-click-to-song mark** (target < 1 s on Weak): a mark from the row's click to `pm-song`, in a `perf:first-frame` variant that opens the Library first.
+  - **30-minute memory soak** (no growth while listening): a listening playlist for 30 min with quiet audio, reading the heap and `renderer.info` every minute.
+- **Mainstream and Weak on real devices:** in "Device validation" below.
+
 ### Tablet, MIDI out, offline _(milestone 12)_
 
 - Layouts for narrow and portrait screens that keep the HUD columns and the overview strip out of the protected zone (brief decision 131).
@@ -391,7 +412,7 @@ Phase 1b made 2 bevel segments (300 triangles) the rounded head at every level; 
     - one 25–42 ms frame where the seam is crossed (the next look starts easing in, the HUD announces the song): **apply the new parts' settings in the build ahead**, so the swap doesn't apply them;
     - one 25–33 ms frame when the rebuilt timeline is swapped in (`applySettings` and the first upload): **upload the new parts' buffers ahead** (`renderer.initTexture` / a hidden draw of the prepared parts) before the swap;
     - at Lite and Minimal, a few 42 ms frames during the 2 s ease: **make each easing frame cheaper** (ease uniforms only, not a settings pass).
-  - **The tablet:** measure the seam again on the Galaxy Tab S4 (parked with "Tablet validation").
+  - **The tablet:** measure the seam again on the Galaxy Tab S4 (parked with "Device validation").
 - **Browser-work long frames on weak-cpu** _(performance follow-up; milestone 11 Phase 4)_: 2–3 per run, 54–75 ms, no script of ours, rendering under 2 ms; every run records each long frame's make-up, so any that return can be classified then. Evidence: `docs/reports/feat-m11-phase4-timing.md`, round 4.
 - **Main-thread long tasks on tablets** _(performance follow-up; Galaxy Tab S4 run, milestone 11 Phase 3)_: `Worker.onmessage` takes 200–390 ms in many cells (the worker's messages are handled in one piece on the main thread), and Crystal at Lite, dense, had a 280 ms stall with 10 late notes (round 1; its round 2 was clean). Find what the messages carry at that point and split or transfer the work so no single handler blocks a frame. Evidence: `test-results/bench/bench-tablet-2026-12-10-1938.json`, report `docs/reports/feat-m11-phase3-quality.md` round 3.
 - **GPU pixel case: Canon, Study and Classic, square heads + ridges + outline, Off quality** _(follow-up of milestones 11.5–11.6; traced in `fix/gpu-square-heads`)_. One view, two differences on the GPU (RTX 4090, ANGLE D3D11); software WebGL draws it exactly. Both `@full-pixels` cases are marked `test.fixme` (`KNOWN_GPU_FAILURES` in `e2e/culling.spec.ts`), so validations list them and skip them by name; the fast loop never runs them. Reports: `docs/reports/feat-m11-5-rolling-cages.md` rounds 10–11, `docs/reports/feat-m11-6-global-stages.md` round 2, and the trace in `docs/reports/fix-gpu-square-heads.md` (with diff images).
@@ -419,9 +440,14 @@ Phase 1b made 2 bevel segments (300 triangles) the rounded head at every level; 
   - **Evidence:** `docs/reports/feat-m11-phase3b-auto.md`, round 3 (cold start).
 - _(add new ideas here; they get scheduled when a milestone is planned)_
 
-## Tablet validation (Galaxy Tab S4) _(last on the roadmap; decided 2026-12-10)_
+## Device validation (Galaxy Tab S4, plus a Weak/Mainstream laptop if available) _(last on the roadmap; decided 2026-12-10, widened at milestone 11's close-out)_
 
-Everything that needs the tablet, done together at the end. The Tab S4 (Adreno 540, Android 10) is the floor of what we support, not a typical tablet. Until then, performance work is validated on the PC tiers only (strong, weak-cpu, the Floor).
+Everything that needs a real device, done together at the end. The Tab S4 (Adreno 540, Android 10) is the floor of what we support, not a typical tablet. Until then, performance work is validated on the PC tiers only (strong, weak-cpu, the Floor).
+
+- **Weak and Mainstream on a laptop** (milestone 11's targets; never measured, round 2 of `docs/reports/feat-m11-phase5-ci.md`):
+  - a Weak laptop (2015–2018, Intel HD 520 / 4000-class) and a Mainstream one (2019+, Iris / UHD 620, Apple M1), or the Iris Xe laptop from the Phase 0 plan on mains (Mainstream) and on battery (a Weak stand-in);
+  - on each: the `#/bench` page ("Another device", `docs/performance.md`) or `npm run bench:render -- --gpu --suite=standard`, then `--suite=auto`, about 30 min a suite;
+  - against the targets: Mainstream 60 fps at the default quality, p95 < 17 ms; Weak steady 30 fps at Auto, p95 < 34 ms, < 1 % dropped; plus start-up and memory where the marks exist.
 
 - **Clock runs A and B** (milestone 11 Phase 4, step 1):
   - the clock suite, muted half then audible half, from the build and steps in `docs/reports/feat-m11-phase4-clock.md`, round 4;
