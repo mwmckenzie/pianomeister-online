@@ -96,4 +96,4 @@ The performance rule's full validation isn't run. It's for renderer and performa
 - Merged `origin/main` (with #56 and #57) into the branch; the history table keeps #56's and #57's rows (both 2026-12-12), then #58's (pending).
 - `npm run check` after the merge: one unit test failed in the first run, and I couldn't catch which; the next 8 runs (5 of the unit suite, 3 of `check`) passed, 1329 of 1329.
 - PR #58 opened; its description notes that the stage part is a bug from milestone 11.6's work, fixed here as the same race with the same fix.
-- The PR's checks: PR_CHECKS.
+- The PR's checks (#58, `24720de`): all pass. check 1 min 46 s, counters, bench, E2E shards 1–4 (4.7–7.9 min), report.
