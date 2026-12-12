@@ -1,0 +1,194 @@
+{
+  "Canon lite bar 1": {
+    "full": {
+      "triangles": 370047,
+      "instances": 6151,
+      "drawCalls": 32
+    },
+    "culled": {
+      "triangles": 24243,
+      "instances": 251,
+      "drawCalls": 32
+    }
+  },
+  "Canon lite bar 20": {
+    "full": {
+      "triangles": 370047,
+      "instances": 6151,
+      "drawCalls": 32
+    },
+    "culled": {
+      "triangles": 35745,
+      "instances": 472,
+      "drawCalls": 32
+    }
+  },
+  "Canon lite bar 60": {
+    "full": {
+      "triangles": 370047,
+      "instances": 6151,
+      "drawCalls": 32
+    },
+    "culled": {
+      "triangles": 39233,
+      "instances": 504,
+      "drawCalls": 32
+    }
+  },
+  "Canon lite bar 100": {
+    "full": {
+      "triangles": 370047,
+      "instances": 6151,
+      "drawCalls": 32
+    },
+    "culled": {
+      "triangles": 23053,
+      "instances": 212,
+      "drawCalls": 32
+    }
+  },
+  "Canon high bar 1": {
+    "full": {
+      "triangles": 1478511,
+      "instances": 6151,
+      "drawCalls": 52
+    },
+    "culled": {
+      "triangles": 77991,
+      "instances": 251,
+      "drawCalls": 52
+    }
+  },
+  "Canon high bar 20": {
+    "full": {
+      "triangles": 1478511,
+      "instances": 6151,
+      "drawCalls": 52
+    },
+    "culled": {
+      "triangles": 124543,
+      "instances": 472,
+      "drawCalls": 52
+    }
+  },
+  "Canon high bar 60": {
+    "full": {
+      "triangles": 1478511,
+      "instances": 6151,
+      "drawCalls": 52
+    },
+    "culled": {
+      "triangles": 139007,
+      "instances": 504,
+      "drawCalls": 52
+    }
+  },
+  "Canon high bar 100": {
+    "full": {
+      "triangles": 1478511,
+      "instances": 6151,
+      "drawCalls": 52
+    },
+    "culled": {
+      "triangles": 73351,
+      "instances": 212,
+      "drawCalls": 52
+    }
+  },
+  "long-demo lite bar 4": {
+    "full": {
+      "triangles": 2871551,
+      "instances": 46127,
+      "drawCalls": 33
+    },
+    "culled": {
+      "triangles": 179457,
+      "instances": 2552,
+      "drawCalls": 33
+    }
+  },
+  "long-demo lite bar 24": {
+    "full": {
+      "triangles": 2871551,
+      "instances": 46127,
+      "drawCalls": 33
+    },
+    "culled": {
+      "triangles": 84385,
+      "instances": 1168,
+      "drawCalls": 33
+    }
+  },
+  "long-demo lite bar 100": {
+    "full": {
+      "triangles": 2871551,
+      "instances": 46127,
+      "drawCalls": 33
+    },
+    "culled": {
+      "triangles": 48401,
+      "instances": 592,
+      "drawCalls": 25
+    }
+  },
+  "long-demo lite bar 300": {
+    "full": {
+      "triangles": 2871551,
+      "instances": 46127,
+      "drawCalls": 33
+    },
+    "culled": {
+      "triangles": 48417,
+      "instances": 600,
+      "drawCalls": 25
+    }
+  },
+  "long-demo high bar 4": {
+    "full": {
+      "triangles": 11607371,
+      "instances": 46127,
+      "drawCalls": 53
+    },
+    "culled": {
+      "triangles": 701967,
+      "instances": 2552,
+      "drawCalls": 53
+    }
+  },
+  "long-demo high bar 24": {
+    "full": {
+      "triangles": 11607371,
+      "instances": 46127,
+      "drawCalls": 53
+    },
+    "culled": {
+      "triangles": 316063,
+      "instances": 1168,
+      "drawCalls": 53
+    }
+  },
+  "long-demo high bar 100": {
+    "full": {
+      "triangles": 11607371,
+      "instances": 46127,
+      "drawCalls": 53
+    },
+    "culled": {
+      "triangles": 170255,
+      "instances": 592,
+      "drawCalls": 43
+    }
+  },
+  "long-demo high bar 300": {
+    "full": {
+      "triangles": 11607371,
+      "instances": 46127,
+      "drawCalls": 53
+    },
+    "culled": {
+      "triangles": 170287,
+      "instances": 600,
+      "drawCalls": 43
+    }
+  }
+}

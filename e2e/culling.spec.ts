@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 import { type Page } from '@playwright/test'
@@ -275,8 +277,12 @@ async function openStyled(
  * per-style cases do; By bar's draw at once.
  */
 async function openCanonViewed(page: Page, look: string, view: Settings): Promise<void> {
-  const settings = settingsOf(look, view)
-  await openWith(page, settings, '&stats=1', 'Canon in D')
+  await openWithCages(page, settingsOf(look, view), 'Canon in D')
+}
+
+/** A song opened with settings, once its cages are drawn (Rolling's plan from the worker). */
+async function openWithCages(page: Page, settings: Settings, title: string): Promise<void> {
+  await openWith(page, settings, '&stats=1', title)
   const style =
     (settings.handCages as { style?: string } | undefined)?.style ??
     DEFAULT_SETTINGS.handCages.style
@@ -485,14 +491,42 @@ for (const look of ['study', 'classic']) {
   })
 }
 
-test('@pixels culling: triangles, instances and draw calls at fixed positions', async ({
+/** One position's counts: the whole song drawn, then only what's in view. */
+interface Counts {
+  readonly triangles: number
+  readonly instances: number
+  readonly drawCalls: number
+}
+
+/**
+ * The counters' exact numbers (milestone 11 Phase 5). They depend on the song and the code, not
+ * the device: software WebGL and the GPU count the same. A change that moves them on purpose
+ * writes them again with `UPDATE_COUNTERS=1` and commits the file with the change.
+ */
+const COUNTERS = fileURLToPath(new URL('./counters.json', import.meta.url))
+
+/** The counts against the stored ones, or stored again with `UPDATE_COUNTERS=1`. */
+function matchCounters(counted: Readonly<Record<string, unknown>>): void {
+  if (process.env.UPDATE_COUNTERS === '1') {
+    writeFileSync(COUNTERS, `${JSON.stringify(counted, null, 2)}\n`)
+    return
+  }
+  expect(counted, 'the counters moved: if on purpose, UPDATE_COUNTERS=1 writes them').toEqual(
+    JSON.parse(readFileSync(COUNTERS, 'utf8')),
+  )
+}
+
+test('@pixels @counters culling: triangles, instances and draw calls at fixed positions', async ({
   page,
 }) => {
   const errors = watchErrors(page)
+  const counted: Record<string, { readonly full: Counts; readonly culled: Counts }> = {}
   const count = async (song: string, title: string, bars: readonly number[]) => {
     for (const quality of ['lite', 'high'] as const) {
       const render = { quality, ...QUALITY_LEVELS[quality].cost }
-      await openWith(page, settingsOf('study', { render, names: { mode: 'both' } }), '', title)
+      // Counted once the cages are drawn: Rolling's plan comes from the hands worker, and a
+      // count before it lacked the cages' instances and draw calls (milestone 11 Phase 5).
+      await openWithCages(page, settingsOf('study', { render, names: { mode: 'both' } }), title)
       const rows = await page.evaluate((bars) => {
         const api = (window as unknown as { pianomeisterCapture: Api }).pianomeisterCapture
         api.start(1)
@@ -511,6 +545,7 @@ test('@pixels culling: triangles, instances and draw calls at fixed positions', 
         console.log(
           `[counters] ${song} ${quality} bar ${bars[i]}: triangles ${full.triangles} → ${culled.triangles}, instances ${full.instances} → ${culled.instances}, draw calls ${full.drawCalls} → ${culled.drawCalls}`,
         )
+        counted[`${song} ${quality} bar ${bars[i]}`] = { full, culled }
         // A layer with nothing in view isn't drawn.
         expect(culled.drawCalls).toBeLessThanOrEqual(full.drawCalls)
         expect(culled.triangles).toBeLessThan(full.triangles / 2)
@@ -522,6 +557,7 @@ test('@pixels culling: triangles, instances and draw calls at fixed positions', 
   await openSong(page, LONG_DEMO, 'Long demo')
   await count('long-demo', 'Long demo', [4, 24, 100, 300])
   expect(errors).toEqual([])
+  matchCounters(counted)
 })
 
 // ── Full validation: once, before a pull request ─────────────────────────────────────────────

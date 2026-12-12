@@ -137,6 +137,21 @@ export default defineConfig({
       },
     },
     {
+      // The fast loop's counters (triangles, instances, draw calls at fixed positions) on
+      // software WebGL: counts don't depend on the GPU, so CI runs them (milestone 11 Phase 5).
+      name: 'counters',
+      grep: /@counters/,
+      timeout: 120_000,
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 640, height: 360 },
+        headless: true,
+        launchOptions: {
+          args: ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+        },
+      },
+    },
+    {
       name: 'visual',
       grep: /@visual/,
       // Headless (CI=1) renders WebGL in software; glass panels over the canvas make some
