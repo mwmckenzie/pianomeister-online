@@ -1,9 +1,11 @@
 name: CI
 
-# Runs on pull requests so branch work (yours or Claude's) is checked before merge.
+# Runs on pull requests so branch work (yours or Claude's) is checked before merge; by hand too
+# (Actions → CI → Run workflow), e.g. to time a job on a branch before its pull request.
 on:
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -25,8 +27,44 @@ jobs:
       - run: npm run check
       - run: npm run build
 
-  # Frame times of this branch against main on the same runner (software WebGL). Report only:
-  # never required, and runners are too uneven to gate on (milestone 11, Phase 0).
+  # The fast loop's counters (docs/performance.md): triangles, instances and draw calls at fixed
+  # positions of Canon and long-demo, against e2e/counters.json. Exact on software WebGL, the
+  # same as on a GPU, so a failure is a real change: if it's on purpose, `UPDATE_COUNTERS=1 npx
+  # playwright test --project=counters` writes them again. No retry: a pass on a retry would hide
+  # a race (milestone 11 Phase 5).
+  counters:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(npx playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - name: Cache the Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - name: Install Chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Install Chromium's system libraries
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - name: Build
+        run: npm run build-only
+      - name: Counters
+        run: npx playwright test --project=counters --retries=0 --reporter=list
+
+  # Frame times of this branch against main on the same runner (software WebGL). Report only,
+  # never a gate: software WebGL on shared runners is too noisy and doesn't measure GPU-bound
+  # cost; the fast loop on real hardware is the guard (milestone 11 Phase 5).
   bench:
     runs-on: ubuntu-latest
     continue-on-error: true

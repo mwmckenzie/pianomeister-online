@@ -271,9 +271,14 @@ test('@welcome the scene behind Welcome is frozen: one frame per change, the loo
   await lapse(page, 1000)
   expect(await rendered(page)).toBe(resized)
 
-  // Resume: the loop runs again.
+  // Resume: the loop runs again. Paused, it draws until the scene is at rest (brief decision
+  // 119), a number of frames that depends on the device's speed; playing, it draws every frame.
   await page.getByTestId('resume').click()
   await expect(page.getByTestId('welcome')).toHaveCount(0)
-  await expect.poll(() => rendered(page)).toBeGreaterThan(resized + 5)
+  await expect.poll(() => rendered(page)).toBeGreaterThan(resized)
+  const resumed = await rendered(page)
+  await page.getByTestId('play-pause').click()
+  await expect.poll(() => rendered(page)).toBeGreaterThan(resumed + 20)
+  await page.getByTestId('play-pause').click()
   expect(errors).toEqual([])
 })

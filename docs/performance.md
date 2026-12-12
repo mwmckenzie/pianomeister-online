@@ -34,7 +34,7 @@ All options are at the top of `scripts/bench-render.mjs`. `?perf=1` or Ctrl+Alt+
 
 **The fast loop, every iteration, under 10 minutes:** `npm run perf:fast` (`-- --no-bench` without the benchmark).
 
-- **Counters** at fixed positions of Canon and long-demo: triangles, instances and draw calls, exact numbers before and after.
+- **Counters** at fixed positions of Canon and long-demo: triangles, instances and draw calls, exact numbers before and after. They must equal `e2e/counters.json`, which CI checks too (the `counters` job, software WebGL: the counts don't depend on the device). A change that moves them on purpose writes the file again with `UPDATE_COUNTERS=1 npx playwright test --project=counters` and commits it.
 - **Pixels on the GPU** (`--project=pixels`): a short dense fixture and Canon at 640 × 360, a few frames at the far fade, after a seek, at a loop wrap and at a crossfade seam, at the longest look-ahead. The GPU doesn't draw one frame the same way twice, so the test redraws the same unchanged frame and takes that **noise** as its tolerance, plus a small margin.
 - **Can it fail?** The same test with the change deliberately broken must be far outside the noise.
 - **One exact case** (`--project=exact`): two frames of Canon on software WebGL, where not one pixel may differ.

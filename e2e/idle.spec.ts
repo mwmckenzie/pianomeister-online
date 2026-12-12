@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 
 import { expect, test } from './fixtures'
+import { CHROMIUM_RENDER_V6 } from './pinnedQuality'
 import { nudge, openSidebarSection, SONG_IDS, seedPractice, watchErrors } from './support'
 
 /** Milestone 11, Phase 1a: nothing is drawn while nothing moves. */
@@ -46,24 +47,27 @@ async function rest(page: Page): Promise<number> {
 }
 
 async function open(page: Page, look: 'default' | 'particles' = 'default'): Promise<void> {
-  await page.addInitScript((particles) => {
-    const raf = window.requestAnimationFrame.bind(window)
-    let requests = 0
-    window.requestAnimationFrame = (run) => {
-      requests++
-      return raf(run)
-    }
-    Object.assign(window, { frameRequests: () => requests })
-    if (!particles) return
-    const effects = { sparks: true, explosion: true, sustain: 'smoke', pulse: true }
-    localStorage.setItem(
-      'pianomeister.settings',
-      JSON.stringify({
-        version: 6,
-        settings: { effects, appearance: { homeOnNewSession: false } },
-      }),
-    )
-  }, look === 'particles')
+  await page.addInitScript(
+    ({ particles, render }) => {
+      const raf = window.requestAnimationFrame.bind(window)
+      let requests = 0
+      window.requestAnimationFrame = (run) => {
+        requests++
+        return raf(run)
+      }
+      Object.assign(window, { frameRequests: () => requests })
+      if (!particles) return
+      const effects = { sparks: true, explosion: true, sustain: 'smoke', pulse: true }
+      localStorage.setItem(
+        'pianomeister.settings',
+        JSON.stringify({
+          version: 6,
+          settings: { effects, render, appearance: { homeOnNewSession: false } },
+        }),
+      )
+    },
+    { particles: look === 'particles', render: CHROMIUM_RENDER_V6 },
+  )
   await page.goto('./#/?stats=1')
   await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 60_000 })
 }
@@ -156,14 +160,19 @@ test('@player playing on after a rest draws at once, compiles nothing and skips 
       return frames * averageIntervalMs
     })
   const stepped = await steps()
-  const bar = await page.getByTestId('hud-bar').textContent()
   await lapse(page, 4000)
-  const longest = await page.evaluate(
+  // The song's position across the resume, read in the same task as the frames: the checks
+  // below take as long as they take, and playback goes on meanwhile.
+  const { longest, played, wallMs } = await page.evaluate(
     () =>
-      new Promise<number>((resolve) => {
+      new Promise<{ longest: number; played: number; wallMs: number }>((resolve) => {
+        const timing = (window as unknown as { pianomeisterTiming: { position: () => number } })
+          .pianomeisterTiming
         const button = document.querySelector<HTMLElement>('[data-testid="play-pause"]')
+        const from = timing.position()
+        const began = performance.now()
         button?.click()
-        let last = performance.now()
+        let last = began
         let most = 0
         let n = 0
         const step = () => {
@@ -171,18 +180,19 @@ test('@player playing on after a rest draws at once, compiles nothing and skips 
           most = Math.max(most, now - last)
           last = now
           if (++n < 20) requestAnimationFrame(step)
-          else resolve(most)
+          else resolve({ longest: most, played: timing.position() - from, wallMs: now - began })
         }
         requestAnimationFrame(step)
       }),
   )
   expect(longest).toBeLessThan(250)
+  // The four seconds at rest weren't played: the song moved no further than the time since
+  // the click (at 100 %), plus a frame's rounding.
+  expect(played).toBeLessThan(wallMs / 1000 + 0.05)
   expect(await rendered(page)).toBeGreaterThan(still + 5)
   expect(await programs(page)).toBe(compiled)
   // The engine's clock didn't take the rest for one long step.
   expect((await steps()) - stepped).toBeLessThan(3000)
-  // The four seconds at rest weren't played.
-  await expect(page.getByTestId('hud-bar')).toHaveText(bar)
 })
 
 test('@playlists listening, paused, rests; its HUD follows a seek', async ({ page }) => {

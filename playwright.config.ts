@@ -1,6 +1,9 @@
 import process from 'node:process'
 import { defineConfig, devices } from '@playwright/test'
 
+import { CHROMIUM_RENDER_V6, POLISH_RENDER } from './e2e/pinnedQuality'
+import { SETTINGS_VERSION } from './src/core/settings/loadSettings'
+
 // The production preview by default (what CI and users get). On the dev server every lazy chunk
 // queues behind the ~230 sample downloads on HTTP/1.1's six connections, so tests flake there;
 // `npm run test:e2e:dev` (or PW_DEV=1) still runs against it for quick checks of unbuilt code.
@@ -11,48 +14,32 @@ const port = useDevServer ? 5173 : 4173
 const baseURL = `http://localhost:${port}/pianomeister-online/`
 
 /**
- * Functional e2e tests run at render quality Lite (stored as the old Off, which v14 migrates; no
- * bloom, a small particle pool), so
- * parallel headless runs don't time out rendering bloom in software, and without "Open Home when
- * a new session starts" (milestone 9.2), which seeded old sessions would set off. This only seeds the
- * stored settings; the app's defaults are unchanged. visualPolish (which exercises quality),
- * the visual shots and the perf runs use their own settings. A test that seeds its own stored
- * settings (e.g. a migration) opts out with `test.use({ storageState: EMPTY_STORAGE })`.
+ * The functional projects' stored settings: each pinned to a quality level (e2e/pinnedQuality.ts:
+ * chromium Lite, polish Balanced), so no functional test depends on the device's Auto level.
+ * chromium's is also without "Open Home when a new session starts" (milestone 9.2), which seeded
+ * old sessions would set off. This only seeds the stored settings; the app's defaults are
+ * unchanged. A test that seeds its own stored settings (e.g. a migration) opts out with
+ * `test.use({ storageState: EMPTY_STORAGE })`.
  */
-const QUALITY_OFF = {
+const seeded = (value: object) => ({
   cookies: [],
   origins: [
     {
       origin: `http://localhost:${port}`,
-      localStorage: [
-        {
-          name: 'pianomeister.settings',
-          value: JSON.stringify({
-            version: 6,
-            settings: {
-              render: {
-                quality: 'off',
-                bloomResolution: 'off',
-                particleBudget: 512,
-                shaderDetail: 'minimal',
-                // Uncapped, so tests that count frames aren't throttled; the cap has its own test.
-                frameRate: '60',
-                // CI runners have no GPU: WebGL renders in software on the cores the tests use.
-                // Half the pixels and no anti-aliasing keep the frame cheap there.
-                ...(process.env.CI
-                  ? { scaleAuto: false, scale: 0.5, maxPixelRatio: 1, antialias: 'off' }
-                  : {}),
-              },
-              // Tests seed sessions from hours or days ago; Home on a new session would open
-              // over the page they test. homeOnNewSession.spec turns it back on.
-              appearance: { homeOnNewSession: false },
-            },
-          }),
-        },
-      ],
+      localStorage: [{ name: 'pianomeister.settings', value: JSON.stringify(value) }],
     },
   ],
-}
+})
+const CHROMIUM_STORAGE = seeded({
+  version: 6,
+  settings: {
+    render: CHROMIUM_RENDER_V6,
+    // Tests seed sessions from hours or days ago; Home on a new session would open
+    // over the page they test. homeOnNewSession.spec turns it back on.
+    appearance: { homeOnNewSession: false },
+  },
+})
+const POLISH_STORAGE = seeded({ version: SETTINGS_VERSION, settings: { render: POLISH_RENDER } })
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -115,16 +102,17 @@ export default defineConfig({
       testIgnore: /visualPolish\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
-        storageState: QUALITY_OFF,
+        storageState: CHROMIUM_STORAGE,
       },
     },
     {
-      // Milestone 9's controls, presets and looks: at the app's own default quality.
+      // Milestone 9's controls, presets and looks: at Balanced, with bloom and the fills.
       name: 'polish',
       testMatch: /visualPolish\.spec\.ts/,
       grepInvert: /@visual|@perf/,
       use: {
         ...devices['Desktop Chrome'],
+        storageState: POLISH_STORAGE,
       },
     },
     {
@@ -139,6 +127,21 @@ export default defineConfig({
       name: 'exact',
       grep: process.env.PERF_FULL ? /@exact|@full-exact/ : /@exact/,
       timeout: 300_000,
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 640, height: 360 },
+        headless: true,
+        launchOptions: {
+          args: ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+        },
+      },
+    },
+    {
+      // The fast loop's counters (triangles, instances, draw calls at fixed positions) on
+      // software WebGL: counts don't depend on the GPU, so CI runs them (milestone 11 Phase 5).
+      name: 'counters',
+      grep: /@counters/,
+      timeout: 120_000,
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 640, height: 360 },

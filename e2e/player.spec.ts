@@ -312,10 +312,10 @@ test.describe('stored v1 settings', () => {
     await page.goto('./#/')
     await openSidebarSection(page, 'camera')
     await expect(thumb(page, 'camera.tiltDeg')).toHaveAttribute('aria-valuenow', '62')
+    // What v1 never stored takes today's default: Auto (its details are the device's, so
+    // they aren't checked here; quality.spec tests Auto with a given probe result).
     await openSidebarSection(page, 'render')
-    await expect(
-      page.getByTestId('setting-render-antialias-control').getByText('MSAA', { exact: true }),
-    ).toHaveAttribute('data-state', 'on')
+    await expect(page.getByTestId('setting-render-quality-control')).toContainText('Auto')
     // The next change saves as the current version.
     await openSidebarSection(page, 'camera')
     await nudge(page, 'camera.tiltDeg', 'Shift+ArrowRight')
