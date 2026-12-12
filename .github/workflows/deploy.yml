@@ -1,8 +1,14 @@
 name: Deploy to GitHub Pages
 
+# A docs-only push to main doesn't redeploy: the site holds no docs (not a required check, so
+# paths-ignore is safe here). Actions → Deploy → Run workflow deploys by hand.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'LICENSE*'
   workflow_dispatch:
 
 permissions:
