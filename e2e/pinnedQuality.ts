@@ -36,3 +36,16 @@ export const POLISH_RENDER = { quality: 'balanced', ...QUALITY_LEVELS.balanced.c
 
 /** The same, stored at v6: Balanced was called Low before v14. */
 export const POLISH_RENDER_V6 = { ...POLISH_RENDER, quality: 'low' } as const
+
+/**
+ * The note-label tests' render settings (milestone 11 Phase 5, round 3), at the current version:
+ * Lite with chromium's frame rate and CI overrides. Labels are drawn the same at every level, and
+ * at Balanced a runner's software WebGL took frames of over 0.9 s, which the engine counts as a
+ * jump (a seek), so the tests could check little there.
+ */
+export const LABELS_RENDER = {
+  quality: 'lite',
+  ...QUALITY_LEVELS.lite.cost,
+  frameRate: '60',
+  ...(process.env.CI ? { scaleAuto: false, scale: 0.5, maxPixelRatio: 1, antialias: 'off' } : {}),
+} as const

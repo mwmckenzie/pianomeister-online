@@ -7,7 +7,7 @@ import { MAX_PLAY_STEP_QUARTERS } from '../src/engine/model/songClock'
 import { SETTINGS_VERSION } from '../src/core/settings/loadSettings'
 
 import { CLARITY_DEMO, LONG_DEMO, openSong } from './contactSheet'
-import { POLISH_RENDER, POLISH_RENDER_V6 } from './pinnedQuality'
+import { LABELS_RENDER, POLISH_RENDER, POLISH_RENDER_V6 } from './pinnedQuality'
 import {
   choose,
   nudge,
@@ -17,6 +17,10 @@ import {
   setting,
   watchErrors,
 } from './support'
+
+// Each test opens its own page and settings, so the file's tests run in parallel: spread over
+// the workers and CI's shards instead of one worker in one shard (milestone 11 Phase 5).
+test.describe.configure({ mode: 'parallel' })
 
 type Settings = Record<string, Record<string, unknown>>
 
@@ -579,14 +583,16 @@ function labelFlips(
 }
 
 /** Opens a song with note names on notes and the test hook. */
-async function openWithLabels(page: Page, file = LONG_DEMO, title = 'Long demo') {
+async function openWithLabels(
+  page: Page,
+  file = LONG_DEMO,
+  title = 'Long demo',
+  render: object = POLISH_RENDER,
+) {
   await openSong(page, file, title)
   await page.evaluate(
     (value) => localStorage.setItem('pianomeister.settings', value),
-    JSON.stringify({
-      version: SETTINGS_VERSION,
-      settings: { names: { mode: 'notes' }, render: POLISH_RENDER },
-    }),
+    JSON.stringify({ version: SETTINGS_VERSION, settings: { names: { mode: 'notes' }, render } }),
   )
   await page.goto('./#/?stats=1')
   await page.reload()
@@ -608,7 +614,8 @@ for (const song of [
   test(`@looks note labels never blink or jump while playing (${song.title})`, async ({ page }) => {
     test.setTimeout(120_000)
     const errors = watchErrors(page)
-    await openWithLabels(page, song.file, song.title)
+    // At Lite with CI's overrides (e2e/pinnedQuality.ts): cheap frames, so few count as jumps.
+    await openWithLabels(page, song.file, song.title, LABELS_RENDER)
     await page.getByRole('button', { name: 'Play', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
     const { frames, at } = await sampleLabels(page, 5000)
