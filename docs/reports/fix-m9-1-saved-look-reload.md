@@ -76,7 +76,7 @@ The performance rule's full validation isn't run. It's for renderer and performa
 ### Docs
 
 - **Roadmap:**
-  - a history row for this PR: its number and merge date are placeholders (`PR_NUM`, `PR_DATE`), filled in when it's opened;
+  - a history row for this PR: its number and merge date are placeholders (`#58`, `PR_DATE`), filled in when it's opened;
   - the saved-look item is marked fixed, in the planned list and in its two entries.
 
 ### Decisions not in the instructions
@@ -89,4 +89,11 @@ The performance rule's full validation isn't run. It's for renderer and performa
 - [ ] The fix in `settingsStore.ts` (`setLooks`, `setStages`) and why not `pagehide`.
 - [ ] The list of other writes.
 - [ ] The tests failing without the fix.
-- [ ] The roadmap's history row (placeholders until the PR is opened).
+- [ ] The roadmap's history row (#58).
+
+## Round 2 (2026-12-12): pushed after #56 and #57; PR #58
+
+- Merged `origin/main` (with #56 and #57) into the branch; the history table keeps #56's and #57's rows (both 2026-12-12), then #58's (pending).
+- `npm run check` after the merge: one unit test failed in the first run, and I couldn't catch which; the next 8 runs (5 of the unit suite, 3 of `check`) passed, 1329 of 1329.
+- PR #58 opened; its description notes that the stage part is a bug from milestone 11.6's work, fixed here as the same race with the same fix.
+- The PR's checks: PR_CHECKS.
