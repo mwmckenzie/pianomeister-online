@@ -36,7 +36,7 @@ No set timeout was needed.
 ### Checks
 
 - `npm run check`: passes, 1326 unit tests; lint has the 4 old warnings.
-- The PR's checks: PR_CHECKS.
+- The PR's checks (#56, `01c79a1`): all pass. check 1 min 44 s, counters, bench, E2E shards 1–4 (4.7–8.2 min), report.
 
 ### Docs
 
