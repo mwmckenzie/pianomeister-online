@@ -52,4 +52,15 @@ So `check` must report on every pull request. A skipped job reports as passing, 
 | E2E      | e2e (1)–(4) | success (4.8–7.9 min)       |
 | E2E      | report      | success                     |
 
-**Run 2: a docs-only commit** (this section). RUN2
+**Why the skip couldn't be shown on this PR** _(added on `feat/m12-starter-library`; this note was in a commit lost when the branch was deleted)_:
+
+- The `changes` job compares the whole pull request with its base (its test merge against `HEAD^1`), not the last push.
+- This PR changed `.github/` and `scripts/`, so every push to it counted as code and ran the full set; a docs-only or a code commit pushed to it would have shown nothing new.
+- That's the intended rule: the required `check` covers everything a pull request changes.
+- A docs-only PR against `main` before the merge would have run `main`'s old workflows, without the `changes` job.
+- So the skip can only be seen after the merge. The first live check is the milestone 12 plan PR (docs only): its report lists the jobs that ran and were skipped.
+- The demo commit pushed here (`348f7cb`) had its runs cancelled at Matt's request, and the code-commit demo was dropped.
+
+### The merge
+
+**#59 was merged with `--admin` after run 1 (`c89f4a8`) was green.** Cancelling the demo run had left the PR's latest commit (`348f7cb`) without a passing required check. CLAUDE.md now says never to cancel the latest run on a PR's head commit: let it finish or push again.

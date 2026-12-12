@@ -7,6 +7,8 @@ Living document. The brief (`docs/brief.md`) records _decided_ scope; this file 
 1. **One goal per milestone.** Anything found along the way that isn't that goal becomes its own milestone or a roadmap item, unless it blocks the goal: then it's fixed in the milestone and noted in its report. Phases only if the spec lists them at the start.
 2. **A number is given when a milestone starts** (its spec is committed), and numbers are whole: no more 9.5 or 11.6. Planned work is an ordered list of names, without numbers.
 3. **Fixes after a merge** are `fix(mN)` PRs, where N is the milestone whose work introduced the bug, where known; otherwise the current milestone.
+4. **Small fixes found together go out together:** one PR, with each fix's milestone named in its description (rule 3 still decides the numbers), not one PR per fix.
+5. **This history table is updated once per milestone, by that milestone's own branch:** it adds rows for everything merged since the last update. Fix PRs don't touch this file.
 
 Old names (files, branches, reports, PRs) stay as they were; the history below is the index.
 
@@ -53,7 +55,8 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 11, Phase 4 timing | 2026-12-12 | #53                               | Timing safety under load                                                                                                                      |
 | 11, Phase 5        | 2026-12-12 | #54                               | CI and regression guard; the milestone 11 close-out                                                                                           |
 | 11, fix            | 2026-12-12 | #56                               | The governor's noisy-series test in 5 trials, not 20: 5.6 s on a runner, over Vitest's 5 s                                                    |
-| 7.6, fix           | pending    | #57                               | The e2e seed waits for the player's own last opened write, which a slow runner landed after the seed                                          |
+| 7.6, fix           | 2026-12-12 | #57                               | The e2e seed waits for the player's own last opened write, which a slow runner landed after the seed                                          |
+| —                  | 2026-12-12 | #59                               | CI: the long jobs skip on docs-only changes; a docs-only push doesn't redeploy (standalone)                                                   |
 
 ## Milestone plan
 

@@ -118,9 +118,12 @@ The rules (also at the top of `docs/roadmap.md`, with the history):
 1. **One goal per milestone.** Anything found along the way that isn't that goal becomes its own milestone or a roadmap item, unless it blocks the goal: then fix it and note it in the report. Phases only if the spec lists them at the start.
 2. **A number is given when a milestone starts** (its spec is committed), and numbers are whole (no 9.5 or 11.6). Planned work is an ordered list of names, without numbers.
 3. **Fixes after a merge** are `fix(mN)` PRs, where N is the milestone whose work introduced the bug, where known; otherwise the current milestone.
+4. **Small fixes found together go out together:** one PR, with each fix's milestone named in its description (rule 3 still decides the numbers), not one PR per fix.
+5. **The roadmap's history table is updated once per milestone, by that milestone's own branch:** it adds rows for everything merged since the last update. Fix PRs don't touch `docs/roadmap.md`.
 
 ## Working rules
 
+- **Never cancel the latest run on a pull request's head commit.** Let it finish, or push again: a cancelled run leaves the head commit without a passing required check, and the PR can't merge (#59 needed an admin merge).
 - For anything touching more than one file: plan first, then implement.
 - Every `core/` change ships with unit tests.
 - A note's hand comes only from `handOf(note)` (`src/core/hands`); nothing reads channels for hands (the debug page excepted).
