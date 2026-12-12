@@ -459,3 +459,27 @@ Then full validation on a clean build of the exact commit, update the brief, and
 - [ ] Brief decision 137 and the roadmap's seam item.
 - [ ] Full validation: the commit, the build hash, the exit table.
 - [ ] Questions 12 and 13.
+
+## Round 5 (2026-12-12): your answers; docs, push and PR
+
+### Your answers
+
+- Round 4 approved: push and open the PR; don't merge.
+- **Q11:** leave the browser-work long frames; a roadmap line records them.
+- **Q12:** noted, no change.
+- **Q13:** accepted; decision 137 now says so.
+
+### What was done
+
+- **`docs/brief.md`, decision 137:** the accepted cost of a control includes notes due at the moment of the call, late by up to the call's own time (full validation: up to 5 ms on strong, 11 ms on weak-cpu, 0 never sounded). The split re-plan (round 2, not committed) is the known fix if it grows.
+- **`docs/roadmap.md`:** a "Browser-work long frames on weak-cpu" item, next to the tablets' long-task item.
+- Pushed `feat/m11-phase4-timing` and opened the PR against main (number and CI in the reply).
+
+### Checks
+
+- Docs only: full validation isn't run again. It ran on `d58d9b2`, build hash `5d9ad6efe62739d164ce8fb8dcfcb944166039cf0eb64b7a9d366c375e2366cf` (round 4); the PR says so.
+
+### Review checklist
+
+- [ ] Decision 137's added sentence, and the roadmap line.
+- [ ] The PR's description and CI.
