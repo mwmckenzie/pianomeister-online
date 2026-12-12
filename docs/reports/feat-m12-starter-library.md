@@ -252,3 +252,77 @@ Not in the table: 35 and 39 (to make), and the other two Clementi movements (`so
 - **The two tempo marks** (Elite Syncopations, Rumores): a PDF of each edition in `pm-candidates`, or the marks from you.
 - **The Gymnopédie:** unfold its repeat in the file (recorded in `changes`), or keep it half length.
 - **Your verdict on the five files** (plan question 2).
+
+## Round 4 (2026-12-12): main merged; tempos set; the Gymnopédie unfolded
+
+### Your answers
+
+- **Tempos:**
+  - Elite Syncopations and Rumores de la Caleta: a typical performance tempo, by section for Rumores, recorded as "tempo set by us; no mark in the source";
+  - the others as proposed.
+- **The Gymnopédie:**
+  - write out the repeat exactly as the `.ly` has it, first and second endings included, recorded in `changes`;
+  - then compare with a public domain edition;
+  - if the halves differ beyond the repeat and its endings, make our own file from the edition (CC0);
+  - no half-length piece in the library.
+- **#58 merged:** main merged here, and the history row sorted.
+
+### What was done
+
+- **Main merged into this branch** (`079a998`). The history table's conflict is resolved in merge order: #59's row, then #58's, both 2026-12-12. #58's own roadmap edits (the saved-look item marked fixed) came in unchanged.
+- **The prepared files** are in `C:\Users\Matt\Music\pm-candidates\prepared\`; the downloads stay untouched in `mutopia\`.
+  - Made by a script outside the repo with `midi-file` (the parser and writer `@tonejs/midi` uses). It round-trips all five files byte for byte, so only what's listed below changes.
+  - For the three tempo-only files, I checked that every event but the tempo events is identical to the download.
+
+| File                      | Change                           | `source.changes`                                                                                                                                              | Result             |
+| ------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| M1741 Venetian Boat Song  | tempo ♩ = 60 → ♩. = 54 (♩ = 81)  | "Tempo set from the score's mark (Allegretto tranquillo): ♩. = 54."                                                                                           | 56 bars, 123 s     |
+| M1540 Elite Syncopations  | tempo ♩ = 60 → ♩ = 84            | "Tempo set by us; no mark in the source: ♩ = 84."                                                                                                             | 148 bars, 211 s    |
+| M898 Rumores de la Caleta | one tempo per section (below)    | "Tempo set by us, by section; no metronome marks in the source."                                                                                              | 167 bars, 235 s    |
+| M37 Gymnopédie No. 1      | repeat written out; tempo ♩ = 66 | "Repeat written out as the source has it (bars 1–31 twice, with the first and second endings); tempo set from the score's mark (Lent et douloureux): ♩ = 66." | **78 bars**, 213 s |
+| M5 Prelude in C           | none (♩ = 60 kept)               | none                                                                                                                                                          | as downloaded      |
+
+**Rumores' sections,** with bars from the source's `%%` bar comments, which agree with the bar map:
+
+| Bars    | Mark in the source                  | Tempo            |
+| ------- | ----------------------------------- | ---------------- |
+| 1       | the opening arpeggio, fermata (3/4) | ♩ = 60           |
+| 2–25    | no mark                             | ♩ = 88 (♪ = 176) |
+| 26–69   | Meno tempo                          | ♩ = 72           |
+| 70–71   | Lento (4/4, fermata)                | ♩ = 50           |
+| 72–74   | Lento                               | ♩ = 54           |
+| 75–94   | Tempo I°                            | ♩ = 88           |
+| 95–119  | Adagio                              | ♩ = 50           |
+| 120–165 | Meno mosso                          | ♩ = 66           |
+| 166–167 | Lento (4/4)                         | ♩ = 50           |
+
+**The Gymnopédie's repeat:**
+
+- The source has `\repeat volta 2 { bars 1–31 } \alternative { bars 32–39 } { bars 40–47 }`.
+- Its MIDI played the body once and then both endings: 31 + 8 + 8 = 47 bars.
+- Written out, it's bars 1–31, 32–39, 1–31 again, 40–47: **78 bars**.
+- **Checked:**
+  - each part of the new file equals its source bars note for note;
+  - no note crosses a cut;
+  - the app reads 78 bars, ♩ = 66 and 90 % hands.
+- **One bug, caught by that check and fixed:** where two parts meet, a note ending exactly on the shared bar line was first taken by both parts (a duplicate note-off).
+
+### Next for the Gymnopédie: the comparison with an edition
+
+- **The Mutopia source says only "Dover Edition"** (a reprint).
+- **The file to compare with,** on IMSLP's page "3 Gymnopédies (Satie, Erik)":
+  - the first edition of No. 1 (Paris: Dupré, 1888);
+  - or, if that isn't there, the Rouart, Lerolle et Cie edition;
+  - any edition from before Satie's death (1925) will do.
+- **What I'd compare:** bar for bar, whether the written-out second half equals the first except for its ending (bars 32–39 against 40–47). If it doesn't, our own file from the edition, CC0.
+
+### Checks
+
+- Docs only on the branch (`pm-candidates` is outside the repo; the throwaway test file was deleted).
+- CI: CI_ROUND4.
+
+### Questions
+
+- **The Gymnopédie edition:** the PDF in `pm-candidates`.
+- **Your verdict on the five** (plan question 2).
+- **The tempos by ear:** Venetian Boat Song, Elite Syncopations, Rumores, Gymnopédie.
