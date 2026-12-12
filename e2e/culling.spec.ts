@@ -511,9 +511,10 @@ function matchCounters(counted: Readonly<Record<string, unknown>>): void {
     writeFileSync(COUNTERS, `${JSON.stringify(counted, null, 2)}\n`)
     return
   }
-  expect(counted, 'the counters moved: if on purpose, UPDATE_COUNTERS=1 writes them').toEqual(
-    JSON.parse(readFileSync(COUNTERS, 'utf8')),
-  )
+  expect(
+    counted,
+    'The counters moved (diff below). If on purpose, write them again and commit e2e/counters.json: UPDATE_COUNTERS=1 npx playwright test --project=counters',
+  ).toEqual(JSON.parse(readFileSync(COUNTERS, 'utf8')))
 }
 
 test('@pixels @counters culling: triangles, instances and draw calls at fixed positions', async ({
