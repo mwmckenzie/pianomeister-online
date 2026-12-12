@@ -165,9 +165,12 @@ Exit: the blocked-main-thread test shows no audible timing error; no long tasks 
 
 ## Phase 5 — CI and regression guard
 
-- With Minimal and render on demand, the e2e suite should run on the GPU-less CI runners again. Revisit the parked "Make CI e2e workable" item: `workers: 1` if still needed, Minimal forced via a test flag, browser cache.
-- **A performance budget check** in CI: the headless benchmark at Minimal on the runner, against a stored baseline with a tolerance (for example 15 % on p95 frame time and draw calls). Report only first, then gating once steady.
-- **Documentation:** a "Performance" section in CLAUDE.md, covering how to run the benchmark, the budgets, the rule that new visual features need a fallback per quality level, and the instruction to run the benchmark before and after any renderer change.
+Scoped down after a manual E2E run on main (`dfb4496`, 2026-12-12: 4 shards, 259 tests, slowest shard 7.6 min, 5 failures). Report: `docs/reports/feat-m11-phase5-ci.md`.
+
+- **The e2e suite runs on the GPU-less CI runners** on every pull request again (`.github/workflows/e2e.yml`, plus by hand). The functional tests are pinned to a quality level each (`e2e/pinnedQuality.ts`: chromium Lite, polish High), so none depends on the device's Auto level; tests of Auto set it themselves. It becomes a required check in GitHub's settings after a few green PRs.
+- **Frame-time gating is dropped.** Software WebGL on shared runners is too noisy, and it doesn't measure GPU-bound cost; the fast loop on real hardware (`npm run perf:fast`, `docs/performance.md`) is the guard. The CI benchmark job stays, report only.
+- **The counters gate instead:** the fast loop's counters (triangles, instances and draw calls at fixed positions of Canon and long-demo) run in CI on software WebGL against a stored baseline (`e2e/counters.json`), exactly: they don't depend on the device. A change that moves them on purpose writes the baseline again (`UPDATE_COUNTERS=1`) and commits it.
+- **Documentation:** CLAUDE.md's "Performance work" has the budgets, the rule that every new visual feature needs a fallback at each quality level, and the instruction to run the benchmark before and after any renderer change.
 
 ## Out of scope
 

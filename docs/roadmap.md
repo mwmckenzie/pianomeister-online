@@ -362,25 +362,16 @@ Phase 1b made 2 bevel segments (300 triangles) the rounded head at every level; 
 
 **Cold-start shader compile (1.6 s before first frame):** compile in the background while Home shows. On a cold start at CPU 4×, three.js waits about 1.6 s for its programs to compile before the first frame (0.25 s warm; Phase 1c report, round 1). Candidates: `compileAsync` with `KHR_parallel_shader_compile`, started from Home so the player's first frame finds them ready.
 
-#### Phase 5: Make CI e2e workable
+#### Phase 5: Make CI e2e workable _(milestone 11 Phase 5, `feat/m11-phase5-ci`)_
 
-The E2E workflow (`.github/workflows/e2e.yml`) runs on manual trigger only. On PR #25 two of four shards failed after 16–18 min (21 and 23 failures) and the other two were still running after 25 min. Almost every failure was a timeout: the startup song not loaded after 10 s, samples still loading (200–214 of 226), 30 s test timeouts.
+**Before:** the E2E workflow ran on manual trigger only. On PR #25 (2026-11-23) two of four shards failed after 16–18 min, almost all timeouts (software WebGL starving the main thread). Since then: silent stand-in samples, render scale 0.5 and no AA in CI, the browser cache, render on demand while paused (Phase 1a). A manual run on main (`dfb4496`, 2026-12-12): 4 shards, 259 tests, slowest shard 7.6 min, 0 timeouts, 5 failures.
 
-- **Diagnosis:** the main thread is starved by software WebGL on GPU-less runners, plus 2 workers on 2 cores. Setup is cheap (npm ci 50 s, Chromium 16 s, build 2 s).
-- **Already on the branch:**
-  - silent stand-in samples for the functional projects;
-  - render scale 0.5, pixel ratio 1 and no AA in CI;
-  - Playwright browser cache;
-  - `timeout-minutes: 20`.
+**Phase 5:**
 
-  The run with these was cancelled before it finished, so their effect is unmeasured.
-
-- **Fixes to try:**
-  - workers 1;
-  - a test-only frame cap;
-  - render on demand while paused (Phase 1);
-  - keep the browser cache and `timeout-minutes`.
-- **Done when:** the E2E job finishes green in about 10–12 min; then it goes back on pull requests.
+- The 5 failures fixed (all in the tests; report `docs/reports/feat-m11-phase5-ci.md`): the functional tests are pinned to a quality level each, so none depends on the device's Auto level; two tests no longer depend on how fast the runner is.
+- E2E back on pull requests (and by hand). A required check, in GitHub's settings, after a few green PRs.
+- Frame-time gating dropped: software WebGL on shared runners is too noisy and doesn't measure GPU-bound cost; the fast loop on real hardware is the guard. The CI benchmark job stays report only.
+- The counters gate instead: a `counters` job in CI, exact against `e2e/counters.json`.
 
 ### Tablet, MIDI out, offline _(milestone 12)_
 

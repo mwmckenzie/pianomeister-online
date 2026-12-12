@@ -36,6 +36,7 @@ Keep local test time small; the full e2e suite runs in CI.
 4. **Failures:**
    - Re-run only the failures: `npx playwright test --last-failed`.
    - Suspected flakes: `--last-failed --repeat-each=3`.
+   - A failure only CI shows: reproduce it with `CI=1` (headless, so software WebGL) and `PW_CPU_THROTTLE=8` (or more), which slows each page's main thread to about a runner's speed.
    - Fix them or name them in the report. Never re-run the whole suite to confirm.
 5. **CI:** the `check` job (`.github/workflows/ci.yml`: type-check, lint, unit tests, build) runs on every pull request and is the required check. The full e2e suite (`.github/workflows/e2e.yml`) runs **on manual trigger only** until CI e2e is workable (roadmap, milestone 11 Phase 5):
    - On the production build, sharded across 4 runners, with 1 retry.
@@ -53,6 +54,20 @@ The rule (details in `docs/performance.md`):
 - **Full validation runs on a clean build of the exact commit being merged,** and the report records that commit id. A run on any other build (a stale `dist/`, files swapped in and back, uncommitted changes) doesn't count.
 - Every visual test of a perf change must be shown to fail when the change is deliberately broken.
 - Leave the PC alone during benchmark runs, and repeat a run before judging a change.
+- **Run the benchmark before and after any renderer change** (`npm run bench:render`, or the fast loop's smoke benchmark), on the same build type and tier, and put both in the report.
+- **Every new visual feature needs a fallback at each quality level** (Ultra, High, Balanced, Lite, Minimal; brief decision 136): say what each level draws, in `QUALITY_LEVELS` / `fallbackFill` or the feature's own switch, and check it at Minimal on software WebGL. A look must still read at Minimal.
+- **The budgets** (tiers in `docs/milestones/m11-performance.md`), judged by percentiles and dropped frames, not average fps:
+
+  | Tier       | Device                                     | Budget                                                        |
+  | ---------- | ------------------------------------------ | ------------------------------------------------------------- |
+  | Strong     | desktop with a discrete GPU                | 60 fps, p99 < 20 ms, all effects                              |
+  | Mainstream | 2019+ laptop (Iris / UHD 620, Apple M1)    | 60 fps at the default quality, p95 < 17 ms                    |
+  | Weak       | 2015–2018 laptop, iPad 6th gen, Chromebook | steady 30 fps or better at Auto, p95 < 34 ms, < 1 % dropped   |
+  | Floor      | no GPU (SwiftShader), CPU 4×               | steady 30 fps at Minimal at 1280×720, input-to-paint < 100 ms |
+
+  During playback: no main-thread task over 50 ms apart from GC, and no note dropped or late under a 500 ms stall (decision 137).
+
+- **CI guards counts, not frame times:** the `counters` job checks triangles, instances and draw calls at fixed positions against `e2e/counters.json`, exactly. A change that moves them on purpose writes them again (`UPDATE_COUNTERS=1 npx playwright test --project=counters`) and commits the file. Frame times are judged only on real hardware; the CI benchmark is report only.
 
 ## Stack
 
