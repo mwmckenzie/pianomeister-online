@@ -508,6 +508,7 @@ The section of that name at the end of this file.
 
 ## Other ideas (unscheduled)
 
+- **Long-press drag to reorder on touch** _(milestone 13, round 5)_: a playlist's songs reorder by HTML5 drag, which touch browsers don't do. On a phone, ↑ ↓ on each row cover it (round 4). A touch drag (long-press a row, then move it) would match the desktop's drag.
 - **Starter library: our own arrangements** _(split from milestone 12; shelved 2026-12-13, out of the planned order)_:
   - **What:** the starter library's pieces that have no free MIDI anywhere, made by us and released as CC0:
     - Gershwin, Prelude No. 2, typeset from the 1927 first edition;
