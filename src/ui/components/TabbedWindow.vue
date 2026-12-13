@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { oneColumn } from '@/core/layout/formFactorOf'
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import { computed, ref, watch } from 'vue'
 
@@ -38,8 +39,14 @@ withDefaults(
 defineEmits<{ close: [] }>()
 const active = defineModel<string>({ required: true })
 const form = useFormFactor()
-const phone = computed(() => form.value === 'phone-portrait' || form.value === 'phone-landscape')
+/** One column (rule 7): phones and, from round 6, tablets upright. */
+const phone = computed(() => oneColumn(form.value))
+// Opened in one column: the list first. Turned into one column with the window open (a tablet
+// rotated upright): stay on the tab that was showing, not back to the list.
 const step = ref<'nav' | 'tab'>('nav')
+watch(phone, (one, was) => {
+  if (one && !was) step.value = 'tab'
+})
 // A tab chosen from outside (a request to open a tab) opens it on a phone too.
 watch(active, () => {
   if (phone.value) step.value = 'tab'
@@ -254,14 +261,14 @@ watch(active, () => {
   margin: 16px 0 4px;
 }
 
-:root[data-form^='phone'] .tab {
+:root[data-columns='one'] .tab {
   min-height: max(56px, var(--target-min));
   padding: 8px 0;
   border-bottom: 1px solid var(--divider);
   border-radius: 0;
 }
 
-:root[data-form^='phone'] .tab[data-state='active'] {
+:root[data-columns='one'] .tab[data-state='active'] {
   background: none;
   font-weight: var(--weight-regular);
 }
@@ -281,7 +288,7 @@ watch(active, () => {
   color: var(--text-3);
 }
 
-:root[data-form^='phone'] .tab .dot {
+:root[data-columns='one'] .tab .dot {
   margin-left: auto;
   margin-right: var(--space-2);
 }
