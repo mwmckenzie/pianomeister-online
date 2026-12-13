@@ -1,5 +1,6 @@
 import { type Locator, type Page } from '@playwright/test'
 
+import { PHONE_LANDSCAPE_TOP_BAND } from '../src/core/layout/formFactorOf'
 import { boxMeetsZone } from '../src/core/zone/boxMeetsZone'
 import type { ProtectedZone } from '../src/core/zone/ProtectedZone'
 import { CHROMIUM_RENDER_V6 } from './pinnedQuality'
@@ -15,7 +16,7 @@ import { watchErrors } from './support'
 test.use({ viewport: { width: 792, height: 360 }, hasTouch: true, isMobile: true })
 
 /** The functional project's pinned render level, with the controls hiding after 1 s of no touch. */
-async function seedSettings(page: Page): Promise<void> {
+async function seedSettings(page: Page, lookAheadBeats?: number): Promise<void> {
   await page.addInitScript(
     (value) => localStorage.setItem('pianomeister.settings', value),
     JSON.stringify({
@@ -23,13 +24,14 @@ async function seedSettings(page: Page): Promise<void> {
       settings: {
         render: CHROMIUM_RENDER_V6,
         appearance: { homeOnNewSession: false, hideControls: true, hideControlsAfter: 1 },
+        ...(lookAheadBeats === undefined ? {} : { highway: { lookAheadBeats } }),
       },
     }),
   )
 }
 
-async function openPlayer(page: Page): Promise<void> {
-  await seedSettings(page)
+async function openPlayer(page: Page, lookAheadBeats?: number): Promise<void> {
+  await seedSettings(page, lookAheadBeats)
   await page.goto('./#/?stats=1')
   await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
   await expect(page.getByTestId('sample-status')).toHaveClass(/visually-hidden/)
@@ -37,10 +39,10 @@ async function openPlayer(page: Page): Promise<void> {
 
 /** Canon in D (4/4, the tight case: two bars are 8 of the 10 look-ahead beats), at a desktop
  * size through the picker, then back to the phone's. */
-async function openCanon(page: Page): Promise<void> {
+async function openCanon(page: Page, lookAheadBeats?: number): Promise<void> {
   const phone = page.viewportSize()
   await page.setViewportSize({ width: 1280, height: 800 })
-  await openPlayer(page)
+  await openPlayer(page, lookAheadBeats)
   await page.getByTestId('open-picker').click()
   await page.getByTestId('song-picker').getByText('Canon in D', { exact: true }).click()
   await page.getByRole('button', { name: 'Load full song' }).click()
@@ -216,17 +218,65 @@ test("@touch the Playfield panel over the player: the Look tab's sections open o
   await expect(page.getByTestId('look-save-new')).toBeVisible()
 })
 
-for (const meter of ['3/4', '4/4'] as const) {
-  test(`@touch landscape, ${meter}: the transport and the faded tools stay out of the zone`, async ({
-    page,
-  }) => {
-    if (meter === '4/4') await openCanon(page)
-    else await openPlayer(page)
-    expect(await crossing(page, hudTargets(page))).toEqual([])
-    await fadeTools(page)
-    expect(await crossing(page, fadedTargets(page))).toEqual([])
-  })
+/** Every box's bottom edge, for the top band's check. */
+async function bottoms(targets: Record<string, Locator>): Promise<Record<string, number>> {
+  const out: Record<string, number> = {}
+  for (const [name, locator] of Object.entries(targets)) out[name] = (await boxOf(locator)).bottom
+  return out
 }
+
+/** The transport and the faded tools: both live in the top band (decision 139). */
+const bandTargets = (page: Page): Record<string, Locator> => ({
+  stop: page.getByTestId('stop'),
+  previousBar: page.getByRole('button', { name: 'Previous bar' }),
+  play: page.getByTestId('play-pause'),
+  nextBar: page.getByRole('button', { name: 'Next bar' }),
+})
+const fadedBand = (page: Page): Record<string, Locator> => ({
+  tempoDown: page.getByTestId('faded-tempo-down'),
+  tempoUp: page.getByTestId('faded-tempo-up'),
+  loop: page.getByTestId('faded-loop'),
+  metronome: page.getByTestId('faded-metronome'),
+})
+
+// Decision 139's third exception: in landscape the top band (to y 76, the transport row's bottom)
+// is outside the zone at any look-ahead. The transport and the faded tools stay inside it, and
+// the HUD clear of the zone, at the shortest and the longest look-ahead, in 3/4 and 4/4.
+for (const meter of ['3/4', '4/4'] as const) {
+  for (const lookAhead of [2, 32]) {
+    test(`@touch landscape, ${meter}, look-ahead ${lookAhead}: the transport and the faded tools in the top band`, async ({
+      page,
+    }) => {
+      if (meter === '4/4') await openCanon(page, lookAhead)
+      else await openPlayer(page, lookAhead)
+      for (const [name, bottom] of Object.entries(await bottoms(bandTargets(page)))) {
+        expect(bottom, name).toBeLessThanOrEqual(PHONE_LANDSCAPE_TOP_BAND)
+      }
+      expect(await crossing(page, hudTargets(page))).toEqual([])
+      await fadeTools(page)
+      for (const [name, bottom] of Object.entries(await bottoms(fadedBand(page)))) {
+        expect(bottom, name).toBeLessThanOrEqual(PHONE_LANDSCAPE_TOP_BAND)
+      }
+      expect(await crossing(page, fadedTargets(page))).toEqual([])
+    })
+  }
+}
+
+test('@touch a tap outside an open drawer closes it, and playback goes on', async ({ page }) => {
+  await openPlayer(page)
+  await play(page)
+  await page.getByTestId('open-app-drawer').tap()
+  await expect(page.getByTestId('app-drawer')).toBeVisible()
+  await page.getByTestId('stage').tap({ position: { x: 400, y: 200 } })
+  await expect(page.getByTestId('app-drawer')).toBeHidden()
+  await expect(page.getByTestId('transport-state')).toHaveText('playing')
+  // Its own button toggles it, and opening one drawer shuts the other.
+  await page.getByTestId('open-app-drawer').tap()
+  await expect(page.getByTestId('app-drawer')).toBeVisible()
+  await page.getByTestId('open-tools-drawer').tap()
+  await expect(page.getByTestId('tools-drawer')).toBeVisible()
+  await expect(page.getByTestId('app-drawer')).toBeHidden()
+})
 
 test('@touch the app drawer scrolls its 44 px rows, its bottom edge fading while more sit below', async ({
   page,
@@ -258,6 +308,17 @@ test.describe('phone portrait', () => {
     expect(await crossing(page, hudTargets(page))).toEqual([])
     await fadeTools(page)
     expect(await crossing(page, fadedTargets(page))).toEqual([])
+    // ☰ steps aside while the tools are faded; a touch brings it back.
+    await expect(page.getByTestId('open-app-drawer')).toHaveCSS('opacity', '0')
+  })
+
+  test('@touch portrait: the app drawer is only as tall as its rows', async ({ page }) => {
+    await openPlayer(page)
+    await page.getByTestId('open-app-drawer').tap()
+    const drawer = await boxOf(page.getByTestId('app-drawer'))
+    const last = await boxOf(page.getByTestId('drawer-profile'))
+    expect(drawer.bottom - last.bottom).toBeLessThan(24)
+    expect(drawer.bottom).toBeLessThan(700)
   })
 
   test('@touch portrait: panels come up from the bottom and pause; Full 88 in Playback options', async ({
