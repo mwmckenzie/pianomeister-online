@@ -329,6 +329,15 @@ The list skips the in-between numbers used until milestone 11 (7.5, 9.1, 10.5, 1
      - **A phone's top band in landscape:** from the top of the screen down to the bottom of the transport row (y 76, `PHONE_LANDSCAPE_TOP_BAND`) is outside the zone at any look-ahead. The HUD's text, the transport (on the bpm's line) and the faded tools sit there, over the highway's far end. The player's zone (`zoneBelow`) leaves the band out; the band doesn't grow. `e2e/touch.spec.ts` checks the transport and the faded tools stay inside it at the shortest and the longest look-ahead, in 3/4 and 4/4.
      - **Everything else of the phone's HUD stays out of the zone** as decision 131 says.
 
+140. **The phone and tablet range** (milestone 13, round 6): the app works on most modern phones, not one model.
+     - **Phones upright:** 360–430 CSS px wide, 550–800 high.
+     - **Phones sideways:** 640–930 wide, 320–430 high.
+     - **Both:** with the browser bars shown or hidden; below 360 wide it stays usable (it may scroll, nothing is cut off).
+     - **Tablets:** 1280 × 800 both ways.
+     - **Browsers:** Chrome on Android and Safari on iOS.
+     - **Screen edges:** respect the safe areas (`viewport-fit=cover`, `env(safe-area-inset-*)`), and heights follow the dynamic viewport.
+     - **Testing:** a single device (Matt's phone) is a spot-check, never the target.
+
 ## Note color palette
 
 Pitch-class colors (from the Unity `MMMColorSchemes_PianoKeys` asset, `colorSecondary`). Each sharp is a darker shade of the natural below it.
