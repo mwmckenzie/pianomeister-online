@@ -290,6 +290,25 @@ async function open(id: string): Promise<void> {
   await select(id)
   if (phone.value) step.value = 'edit'
 }
+/**
+ * A phone's tap on a song row (round 5): a small sheet from the bottom with Play from here and the
+ * song's own look, the desktop row's select. Null when shut.
+ */
+const sheetRow = ref<number | null>(null)
+const sheet = computed(() =>
+  sheetRow.value === null ? null : (rows.value[sheetRow.value] ?? null),
+)
+function tapRow(index: number): void {
+  selectedRow.value = index
+  if (phone.value) sheetRow.value = index
+}
+function playFromHere(): void {
+  const p = current.value
+  const index = sheetRow.value
+  sheetRow.value = null
+  if (p !== null && index !== null) void actions.play(p.id, index)
+}
+
 async function createOnPhone(): Promise<void> {
   await createPlaylist()
   step.value = 'edit'
@@ -846,7 +865,7 @@ onMounted(async () => {
               tabindex="0"
               data-testid="playlist-row"
               @focus="selectedRow = r.index"
-              @click="selectedRow = r.index"
+              @click="tapRow(r.index)"
               @keydown="onRowKey(r.index, $event)"
               @dragover="onDragOver(r.index, $event)"
               @drop.prevent="onDrop(r.index)"
@@ -1007,6 +1026,41 @@ onMounted(async () => {
         <AppButton @click="pending = null">Cancel</AppButton>
       </template>
     </AppDialog>
+    <!-- A phone: a song row's sheet (round 5). -->
+    <template v-if="phone && sheet !== null">
+      <div class="sheet-scrim" aria-hidden="true" @click="sheetRow = null" />
+      <section class="row-sheet" role="dialog" :aria-label="sheet.title" data-testid="row-sheet">
+        <header class="sheet-head">
+          <span class="sheet-title">{{ sheet.title }}</span>
+          <IconButton
+            icon="close"
+            label="Close"
+            variant="filled"
+            data-testid="row-sheet-close"
+            @click="sheetRow = null"
+          />
+        </header>
+        <AppButton
+          variant="primary"
+          icon="play"
+          :disabled="sheet.missing"
+          data-testid="row-sheet-play"
+          @click="playFromHere"
+        >
+          Play from here
+        </AppButton>
+        <label class="sheet-look">
+          <span>Look</span>
+          <SelectField
+            :model-value="sheet.look"
+            :options="rowLookOptions"
+            :label="`Look for ${sheet.title}`"
+            data-testid="row-sheet-look"
+            @update:model-value="setRowLook(sheet.index, $event)"
+          />
+        </label>
+      </section>
+    </template>
   </RoutePage>
 </template>
 
@@ -1550,5 +1604,49 @@ onMounted(async () => {
 :root[data-form^='phone'] .name-row {
   flex-direction: column;
   align-items: stretch;
+}
+
+.sheet-scrim {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  background: rgb(5 7 15 / 55%);
+}
+
+.row-sheet {
+  position: fixed;
+  z-index: 31;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  border-radius: 20px 20px 0 0;
+  background: var(--bg-raised, #0c101a);
+  box-shadow: 0 -1px 0 var(--divider);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.sheet-title {
+  overflow: hidden;
+  font-size: var(--text-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet-look {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--text-2);
 }
 </style>
