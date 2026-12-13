@@ -186,6 +186,25 @@ describe('Library', () => {
     expect(bundledSong.song.notes.length).toBe(1589)
   })
 
+  it("gives a bundled song its manifest's first-bar offset, and uploads none", async () => {
+    const real = await bundled.manifest()
+    const [first, ...rest] = real.songs
+    if (first === undefined) throw new Error('no bundled songs')
+    const offset: BundledSongs = {
+      manifest: async () => ({ ...real, songs: [{ ...first, barOneStartTick: 480 }, ...rest] }),
+      bytes: bundled.bytes,
+    }
+    const withOffset = new Library(db, offset, { requestPersistence: async () => true })
+    const opened = await withOffset.openSong(first.id)
+    expect(opened.entry.barOneStartTick).toBe(480)
+    expect(opened.song.barOneStartTick).toBe(480)
+
+    const plain = await library.openSong(first.id)
+    expect(plain.song.barOneStartTick).toBeUndefined()
+    const upload = await library.openSong(await uploadPedalDemo())
+    expect(upload.song.barOneStartTick).toBeUndefined()
+  })
+
   it('deletes an upload with its metadata, override, hands and last-song pointer', async () => {
     const id = await uploadPedalDemo()
     await library.setMeta(id, { title: 'Pedal', composer: '', tags: [] })

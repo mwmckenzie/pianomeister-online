@@ -25,6 +25,11 @@ export interface Song {
   readonly timeSignatureEvents: readonly TimeSignatureEvent[]
   /** Sustain pedal (CC64) down spans per channel, sorted by start. Affects sound only. */
   readonly pedalIntervals: readonly PedalInterval[]
+  /**
+   * Where bar 1 starts on the file's own meter, set from a bundled song's manifest (pickups the
+   * file has no short bar for, or pads into a full bar); earlier is bar 0. Absent: tick 0.
+   */
+  readonly barOneStartTick?: number
   /** Tick of the last note-off. */
   readonly durationTicks: number
   readonly durationSeconds: number

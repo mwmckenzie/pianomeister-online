@@ -1,5 +1,6 @@
 import type { SongHands } from '../hands/SongHands'
 import type { MeterOverride } from '../timing/MeterOverride'
+import type { BundledSource } from './BundledSource'
 import type { SongFacts } from './SongFacts'
 import type { SongMetaFields } from './SongMetaFields'
 import type { SongSource } from './SongSource'
@@ -20,6 +21,10 @@ export interface LibraryEntry extends SongMetaFields {
   readonly timeSignature: string
   /** The profile's hands, else the detected ones, else the default from the file's channels. */
   readonly hands: SongHands
+  /** A bundled song's source and licence; null for uploads (and bundled songs without one). */
+  readonly bundledSource: BundledSource | null
+  /** A bundled song's first-bar offset from the manifest; null for uploads and tick 0. */
+  readonly barOneStartTick: number | null
   /** Epoch ms for uploads; null for bundled songs. */
   readonly addedAt: number | null
 }

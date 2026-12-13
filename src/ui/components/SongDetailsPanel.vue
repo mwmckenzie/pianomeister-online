@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 
+import { bundledSourceRows } from '@/core/library/bundledSourceRows'
 import { allComposers } from '@/core/library/composerSuggestions'
 import { formatTempoRange } from '@/core/library/formatTempoRange'
 import type { LibraryEntry } from '@/core/library/LibraryEntry'
@@ -26,6 +27,9 @@ const emit = defineEmits<{ close: []; play: []; bookmarks: [] }>()
 
 const store = useLibraryStore()
 const entry = computed(() => store.entries.find((e) => e.songId === props.songId) ?? null)
+const sourceRows = computed(() =>
+  entry.value?.bundledSource ? bundledSourceRows(entry.value.bundledSource) : [],
+)
 
 const opened = shallowRef<OpenedSong | null>(null)
 const loadError = ref('')
@@ -152,9 +156,9 @@ const meter = computed(() => {
 })
 const meterSource = computed(() => {
   const override = entry.value?.override ?? null
-  return override === null
-    ? ' from file · bar 1 at tick 0'
-    : ` override · bar 1 at tick ${override.barOneStartTick}`
+  if (override !== null) return ` override · bar 1 at tick ${override.barOneStartTick}`
+  // A bundled song's first-bar offset keeps the file's meter and moves bar 1 (decision 138).
+  return ` from file · bar 1 at tick ${entry.value?.barOneStartTick ?? 0}`
 })
 const fileBars = computed(() =>
   opened.value === null ? 0 : BarMap.fromSong(opened.value.song, null).barCount,
@@ -284,6 +288,26 @@ function play(): void {
             {{ opened.song.ppq }}
           </dd>
         </dl>
+
+        <template v-if="sourceRows.length > 0">
+          <h3 class="section-caps">Source</h3>
+          <dl class="facts" data-testid="details-credits">
+            <template v-for="row in sourceRows" :key="row.label">
+              <dt>{{ row.label }}</dt>
+              <dd :data-testid="`details-credits-${row.label.toLowerCase()}`">
+                <a
+                  v-if="row.href"
+                  class="link"
+                  :href="row.href"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >{{ row.text }}</a
+                >
+                <template v-else>{{ row.text }}</template>
+              </dd>
+            </template>
+          </dl>
+        </template>
 
         <template v-if="entry.source === 'uploaded'">
           <AppButton
@@ -417,6 +441,12 @@ dt {
 dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+.link {
+  color: var(--primary);
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--primary-rgb) / 45%);
+  text-underline-offset: 2px;
 }
 
 .muted {

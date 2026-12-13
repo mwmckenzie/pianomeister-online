@@ -317,6 +317,10 @@ The list skips the in-between numbers used until milestone 11 (7.5, 9.1, 10.5, 1
      - **The picture's position at a loop wrap.** Each frame's song position comes from the audio clock (minus the output latency) mapped through the transport, and it wraps at the loop end exactly when the sound does, never depending on a scheduler tick having run since the wrap. Just after a wrap it shows the end of the pass that is still sounding, not the loop start early; a stall across a wrap drops and plays the notes of the right pass.
      - **The playlist's next song is made ready ahead,** in small steps between frames (idle time), while the current one plays: its timeline, its scene parts and its cages. The seam only swaps them in; shader programs both songs share are kept, not compiled again.
 
+138. **Bundled songs' source and first-bar offset** (milestone 12; spec `docs/milestones/m12.md`, plan `docs/milestones/m12-plan.md` §3 and §9 I).
+     - **Source:** every bundled song's manifest entry carries a hand-edited `source`: where the file is from (Mutopia, piano-midi.de, PDMX or ours), its page, the licence (an SPDX id where one exists, "PD-Mutopia" for Mutopia's dedication) with its link, the attribution the licence asks for, the edition typeset from, and what we changed. The song details show it under **Source** (licence and site linked); uploads have none. `docs/CREDITS.md` lists it per song.
+     - **First-bar offset:** a manifest entry may set `barOneStartTick`: where bar 1 starts on the file's own meter, which is kept (unlike a meter override, which replaces it). It fixes pickups the file has no short bar for (LilyPond's MIDI) and pickups padded into a full bar (piano-midi.de), leaving the files as downloaded. The song carries it from the library, so every bar map made from the song (player, cages, details, facts) uses it; a meter override still replaces it. The playlist timeline and the hands review's check use the file's meter, as they do with overrides.
+
 ## Note color palette
 
 Pitch-class colors (from the Unity `MMMColorSchemes_PianoKeys` asset, `colorSecondary`). Each sharp is a darker shade of the natural below it.

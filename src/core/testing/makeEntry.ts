@@ -25,6 +25,8 @@ export function makeEntry(
     bars: 30,
     timeSignature: '4/4',
     hands: { source: 'default', confidence: null, summary: null },
+    bundledSource: null,
+    barOneStartTick: null,
     addedAt: null,
     ...fields,
   }

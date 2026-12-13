@@ -130,7 +130,13 @@ export class Library {
     if (entry === null) throw new Error('Song not found in the library')
     const bytes = await this.fileBytes(entry)
     // A song's id is its file's hash, worked out when it entered the library: not again on open.
-    const song: Song = { id: songId, ...parseMidi(bytes, { fileName: entry.fileName }) }
+    const parsed = parseMidi(bytes, { fileName: entry.fileName })
+    // A bundled song's first-bar offset travels with the song, so every bar map built from it
+    // (player, cages, details) numbers bars as the score does.
+    const song: Song =
+      entry.barOneStartTick === null
+        ? { id: songId, ...parsed }
+        : { id: songId, ...parsed, barOneStartTick: entry.barOneStartTick }
     return {
       entry,
       song,

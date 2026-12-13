@@ -132,3 +132,81 @@ describe('BarMap — meter override', () => {
     expect(leadIn.tickToPosition(600).bar).toBe(0)
   })
 })
+
+describe("BarMap — the song's first-bar offset (a bundled song's barOneStartTick)", () => {
+  const ppq = 480
+  const meter = (tick: number, numerator: number, denominator = 4) => ({
+    tick,
+    numerator,
+    denominator,
+  })
+
+  it('moves the grid for a pickup at tick 0, keeping the file meter', () => {
+    // A quarter pickup in 3/4, as LilyPond writes it: no short bar, bar lines early by the pickup.
+    const map = BarMap.fromSong(
+      {
+        ppq,
+        durationTicks: 480 + 3 * 1440,
+        timeSignatureEvents: [meter(0, 3)],
+        barOneStartTick: 480,
+      },
+      null,
+    )
+    expect(map.hasBarZero).toBe(true)
+    expect(map.firstBar).toBe(0)
+    expect(map.tickToPosition(0)).toEqual({ bar: 0, beat: 3, beatFraction: 0 })
+    expect(map.barStartTick(1)).toBe(480)
+    expect(map.barStartTick(2)).toBe(1920)
+    expect(map.barCount).toBe(3)
+  })
+
+  it('renumbers a padded pickup bar as bar 0 and keeps later meter changes', () => {
+    // piano-midi.de pads a pickup into a full first bar; a 2/4 bar follows the eighth bar.
+    const events = [meter(0, 6), meter(9 * 2880, 2)]
+    const map = BarMap.fromSong(
+      {
+        ppq,
+        durationTicks: 9 * 2880 + 4 * 960,
+        timeSignatureEvents: events,
+        barOneStartTick: 2880,
+      },
+      null,
+    )
+    expect(map.firstBar).toBe(0)
+    expect(map.barStartTick(1)).toBe(2880)
+    expect(map.timeSignature(8)).toEqual({ numerator: 6, denominator: 4 })
+    // The file's ninth bar (its 2/4 change) is the score's bar 9 counted from the pickup's end.
+    expect(map.barStartTick(9)).toBe(9 * 2880)
+    expect(map.timeSignature(9)).toEqual({ numerator: 2, denominator: 4 })
+    expect(map.barCount).toBe(12)
+  })
+
+  it('lets a meter override replace it', () => {
+    const source = {
+      ppq,
+      durationTicks: 4 * 1440,
+      timeSignatureEvents: [meter(0, 3)],
+      barOneStartTick: 480,
+    }
+    const map = BarMap.fromSong(source, {
+      timeSignature: { numerator: 3, denominator: 4 },
+      barOneStartTick: 0,
+    })
+    expect(map.hasBarZero).toBe(false)
+    expect(map.barStartTick(2)).toBe(1440)
+  })
+
+  it('takes the last meter event up to bar 1 as bar 1 meter', () => {
+    const map = BarMap.fromSong(
+      {
+        ppq,
+        durationTicks: 3000,
+        timeSignatureEvents: [meter(0, 4), meter(240, 3)],
+        barOneStartTick: 480,
+      },
+      null,
+    )
+    expect(map.timeSignature(1)).toEqual({ numerator: 3, denominator: 4 })
+    expect(map.barStartTick(2)).toBe(480 + 1440)
+  })
+})
