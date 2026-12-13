@@ -598,16 +598,16 @@ const chart = computed(() => stats.chart({ entryId: props.bookmark.id }))
 }
 
 /* A phone's one column: the whole width, Load in player and Open in editor pinned below. */
-:root[data-form^='phone'] .edit {
+:root[data-columns='one'] .edit {
   width: 100%;
   border-left: 0;
 }
 
-:root[data-form^='phone'] .scroll {
+:root[data-columns='one'] .scroll {
   padding: 8px 16px 16px;
 }
 
-:root[data-form^='phone'] .actions {
+:root[data-columns='one'] .actions {
   padding: 12px 16px;
   border-top: 1px solid var(--divider);
 }

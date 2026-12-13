@@ -260,7 +260,7 @@ p {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 44px;
+  height: max(44px, var(--target-min));
   padding: 0 20px 0 16px;
   border: 0;
   border-radius: 12px;
@@ -278,7 +278,7 @@ p {
 }
 
 .secondary {
-  height: 44px;
+  height: max(44px, var(--target-min));
   padding: 0 16px;
   border: 1px solid rgb(255 255 255 / 16%);
   border-radius: 12px;

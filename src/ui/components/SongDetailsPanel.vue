@@ -313,7 +313,7 @@ function play(): void {
               <dd :data-testid="`details-credits-${row.label.toLowerCase()}`">
                 <a
                   v-if="row.href"
-                  class="link"
+                  class="link touch-hit"
                   :href="row.href"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -399,25 +399,25 @@ function play(): void {
 }
 
 /* A phone's one column: the whole width, the actions pinned at the bottom (board phone-song). */
-:root[data-form^='phone'] .details {
+:root[data-columns='one'] .details {
   width: 100%;
   border-left: 0;
 }
 
-:root[data-form^='phone'] .head {
+:root[data-columns='one'] .head {
   padding: 8px 16px 0;
 }
 
-:root[data-form^='phone'] .scroll {
+:root[data-columns='one'] .scroll {
   padding: 12px 16px 16px;
 }
 
-:root[data-form^='phone'] .foot {
+:root[data-columns='one'] .foot {
   display: flex;
   padding: 12px 16px;
 }
 
-:root[data-form^='phone'] .foot > :deep(*) {
+:root[data-columns='one'] .foot > :deep(*) {
   flex: 1;
 }
 

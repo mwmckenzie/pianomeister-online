@@ -91,8 +91,8 @@ onBeforeUnmount(() => {
   z-index: 3;
   /* 4 px from the edges, the header the round button's height: seven 44 px rows fit a 360 px
      phone exactly (the tools); more scroll (the app drawer's nine). */
-  top: 4px;
-  bottom: 4px;
+  top: calc(4px + var(--safe-top));
+  bottom: calc(4px + var(--safe-bottom));
   display: flex;
   width: min(280px, 46vw);
   flex-direction: column;
@@ -101,11 +101,11 @@ onBeforeUnmount(() => {
 
 /* edge-, not left/right: the player's HUD columns are .left and .right, and its rules would match. */
 .phone-drawer.edge-left {
-  left: 4px;
+  left: calc(4px + var(--safe-left));
 }
 
 .phone-drawer.edge-right {
-  right: 4px;
+  right: calc(4px + var(--safe-right));
 }
 
 .head {

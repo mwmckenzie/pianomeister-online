@@ -33,6 +33,45 @@ describe('formFactorOf', () => {
   })
 })
 
+describe('formFactorOf across the phone range (round 6)', () => {
+  it('lands every upright phone size, bars shown or hidden, below 360 wide too', () => {
+    for (const [w, h] of [
+      [360, 550],
+      [360, 640],
+      [375, 553],
+      [390, 664],
+      [412, 780],
+      [430, 740],
+      [430, 800],
+      [430, 932],
+      [320, 568],
+    ] as const) {
+      expect(formFactorOf(w, h), `${w} × ${h}`).toBe('phone-portrait')
+    }
+  })
+
+  it('lands every sideways phone size, from 320 high', () => {
+    for (const [w, h] of [
+      [640, 320],
+      [667, 320],
+      [568, 320],
+      [750, 340],
+      [860, 360],
+      [930, 430],
+      [932, 430],
+    ] as const) {
+      expect(formFactorOf(w, h), `${w} × ${h}`).toBe('phone-landscape')
+    }
+  })
+
+  it('keeps tablets where they were', () => {
+    expect(formFactorOf(800, 1280)).toBe('tablet-portrait')
+    expect(formFactorOf(1280, 800)).toBe('desktop')
+    expect(formFactorOf(744, 1133)).toBe('tablet-portrait')
+    expect(formFactorOf(1133, 744)).toBe('desktop')
+  })
+})
+
 describe('targetMin and panelsOver', () => {
   it('asks 44 px on a phone, 48 on a tablet upright, nothing more on the desktop', () => {
     expect(targetMin('phone-landscape')).toBe(44)

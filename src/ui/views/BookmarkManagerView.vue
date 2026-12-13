@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { oneColumn } from '@/core/layout/formFactorOf'
 import {
   computed,
   nextTick,
@@ -72,7 +73,8 @@ const songFilter = ref<string | null>(null)
  * the songs; tapping a bookmark opens its editing as a step of its own with ‹ back.
  */
 const form = useFormFactor()
-const phone = computed(() => form.value === 'phone-portrait' || form.value === 'phone-landscape')
+/** One column (rule 7): phones and, from round 6, tablets upright. */
+const phone = computed(() => oneColumn(form.value))
 const step = ref<'list' | 'edit'>('list')
 const ALL = '__all__'
 const selectedId = ref<string | null>(null)
@@ -749,15 +751,15 @@ onMounted(async () => {
 
 /* Milestone 13, a phone (board phone-bookmarks): one column; a row's name and summary over its
    range bar on the left, its plays and time on the right, a chevron. */
-:root[data-form^='phone'] .phone-filters {
+:root[data-columns='one'] .phone-filters {
   padding: 0 16px 8px;
 }
 
-:root[data-form^='phone'] .phone-filters :deep(.select-trigger) {
+:root[data-columns='one'] .phone-filters :deep(.select-trigger) {
   min-width: 0;
 }
 
-:root[data-form^='phone'] .row {
+:root[data-columns='one'] .row {
   grid-template-areas:
     'name plays chevron'
     'bar time chevron';
@@ -766,36 +768,36 @@ onMounted(async () => {
   padding: 12px 16px;
 }
 
-:root[data-form^='phone'] .row .name-cell {
+:root[data-columns='one'] .row .name-cell {
   grid-area: name;
 }
 
-:root[data-form^='phone'] .row :deep(.range-bar) {
+:root[data-columns='one'] .row :deep(.range-bar) {
   grid-area: bar;
   max-width: 240px;
 }
 
-:root[data-form^='phone'] .row > .plays {
+:root[data-columns='one'] .row > .plays {
   grid-area: plays;
 }
 
-:root[data-form^='phone'] .row > .time {
+:root[data-columns='one'] .row > .time {
   grid-area: time;
 }
 
-:root[data-form^='phone'] .row-chevron {
+:root[data-columns='one'] .row-chevron {
   grid-area: chevron;
   color: var(--text-3);
 }
 
-:root[data-form^='phone'] .group-head {
+:root[data-columns='one'] .group-head {
   padding-right: 16px;
   padding-left: 16px;
 }
 
 /* A long name ends in an ellipsis before the right column (a flex box can't, round 5). */
-:root[data-form^='phone'] .name,
-:root[data-form^='phone'] .summary {
+:root[data-columns='one'] .name,
+:root[data-columns='one'] .summary {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;

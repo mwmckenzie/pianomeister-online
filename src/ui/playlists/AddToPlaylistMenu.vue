@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { oneColumn } from '@/core/layout/formFactorOf'
 import { computed, onMounted, ref } from 'vue'
 
 import AppButton from '../components/AppButton.vue'
@@ -14,7 +15,8 @@ import { usePlaylistActions } from './usePlaylistActions'
 const props = defineProps<{ readonly songId: string }>()
 /** A phone's pinned row has room for "+ Playlist" (board phone-song). */
 const form = useFormFactor()
-const phone = computed(() => form.value === 'phone-portrait' || form.value === 'phone-landscape')
+/** One column (rule 7): phones and, from round 6, tablets upright. */
+const phone = computed(() => oneColumn(form.value))
 const emit = defineEmits<{ done: [] }>()
 const store = usePlaylistStore()
 const actions = usePlaylistActions()

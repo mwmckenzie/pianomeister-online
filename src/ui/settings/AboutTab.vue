@@ -21,7 +21,7 @@ const version = __APP_VERSION__
     <p class="text">
       <RouterLink
         :to="{ name: 'bench' }"
-        class="link"
+        class="link touch-hit"
         data-testid="about-bench"
         @click="emit('navigate')"
       >

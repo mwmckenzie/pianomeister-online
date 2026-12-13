@@ -309,11 +309,11 @@ const isCurrentLoop = computed(
 
 /* On a phone (board phone-land-sheet): From and To one under the other, the label on the left,
    so the field and its − + keep touch sizes in a 400 px panel. */
-:root[data-form^='phone'] .fields {
+:root[data-columns='one'] .fields {
   grid-template-columns: minmax(0, 1fr);
 }
 
-:root[data-form^='phone'] .field {
+:root[data-columns='one'] .field {
   grid-template-columns: 6em minmax(0, 1fr);
   align-items: center;
 }

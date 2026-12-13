@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { oneColumn } from '@/core/layout/formFactorOf'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -71,7 +72,8 @@ const selectedId = ref<string | null>(null)
  * Upload, Import and Export pinned at the bottom.
  */
 const form = useFormFactor()
-const phone = computed(() => form.value === 'phone-portrait' || form.value === 'phone-landscape')
+/** One column (rule 7): phones and, from round 6, tablets upright. */
+const phone = computed(() => oneColumn(form.value))
 const step = ref<'list' | 'details'>('list')
 const sortOpen = ref(false)
 const tagsOpen = ref(false)
@@ -847,7 +849,7 @@ onBeforeUnmount(() => {
 }
 
 .library-page :deep(.page-actions .btn.md) {
-  min-height: 40px;
+  min-height: max(40px, var(--target-min));
   padding: 0 14px;
 }
 
@@ -1147,36 +1149,36 @@ onBeforeUnmount(() => {
 
 /* Milestone 13, a phone (board phone-library): the list alone, its row the title and composer
    over each other, the length and a chevron; the filters as selects above it. */
-:root[data-form^='phone'] .library-page :deep(.page-actions .search-field) {
+:root[data-columns='one'] .library-page :deep(.page-actions .search-field) {
   min-width: 0;
 }
 
-:root[data-form^='phone'] .list {
+:root[data-columns='one'] .list {
   --song-columns: minmax(0, 1fr) 52px 18px;
   --song-row-padding: 12px 16px;
 }
 
-:root[data-form^='phone'] .table-head {
+:root[data-columns='one'] .table-head {
   grid-template-columns: minmax(0, 1fr) auto;
   padding: 10px 16px;
 }
 
-:root[data-form^='phone'] .table-head > :last-child {
+:root[data-columns='one'] .table-head > :last-child {
   display: grid;
 }
 
-:root[data-form^='phone'] .phone-filters :deep(.select-trigger) {
+:root[data-columns='one'] .phone-filters :deep(.select-trigger) {
   min-width: 0;
 }
 
-:root[data-form^='phone'] .phone-filters {
+:root[data-columns='one'] .phone-filters {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
   padding: 0 16px 12px;
 }
 
-:root[data-form^='phone'] .row-chevron {
+:root[data-columns='one'] .row-chevron {
   color: var(--text-3);
 }
 
@@ -1194,5 +1196,19 @@ onBeforeUnmount(() => {
   border-top: 1px solid var(--divider);
   color: var(--text-3);
   font-size: var(--text-sm);
+}
+
+/* One column on a short screen (a phone sideways, 320–430 high): the whole list scrolls, filters
+   and all, or the rows have no room and the filters are out of reach (round 6). Taller, the
+   filters stay put above the rows. */
+@media (max-height: 480px) {
+  :root[data-columns='one'] .list {
+    overflow-y: auto;
+  }
+
+  :root[data-columns='one'] .list .rows {
+    flex: none;
+    overflow: visible;
+  }
 }
 </style>

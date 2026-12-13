@@ -110,9 +110,11 @@ textarea {
 
 /* A phone (milestone 13): the page is the whole screen, no frame around it. */
 :root[data-form^='phone'] .page-frame {
+  box-sizing: border-box;
   width: 100vw;
   height: 100dvh;
   margin: 0;
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
 }
 
 /*
@@ -268,4 +270,20 @@ textarea {
 
 select.form-control option {
   background: var(--bg-raised);
+}
+
+/*
+ * Milestone 13, round 6: a small control's tap area grows to a full target where there are touch
+ * targets (phones and tablets upright); what's drawn keeps its size. A transparent ::before, so
+ * a control's own ::after (an underline, a check mark) is left alone. Not on an element placed
+ * absolutely: the utility makes it position: relative.
+ */
+:root[data-columns='one'] :is(.touch-hit, .row-icon) {
+  position: relative;
+}
+
+:root[data-columns='one'] :is(.touch-hit, .row-icon)::before {
+  position: absolute;
+  inset: min(0px, calc((100% - var(--target-min)) / 2));
+  content: '';
 }

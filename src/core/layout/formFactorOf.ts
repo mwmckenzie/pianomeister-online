@@ -37,6 +37,14 @@ export function targetMin(form: FormFactor): number {
   }
 }
 
+/**
+ * The pages' one-column layouts (rule 7; round 6: tablets upright too, "below 900 px wide"):
+ * a list, then the chosen item with back, the actions pinned at the bottom.
+ */
+export function oneColumn(form: FormFactor): boolean {
+  return form !== 'desktop'
+}
+
 /** Panels open over the player, not beside it (decision 4): phones and tablets upright. */
 export function panelsOver(form: FormFactor): boolean {
   return form !== 'desktop'

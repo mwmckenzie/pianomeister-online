@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { oneColumn } from '@/core/layout/formFactorOf'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
 import { formatTempoRange } from '@/core/library/formatTempoRange'
@@ -91,7 +92,8 @@ const highlightedId = ref<string | null>(null)
  * at a time: the songs, then the bookmarks with ‹ back, then the details.
  */
 const form = useFormFactor()
-const phone = computed(() => form.value === 'phone-portrait' || form.value === 'phone-landscape')
+/** One column (rule 7): phones and, from round 6, tablets upright. */
+const phone = computed(() => oneColumn(form.value))
 const upright = computed(() => form.value === 'phone-portrait')
 const phoneStep = ref<'songs' | 'load' | 'details'>('songs')
 function pickSong(songId: string): void {
@@ -685,11 +687,11 @@ const LOAD_SORTS = SONG_SORTS
           <div class="foot">
             <AppButton
               v-if="!upright || phoneStep === 'songs'"
-              variant="text"
+              :variant="phone ? 'outline' : 'text'"
               data-testid="open-library"
               @click="emit('openLibrary')"
             >
-              Library…
+              {{ phone ? 'Library' : 'Library…' }}
             </AppButton>
             <span class="spacer" />
             <AddToPlaylistMenu
@@ -976,28 +978,28 @@ dd {
 }
 
 /* Milestone 13, a phone (board phone-picker). */
-:root[data-form^='phone'] .songs,
-:root[data-form^='phone'] .load,
-:root[data-form^='phone'] .details {
+:root[data-columns='one'] .songs,
+:root[data-columns='one'] .load,
+:root[data-columns='one'] .details {
   flex: 1 1 0;
   width: auto;
   min-width: 0;
   border: 0;
 }
 
-:root[data-form='phone-landscape'] .songs {
+:root[data-columns='one']:not([data-form='phone-portrait']) .songs {
   border-right: 1px solid var(--divider);
 }
 
-:root[data-form^='phone'] .songs {
+:root[data-columns='one'] .songs {
   --song-columns: minmax(0, 1fr) 44px;
 }
 
-:root[data-form^='phone'] .songs .list-head > :not(.title-sorts) {
+:root[data-columns='one'] .songs .list-head > :not(.title-sorts) {
   display: none;
 }
 
-:root[data-form^='phone'] .load {
+:root[data-columns='one'] .load {
   --load-columns: minmax(0, 1fr) auto;
 }
 
@@ -1018,6 +1020,7 @@ dd {
 }
 
 .details-link {
+  min-width: var(--target-min);
   min-height: var(--target-min);
   padding: 0;
   border: 0;
@@ -1051,16 +1054,16 @@ dd {
   font-variant-numeric: tabular-nums;
 }
 
-:root[data-form^='phone'] .entry {
+:root[data-columns='one'] .entry {
   min-height: max(52px, var(--target-min));
 }
 
-:root[data-form^='phone'] .foot {
+:root[data-columns='one'] .foot {
   flex-wrap: nowrap;
   gap: var(--space-2);
 }
 
-:root[data-form^='phone'] .foot .spacer {
+:root[data-columns='one'] .foot .spacer {
   flex: 1;
 }
 

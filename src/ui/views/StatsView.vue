@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { oneColumn } from '@/core/layout/formFactorOf'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -62,7 +63,8 @@ const { stats, today, weekStart } = usePracticeDays()
  * title, and every section stacked one after another.
  */
 const form = useFormFactor()
-const phone = computed(() => form.value === 'phone-portrait' || form.value === 'phone-landscape')
+/** One column (rule 7): phones and, from round 6, tablets upright. */
+const phone = computed(() => oneColumn(form.value))
 const moreOpen = ref(false)
 const PHONE_RANGES = [
   { value: '7d', label: '7 d' },
@@ -640,24 +642,24 @@ function close(): void {
 }
 
 /* A phone: three headline figures a row, every chart on its own row. */
-:root[data-form^='phone'] .headlines {
+:root[data-columns='one'] .headlines {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-:root[data-form^='phone'] .row,
-:root[data-form^='phone'] .row.three {
+:root[data-columns='one'] .row,
+:root[data-columns='one'] .row.three {
   grid-template-columns: minmax(0, 1fr);
 }
 
-:root[data-form^='phone'] .row > *,
-:root[data-form^='phone'] .row.two > :first-child,
-:root[data-form^='phone'] .row.two > :last-child,
-:root[data-form^='phone'] .row.three > * {
+:root[data-columns='one'] .row > *,
+:root[data-columns='one'] .row.two > :first-child,
+:root[data-columns='one'] .row.two > :last-child,
+:root[data-columns='one'] .row.three > * {
   grid-column: 1 / -1;
   box-shadow: none;
 }
 
-:root[data-form^='phone'] .row > * + * {
+:root[data-columns='one'] .row > * + * {
   border-top: 1px solid var(--divider);
 }
 
@@ -683,11 +685,11 @@ function close(): void {
   font-size: var(--text-2xl);
 }
 
-:root[data-form^='phone'] .stats-page :deep(.page-actions .select-trigger) {
+:root[data-columns='one'] .stats-page :deep(.page-actions .select-trigger) {
   min-width: 0;
 }
 
-:root[data-form^='phone'] .stats-page :deep(.page-actions .segment) {
+:root[data-columns='one'] .stats-page :deep(.page-actions .segment) {
   padding: 0 10px;
 }
 </style>

@@ -208,7 +208,7 @@ onMounted(() => {
               v-for="color in PROFILE_COLORS"
               :key="color"
               type="button"
-              class="swatch"
+              class="swatch touch-hit"
               role="radio"
               :aria-checked="profile.color === color"
               :aria-label="colorNames.get(color) ?? color"
@@ -264,7 +264,7 @@ onMounted(() => {
           v-for="color in PROFILE_COLORS"
           :key="color"
           type="button"
-          class="swatch"
+          class="swatch touch-hit"
           role="radio"
           :aria-checked="newColor === color"
           :aria-label="colorNames.get(color) ?? color"
@@ -295,7 +295,7 @@ onMounted(() => {
         <dd :data-testid="item.testid">{{ item.value }}</dd>
       </div>
     </dl>
-    <RouterLink :to="{ name: 'stats' }" class="all-stats" data-testid="profiles-see-all-stats"
+    <RouterLink :to="{ name: 'stats' }" class="all-stats touch-hit" data-testid="profiles-see-all-stats"
       >See all stats</RouterLink
     >
   </section>
@@ -459,16 +459,21 @@ onMounted(() => {
 }
 
 /* A phone (milestone 13): a profile's buttons wrap under it; the summary two figures a row. */
-:root[data-form^='phone'] .profile {
+:root[data-columns='one'] .profile {
   flex-wrap: wrap;
 }
 
-:root[data-form^='phone'] .actions {
+:root[data-columns='one'] .actions {
   width: 100%;
   justify-content: flex-end;
 }
 
-:root[data-form^='phone'] .summary {
+:root[data-columns='one'] .summary {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* The swatches' tap areas don't overlap: as far apart as a target, plus 8 px (round 6). */
+:root[data-columns='one'] .colors {
+  gap: calc(var(--target-min) - 18px + 8px);
 }
 </style>

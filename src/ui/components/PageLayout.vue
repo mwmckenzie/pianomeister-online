@@ -166,18 +166,18 @@ defineEmits<{ close: [] }>()
  * second row of their own, under the × too; the footer is pinned at the bottom, its buttons
  * side by side.
  */
-:root[data-form^='phone'] .page-layout {
+:root[data-columns='one'] .page-layout {
   --page-head-x: 16px;
 }
 
-:root[data-form^='phone'] .page-head {
+:root[data-columns='one'] .page-head {
   flex-wrap: wrap;
   row-gap: var(--space-3);
   padding-top: 12px;
   padding-bottom: 12px;
 }
 
-:root[data-form^='phone'] .page-title {
+:root[data-columns='one'] .page-title {
   overflow-x: auto;
   max-width: 100%;
   scrollbar-width: none;
@@ -196,21 +196,21 @@ defineEmits<{ close: [] }>()
 
 :root[data-form='phone-landscape'] .page-foot {
   padding-top: 8px;
-  padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  padding-bottom: calc(8px + var(--safe-bottom));
 }
 
-:root[data-form^='phone'] .page-close {
+:root[data-columns='one'] .page-close {
   top: 12px;
   right: 16px;
 }
 
-:root[data-form^='phone'] .page-foot {
+:root[data-columns='one'] .page-foot {
   display: flex;
   gap: var(--space-2);
-  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  padding: 12px 16px calc(12px + var(--safe-bottom));
 }
 
-:root[data-form^='phone'] .page-foot > :deep(*) {
+:root[data-columns='one'] .page-foot > :deep(*) {
   flex: 1;
 }
 </style>

@@ -31,7 +31,7 @@ async function choose(profileId: string): Promise<void> {
     label="Switch profile"
   >
     <template #trigger>
-      <button type="button" class="chip" data-testid="profile-chip">
+      <button type="button" class="chip touch-hit" data-testid="profile-chip">
         <ProfileBadge :name="profiles.active.name" :color="profiles.active.color" :size="28" />
         {{ profiles.active.name }}
         <AppIcon name="chevronDown" :size="12" />
@@ -56,7 +56,7 @@ async function choose(profileId: string): Promise<void> {
   <button
     v-else
     type="button"
-    class="chip"
+    class="chip touch-hit"
     data-testid="profile-chip"
     @click="player?.openSettings('profiles')"
   >

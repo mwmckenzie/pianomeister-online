@@ -244,4 +244,12 @@ function onKeyDown(event: KeyboardEvent): void {
 .timeline:hover .head {
   scale: calc(1 + var(--move) * 0.15);
 }
+
+/* Where there are touch targets (milestone 13): a full target's tap area over the 28 px strip.
+   Its own rule, not the touch-hit utility, which would undo the player's absolute placing. */
+:root[data-columns='one'] .timeline::before {
+  position: absolute;
+  inset: min(0px, calc((100% - var(--target-min)) / 2)) 0;
+  content: '';
+}
 </style>

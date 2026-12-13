@@ -1196,10 +1196,13 @@ watch(onWelcome, (welcome) => {
 /** The overview strip (brief decision 105): open state kept across reloads, hidden on overlays. */
 /**
  * Below this many px between the columns the strip isn't shown (the chevron and V open the
- * loop editor instead); it comes back by itself when there's room again.
+ * loop editor instead); it comes back by itself when there's room again. Never on a phone
+ * (milestone 13): sideways, even 930 px wide, it would reach down into the protected zone.
  */
 const STRIP_MIN_ROOM = 360
-const stripFits = computed(() => stripBox.value.room >= STRIP_MIN_ROOM)
+const stripFits = computed(
+  () => !form.value.startsWith('phone') && stripBox.value.room >= STRIP_MIN_ROOM,
+)
 const stripShown = computed(
   () =>
     ui.overviewOpen &&
@@ -2442,8 +2445,8 @@ ${customHint}`
   top: 2px;
   right: 24px;
   display: grid;
-  width: 24px;
-  height: 24px;
+  width: max(24px, var(--target-min));
+  height: max(24px, var(--target-min));
   place-items: center;
   padding: 0;
   border: 0;
@@ -2702,7 +2705,9 @@ ${customHint}`
   top: 0;
   right: 0;
   bottom: 0;
-  width: min(400px, 100%);
+  box-sizing: border-box;
+  width: min(calc(400px + var(--safe-right)), 100%);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) 0;
   background: var(--bg);
 }
 
@@ -2723,27 +2728,29 @@ ${customHint}`
  * round buttons where they start on the desktop.
  */
 .player.phone-landscape .timeline-strip {
-  right: 52px;
-  left: 20px;
+  top: var(--safe-top);
+  right: calc(52px + var(--safe-right));
+  left: calc(20px + var(--safe-left));
 }
 
 .player.phone-landscape .overview-toggle {
-  top: 0;
-  right: 6px;
+  top: var(--safe-top);
+  right: calc(6px + var(--safe-right));
   width: var(--target-min);
-  height: 32px;
+  height: var(--target-min);
 }
 
 .player.phone-landscape .side {
-  top: 32px;
+  top: calc(32px + var(--safe-top));
 }
 
+/* Sideways on an iPhone the notch takes one side: the columns keep clear of it. */
 .player.phone-landscape .left {
-  left: 20px;
+  left: calc(20px + var(--safe-left));
 }
 
 .player.phone-landscape .right {
-  right: 20px;
+  right: calc(20px + var(--safe-right));
 }
 
 .player.phone-landscape .song {
@@ -2826,7 +2833,7 @@ ${customHint}`
  * playfield, which starts under it; the transport row with ☰ and the tools button at its ends.
  */
 .player.phone-portrait {
-  --hud-band: 236px;
+  --hud-band: calc(236px + var(--safe-top));
 }
 
 .player.phone-portrait .canvas {
@@ -2837,19 +2844,20 @@ ${customHint}`
 }
 
 .player.phone-portrait .timeline-strip {
+  top: var(--safe-top);
   right: 52px;
   left: 12px;
 }
 
 .player.phone-portrait .overview-toggle {
-  top: 0;
+  top: var(--safe-top);
   right: 4px;
   width: var(--target-min);
-  height: 32px;
+  height: var(--target-min);
 }
 
 .player.phone-portrait .side {
-  top: 36px;
+  top: calc(36px + var(--safe-top));
 }
 
 .player.phone-portrait .left {
@@ -2934,6 +2942,7 @@ ${customHint}`
   top: auto;
   left: 0;
   width: 100%;
+  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
   height: min(67%, calc(100% - 64px));
   border-radius: 20px 20px 0 0;
   overflow: hidden;
@@ -2988,7 +2997,7 @@ ${customHint}`
 .player.welcome.phone-landscape .side.left,
 .player.welcome.phone-portrait .side.left {
   z-index: 1;
-  top: 12px;
+  top: calc(12px + var(--safe-top));
 }
 
 .player.welcome .left .drawer-button {

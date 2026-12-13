@@ -59,7 +59,7 @@ onMounted(() => {
   >
     <header class="head">
       <h2 id="listen-heading" class="section-caps">Listen</h2>
-      <RouterLink :to="{ name: 'playlists' }" class="all" data-testid="listen-all">
+      <RouterLink :to="{ name: 'playlists' }" class="all touch-hit" data-testid="listen-all">
         All playlists
       </RouterLink>
     </header>
@@ -71,7 +71,7 @@ onMounted(() => {
       </span>
       <button
         type="button"
-        class="play"
+        class="play touch-hit"
         :aria-label="`Play ${s.playlist.name}`"
         :disabled="s.playlist.entries.length === 0"
         data-testid="listen-play"

@@ -62,6 +62,12 @@
      on a tablet upright, set by useFormFactor. Components size controls with
      max(<their desktop size>, var(--target-min)). */
   --target-min: 0px;
+  /* The screen's safe areas (milestone 13, round 6; viewport-fit=cover): a notch or a home bar
+     at an edge. Everything at a screen edge keeps clear of them. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
   --weight-light: 300;
   --weight-regular: 400;
   --weight-medium: 500;

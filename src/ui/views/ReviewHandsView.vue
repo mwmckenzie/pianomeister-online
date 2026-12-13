@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { oneColumn } from '@/core/layout/formFactorOf'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import {
   onBeforeRouteLeave,
@@ -411,7 +412,8 @@ const subtitle = computed(() =>
  * and the voices' reasons stay on the larger screens. Pinch zooms the roll, as − + do.
  */
 const form = useFormFactor()
-const phone = computed(() => form.value === 'phone-portrait' || form.value === 'phone-landscape')
+/** One column (rule 7): phones and, from round 6, tablets upright. */
+const phone = computed(() => oneColumn(form.value))
 </script>
 
 <template>
@@ -482,7 +484,7 @@ const phone = computed(() => form.value === 'phone-portrait' || form.value === '
             />
             <button
               type="button"
-              class="disclosure"
+              class="disclosure touch-hit"
               :aria-expanded="advanced"
               data-testid="review-advanced"
               @click="advanced = !advanced"
@@ -890,12 +892,12 @@ const phone = computed(() => form.value === 'phone-portrait' || form.value === '
   height: 1px;
 }
 
-:root[data-form^='phone'] .reason,
-:root[data-form^='phone'] .compare,
-:root[data-form^='phone'] [data-testid='review-clear'],
-:root[data-form^='phone'] .lane-title:first-of-type,
-:root[data-form^='phone'] .current,
-:root[data-form^='phone'] .panel .foot {
+:root[data-columns='one'] .reason,
+:root[data-columns='one'] .compare,
+:root[data-columns='one'] [data-testid='review-clear'],
+:root[data-columns='one'] .lane-title:first-of-type,
+:root[data-columns='one'] .current,
+:root[data-columns='one'] .panel .foot {
   display: none;
 }
 
@@ -905,7 +907,7 @@ const phone = computed(() => form.value === 'phone-portrait' || form.value === '
   overflow-y: auto;
 }
 
-:root[data-form^='phone'] .proposed {
+:root[data-columns='one'] .proposed {
   flex: 1;
   min-height: 120px;
 }
@@ -922,5 +924,10 @@ const phone = computed(() => form.value === 'phone-portrait' || form.value === '
 
 :root[data-form='phone-portrait'] .work {
   min-height: 360px;
+}
+
+/* − and + a full target each on touch (round 6). */
+:root[data-columns='one'] .zoom :deep(.btn) {
+  min-width: var(--target-min);
 }
 </style>

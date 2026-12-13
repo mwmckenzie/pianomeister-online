@@ -19,7 +19,7 @@ defineEmits<{ sort: [] }>()
 <template>
   <button
     type="button"
-    class="sortable-header"
+    class="sortable-header touch-hit"
     :class="[{ active, plain }, align === 'end' ? 'end' : 'start']"
     @click="$emit('sort')"
   >

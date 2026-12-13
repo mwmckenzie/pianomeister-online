@@ -41,7 +41,14 @@ function onKeyDown(event: KeyboardEvent): void {
   <div class="tags">
     <span v-for="tag in modelValue" :key="tag" class="tag">
       {{ tag }}
-      <button type="button" :aria-label="`Remove tag ${tag}`" @click="remove(tag)">×</button>
+      <button
+        type="button"
+        class="touch-hit"
+        :aria-label="`Remove tag ${tag}`"
+        @click="remove(tag)"
+      >
+        ×
+      </button>
     </span>
     <input
       v-model="draft"

@@ -94,4 +94,9 @@ withDefaults(
   opacity: 0.45;
   cursor: default;
 }
+
+/* An icon-only button (⋯) is a full target wide too (milestone 13). */
+.btn {
+  min-width: var(--target-min);
+}
 </style>

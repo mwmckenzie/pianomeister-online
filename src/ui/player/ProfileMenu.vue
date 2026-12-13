@@ -62,7 +62,7 @@ async function choose(profileId: string): Promise<void> {
   align-items: center;
   gap: 10px;
   /* Like the other menu items (36 px from milestone 8). */
-  height: 36px;
+  height: max(36px, var(--target-min));
   padding: 0 8px 0 0;
   border: 0;
   border-radius: 8px;

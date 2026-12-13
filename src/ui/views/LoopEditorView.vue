@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { oneColumn } from '@/core/layout/formFactorOf'
 import {
   computed,
   inject,
@@ -172,7 +173,8 @@ async function changeRange(id: string, range: LoopRange): Promise<void> {
  * in player. Play from bar N is Pause while playing, on every screen (it was Space only).
  */
 const form = useFormFactor()
-const phone = computed(() => form.value === 'phone-portrait' || form.value === 'phone-landscape')
+/** One column (rule 7): phones and, from round 6, tablets upright. */
+const phone = computed(() => oneColumn(form.value))
 function playOrPause(): void {
   if (host === undefined) return
   if (host.playing.value) host.pause()
@@ -826,7 +828,7 @@ button:focus-visible {
  * Milestone 13, a phone (board phone-loop-editor): the header on one row (title, zoom, ×), the
  * roll and the lanes at full width, and the panel as a band along the bottom.
  */
-:root[data-form^='phone'] .editor {
+:root[data-columns='one'] .editor {
   --panel-height: 112px;
 }
 
@@ -852,36 +854,36 @@ button:focus-visible {
   padding: 0 6px;
 }
 
-:root[data-form^='phone'] .head {
-  top: 8px;
-  right: calc(16px + 44px + 12px);
-  left: 16px;
+:root[data-columns='one'] .head {
+  top: calc(8px + var(--safe-top));
+  right: calc(16px + 44px + 12px + var(--safe-right));
+  left: calc(16px + var(--safe-left));
   flex-wrap: wrap;
   row-gap: 4px;
 }
 
-:root[data-form^='phone'] .close {
-  top: 8px;
-  right: 16px;
+:root[data-columns='one'] .close {
+  top: calc(8px + var(--safe-top));
+  right: calc(16px + var(--safe-right));
 }
 
-:root[data-form^='phone'] .title {
+:root[data-columns='one'] .title {
   font-size: var(--text-lg);
 }
 
-:root[data-form^='phone'] .work {
-  top: 60px;
-  right: 0;
-  bottom: var(--panel-height);
-  left: 0;
+:root[data-columns='one'] .work {
+  top: calc(60px + var(--safe-top));
+  right: var(--safe-right);
+  bottom: calc(var(--panel-height) + var(--safe-bottom));
+  left: var(--safe-left);
   grid-template-rows: minmax(80px, 1fr) 56px;
 }
 
 :root[data-form='phone-portrait'] .work {
-  top: 104px;
+  top: calc(104px + var(--safe-top));
 }
 
-:root[data-form^='phone'] .panel {
+:root[data-columns='one'] .panel {
   top: auto;
   right: 0;
   bottom: 0;
@@ -896,7 +898,8 @@ button:focus-visible {
   align-content: center;
   align-items: center;
   gap: 8px 12px;
-  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  padding: 8px calc(16px + var(--safe-right)) calc(8px + var(--safe-bottom))
+    calc(16px + var(--safe-left));
   box-shadow: inset 0 1px 0 var(--divider);
 }
 
@@ -909,11 +912,11 @@ button:focus-visible {
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
-:root[data-form^='phone'] .panel-title {
+:root[data-columns='one'] .panel-title {
   grid-area: title;
 }
 
-:root[data-form^='phone'] .summary {
+:root[data-columns='one'] .summary {
   grid-area: summary;
   overflow: hidden;
   margin: 0;
@@ -921,19 +924,19 @@ button:focus-visible {
   white-space: nowrap;
 }
 
-:root[data-form^='phone'] .phone-hands {
+:root[data-columns='one'] .phone-hands {
   display: flex;
   grid-area: hands;
   gap: 8px;
 }
 
-:root[data-form^='phone'] .fields {
+:root[data-columns='one'] .fields {
   display: flex;
   grid-area: fields;
   gap: 16px;
 }
 
-:root[data-form^='phone'] .fields label {
+:root[data-columns='one'] .fields label {
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -942,12 +945,12 @@ button:focus-visible {
   font-size: var(--text-sm);
 }
 
-:root[data-form^='phone'] .fields input {
+:root[data-columns='one'] .fields input {
   width: 56px;
   min-height: var(--target-min);
 }
 
-:root[data-form^='phone'] .actions {
+:root[data-columns='one'] .actions {
   display: flex;
   flex-direction: row;
   grid-area: actions;
@@ -963,13 +966,13 @@ button:focus-visible {
   row-gap: 8px;
 }
 
-:root[data-form^='phone'] .actions button {
+:root[data-columns='one'] .actions button {
   min-height: var(--target-min);
 }
 
-:root[data-form^='phone'] .help,
-:root[data-form^='phone'] .stats,
-:root[data-form^='phone'] .same {
+:root[data-columns='one'] .help,
+:root[data-columns='one'] .stats,
+:root[data-columns='one'] .same {
   display: none;
 }
 

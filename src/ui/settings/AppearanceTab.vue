@@ -112,7 +112,7 @@ function applyPreset(preset: (typeof THEME_PRESETS)[number]): void {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 40px;
+  min-height: max(40px, var(--target-min));
   padding: 0 var(--space-4) 0 var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-full);

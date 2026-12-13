@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { oneColumn } from '@/core/layout/formFactorOf'
 import {
   computed,
   nextTick,
@@ -284,7 +285,8 @@ async function createPlaylist(): Promise<void> {
  * playlist with ‹ back, its songs with ↑ ↓ and × on each row; and Add songs, a step of its own.
  */
 const form = useFormFactor()
-const phone = computed(() => form.value === 'phone-portrait' || form.value === 'phone-landscape')
+/** One column (rule 7): phones and, from round 6, tablets upright. */
+const phone = computed(() => oneColumn(form.value))
 const step = ref<'list' | 'edit' | 'add'>('list')
 async function open(id: string): Promise<void> {
   await select(id)
@@ -728,7 +730,7 @@ onMounted(async () => {
               </AppButton>
               <button
                 type="button"
-                class="toggle"
+                class="toggle touch-hit"
                 :aria-pressed="current.shuffle"
                 data-testid="playlist-shuffle"
                 @click="change({ shuffle: !current.shuffle })"
@@ -1277,8 +1279,8 @@ onMounted(async () => {
 
 .labelled :deep(.select-trigger) {
   min-width: 0;
-  min-height: 32px;
-  height: 32px;
+  min-height: max(32px, var(--target-min));
+  height: max(32px, var(--target-min));
   padding: 0 6px 0 10px;
   border: 0;
   background: rgb(255 255 255 / 6%);
@@ -1539,13 +1541,13 @@ onMounted(async () => {
 }
 
 /* Milestone 13, a phone (board phone-playlist): one column at a time. */
-:root[data-form^='phone'] .body {
+:root[data-columns='one'] .body {
   flex-direction: column;
 }
 
-:root[data-form^='phone'] .lists,
-:root[data-form^='phone'] .editor,
-:root[data-form^='phone'] .add {
+:root[data-columns='one'] .lists,
+:root[data-columns='one'] .editor,
+:root[data-columns='one'] .add {
   width: 100%;
   flex: 1;
   border: 0;
@@ -1566,21 +1568,21 @@ onMounted(async () => {
   cursor: pointer;
 }
 
-:root[data-form^='phone'] .toolbar {
+:root[data-columns='one'] .toolbar {
   flex-wrap: wrap;
 }
 
-:root[data-form^='phone'] .toolbar .spacer {
+:root[data-columns='one'] .toolbar .spacer {
   display: none;
 }
 
-:root[data-form^='phone'] .row {
+:root[data-columns='one'] .row {
   grid-template-columns: 20px minmax(0, 1fr) var(--target-min) var(--target-min) var(--target-min);
   gap: 8px;
   padding: 8px 16px;
 }
 
-:root[data-form^='phone'] .row .composer {
+:root[data-columns='one'] .row .composer {
   white-space: normal;
 }
 
@@ -1601,7 +1603,7 @@ onMounted(async () => {
   cursor: pointer;
 }
 
-:root[data-form^='phone'] .name-row {
+:root[data-columns='one'] .name-row {
   flex-direction: column;
   align-items: stretch;
 }
@@ -1622,7 +1624,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  padding: 12px 16px calc(16px + var(--safe-bottom));
   border-radius: 20px 20px 0 0;
   background: var(--bg-raised, #0c101a);
   box-shadow: 0 -1px 0 var(--divider);
@@ -1648,5 +1650,19 @@ onMounted(async () => {
   justify-content: space-between;
   gap: var(--space-3);
   color: var(--text-2);
+}
+
+/* On a short phone the head takes most of the height: the whole column scrolls, rows and all
+   (round 6; at 360 × 550 the rows had no room left to scroll in). */
+:root[data-columns='one'] .editor,
+:root[data-columns='one'] .lists,
+:root[data-columns='one'] .add {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+:root[data-columns='one'] .editor .rows {
+  flex: none;
+  overflow: visible;
 }
 </style>

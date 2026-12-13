@@ -125,7 +125,7 @@ function update(value: unknown): void {
 /* Inline in a row (hands): the reference's 34 px select. */
 .select-trigger.compact {
   min-width: 100px;
-  min-height: 34px;
+  min-height: max(34px, var(--target-min));
   padding: 0 8px 0 10px;
   border-radius: 9px;
   font-size: var(--text-sm);

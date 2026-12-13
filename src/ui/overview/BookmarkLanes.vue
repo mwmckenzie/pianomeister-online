@@ -419,4 +419,23 @@ function onPointerCancel(): void {
   font-size: 11px;
   cursor: pointer;
 }
+
+/* On touch (milestone 13, round 6): a lane's chip stays thin as drawn, its tap area a full target
+   tall; the resize grips a full target each way. */
+:root[data-columns='one'] .body,
+:root[data-columns='one'] .grip {
+  position: relative;
+}
+
+:root[data-columns='one'] .body::after {
+  position: absolute;
+  inset: calc((100% - var(--target-min)) / 2) min(0px, calc((100% - var(--target-min)) / 2));
+  content: '';
+}
+
+:root[data-columns='one'] .grip::after {
+  position: absolute;
+  inset: calc((100% - var(--target-min)) / 2);
+  content: '';
+}
 </style>

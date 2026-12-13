@@ -22,7 +22,7 @@ const TABS = [
       :key="tab.name"
       :to="{ name: tab.name }"
       replace
-      class="tab"
+      class="tab touch-hit"
       :class="{ active: active === tab.name }"
       :aria-current="active === tab.name ? 'page' : undefined"
       :data-testid="`tab-${tab.name}`"

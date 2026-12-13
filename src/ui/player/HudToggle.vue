@@ -58,8 +58,8 @@ const status = computed(() => (props.on ? props.value : undefined))
   position: relative;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 40px;
+  width: max(28px, var(--target-min));
+  height: max(40px, var(--target-min));
   padding: 0;
   border: 0;
   border-radius: 8px;

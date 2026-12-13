@@ -44,7 +44,9 @@ defineEmits<{ click: [] }>()
   align-items: center;
   gap: 10px;
   /* 36 px (40 before milestone 8): nine items still clear the keyboard at 720 px high. */
-  height: 36px;
+  /* At least the touch target where there is one (48 on a tablet upright, milestone 13). */
+  height: max(36px, var(--target-min));
+  min-width: var(--target-min);
   padding: 0 8px 0 0;
   border: 0;
   border-radius: 8px;
@@ -60,7 +62,7 @@ defineEmits<{ click: [] }>()
 .icon {
   display: grid;
   place-items: center;
-  width: 24px;
+  width: max(24px, var(--target-min));
 }
 
 .name {
@@ -104,5 +106,11 @@ defineEmits<{ click: [] }>()
   /* Over base.css's important "hidden": the text stays the button's name. */
   visibility: visible !important;
   opacity: 0 !important;
+}
+
+/* A touch screen never hovers: the name, shown only on hover, would make an invisible wide box
+   over the playfield (tablet upright, round 6). The item is its icon's target. */
+:root[data-columns='one'] .name {
+  display: none;
 }
 </style>

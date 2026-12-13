@@ -69,6 +69,7 @@ async function step(event: KeyboardEvent): Promise<void> {
   position: relative;
   /* A touch target tall on phones (milestone 13), the text still on the underline. */
   min-height: var(--target-min);
+  min-width: var(--target-min);
   padding: 0 0 10px;
   border: 0;
   background: none;
