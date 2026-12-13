@@ -9,6 +9,7 @@ import { commandForEvent } from '@/core/commands/shortcutBindings'
 import ToastHost from './components/ToastHost.vue'
 import { isTypingTarget } from './input/isTypingTarget'
 import { keyCapture } from './input/keyCapture'
+import { useFormFactor } from './layout/useFormFactor'
 import { useImportStore } from './stores/importStore'
 import { useSettingsStore } from './stores/settingsStore'
 import { useUiStateStore } from './stores/uiStateStore'
@@ -16,6 +17,8 @@ import { applyTheme } from './theme/applyTheme'
 
 const settings = useSettingsStore()
 const imports = useImportStore()
+// The form factor on the document root before anything renders (milestone 13).
+useFormFactor()
 // Only needed when a backup's profile collides with a local one.
 const ProfileCollisionDialog = defineAsyncComponent(
   () => import('./library/ProfileCollisionDialog.vue'),
@@ -35,7 +38,16 @@ const router = useRouter()
  * Pages where the Everywhere keys work (decisions 86, 89): Show shortcuts, Home and Stats — not
  * while typing, recording a key, or with a dialog open.
  */
-const APP_PAGES = new Set(['player', 'welcome', 'editor', 'library', 'bookmarks', 'playlists', 'stats', 'hands'])
+const APP_PAGES = new Set([
+  'player',
+  'welcome',
+  'editor',
+  'library',
+  'bookmarks',
+  'playlists',
+  'stats',
+  'hands',
+])
 
 function onKeyDown(event: KeyboardEvent): void {
   if (event.defaultPrevented || keyCapture.value || ui.shortcutsOpen) return

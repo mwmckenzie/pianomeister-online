@@ -58,6 +58,10 @@
   --text-xl: 20px;
   --text-2xl: 22px;
   --text-hero: 44px;
+  /* The smallest touch target (milestone 13, rule 5): 0 on the desktop, 44 px on a phone and 48
+     on a tablet upright, set by useFormFactor. Components size controls with
+     max(<their desktop size>, var(--target-min)). */
+  --target-min: 0px;
   --weight-light: 300;
   --weight-regular: 400;
   --weight-medium: 500;
