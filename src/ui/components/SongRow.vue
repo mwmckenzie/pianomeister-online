@@ -26,7 +26,7 @@ withDefaults(
   <component :is="as" class="song-row" :class="{ selected, pulse }">
     <span class="names">
       <span class="title-line">
-        <span class="title" :title="title">{{ title }}</span>
+        <span class="title" :title="title" data-testid="song-title">{{ title }}</span>
         <span v-if="tag" class="tag" data-testid="song-row-tag">{{ tag }}</span>
       </span>
       <span

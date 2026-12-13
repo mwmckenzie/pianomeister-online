@@ -242,7 +242,10 @@ function settingsOf(look: string, over: Settings = {}): Settings {
 /** Opens a bundled song, so later loads open it again. */
 async function openCanon(page: Page): Promise<void> {
   await page.goto('./#/library')
-  await page.getByTestId('song-row').filter({ hasText: 'Canon in D' }).click()
+  await page
+    .getByTestId('song-row')
+    .filter({ has: page.getByTestId('song-title').getByText('Canon in D', { exact: true }) })
+    .click()
   await page.getByTestId('details-play').click()
   await expect(page.getByTestId('hud-title')).toHaveText('Canon in D')
 }

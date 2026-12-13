@@ -50,7 +50,10 @@ export async function openSong(page: Page, file: string, title: string): Promise
   await page.goto('./#/library')
   await page.getByTestId('upload-input').setInputFiles(file)
   await expect(page.getByTestId('upload-summary')).toHaveText('1 added')
-  await page.getByTestId('song-row').filter({ hasText: title }).click()
+  await page
+    .getByTestId('song-row')
+    .filter({ has: page.getByTestId('song-title').getByText(title, { exact: true }) })
+    .click()
   await page.getByTestId('details-play').click()
   await expect(page.getByTestId('hud-title')).toHaveText(title)
 }

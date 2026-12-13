@@ -138,9 +138,11 @@ test('@bookmarks @smoke B saves what is playing in one click, auto-named; the HU
 
   // The library row's subtitle is its bookmark count.
   await page.getByTestId('tab-library').click()
-  await expect(page.getByTestId('song-row').filter({ hasText: 'Minuet in G' })).toContainText(
-    '1 bookmark',
-  )
+  await expect(
+    page
+      .getByTestId('song-row')
+      .filter({ has: page.getByTestId('song-title').getByText('Minuet in G', { exact: true }) }),
+  ).toContainText('1 bookmark')
   expect(errors).toEqual([])
 })
 
@@ -295,7 +297,9 @@ test('@bookmarks a play is a start: the first Play and each loop wrap count, for
   expect(records.every((r) => r.bookmarkId === bookmark?.id)).toBe(true)
 
   await page.getByTestId('open-picker').click()
-  const minuet = page.getByTestId('picker-song').filter({ hasText: 'Minuet in G' })
+  const minuet = page
+    .getByTestId('picker-song')
+    .filter({ has: page.getByTestId('song-title').getByText('Minuet in G', { exact: true }) })
   await expect(minuet.getByTestId('picker-song-plays')).toHaveText(String(total))
   await expect(minuet.getByTestId('picker-song-time')).not.toHaveText('—')
   await expect(minuet.getByTestId('picker-song-lastcell')).toHaveText('Today')

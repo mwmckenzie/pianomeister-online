@@ -54,7 +54,10 @@ const drawn = (style: 'byBar' | 'rolling') => async (page: Page) => {
 
 async function openBundled(page: Page, title: string): Promise<void> {
   await page.goto('./#/library')
-  await page.getByTestId('song-row').filter({ hasText: title }).first().click()
+  await page
+    .getByTestId('song-row')
+    .filter({ has: page.getByTestId('song-title').getByText(title, { exact: true }) })
+    .click()
   await page.getByTestId('details-play').click()
   await expect(page.getByTestId('hud-title')).toHaveText(title)
 }
@@ -99,8 +102,8 @@ test('@visual rolling cages sheet: By bar and Rolling on the highway', async ({
   await pair(page, cells, 'Canon · bar 3 · 85°', 3, 85)
   await pair(page, cells, 'Canon · bar 47', 47)
   // Pedal tails (milestone 11.5): where a hand lets go of a note, its tail is the pedal's.
-  await openBundled(page, 'Invention No. 1 in C major, BWV 772')
-  await pair(page, cells, 'Invention · bar 40 · 85° · pedal tails', 40, 85)
+  await openBundled(page, 'Invention No. 8 in F, BWV 779')
+  await pair(page, cells, 'Invention · bar 20 · 85° · pedal tails', 20, 85)
   await writeSheet(
     browser,
     `${OUT}/rolling.highway.jpg`,

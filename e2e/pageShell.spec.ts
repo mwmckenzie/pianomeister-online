@@ -57,7 +57,9 @@ for (const size of [
         SONGS.map((s) => ({ name: `${s.name}.mid`, mimeType: 'audio/midi', buffer: s.buffer })),
       )
     // A song far down the list, played: the Library selects it and centres it in the list.
-    const far = page.getByTestId('song-row').filter({ hasText: 'Shell song 28' })
+    const far = page
+      .getByTestId('song-row')
+      .filter({ has: page.getByTestId('song-title').getByText('Shell song 28', { exact: true }) })
     await far.click()
     await page.getByTestId('details-play').click()
     await expect(page.getByTestId('hud-title')).toHaveText('Shell song 28')
@@ -65,12 +67,17 @@ for (const size of [
     await page.goto('./#/stats')
     const expected = await settledPlace(page)
     await page.goto('./#/library')
-    await expect(page.getByTestId('song-row').filter({ hasText: 'Shell song 28' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    )
+    await expect(
+      page.getByTestId('song-row').filter({
+        has: page.getByTestId('song-title').getByText('Shell song 28', { exact: true }),
+      }),
+    ).toHaveAttribute('aria-selected', 'true')
     // The list itself scrolled to it (it's still centred there)…
-    await expect(page.getByTestId('song-row').filter({ hasText: 'Shell song 28' })).toBeInViewport()
+    await expect(
+      page.getByTestId('song-row').filter({
+        has: page.getByTestId('song-title').getByText('Shell song 28', { exact: true }),
+      }),
+    ).toBeInViewport()
     // …but the frame didn't move.
     expect(await settledPlace(page)).toEqual(expected)
     await page.getByTestId('tab-bookmarks').click()

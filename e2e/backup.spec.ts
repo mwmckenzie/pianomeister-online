@@ -237,7 +237,10 @@ test('@library export, clear storage, import: bookmarks and stats come back; imp
   expect(await bookmarkNames(page)).toEqual(['A'])
   expect(await readStore(page, 'playRecords')).toHaveLength(1)
   await expect(
-    page.getByTestId('song-row').filter({ hasText: 'Minuet in G' }).getByTestId('row-plays'),
+    page
+      .getByTestId('song-row')
+      .filter({ has: page.getByTestId('song-title').getByText('Minuet in G', { exact: true }) })
+      .getByTestId('row-plays'),
   ).toHaveText('3')
   expect(errors).toEqual([])
 })
