@@ -89,7 +89,7 @@ async function smallTargets(page: Page): Promise<string[]> {
     // Each target's tap area (its box, or its grown pseudo-element as placed), to check that neighbours' areas don't overlap: a tap there could land on either.
     const areas: { el: Element; l: number; t: number; r: number; b: number }[] = []
     const layer = (el: Element): Element | null =>
-      el.closest('[role=dialog], .phone-drawer, .docked-panel, .page-frame')
+      el.closest('[role=dialog], .phone-drawer, .side-panel, .page-frame')
     for (const el of document.querySelectorAll(SEL)) {
       if ([...seen].some((s) => s.contains(el)) || hidden(el)) continue
       // The Review roll's notes: a keyboard's stand-ins over the canvas; a tap reaches half a
@@ -180,6 +180,98 @@ async function smallTargets(page: Page): Promise<string[]> {
   })
 }
 
+/**
+ * The browser tab's floor (round 7): every control reachable, on screen or by scrolling a box
+ * it's in, and not covered where it shows. Sizes and spacing aren't checked there.
+ */
+async function unreachable(page: Page): Promise<string[]> {
+  // A dialog that scales in clips its rows until it's done.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
+  )
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  )
+  return page.evaluate(() => {
+    const SEL =
+      'button, a[href], input:not([type=hidden]):not([type=file]), select, textarea, [role=button], [role=tab], [role=slider], [role=checkbox], [role=combobox]'
+    const hidden = (el: Element): boolean => {
+      for (let e: Element | null = el; e !== null; e = e.parentElement) {
+        const st = getComputedStyle(e)
+        if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) < 0.05) {
+          return true
+        }
+        if (e.getAttribute('aria-hidden') === 'true' || (e as HTMLElement).inert) return true
+      }
+      return false
+    }
+    const scrolls = (e: Element): boolean => {
+      const st = getComputedStyle(e)
+      return (
+        (/(auto|scroll)/.test(st.overflowY) && e.scrollHeight > e.clientHeight + 1) ||
+        (/(auto|scroll)/.test(st.overflowX) && e.scrollWidth > e.clientWidth + 1)
+      )
+    }
+    const out: string[] = []
+    for (const el of document.querySelectorAll(SEL)) {
+      if (hidden(el) || el.getAttribute('data-testid') === 'hand-note') continue
+      const r = el.getBoundingClientRect()
+      if (r.width < 1 || r.height < 1) continue
+      // What shows of it: clipped by every box around it and by the screen.
+      let box = { l: r.left, t: r.top, r: r.right, b: r.bottom }
+      let scroller = false
+      // A fixed box (a dialog, a drawer) escapes the boxes around it: the walk stops past it.
+      let fixed = getComputedStyle(el).position === 'fixed'
+      for (let e = el.parentElement; e !== null && !fixed; e = e.parentElement) {
+        if (scrolls(e)) scroller = true
+        const st = getComputedStyle(e)
+        if (st.position === 'fixed') fixed = true
+        // A display: contents box has no box of its own to clip by.
+        if (st.overflow === 'visible' || st.display === 'contents') continue
+        const c = e.getBoundingClientRect()
+        box = {
+          l: Math.max(box.l, c.left),
+          t: Math.max(box.t, c.top),
+          r: Math.min(box.r, c.right),
+          b: Math.min(box.b, c.bottom),
+        }
+      }
+      box = {
+        l: Math.max(box.l, 0),
+        t: Math.max(box.t, 0),
+        r: Math.min(box.r, innerWidth),
+        b: Math.min(box.b, innerHeight),
+      }
+      const shown = Math.max(0, box.r - box.l) * Math.max(0, box.b - box.t)
+      const name =
+        el.getAttribute('data-testid') ??
+        el.getAttribute('aria-label') ??
+        ((el.textContent ?? '').trim().slice(0, 24) || el.tagName.toLowerCase())
+      if (shown < r.width * r.height * 0.5) {
+        if (!scroller)
+          out.push(
+            `cut: ${name} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)}`,
+          )
+        continue
+      }
+      const top = document.elementFromPoint((box.l + box.r) / 2, (box.t + box.b) / 2)
+      const label = el.closest('label')
+      const ok =
+        top !== null && (el.contains(top) || top.contains(el) || label?.contains(top) === true)
+      // Under a drawer, a panel or its scrim (another layer) is by design: only the same layer's
+      // own overlaps count.
+      const layer = (e: Element | null) =>
+        e?.closest('[role=dialog], .phone-drawer, .side-panel, .page-frame, .panel-scrim') ?? null
+      if (!ok && layer(top) === layer(el)) {
+        out.push(`covered: ${name} by ${top?.getAttribute('data-testid') ?? top?.className ?? ''}`)
+      }
+    }
+    return out
+  })
+}
+
 /** The app's places by the phone's ☰ drawer or the desktop's icon column, whichever shows. */
 async function openFromMenu(page: Page, item: 'picker' | 'settings' | 'playfield'): Promise<void> {
   const drawer = page.getByTestId('open-app-drawer')
@@ -195,12 +287,16 @@ async function openFromMenu(page: Page, item: 'picker' | 'settings' | 'playfield
 
 test('@range every touch target meets the minimum on the main pages and panels', async ({
   page,
-}) => {
+}, info) => {
   test.setTimeout(300_000)
   await seeded(page)
   const found: string[] = []
+  // The browser tab's floor checks only that everything can be reached (brief decision 140).
+  const floor = info.project.metadata.floor === true
   const check = async (state: string) => {
-    for (const t of await smallTargets(page)) found.push(`${state}: ${t}`)
+    for (const t of await (floor ? unreachable(page) : smallTargets(page))) {
+      found.push(`${state}: ${t}`)
+    }
   }
   const esc = () => page.keyboard.press('Escape')
 

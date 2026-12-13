@@ -82,7 +82,7 @@ async function openPicker(page: Page): Promise<void> {
   await expect(page.getByTestId('song-picker')).toBeVisible()
 }
 
-/** Round 6: each test at the smallest and largest phone of its orientation (brief decision 140). */
+/** Each test at the smallest and largest phone of its orientation, installed (brief decision 140). */
 /**
  * Two fingers apart on Review hands' proposed roll zoom it in: the scroller's content grows.
  * The roll is first scrolled into view, as a finger would (upright it's below the counts).
@@ -130,11 +130,11 @@ async function pinchesToZoom(page: Page): Promise<void> {
 }
 
 const PORTRAIT = [
-  { width: 360, height: 550 },
-  { width: 430, height: 800 },
+  { width: 360, height: 640 },
+  { width: 430, height: 900 },
 ] as const
 const LANDSCAPE = [
-  { width: 640, height: 320 },
+  { width: 640, height: 340 },
   { width: 930, height: 430 },
 ] as const
 

@@ -130,16 +130,16 @@ const fadedBand = (page: Page): Record<string, Locator> => ({
 })
 
 /**
- * Round 6: every test at the smallest and the largest phone of each orientation in the range
- * (brief decision 140), the same assertions at each.
+ * Every test at the smallest and the largest phone of each orientation in the installed range
+ * (brief decision 140, round 7: standalone, after the system bars), the same assertions at each.
  */
 const LANDSCAPE = [
-  { width: 640, height: 320 },
+  { width: 640, height: 340 },
   { width: 930, height: 430 },
 ] as const
 const PORTRAIT = [
-  { width: 360, height: 550 },
-  { width: 430, height: 800 },
+  { width: 360, height: 640 },
+  { width: 430, height: 900 },
 ] as const
 
 for (const viewport of LANDSCAPE) {
@@ -264,14 +264,6 @@ for (const viewport of LANDSCAPE) {
         test(`@touch landscape, ${meter}, look-ahead ${lookAhead}: the transport and the faded tools in the top band`, async ({
           page,
         }) => {
-          // Round 6, question 1: at 320 high in 4/4 bar:beat (under the band) crosses the zone's edge.
-
-          test.fixme(
-            viewport.height < 340 && meter === '4/4',
-
-            'bar:beat crosses the zone at 320 high in 4/4: a layout change waits for Matt',
-          )
-
           if (meter === '4/4') await openCanon(page, lookAhead)
           else await openPlayer(page, lookAhead)
           for (const [name, bottom] of Object.entries(await bottoms(bandTargets(page)))) {
@@ -365,10 +357,17 @@ for (const viewport of PORTRAIT) {
       expect(box.top).toBeGreaterThan(viewport.height * 0.3)
       expect(Math.round(box.bottom)).toBe(viewport.height)
       expect(Math.round(box.right - box.left)).toBe(viewport.width)
-      // The keyboard fits the song's octaves; Full 88 is remembered.
+      // A fresh profile fits the keyboard to the song's octaves, as drawn: the hit line runs past
+      // both edges (4 octaves at a phone's width); with Full 88 it's inside the screen.
       const fit = page.getByTestId('keyboard-fit')
       await expect(fit.getByText('Fit song', { exact: true })).toHaveAttribute('data-state', 'on')
+      const hitLine = async () => {
+        const z = await zone(page)
+        return z === null ? 0 : z.highway[1].x - z.highway[0].x
+      }
+      expect(await hitLine()).toBeGreaterThan(viewport.width * 1.3)
       await fit.getByText('Full 88', { exact: true }).tap()
+      await expect.poll(hitLine).toBeLessThan(viewport.width)
       await expect
         .poll(() => page.evaluate(() => localStorage.getItem('pianomeister.ui')))
         .toContain('"full88":true')

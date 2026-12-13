@@ -43,17 +43,22 @@ const POLISH_STORAGE = seeded({ version: SETTINGS_VERSION, settings: { render: P
 
 /** The touch range's sizes (milestone 13, round 6): upright and sideways, and a tablet upright. */
 const RANGE = [
+  // Installed (brief decision 140, round 7): upright 360–430 wide, standalone heights.
   { name: '360x640', width: 360, height: 640 },
-  { name: '375x553', width: 375, height: 553 },
-  { name: '390x664', width: 390, height: 664 },
-  { name: '412x780', width: 412, height: 780 },
-  { name: '430x740', width: 430, height: 740 },
-  { name: '667x320', width: 667, height: 320 },
-  { name: '750x340', width: 750, height: 340 },
-  { name: '860x360', width: 860, height: 360 },
+  { name: '375x667', width: 375, height: 667 },
+  { name: '390x780', width: 390, height: 780 },
+  { name: '412x860', width: 412, height: 860 },
+  { name: '430x900', width: 430, height: 900 },
+  // Sideways 640–930 × 340–430.
+  { name: '640x340', width: 640, height: 340 },
+  { name: '750x360', width: 750, height: 360 },
+  { name: '860x390', width: 860, height: 390 },
   { name: '930x430', width: 930, height: 430 },
   { name: '800x1280', width: 800, height: 1280 },
+  // An iPhone sideways, installed, with its insets emulated (touchSweep's emulateSafeAreas).
   { name: 'safari', width: 844, height: 390 },
+  // The browser tab's floor, sideways with its bars: everything reachable, nothing more.
+  { name: 'floor-640x320', width: 640, height: 320 },
 ] as const
 
 /**
@@ -171,6 +176,7 @@ export default defineConfig({
     // (brief decision 140), touch emulated; range-safari emulates an iPhone's safe areas sideways.
     ...RANGE.map(({ name, width, height }) => ({
       name: `range-${name}`,
+      metadata: { floor: name.startsWith('floor') },
       grep: /@range/,
       timeout: 300_000,
       use: {
