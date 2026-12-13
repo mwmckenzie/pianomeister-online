@@ -32,6 +32,7 @@ import type { OpenedSong } from '@/data/OpenedSong'
 import AppButton from '../components/AppButton.vue'
 import AppDialog from '../components/AppDialog.vue'
 import PageLayout from '../components/PageLayout.vue'
+import { useFormFactor } from '../layout/useFormFactor'
 import RoutePage from '../components/RoutePage.vue'
 import AppIcon from '../components/AppIcon.vue'
 import SelectField from '../components/SelectField.vue'
@@ -403,6 +404,14 @@ const subtitle = computed(() =>
     .filter((t) => t !== undefined && t !== '')
     .join(' · '),
 )
+
+/*
+ * A phone (milestone 13, board phone-review-hands): the voices and split method beside (sideways)
+ * or over (upright) the proposed roll alone, which fills the room; the current roll, Compare with
+ * and the voices' reasons stay on the larger screens. Pinch zooms the roll, as − + do.
+ */
+const form = useFormFactor()
+const phone = computed(() => form.value === 'phone-portrait' || form.value === 'phone-landscape')
 </script>
 
 <template>
@@ -591,7 +600,11 @@ const subtitle = computed(() =>
             @view="view = $event"
           />
           <p class="lane-title">
-            <span>Proposed · {{ method.name }} — click a note to flip it</span>
+            <span>{{
+              phone
+                ? 'Tap a note to flip its hand · pinch or − + to zoom'
+                : `Proposed · ${method.name} — click a note to flip it`
+            }}</span>
             <span data-testid="review-compare-text">{{ compareText }}</span>
           </p>
           <HandRoll
@@ -875,5 +888,39 @@ const subtitle = computed(() =>
 
 .scroller > div {
   height: 1px;
+}
+
+:root[data-form^='phone'] .reason,
+:root[data-form^='phone'] .compare,
+:root[data-form^='phone'] [data-testid='review-clear'],
+:root[data-form^='phone'] .lane-title:first-of-type,
+:root[data-form^='phone'] .current,
+:root[data-form^='phone'] .panel .foot {
+  display: none;
+}
+
+:root[data-form='phone-landscape'] .panel {
+  width: 260px;
+  padding-right: 12px;
+  overflow-y: auto;
+}
+
+:root[data-form^='phone'] .proposed {
+  flex: 1;
+  min-height: 120px;
+}
+
+:root[data-form='phone-portrait'] .body {
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+:root[data-form='phone-portrait'] .panel {
+  width: auto;
+  flex-shrink: 0;
+}
+
+:root[data-form='phone-portrait'] .work {
+  min-height: 360px;
 }
 </style>
