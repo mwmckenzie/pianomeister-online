@@ -99,11 +99,32 @@ test('@touch @playlists Playlists on a phone: ↑ ↓ reorder, and Add songs is 
   await expect(titles).toHaveText(['Canon in D', 'Minuet in G'])
   await page.getByTestId('playlist-row-up').nth(1).tap()
   await expect(titles).toHaveText(['Minuet in G', 'Canon in D'])
+  // A tap on a row (outside ↑ ↓ ×): its sheet, with the song's own look and Play from here.
+  await page.getByTestId('playlist-row-title').nth(1).tap()
+  const sheet = page.getByTestId('row-sheet')
+  await expect(sheet).toContainText('Canon in D')
+  await sheet.getByTestId('row-sheet-look').tap()
+  await page.getByRole('option').nth(2).tap()
+  await expect(page.getByTestId('playlist-row').nth(1)).not.toContainText('Playlist look')
+  await sheet.getByTestId('row-sheet-close').tap()
+  await expect(sheet).toBeHidden()
   await page.getByTestId('playlist-add-open').tap()
   await expect(page.getByTestId('playlist-add-search')).toBeVisible()
   await page.getByTestId('playlist-add-back').tap()
   await page.getByTestId('playlist-back').tap()
   await expect(page.getByTestId('playlist-new')).toBeVisible()
+})
+
+test('@touch @playlists a playlist song row on a phone: Play from here starts there', async ({
+  page,
+}) => {
+  await seeded(page)
+  await page.goto('./#/playlists')
+  await page.getByTestId('playlist-item').filter({ hasText: 'Evening' }).tap()
+  await page.getByTestId('playlist-row-title').nth(1).tap()
+  await page.getByTestId('row-sheet-play').tap()
+  await expect(page.getByTestId('listening-hud')).toBeVisible()
+  await expect(page.getByTestId('listening-title')).toHaveText('Canon in D')
 })
 
 test('@touch @settings Settings on a phone: the list of tabs, a tab with back, the profile row', async ({
@@ -155,6 +176,50 @@ test('@touch @settings every Settings tab fits a phone: its × on screen, nothin
     expect(wide, tab).toEqual([])
     await page.getByTestId('tab-back').tap()
   }
+})
+
+/**
+ * Each row's name against its right column: the name's box ends at least 4 px before the column
+ * starts, and a name too long for its box ends in an ellipsis (not clipped flush or drawn on).
+ */
+async function namesClear(page: Page, row: string, name: string, right: string): Promise<string[]> {
+  return page.evaluate(
+    ({ row, name, right }) =>
+      [...document.querySelectorAll(`[data-testid="${row}"]`)].flatMap((r) => {
+        const n = r.querySelector<HTMLElement>(`[data-testid="${name}"]`)
+        const c = r.querySelector<HTMLElement>(right)
+        if (n === null || c === null) return []
+        const nb = n.getBoundingClientRect()
+        const cb = c.getBoundingClientRect()
+        const style = getComputedStyle(n)
+        const overflows = n.scrollWidth > n.clientWidth + 1
+        // An ellipsis only shows on a block box: a flex or grid one clips the text flush.
+        const cut =
+          style.overflowX !== 'visible' &&
+          style.textOverflow === 'ellipsis' &&
+          !/flex|grid/.test(style.display)
+        return nb.right > cb.left - 4 || (overflows && !cut) ? [n.textContent ?? ''] : []
+      }),
+    { row, name, right },
+  )
+}
+
+test("@touch @library @bookmarks @playlists a row's name never runs into its right column", async ({
+  page,
+}) => {
+  await seeded(page)
+  await page.goto('./#/library')
+  await expect(page.getByTestId('song-row').first()).toBeVisible()
+  expect(await namesClear(page, 'song-row', 'song-title', '.num')).toEqual([])
+  await page.goto('./#/bookmarks')
+  await expect(page.getByTestId('bookmark-row').first()).toBeVisible()
+  expect(await namesClear(page, 'bookmark-row', 'bookmark-row-name', '.plays')).toEqual([])
+  await page.goto('./#/playlists')
+  await page.getByTestId('playlist-item').filter({ hasText: 'Evening' }).tap()
+  await expect(page.getByTestId('playlist-row').first()).toBeVisible()
+  expect(
+    await namesClear(page, 'playlist-row', 'playlist-row-title', '[data-testid="playlist-row-up"]'),
+  ).toEqual([])
 })
 
 test('@touch @stats Stats on a phone: Export CSV in ⋯, every section stacked', async ({ page }) => {
