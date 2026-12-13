@@ -957,6 +957,20 @@ button:focus-visible {
   gap: 8px;
 }
 
+/* A phone sideways at 640 wide: From and To fit beside the actions with 12 px to spare, not under
+   Play from (round 7). */
+:root[data-form='phone-landscape'] .fields {
+  gap: 10px;
+}
+
+:root[data-form='phone-landscape'] .fields label {
+  gap: 4px;
+}
+
+:root[data-form='phone-landscape'] .fields input {
+  width: 48px;
+}
+
 :root[data-form='phone-portrait'] .actions > * {
   flex: 1;
 }
