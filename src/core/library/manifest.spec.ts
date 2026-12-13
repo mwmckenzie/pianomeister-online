@@ -4,7 +4,9 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { importMidi } from '../song/importMidi'
+import { readFixture } from '../testing/readFixture'
 import { BUNDLED_LICENCES } from './BUNDLED_LICENCES'
+import { BUNDLED_REPLACEMENTS } from './BUNDLED_REPLACEMENTS'
 import { BUNDLED_TAGS } from './BUNDLED_TAGS'
 import { creditsLine } from './creditsLine'
 import { computeSongFacts } from './computeSongFacts'
@@ -103,5 +105,16 @@ describe('bundled song manifest', () => {
       .filter((s) => s.source !== undefined && !lines.has(creditsLine({ ...s, source: s.source })))
       .map((s) => `${s.fileName}: update its line in docs/CREDITS.md, "Bundled songs"`)
     expect(missing).toEqual([])
+  })
+
+  it('names the real files in BUNDLED_REPLACEMENTS: the old Minuet, ours and Invention 1', async () => {
+    const id = async (bytes: Uint8Array) => (await importMidi(bytes, { fileName: 'x.mid' })).id
+    const minuet = manifest.songs.find((s) => s.fileName === 'minuet-in-g.mid')
+    expect(BUNDLED_REPLACEMENTS.renamed).toEqual({
+      [await id(readFixture('minuet-in-g.mid'))]: { newId: minuet?.id, sameBars: true },
+    })
+    expect(BUNDLED_REPLACEMENTS.dropped).toEqual([await id(readFixture('invention-1.mid'))])
+    // Same bars: both Minuets have 64 bars of 3/4.
+    expect([minuet?.facts.bars, minuet?.facts.timeSignatures]).toEqual([64, ['3/4']])
   })
 })

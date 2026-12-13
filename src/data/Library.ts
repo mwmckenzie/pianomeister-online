@@ -19,6 +19,8 @@ import { SPLIT_ALGORITHMS } from '@/core/hands/SPLIT_ALGORITHMS'
 import { summariseHands } from '@/core/hands/summariseHands'
 import { voiceId } from '@/core/hands/voiceId'
 import { buildEntries } from '@/core/library/buildEntries'
+import { BUNDLED_REPLACEMENTS } from '@/core/library/BUNDLED_REPLACEMENTS'
+import { SongRemap } from '@/core/library/SongRemap'
 import { computeSongFacts } from '@/core/library/computeSongFacts'
 import { guessSongMetadata } from '@/core/library/guessSongMetadata'
 import type { BackupMergePlan } from '@/core/library/BackupMergePlan'
@@ -491,11 +493,20 @@ export class Library {
    * compatible library export.
    */
   async prepareImport(bytes: Uint8Array): Promise<PreparedImport> {
-    const [{ readArchive }, { profileCollisions }] = await Promise.all([
+    const [{ readArchive }, { profileCollisions }, { remapLibraryDocument }] = await Promise.all([
       import('@/core/library/readArchive'),
       import('@/core/library/profileCollisions'),
+      import('@/core/library/remapLibraryDocument'),
     ])
-    const archive = readArchive(bytes)
+    const read = readArchive(bytes)
+    // A backup from before milestone 12 holds data on the old bundled Minuet and Invention 1;
+    // songs this library or the backup has stay as they are.
+    const present = new Set([
+      ...read.document.uploads.map((u) => u.songId),
+      ...(await this.entries()).map((e) => e.songId),
+    ])
+    const remap = new SongRemap(BUNDLED_REPLACEMENTS, present)
+    const archive = { ...read, document: remapLibraryDocument(read.document, remap) }
     const incoming = archive.document.practice
     const collisions =
       incoming === undefined ? [] : profileCollisions(incoming, await this.practiceData())

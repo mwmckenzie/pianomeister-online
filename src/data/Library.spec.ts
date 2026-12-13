@@ -14,6 +14,8 @@ import { buildSmf, ev } from '@/core/testing/buildSmf'
 import { readFixture } from '@/core/testing/readFixture'
 
 import type { BundledSongs } from './BundledSongs'
+import { BUNDLED_REPLACEMENTS } from '@/core/library/BUNDLED_REPLACEMENTS'
+
 import { Library } from './Library'
 import { makeBookmark, makePracticeData, makeRecord } from '@/core/testing/makePracticeData'
 
@@ -434,6 +436,31 @@ describe('Library', () => {
       ])
       expect(await db.bookmarks.count()).toBe(3)
       expect(await db.profiles.count()).toBe(2)
+    })
+
+    it('reads a backup from before milestone 12 onto the new Minuet', async () => {
+      const [OLD, to] = Object.entries(BUNDLED_REPLACEMENTS.renamed)[0]!
+      // A backup made while the old Minuet was bundled: its data is on the old id.
+      await db.bookmarks.put(makeBookmark({ id: 'bm', profileId: 'default', songId: OLD }))
+      await db.playRecords.put(
+        makeRecord({ id: 'pr', profileId: 'default', songId: OLD, bookmarkId: `full:${OLD}` }),
+      )
+      await db.songMeta.put({ songId: OLD, edit: { title: 'My Minuet', composer: '', tags: [] } })
+      const zip = await library.exportArchive()
+      await db.bookmarks.clear()
+      await db.playRecords.clear()
+      await db.songMeta.clear()
+
+      await library.applyImport(
+        await library.prepareImport(zip),
+        new Map([['default', 'merge']]),
+        newId,
+      )
+      expect((await db.bookmarks.toArray()).map((b) => b.songId)).toEqual([to.newId])
+      expect((await db.playRecords.toArray()).map((r) => [r.songId, r.bookmarkId])).toEqual([
+        [to.newId, `full:${to.newId}`],
+      ])
+      expect((await library.entry(to.newId))?.title).toBe('My Minuet')
     })
 
     it('Add as new and Replace write what the plan says', async () => {

@@ -233,6 +233,17 @@ describe('editBookmark', () => {
     })
   })
 
+  it("keeps a replaced song's check-bars mark until the range is set or confirmed", () => {
+    const marked = { ...auto, checkBars: true }
+    expect(editBookmark(marked, { name: 'Opening' }, 2).checkBars).toBe(true)
+    expect(editBookmark(marked, { config: { ...saved, tempoPercent: 80 } }, 2).checkBars).toBe(true)
+    expect(
+      editBookmark(marked, { config: { ...saved, loop: { startBar: 2, endBar: 4 } } }, 2),
+    ).not.toHaveProperty('checkBars')
+    expect(editBookmark(marked, { barsChecked: true }, 2)).not.toHaveProperty('checkBars')
+    expect(editBookmark(auto, { barsChecked: true }, 2)).not.toHaveProperty('checkBars')
+  })
+
   it('makes a typed name custom, and the reset makes it automatic again', () => {
     const named = editBookmark(auto, { name: '  Opening ' }, 2)
     expect(named).toMatchObject({ autoName: false, name: 'Opening' })

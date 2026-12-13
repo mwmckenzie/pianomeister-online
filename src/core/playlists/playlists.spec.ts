@@ -8,6 +8,7 @@ import { mergePlaylists } from './mergePlaylists'
 import type { Playlist } from './Playlist'
 import { readPlaylist } from './readPlaylist'
 import { readPlaylistFile } from './readPlaylistFile'
+import { SongRemap } from '../library/SongRemap'
 import { resolvePlaylist } from './resolvePlaylist'
 import { toPlaylistFile } from './toPlaylistFile'
 import { captureStage } from '../stages/stageValues'
@@ -86,6 +87,26 @@ describe('playlist files', () => {
     expect(file.format).toBe('pianomeister-playlist')
     expect(file.looks?.looks.map((l) => l.id)).toEqual(['look-a'])
     expect(toPlaylistFile([playlist()], [saved]).looks).toBeUndefined()
+  })
+
+  it('moves a replaced song’s entries to its new id (milestone 12)', () => {
+    const file = JSON.parse(JSON.stringify(toPlaylistFile([playlist()], [])))
+    const result = readPlaylistFile(file, {
+      profileId: 'me',
+      playlists: [],
+      songIds: new Set(['new-minuet', 'canon']),
+      savedLooks: [],
+      importLooks: false,
+      newId: ids(),
+      now: NOW,
+      remap: new SongRemap({
+        renamed: { minuet: { newId: 'new-minuet', sameBars: true } },
+        dropped: [],
+      }),
+    })
+    if (!result.ok) throw new Error('not read')
+    expect(result.playlists[0]?.entries.map((e) => e.songId)).toEqual(['new-minuet', 'canon'])
+    expect(result.missingSongs).toBe(0)
   })
 
   it('round-trips: songs matched by id, a missing song kept and counted, looks imported', () => {

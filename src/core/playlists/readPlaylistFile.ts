@@ -1,5 +1,6 @@
 import { EMPTY_COLOUR_SETS } from '../color/EMPTY_COLOUR_SETS'
 import type { NoteColourSets } from '../color/NoteColourSets'
+import type { SongRemap } from '../library/SongRemap'
 import { BUILT_IN_LOOKS } from '../looks/BUILT_IN_LOOKS'
 import type { Look } from '../looks/Look'
 import { readLookFile } from '../looks/readLookFile'
@@ -26,6 +27,8 @@ export interface PlaylistImportTarget {
   readonly importLooks: boolean
   readonly newId: () => string
   readonly now?: string
+  /** Songs replaced since the file was written (milestone 12): their entries follow them. */
+  readonly remap?: SongRemap
 }
 
 /**
@@ -92,7 +95,10 @@ export function readPlaylistFile(raw: unknown, target: PlaylistImportTarget): Pl
       lookId: resolve(playlist.lookId),
       stageId:
         playlist.stageId === null ? null : (stageIds.get(playlist.stageId) ?? playlist.stageId),
-      entries: playlist.entries.map((e) => ({ ...e, lookId: resolve(e.lookId) })),
+      entries: (target.remap?.entries(playlist.entries) ?? playlist.entries).map((e) => ({
+        ...e,
+        lookId: resolve(e.lookId),
+      })),
     })
   }
   if (incoming.length === 0) return { ok: false, error: 'empty' }

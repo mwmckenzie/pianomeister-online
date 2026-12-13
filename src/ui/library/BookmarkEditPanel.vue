@@ -182,6 +182,15 @@ const chart = computed(() => stats.chart({ entryId: props.bookmark.id }))
       <p v-if="sameAs !== null" class="note" data-testid="bookmark-same-note">
         Same settings as “{{ sameAs }}”
       </p>
+      <div v-if="bookmark.checkBars" class="note check-bars" data-testid="bookmark-check-bars">
+        <span>Song replaced: its bars may have moved. Check the range.</span>
+        <AppButton
+          size="sm"
+          data-testid="bookmark-bars-checked"
+          @click="emit('edit', { barsChecked: true })"
+          >Bars are right</AppButton
+        >
+      </div>
       <div class="field">
         <div class="head">
           <label class="field-label" for="bookmark-name">Name</label>
@@ -516,6 +525,12 @@ const chart = computed(() => stats.chart({ entryId: props.bookmark.id }))
   line-height: 1.45;
 }
 
+.check-bars {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
 .note {
   margin: 0;
   padding: 8px 10px;
