@@ -78,6 +78,18 @@ async function smallTargets(page: Page): Promise<string[]> {
     }
     const out: string[] = []
     const seen = new Set<Element>()
+    const name = (el: Element): string => {
+      const text = (el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 24)
+      return (
+        el.getAttribute('data-testid') ??
+        el.getAttribute('aria-label') ??
+        (text || el.tagName.toLowerCase())
+      )
+    }
+    // Each target's tap area (its box, or its grown pseudo-element as placed), to check that neighbours' areas don't overlap: a tap there could land on either.
+    const areas: { el: Element; l: number; t: number; r: number; b: number }[] = []
+    const layer = (el: Element): Element | null =>
+      el.closest('[role=dialog], .phone-drawer, .docked-panel, .page-frame')
     for (const el of document.querySelectorAll(SEL)) {
       if ([...seen].some((s) => s.contains(el)) || hidden(el)) continue
       // The Review roll's notes: a keyboard's stand-ins over the canvas; a tap reaches half a
@@ -92,12 +104,21 @@ async function smallTargets(page: Page): Promise<string[]> {
       seen.add(el)
       let w = r.width
       let h = r.height
+      // Its tap area as drawn: the box, or a grown pseudo-element's real insets.
+      let tap = { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
       // An enlarged hit area: an absolutely placed ::before (the touch-hit utility) or ::after.
       for (const pseudo of ['::before', '::after']) {
         const box = getComputedStyle(target, pseudo)
         if (box.content !== 'none' && box.position === 'absolute') {
           w = Math.max(w, Number.parseFloat(box.width) || 0)
           h = Math.max(h, Number.parseFloat(box.height) || 0)
+          const px = (v: string) => Number.parseFloat(v) || 0
+          tap = {
+            left: Math.min(tap.left, r.left + px(box.left)),
+            top: Math.min(tap.top, r.top + px(box.top)),
+            right: Math.max(tap.right, r.right - px(box.right)),
+            bottom: Math.max(tap.bottom, r.bottom - px(box.bottom)),
+          }
         }
       }
       // A slider's thumb: the slider's row is the target.
@@ -109,6 +130,30 @@ async function smallTargets(page: Page): Promise<string[]> {
           h = Math.max(h, b.height)
         }
       }
+      const row = el.getAttribute('role') === 'slider' ? el.closest('.slider, .range-slider') : null
+      const grown = row?.getBoundingClientRect() ?? tap
+      // Only what a finger can reach: clipped by every scrolling or clipping box around it.
+      const area = {
+        el: row ?? target,
+        l: grown.left,
+        t: grown.top,
+        r: grown.right,
+        b: grown.bottom,
+      }
+      for (let e = target.parentElement; e !== null; e = e.parentElement) {
+        if (getComputedStyle(e).overflow === 'visible') continue
+        const c = e.getBoundingClientRect()
+        area.l = Math.max(area.l, c.left)
+        area.t = Math.max(area.t, c.top)
+        area.r = Math.min(area.r, c.right)
+        area.b = Math.min(area.b, c.bottom)
+      }
+      // Covered (a drawer or panel over it): a finger can't reach it, so it has no neighbours.
+      const cx = Math.min(Math.max((r.left + r.right) / 2, 0), innerWidth - 1)
+      const cy = Math.min(Math.max((r.top + r.bottom) / 2, 0), innerHeight - 1)
+      const top = document.elementFromPoint(cx, cy)
+      const reachable = top !== null && (target.contains(top) || top.contains(target))
+      if (reachable && area.r > area.l && area.b > area.t) areas.push(area)
       if (Math.min(w, h) + 0.5 < min) {
         const id = el.getAttribute('data-testid')
         const label = el.getAttribute('aria-label')
@@ -116,6 +161,19 @@ async function smallTargets(page: Page): Promise<string[]> {
         out.push(
           `${id ?? label ?? (text || el.tagName.toLowerCase())} ${Math.round(w)}×${Math.round(h)}`,
         )
+      }
+    }
+    for (let i = 0; i < areas.length; i++) {
+      for (let j = i + 1; j < areas.length; j++) {
+        const a = areas[i]
+        const b = areas[j]
+        if (a === undefined || b === undefined || a.el.contains(b.el) || b.el.contains(a.el))
+          continue
+        // In different layers (a drawer or panel over the player): the upper one covers the other.
+        if (layer(a.el) !== layer(b.el)) continue
+        const x = Math.min(a.r, b.r) - Math.max(a.l, b.l)
+        const y = Math.min(a.b, b.b) - Math.max(a.t, b.t)
+        if (x > 2 && y > 2) out.push(`overlap: ${name(a.el)} / ${name(b.el)}`)
       }
     }
     return out
