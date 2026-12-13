@@ -90,14 +90,15 @@ defineEmits<{ click: [event: MouseEvent] }>()
   cursor: default;
 }
 
+/* At least the touch target on phones and tablets (milestone 13, rule 5); the icon keeps its size. */
 .sm {
-  width: 32px;
-  height: 32px;
+  width: max(32px, var(--target-min));
+  height: max(32px, var(--target-min));
 }
 
 .md {
-  width: 44px;
-  height: 44px;
+  width: max(44px, var(--target-min));
+  height: max(44px, var(--target-min));
 }
 
 .lg {

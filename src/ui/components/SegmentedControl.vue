@@ -53,7 +53,7 @@ function update(value: unknown): void {
 }
 
 .segment {
-  min-height: 32px;
+  min-height: max(32px, calc(var(--target-min) - 6px));
   padding: 0 14px;
   border: 0;
   border-radius: 9px;

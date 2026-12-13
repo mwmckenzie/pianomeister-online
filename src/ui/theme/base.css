@@ -244,7 +244,7 @@ textarea {
 
 /* Plain inputs and native selects inside panels (number fields, tag input, meter editor). */
 .form-control {
-  min-height: 40px;
+  min-height: max(40px, var(--target-min));
   padding: 0 var(--space-3);
   border: 1px solid var(--border-field);
   border-radius: 10px;

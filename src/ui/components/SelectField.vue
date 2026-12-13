@@ -112,7 +112,7 @@ function update(value: unknown): void {
   justify-content: space-between;
   gap: var(--space-2);
   min-width: 120px;
-  min-height: 38px;
+  min-height: max(38px, var(--target-min));
   padding: 0 10px 0 12px;
   border: 1px solid var(--border-field);
   border-radius: 10px;
@@ -173,7 +173,7 @@ function update(value: unknown): void {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  min-height: 38px;
+  min-height: max(38px, var(--target-min));
   padding: 0 var(--space-3);
   border-radius: 8px;
   color: var(--text-1);
