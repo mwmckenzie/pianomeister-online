@@ -2030,7 +2030,10 @@ ${customHint}`
             label="Menu"
             :expanded="appDrawerOpen"
             class="drawer-button"
-            :class="{ dim: controlsHidden, gone: phonePortrait && toolsDrawerOpen && controlsHidden }"
+            :class="{
+              dim: controlsHidden,
+              gone: phonePortrait && toolsDrawerOpen && controlsHidden,
+            }"
             data-testid="open-app-drawer"
             @click="appDrawerOpen = !appDrawerOpen"
           />
@@ -2971,6 +2974,23 @@ ${customHint}`
 .tools-anchor {
   position: relative;
   align-self: flex-end;
+}
+
+/* Home on a phone (board phone-home): of the HUD only ☰, at the top left. */
+.player.welcome.phone-landscape .song,
+.player.welcome.phone-portrait .song {
+  display: none;
+}
+
+.player.welcome.phone-landscape .side.left,
+.player.welcome.phone-portrait .side.left {
+  z-index: 1;
+  top: 12px;
+}
+
+.player.welcome .left .drawer-button {
+  position: static;
+  margin: 0;
 }
 
 @media (width < 900px) {

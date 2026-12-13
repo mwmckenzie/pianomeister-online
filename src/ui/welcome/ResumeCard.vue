@@ -298,4 +298,9 @@ p {
   color: var(--text-3);
   font-size: 12px;
 }
+
+/* A keyboard hint: not on a phone (milestone 13). */
+:root[data-form^='phone'] .hint {
+  display: none;
+}
 </style>

@@ -15,6 +15,7 @@ import { usePracticeDays } from '../stats/usePracticeDays'
 import CalendarCard from '../welcome/CalendarCard.vue'
 import ListenCard from '../welcome/ListenCard.vue'
 import HighlightRotator from '../welcome/HighlightRotator.vue'
+import { useFormFactor } from '../layout/useFormFactor'
 import ProfileChip from '../welcome/ProfileChip.vue'
 import ResumeCard from '../welcome/ResumeCard.vue'
 import SuggestionChips from '../welcome/SuggestionChips.vue'
@@ -77,6 +78,14 @@ onMounted(() => {
   if (!library.loaded) void library.refresh()
 })
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
+
+/*
+ * A phone (milestone 13, board phone-home): one scrolling column, ☰ (the player's) at the top
+ * left and the profile chip at the top right; the twelve-week calendar and the highlight stay
+ * on the larger screens.
+ */
+const form = useFormFactor()
+const phone = computed(() => form.value === 'phone-portrait' || form.value === 'phone-landscape')
 </script>
 
 <template>
@@ -98,10 +107,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
     </div>
     <div class="cards">
       <WeekCard />
-      <CalendarCard />
+      <CalendarCard v-if="!phone" />
       <ListenCard />
     </div>
-    <div class="highlight">
+    <div v-if="!phone" class="highlight">
       <HighlightRotator :highlights="highlights" />
     </div>
     <div class="next">
@@ -190,5 +199,32 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
   right: calc(var(--welcome-right) + 300px + 48px);
   bottom: 48px;
   left: var(--welcome-left);
+}
+
+:root[data-form^='phone'] .welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 72px 16px 24px;
+  overflow-y: auto;
+}
+
+:root[data-form^='phone'] .welcome > * {
+  position: static;
+}
+
+:root[data-form^='phone'] .welcome > .profile {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+}
+
+:root[data-form^='phone'] .hello {
+  font-size: 34px;
+}
+
+:root[data-form^='phone'] .cards {
+  padding-left: 0;
+  box-shadow: none;
 }
 </style>

@@ -17,6 +17,7 @@ import { useLibraryStore } from '../stores/libraryStore'
 import { useProfileStore } from '../stores/profileStore'
 import { useStatsStore } from '../stores/statsStore'
 import { useToastStore } from '../stores/toastStore'
+import { useUiStateStore } from '../stores/uiStateStore'
 
 /**
  * Settings → Profiles (brief decisions 65–66 and 71): every local profile with its colour,
@@ -102,6 +103,23 @@ const deleteText = computed(() => {
   const history = time > 0 ? `${formatPracticeTime(time)} of practice stats` : 'its practice stats'
   return `This deletes ${p.name}'s ${marks} and ${history}, and its own hands for songs. This can't be undone.`
 })
+
+/*
+ * The phone's profile row in Settings (milestone 13): Rename… and Delete… open this tab doing
+ * that for the active profile.
+ */
+const ui = useUiStateStore()
+watch(
+  () => ui.profileAction,
+  (action) => {
+    if (action === null) return
+    ui.profileAction = null
+    const profile = profiles.active
+    if (action === 'rename') startRename(profile)
+    else if (profiles.profiles.length > 1) deleting.value = profile
+  },
+  { immediate: true },
+)
 
 async function confirmDelete(): Promise<void> {
   const p = deleting.value
@@ -438,5 +456,19 @@ onMounted(() => {
   font-size: var(--text-sm);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* A phone (milestone 13): a profile's buttons wrap under it; the summary two figures a row. */
+:root[data-form^='phone'] .profile {
+  flex-wrap: wrap;
+}
+
+:root[data-form^='phone'] .actions {
+  width: 100%;
+  justify-content: flex-end;
+}
+
+:root[data-form^='phone'] .summary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 </style>

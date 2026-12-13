@@ -110,6 +110,8 @@ export const useUiStateStore = defineStore('uiState', () => {
   const settingsTabRequest = ref<string | null>(null)
   /** A section of the requested tab to scroll to (the Device tab's "Motion settings…"). */
   const settingsSectionRequest = ref<string | null>(null)
+  /** Settings' phone profile row asks the Profiles tab to rename or delete the active profile. */
+  const profileAction = ref<'rename' | 'delete' | null>(null)
   /** The colour set to edit when Settings opens on Appearance ("Edit colours…"). */
   const colourSetRequest = ref<NoteColourSetId | null>(null)
   /**
@@ -148,6 +150,7 @@ export const useUiStateStore = defineStore('uiState', () => {
     shortcutsOpen,
     settingsTabRequest,
     settingsSectionRequest,
+    profileAction,
     colourSetRequest,
     unsavedWork,
     setUnsaved,
