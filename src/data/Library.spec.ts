@@ -63,11 +63,14 @@ async function uploadPedalDemo(): Promise<string> {
 describe('Library', () => {
   it('lists the bundled songs from the manifest', async () => {
     const entries = await library.entries()
-    expect(entries.map((e) => [e.title, e.source])).toEqual([
-      ['Minuet in G', 'bundled'],
-      ['Canon in D', 'bundled'],
-      ['Invention No. 1 in C major, BWV 772', 'bundled'],
-    ])
+    const manifest = await bundled.manifest()
+    expect(entries).toHaveLength(45)
+    expect(entries.every((e) => e.source === 'bundled')).toBe(true)
+    expect(entries.map((e) => e.title)).toEqual(manifest.songs.map((s) => s.title))
+    // The first-run default stays first (decision 27); Invention 1 left in milestone 12.
+    expect(entries[0]?.title).toBe('Minuet in G')
+    expect(entries.map((e) => e.title)).toContain('Canon in D')
+    expect(entries.map((e) => e.title)).not.toContain('Invention No. 1 in C major, BWV 772')
   })
 
   it('uploads a MIDI file and lists it after the bundled songs', async () => {
@@ -78,14 +81,14 @@ describe('Library', () => {
       title: 'Pedal demo',
     })
     const entries = await library.entries()
-    expect(entries[3]).toMatchObject({
+    expect(entries[45]).toMatchObject({
       source: 'uploaded',
       fileName: 'pedal-demo.mid',
       title: 'Pedal demo',
       bars: 8,
       timeSignature: '4/4',
     })
-    expect(entries[3]?.addedAt).toBeGreaterThan(0)
+    expect(entries[45]?.addedAt).toBeGreaterThan(0)
     expect(persistenceRequests).toBe(1)
   })
 
@@ -99,15 +102,15 @@ describe('Library', () => {
     if (result?.outcome !== 'added') throw new Error('upload failed')
     expect(await library.entry(result.songId)).toMatchObject({
       title: 'Invention No. 8 BWV 779',
-      composer: 'J.S. Bach',
-      original: { title: 'Invention No. 8 BWV 779', composer: 'J.S. Bach' },
+      composer: 'Johann Sebastian Bach',
+      original: { title: 'Invention No. 8 BWV 779', composer: 'Johann Sebastian Bach' },
       edited: false,
     })
     // "Guess from file" guesses afresh and saves nothing.
     await library.setMeta(result.songId, { title: 'Mine', composer: '', tags: [] })
     expect(await library.guessMeta(result.songId)).toEqual({
       title: 'Invention No. 8 BWV 779',
-      composer: 'J.S. Bach',
+      composer: 'Johann Sebastian Bach',
     })
     expect((await library.entry(result.songId))?.title).toBe('Mine')
     // Bundled songs have no file to guess from here.
@@ -118,7 +121,7 @@ describe('Library', () => {
     const results = await library.upload([
       pedalDemo(),
       file('copy.mid', readFixture('pedal-demo.mid')),
-      file('minuet copy.MID', readFixture('minuet-in-g.mid')),
+      file('minuet copy.MID', await bundled.bytes('minuet-in-g.mid')),
       file('notes.txt', new Uint8Array([1])),
       file('bad.mid', new Uint8Array([1, 2, 3, 4])),
     ])
@@ -181,7 +184,8 @@ describe('Library', () => {
     opened = await library.openSong(id)
     expect(opened.override).toBeNull()
 
-    const bundledSong = await library.openSong((await library.entries())[1]?.songId ?? '')
+    const canon = (await library.entries()).find((e) => e.title === 'Canon in D')
+    const bundledSong = await library.openSong(canon?.songId ?? '')
     expect(bundledSong.entry.title).toBe('Canon in D')
     expect(bundledSong.song.notes.length).toBe(1589)
   })

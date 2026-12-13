@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 import { importMidi } from '../song/importMidi'
 import { BUNDLED_LICENCES } from './BUNDLED_LICENCES'
+import { BUNDLED_TAGS } from './BUNDLED_TAGS'
+import { creditsLine } from './creditsLine'
 import { computeSongFacts } from './computeSongFacts'
 import { FACTS_VERSION } from './FACTS_VERSION'
 import type { SongManifest } from './SongManifest'
@@ -54,14 +56,18 @@ describe('bundled song manifest', () => {
     expect(manifest.songs[0]?.title).toBe('Minuet in G')
   })
 
-  it('gives every source a known licence and links that work', () => {
+  it('gives every song a source, with a known licence and links that work', () => {
     const problems: string[] = []
     for (const { fileName, source } of manifest.songs) {
-      if (source === undefined) continue
+      if (source === undefined) {
+        problems.push(`${fileName}: no source (spec rule 4)`)
+        continue
+      }
       if (!(source.licence in BUNDLED_LICENCES))
         problems.push(`${fileName}: licence ${source.licence}`)
       if (!source.licenceUrl.startsWith('https://')) problems.push(`${fileName}: licenceUrl`)
-      if (source.from !== 'ours' && !source.url.startsWith('https://'))
+      // piano-midi.de serves its pages over http only.
+      if (source.from !== 'ours' && !/^https?:\/\//.test(source.url))
         problems.push(`${fileName}: url`)
       if (source.from === 'ours' && source.licence !== 'CC0-1.0')
         problems.push(`${fileName}: ours is CC0`)
@@ -76,5 +82,26 @@ describe('bundled song manifest', () => {
       )
       .map((s) => s.fileName)
     expect(bad).toEqual([])
+  })
+
+  it('tags every song with exactly one difficulty, and only known tags', () => {
+    const difficulty: readonly string[] = BUNDLED_TAGS.difficulty
+    const known: readonly string[] = [...BUNDLED_TAGS.difficulty, ...BUNDLED_TAGS.genre]
+    const problems = manifest.songs.flatMap(({ fileName, tags }) => [
+      ...(tags.filter((t) => difficulty.includes(t)).length === 1
+        ? []
+        : [`${fileName}: one difficulty`]),
+      ...tags.filter((t) => !known.includes(t)).map((t) => `${fileName}: unknown tag "${t}"`),
+    ])
+    expect(problems).toEqual([])
+  })
+
+  it('lists every song in docs/CREDITS.md, as creditsLine writes it', () => {
+    const credits = readFileSync(new URL('../../../docs/CREDITS.md', import.meta.url), 'utf8')
+    const lines = new Set(credits.split(/\r?\n/))
+    const missing = manifest.songs
+      .filter((s) => s.source !== undefined && !lines.has(creditsLine({ ...s, source: s.source })))
+      .map((s) => `${s.fileName}: update its line in docs/CREDITS.md, "Bundled songs"`)
+    expect(missing).toEqual([])
   })
 })

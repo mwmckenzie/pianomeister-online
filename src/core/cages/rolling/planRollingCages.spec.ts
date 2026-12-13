@@ -118,7 +118,8 @@ const gaps = <N extends Note>(
  * Review round 6: outline corners not on whole keys, and places where an outline is under one
  * key wide (hi below lo), on either side of every corner of either edge.
  */
-const narrow = (cages: RollingCages) => {
+/** `beat`: the beat's length at a tick, as the planner reads it from the song's bar map. */
+const narrow = (cages: RollingCages, beat: (tick: number) => number = () => BEAT) => {
   const fractional = cages.outlines.flatMap((o) =>
     [...o.lo, ...o.hi].filter((p) => !Number.isInteger(p.key)),
   ).length
@@ -131,7 +132,7 @@ const narrow = (cages: RollingCages) => {
         const p = edge[i - 1] as OutlinePoint
         const q = edge[i] as OutlinePoint
         const length = q.tick - p.tick
-        if (length > 0 && p.key !== q.key && length < BEAT * SHORTEST_SLOPE_BEATS) slivers++
+        if (length > 0 && p.key !== q.key && length < beat(p.tick) * SHORTEST_SLOPE_BEATS) slivers++
       }
     }
   }
@@ -519,12 +520,13 @@ describe('planRollingCages', () => {
       const song = parseMidi(bytes, { fileName: name })
       // Hands by channel parity: any split will do, the rule holds for every split.
       const byChannel = (n: Note): Hand => (n.channel % 2 === 0 ? 'right' : 'left')
+      const barMap = BarMap.fromSong(song, null)
       const cages = planRollingCages(
         song.notes,
         byChannel,
         {
           tempoMap: new TempoMap(song.ppq, song.tempoEvents),
-          barMap: BarMap.fromSong(song, null),
+          barMap,
         },
         DEFAULT_ROLLING_SETTINGS,
       )
@@ -540,7 +542,15 @@ describe('planRollingCages', () => {
       )
       expect({ name, seams: seams.length }).toEqual({ name, seams: 0 })
       expect({ name, gaps: gaps(song.notes, byChannel, cages) }).toEqual({ name, gaps: NO_GAPS })
-      expect({ name, ...narrow(cages) }).toEqual({ name, fractional: 0, under: 0, slivers: 0 })
+      // The song's own beat (its PPQ and meter), not a 480-tick quarter: milestone 12 brought
+      // 384-PPQ files and eighth-note beats.
+      const beat = (tick: number) => barMap.ticksPerBeat(barMap.tickToPosition(tick).bar)
+      expect({ name, ...narrow(cages, beat) }).toEqual({
+        name,
+        fractional: 0,
+        under: 0,
+        slivers: 0,
+      })
     }
   }, 30_000)
 })
