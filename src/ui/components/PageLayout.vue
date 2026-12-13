@@ -183,9 +183,20 @@ defineEmits<{ close: [] }>()
   scrollbar-width: none;
 }
 
-:root[data-form^='phone'] .page-actions:not(:empty) {
+/* Upright, the actions take a row of their own; sideways they stay on the title's row. */
+:root[data-form='phone-portrait'] .page-actions:not(:empty) {
   flex-basis: 100%;
   margin-right: calc(-44px - var(--space-4));
+}
+
+:root[data-form='phone-landscape'] .page-head {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+:root[data-form='phone-landscape'] .page-foot {
+  padding-top: 8px;
+  padding-bottom: calc(8px + env(safe-area-inset-bottom));
 }
 
 :root[data-form^='phone'] .page-close {
