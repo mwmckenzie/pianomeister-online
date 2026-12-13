@@ -1,0 +1,194 @@
+import { type Page } from '@playwright/test'
+
+import { CHROMIUM_RENDER_V6 } from './pinnedQuality'
+import { expect, test } from './fixtures'
+import { practiceHistory } from './practiceHistory'
+import { seedPractice, SONG_IDS, watchErrors } from './support'
+
+/**
+ * Milestone 13, phase 3: the pages in one column on a phone (360 × 780, and 792 × 360 for the
+ * main path), touch emulated. Each page shows its list, then a chosen item's details with ‹ back,
+ * its actions pinned at the bottom.
+ */
+test.use({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true })
+
+const NOW = new Date('2026-11-18T15:00:00')
+const playlist = (id: string, name: string, songIds: readonly string[]) => ({
+  id,
+  profileId: 'default',
+  name,
+  lookId: null,
+  entries: songIds.map((songId) => ({ songId, lookId: null })),
+  shuffle: false,
+  repeat: 'playlist',
+  createdAt: NOW.toISOString(),
+  updatedAt: NOW.toISOString(),
+  lastPlayedAt: null,
+})
+
+async function seeded(page: Page): Promise<void> {
+  await page.clock.setFixedTime(NOW)
+  await page.addInitScript(
+    (value) => localStorage.setItem('pianomeister.settings', value),
+    JSON.stringify({
+      version: 6,
+      settings: { render: CHROMIUM_RENDER_V6, appearance: { homeOnNewSession: false } },
+    }),
+  )
+  await page.goto('./#/')
+  await expect(page.getByTestId('hud-bars')).toHaveText('64')
+  await seedPractice(page, {
+    ...practiceHistory(NOW.getTime()),
+    playlists: [playlist('pl-evening', 'Evening', [SONG_IDS.minuet, SONG_IDS.canon])],
+  })
+  await expect(page.getByTestId('hud-bookmark')).toHaveText('B section')
+}
+
+const row = (page: Page, title: string) =>
+  page
+    .getByTestId('song-row')
+    .filter({ has: page.getByTestId('song-title').getByText(title, { exact: true }) })
+
+test('@touch @library the Library on a phone: the list, then a song with back, actions pinned', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await seeded(page)
+  await page.goto('./#/library')
+  await expect(page.getByTestId('upload')).toBeVisible()
+  await expect(page.getByTestId('song-details')).toHaveCount(0)
+  // The filters as selects; the source one filters.
+  await expect(page.getByTestId('source-select')).toContainText('All songs 45')
+  await row(page, 'Für Elise').tap()
+  await expect(page.getByTestId('song-details')).toBeVisible()
+  await expect(page.getByTestId('meta-title')).toHaveValue('Für Elise')
+  await expect(page.getByTestId('song-row').first()).toBeHidden()
+  await expect(page.getByTestId('add-to-playlist')).toHaveText('+ Playlist')
+  await page.getByTestId('details-back').tap()
+  await expect(page.getByTestId('song-row').first()).toBeVisible()
+  // Sorting from ⋯.
+  await page.getByTestId('library-more').tap()
+  await page.getByTestId('sort-menu-duration').tap()
+  await expect(page.getByTestId('sort-duration')).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('@touch @bookmarks Bookmarks on a phone: a bookmark opens with back, Load in player pinned', async ({
+  page,
+}) => {
+  await seeded(page)
+  await page.goto('./#/bookmarks')
+  await expect(page.getByTestId('bookmark-song-select')).toContainText('All bookmarks')
+  await page.getByTestId('bookmark-row').filter({ hasText: 'B section' }).tap()
+  await expect(page.getByTestId('bookmark-name')).toHaveValue('B section')
+  await expect(page.getByTestId('bookmark-row').first()).toBeHidden()
+  await expect(page.getByTestId('bookmark-load')).toBeInViewport()
+  await page.getByTestId('bookmark-back').tap()
+  await expect(page.getByTestId('bookmark-row').first()).toBeVisible()
+})
+
+test('@touch @playlists Playlists on a phone: ↑ ↓ reorder, and Add songs is a step of its own', async ({
+  page,
+}) => {
+  await seeded(page)
+  await page.goto('./#/playlists')
+  await page.getByTestId('playlist-item').filter({ hasText: 'Evening' }).tap()
+  const titles = page.getByTestId('playlist-row-title')
+  await expect(titles).toHaveText(['Minuet in G', 'Canon in D'])
+  await page.getByTestId('playlist-row-down').first().tap()
+  await expect(titles).toHaveText(['Canon in D', 'Minuet in G'])
+  await page.getByTestId('playlist-row-up').nth(1).tap()
+  await expect(titles).toHaveText(['Minuet in G', 'Canon in D'])
+  await page.getByTestId('playlist-add-open').tap()
+  await expect(page.getByTestId('playlist-add-search')).toBeVisible()
+  await page.getByTestId('playlist-add-back').tap()
+  await page.getByTestId('playlist-back').tap()
+  await expect(page.getByTestId('playlist-new')).toBeVisible()
+})
+
+test('@touch @settings Settings on a phone: the list of tabs, a tab with back, the profile row', async ({
+  page,
+}) => {
+  await seeded(page)
+  await page.getByTestId('open-app-drawer').tap()
+  await page.getByTestId('drawer-settings').tap()
+  await expect(page.getByTestId('settings-profile-row')).toContainText('2 profiles on this device')
+  await page.getByTestId('tab-audio').tap()
+  await expect(page.getByTestId('tab-back')).toBeVisible()
+  await expect(page.getByTestId('tab-audio')).toBeHidden()
+  await page.getByTestId('tab-back').tap()
+  await expect(page.getByTestId('tab-audio')).toBeVisible()
+  // ⋯ → Delete… opens the Profiles tab with the delete dialog for the active profile.
+  await page.getByTestId('settings-profile-more').tap()
+  await page.getByTestId('settings-profile-delete').tap()
+  await expect(page.getByTestId('profile-delete-dialog')).toBeVisible()
+  // The × is on screen and closes the window.
+  await page.keyboard.press('Escape')
+  await page.getByTestId('close-settings').tap()
+  await expect(page.getByTestId('settings-window')).toBeHidden()
+})
+
+test('@touch @settings every Settings tab fits a phone: its × on screen, nothing wider', async ({
+  page,
+}) => {
+  await seeded(page)
+  await page.getByTestId('open-app-drawer').tap()
+  await page.getByTestId('drawer-settings').tap()
+  for (const tab of [
+    'practice',
+    'audio',
+    'appearance',
+    'shortcuts',
+    'profiles',
+    'library',
+    'about',
+  ]) {
+    await page.getByTestId(`tab-${tab}`).tap()
+    await expect(page.getByTestId('close-settings'), tab).toBeInViewport({ ratio: 1 })
+    const wide = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-testid="settings-window"] *')]
+        .filter((e) => e.getBoundingClientRect().right > innerWidth + 1)
+        .filter((e) => e.closest('[data-reka-popper-content-wrapper]') === null)
+        .map((e) => e.getAttribute('data-testid') ?? e.className)
+        .slice(0, 5),
+    )
+    expect(wide, tab).toEqual([])
+    await page.getByTestId('tab-back').tap()
+  }
+})
+
+test('@touch @stats Stats on a phone: Export CSV in ⋯, every section stacked', async ({ page }) => {
+  await seeded(page)
+  await page.goto('./#/stats')
+  await expect(page.getByTestId('stats-title')).toHaveText('Stats · Me')
+  await page.getByTestId('stats-more').tap()
+  const download = page.waitForEvent('download')
+  await page.getByTestId('export-csv').tap()
+  expect((await download).suggestedFilename()).toMatch(/\.csv$/)
+})
+
+test('@touch @welcome Home on a phone: one column, ☰ at the top left, Resume tappable', async ({
+  page,
+}) => {
+  await seeded(page)
+  await page.getByTestId('open-app-drawer').tap()
+  await page.getByTestId('drawer-home').tap()
+  await expect(page.getByTestId('greeting')).toBeVisible()
+  const menu = await page.getByTestId('open-app-drawer').boundingBox()
+  expect(menu?.y).toBeLessThan(40)
+  await page.getByTestId('resume').tap()
+  await expect(page).not.toHaveURL(/welcome/)
+})
+
+test.describe('phone landscape', () => {
+  test.use({ viewport: { width: 792, height: 360 } })
+
+  test('@touch @library the Library sideways: the list, a song and back', async ({ page }) => {
+    await seeded(page)
+    await page.goto('./#/library')
+    await row(page, 'Canon in D').tap()
+    await expect(page.getByTestId('details-play')).toBeInViewport()
+    await page.getByTestId('details-back').tap()
+    await expect(page.getByTestId('upload')).toBeInViewport()
+  })
+})

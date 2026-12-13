@@ -2,6 +2,8 @@ import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
 import { SETTINGS_VERSION } from '../src/core/settings/loadSettings'
+import { practiceHistory } from './practiceHistory'
+import { seedPractice, SONG_IDS } from './support'
 
 /**
  * Milestone 13's review shots (npm run test:visual -- -g touch): the phone landscape player at
@@ -199,5 +201,108 @@ test.describe('phone portrait', () => {
     await page.getByTestId('keyboard-fit').getByText('Full 88', { exact: true }).tap()
     await page.getByTestId('docked-panel-close').tap()
     await shoot(page, 'port-full88')
+  })
+})
+
+/** Phase 3's pages at 360 × 780, with the visual tests' practice history and two playlists. */
+const NOW = new Date('2026-11-18T15:00:00')
+const playlist = (id: string, name: string, songIds: readonly string[]) => ({
+  id,
+  profileId: 'default',
+  name,
+  lookId: null,
+  entries: songIds.map((songId) => ({ songId, lookId: null })),
+  shuffle: false,
+  repeat: 'playlist',
+  createdAt: NOW.toISOString(),
+  updatedAt: NOW.toISOString(),
+  lastPlayedAt: null,
+})
+
+async function seeded(page: Page): Promise<void> {
+  await page.clock.setFixedTime(NOW)
+  await page.route('**/samples/**', (route) =>
+    route.fulfill({ body: silentWav(), contentType: 'audio/wav' }),
+  )
+  await page.addInitScript(
+    (value) => localStorage.setItem('pianomeister.settings', value),
+    JSON.stringify({
+      version: SETTINGS_VERSION,
+      settings: { appearance: { homeOnNewSession: false } },
+    }),
+  )
+  await page.goto('./#/')
+  await expect(page.getByTestId('hud-bars')).toHaveText('64')
+  await seedPractice(page, {
+    ...practiceHistory(NOW.getTime()),
+    playlists: [
+      playlist('pl-evening', 'Evening', [SONG_IDS.minuet, SONG_IDS.canon, SONG_IDS.invention]),
+      playlist('pl-warm', 'Warm-up', [SONG_IDS.canon, SONG_IDS.minuet]),
+    ],
+  })
+  await expect(page.getByTestId('hud-bookmark')).toHaveText('B section')
+}
+
+test.describe('phone portrait pages', () => {
+  test.use({ viewport: { width: 360, height: 780 } })
+
+  test('@visual touch: the pages in one column', async ({ page }) => {
+    test.setTimeout(240_000)
+    await seeded(page)
+    await page.goto('./#/library')
+    await expect(page.getByTestId('song-row').first()).toBeVisible()
+    await shoot(page, 'page-library')
+    await page
+      .getByTestId('song-row')
+      .filter({ has: page.getByTestId('song-title').getByText('Für Elise', { exact: true }) })
+      .tap()
+    await expect(page.getByTestId('song-details')).toBeVisible()
+    await shoot(page, 'page-song')
+
+    await page.goto('./#/bookmarks')
+    await expect(page.getByTestId('bookmark-row').first()).toBeVisible()
+    await shoot(page, 'page-bookmarks')
+    await page.getByTestId('bookmark-row').filter({ hasText: 'B section' }).tap()
+    await expect(page.getByTestId('bookmark-panel')).toBeVisible()
+    await shoot(page, 'page-bookmark-edit')
+
+    await page.goto('./#/playlists')
+    await expect(page.getByTestId('playlist-item').first()).toBeVisible()
+    await shoot(page, 'page-playlists')
+    await page.getByTestId('playlist-item').filter({ hasText: 'Evening' }).tap()
+    await expect(page.getByTestId('playlist-row').first()).toBeVisible()
+    await shoot(page, 'page-playlist')
+    await page.getByTestId('playlist-add-open').tap()
+    await expect(page.getByTestId('playlist-add-search')).toBeVisible()
+    await shoot(page, 'page-playlist-add')
+
+    await page.goto('./#/')
+    await expect(page.getByTestId('hud-title')).toBeVisible()
+    await page.getByTestId('open-app-drawer').tap()
+    await page.getByTestId('drawer-settings').tap()
+    await expect(page.getByTestId('settings-profile-row')).toBeVisible()
+    await shoot(page, 'page-settings')
+    await page.getByTestId('tab-appearance').tap()
+    await shoot(page, 'page-settings-appearance')
+    await page.getByTestId('tab-back').tap()
+    await page.getByTestId('tab-practice').tap()
+    await shoot(page, 'page-settings-practice')
+    await page.getByTestId('tab-back').tap()
+    await page.getByTestId('tab-profiles').tap()
+    await shoot(page, 'page-settings-profiles')
+    await page.getByTestId('tab-back').tap()
+    await page.getByTestId('settings-profile-more').tap()
+    await shoot(page, 'page-settings-profile-more')
+    await page.keyboard.press('Escape')
+    await page.getByTestId('close-settings').tap()
+
+    await page.getByTestId('open-app-drawer').tap()
+    await page.getByTestId('drawer-home').tap()
+    await expect(page.getByTestId('greeting')).toBeVisible()
+    await shoot(page, 'page-home')
+
+    await page.goto('./#/stats')
+    await expect(page.getByTestId('stats-title')).toBeVisible()
+    await shoot(page, 'page-stats')
   })
 })
