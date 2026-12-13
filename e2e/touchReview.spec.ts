@@ -341,3 +341,51 @@ for (const [label, viewport] of [
     })
   })
 }
+
+/** Round 6: a tablet upright (board tablet-port-play), the desktop player and the pages wider. */
+test.describe('tablet portrait', () => {
+  test.use({ viewport: { width: 800, height: 1280 }, deviceScaleFactor: 2 })
+
+  test('@visual touch: the tablet upright, the player and its pages', async ({ page }) => {
+    test.setTimeout(240_000)
+    await openMoment(page)
+    await shoot(page, 'tab-play')
+    await page.getByTestId('open-playback').tap()
+    await expect(page.getByTestId('playback-panel')).toBeVisible()
+    await shoot(page, 'tab-sheet')
+    await page.getByTestId('docked-panel-close').tap()
+    await page.goto('./#/library')
+    await expect(page.getByTestId('song-row').first()).toBeVisible()
+    await shoot(page, 'tab-library')
+    await page.goto('./#/')
+    await page.getByTestId('open-picker').tap()
+    await expect(page.getByTestId('picker-song').first()).toBeVisible()
+    await shoot(page, 'tab-picker')
+  })
+})
+
+/** Round 6: the range's ends, upright and sideways, for the sheets. */
+for (const viewport of [
+  { width: 360, height: 550 },
+  { width: 430, height: 800 },
+  { width: 640, height: 320 },
+  { width: 930, height: 430 },
+] as const) {
+  const size = `${viewport.width}x${viewport.height}`
+  test.describe(`range ${size}`, () => {
+    test.use({ viewport, deviceScaleFactor: 2 })
+
+    test(`@visual touch: the range's ends, ${size}`, async ({ page }) => {
+      test.setTimeout(240_000)
+      await openMoment(page)
+      await shoot(page, `r6-${size}-play`)
+      await page.getByTestId('open-tools-drawer').tap()
+      await expect(page.getByTestId('tools-drawer')).toBeVisible()
+      await shoot(page, `r6-${size}-tools`)
+      await page.getByTestId('tools-drawer').getByTestId('drawer-close').tap()
+      await page.goto('./#/library')
+      await expect(page.getByTestId('song-row').first()).toBeVisible()
+      await shoot(page, `r6-${size}-library`)
+    })
+  })
+}

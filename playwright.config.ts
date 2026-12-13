@@ -41,6 +41,21 @@ const CHROMIUM_STORAGE = seeded({
 })
 const POLISH_STORAGE = seeded({ version: SETTINGS_VERSION, settings: { render: POLISH_RENDER } })
 
+/** The touch range's sizes (milestone 13, round 6): upright and sideways, and a tablet upright. */
+const RANGE = [
+  { name: '360x640', width: 360, height: 640 },
+  { name: '375x553', width: 375, height: 553 },
+  { name: '390x664', width: 390, height: 664 },
+  { name: '412x780', width: 412, height: 780 },
+  { name: '430x740', width: 430, height: 740 },
+  { name: '667x320', width: 667, height: 320 },
+  { name: '750x340', width: 750, height: 340 },
+  { name: '860x360', width: 860, height: 360 },
+  { name: '930x430', width: 930, height: 430 },
+  { name: '800x1280', width: 800, height: 1280 },
+  { name: 'safari', width: 844, height: 390 },
+] as const
+
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
@@ -98,7 +113,7 @@ export default defineConfig({
     {
       name: 'chromium',
       // Visual-review screenshots (for a human) and performance runs are separate projects.
-      grepInvert: /@visual|@perf|@pixels|@exact|@full-/,
+      grepInvert: /@visual|@perf|@pixels|@exact|@full-|@range/,
       testIgnore: /visualPolish\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
@@ -149,6 +164,35 @@ export default defineConfig({
         launchOptions: {
           args: ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
         },
+      },
+    },
+    // Milestone 13, round 6: the touch range, on demand only (never in CI). Each runs the sweep
+    // (touchSweep.spec.ts) and the touch audit (touchAudit.spec.ts) at one size of the phone range
+    // (brief decision 140), touch emulated; range-safari emulates an iPhone's safe areas sideways.
+    ...RANGE.map(({ name, width, height }) => ({
+      name: `range-${name}`,
+      grep: /@range/,
+      timeout: 300_000,
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width, height },
+        deviceScaleFactor: 3,
+        isMobile: true,
+        hasTouch: true,
+        headless: true,
+        launchOptions: { args: ['--mute-audio'] },
+        storageState: CHROMIUM_STORAGE,
+      },
+    })),
+    {
+      // touch.spec.ts on WebKit (Safari's engine), on demand: npx playwright test --project=webkit-touch
+      name: 'webkit-touch',
+      testMatch: /touch\.spec\.ts/,
+      grepInvert: /@visual|@perf|@range/,
+      use: {
+        ...devices['iPhone 13'],
+        headless: true,
+        storageState: CHROMIUM_STORAGE,
       },
     },
     {

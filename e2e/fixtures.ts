@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url'
 
 import { test as base } from '@playwright/test'
 
+import { stubMissingAudio } from './stubAudio'
+
 export { expect } from '@playwright/test'
 
 const SAMPLES = fileURLToPath(new URL('../public/samples/', import.meta.url))
@@ -11,7 +13,9 @@ const TYPES: Record<string, string> = { m4a: 'audio/mp4', ogg: 'audio/ogg' }
 const cache = new Map<string, Promise<Buffer>>()
 
 /** Functional projects: no test listens to the piano, so they get a silent stand-in. */
-const SILENT_PROJECTS = new Set(['chromium', 'polish'])
+const SILENT_PROJECTS = new Set(['chromium', 'polish', 'webkit-touch'])
+/** The touch range projects (milestone 13) are functional too, and as silent. */
+const isSilent = (name: string) => SILENT_PROJECTS.has(name) || name.startsWith('range-')
 
 /**
  * A 50 ms silent mono WAV. Web Audio's decoder sniffs the content, not the file's extension, so
@@ -57,7 +61,8 @@ const CPU_THROTTLE = Number(process.env.PW_CPU_THROTTLE ?? 1)
  */
 export const test = base.extend({
   page: async ({ page }, use, testInfo) => {
-    const silent = SILENT_PROJECTS.has(testInfo.project.name)
+    const silent = isSilent(testInfo.project.name)
+    if (testInfo.project.name === 'webkit-touch') await stubMissingAudio(page)
     await page.route('**/samples/**', async (route) => {
       const path = new URL(route.request().url()).pathname.split('/samples/')[1] ?? ''
       const type = TYPES[path.split('.').pop() ?? '']
