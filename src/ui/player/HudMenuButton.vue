@@ -91,7 +91,14 @@ defineEmits<{ click: [] }>()
   outline-offset: 2px;
 }
 
-.hud-menu-button:hover .name,
+/* Only where the device can hover: a touch screen keeps :hover after a tap, which left the name
+   over Home's content on a tablet sideways (round 8). */
+@media (hover: hover) {
+  .hud-menu-button:hover .name {
+    opacity: 1;
+  }
+}
+
 .hud-menu-button:focus-visible .name {
   opacity: 1;
 }

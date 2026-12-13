@@ -6,24 +6,23 @@ import { installOfferFor } from '@/core/layout/installOfferFor'
 import AppButton from '../components/AppButton.vue'
 import AppIcon from '../components/AppIcon.vue'
 import IconButton from '../components/IconButton.vue'
-import { useFormFactor } from '../layout/useFormFactor'
 import { useUiStateStore } from '../stores/uiStateStore'
-import { onIosSafari, runsStandalone, useInstallPrompt } from './installPrompt'
+import { onIosSafari, onTouchDevice, runsStandalone, useInstallPrompt } from './installPrompt'
 
 /**
  * Home's install card (milestone 13, round 7; brief decision 140): the app is designed for its
- * installed form, so on a phone in a browser tab Home offers it, once. Chrome's own prompt on
+ * installed form, so on a phone or tablet in a browser tab Home offers it, once. Chrome's own prompt on
  * Android; Safari's way on an iPhone. × dismisses it for good.
  */
-const form = useFormFactor()
 const ui = useUiStateStore()
 const install = useInstallPrompt()
 const standalone = runsStandalone()
 const iosSafari = onIosSafari()
+const touchDevice = onTouchDevice()
 
 const offer = computed(() =>
   installOfferFor({
-    form: form.value,
+    touchDevice,
     standalone: standalone || install.installed.value,
     canPrompt: install.offered.value !== null,
     iosSafari,
@@ -44,7 +43,7 @@ async function installNow(): Promise<void> {
     data-testid="install-card"
   >
     <header class="head">
-      <h2 id="install-heading" class="section-caps">Full screen</h2>
+      <h2 id="install-heading" class="section-caps">Install the app</h2>
       <IconButton
         icon="close"
         label="Don’t show again"
@@ -54,11 +53,11 @@ async function installNow(): Promise<void> {
       />
     </header>
     <template v-if="offer === 'prompt'">
-      <p class="text">Install PianoMeister for full screen.</p>
+      <p class="text">Full screen, no address bar.</p>
       <AppButton variant="primary" data-testid="install-now" @click="installNow">Install</AppButton>
     </template>
     <p v-else class="text" data-testid="install-ios">
-      To install: <AppIcon name="share" :size="16" class="share" /> Share, then Add to Home Screen.
+      Tap <AppIcon name="share" :size="16" class="share" /> Share, then Add to Home Screen.
     </p>
   </section>
 </template>

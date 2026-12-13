@@ -2768,6 +2768,14 @@ ${customHint}`
   --text-hero: 40px;
 }
 
+/* The narrowest phones sideways (under 720 wide): bar:beat at 32 px, or its corner crosses the
+   zone's edge in 4/4 (14 px at 640 wide; round 8). Nothing else moves. */
+@media (max-width: 719px) {
+  .player.phone-landscape .song {
+    --text-hero: 32px;
+  }
+}
+
 .player.phone-landscape .tempo {
   --text-hero: 38px;
 }

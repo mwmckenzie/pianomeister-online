@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { greeting } from '@/core/insights/greeting'
 import { pickHighlights } from '@/core/insights/pickHighlights'
 import { pickSuggestions } from '@/core/insights/pickSuggestions'
+import { oneColumn } from '@/core/layout/formFactorOf'
 
 import { pageListCommand } from '../input/pageListCommand'
 import { usePracticeStore } from '../stores/practiceStore'
@@ -86,7 +87,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
  * on the larger screens.
  */
 const form = useFormFactor()
-const phone = computed(() => form.value === 'phone-portrait' || form.value === 'phone-landscape')
+/** One column (rule 7): phones and, from round 8, tablets upright. */
+const phone = computed(() => oneColumn(form.value))
 </script>
 
 <template>
@@ -103,11 +105,12 @@ const phone = computed(() => form.value === 'phone-portrait' || form.value === '
     <div class="profile">
       <ProfileChip />
     </div>
-    <InstallCard v-if="phone" class="install" />
+    <InstallCard v-if="phone" />
     <div class="resume">
       <ResumeCard ref="resumeCard" />
     </div>
     <div class="cards">
+      <InstallCard v-if="!phone" class="install" />
       <WeekCard />
       <CalendarCard v-if="!phone" />
       <ListenCard />
@@ -187,6 +190,11 @@ const phone = computed(() => form.value === 'phone-portrait' || form.value === '
   box-shadow: inset 1px 0 0 var(--divider);
 }
 
+/* On a tablet the install card heads the right column, as wide as its cards (round 8). */
+.cards > .install {
+  width: 300px;
+}
+
 .cards > :deep(* + *) {
   border-top: 1px solid var(--divider);
 }
@@ -203,7 +211,7 @@ const phone = computed(() => form.value === 'phone-portrait' || form.value === '
   left: var(--welcome-left);
 }
 
-:root[data-form^='phone'] .welcome {
+:root[data-columns='one'] .welcome {
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -211,22 +219,28 @@ const phone = computed(() => form.value === 'phone-portrait' || form.value === '
   overflow-y: auto;
 }
 
-:root[data-form^='phone'] .welcome > * {
+:root[data-columns='one'] .welcome > * {
   position: static;
 }
 
-:root[data-form^='phone'] .welcome > .profile {
+:root[data-columns='one'] .welcome > .profile {
   position: absolute;
   top: 12px;
   right: 16px;
 }
 
-:root[data-form^='phone'] .hello {
+:root[data-columns='one'] .hello {
   font-size: 34px;
 }
 
-:root[data-form^='phone'] .cards {
+:root[data-columns='one'] .cards {
   padding-left: 0;
   box-shadow: none;
+}
+
+/* A tablet upright keeps the desktop's icon column at the left: the column starts clear of it. */
+:root[data-form='tablet-portrait'] .welcome {
+  padding-right: calc(32px + var(--safe-right));
+  padding-left: calc(96px + var(--safe-left));
 }
 </style>

@@ -33,10 +33,19 @@ export function runsStandalone(): boolean {
   return ios || installed.value || window.matchMedia('(display-mode: standalone)').matches
 }
 
-/** Safari on an iPhone (not Chrome, Firefox or Edge there, whose menus differ). */
+/**
+ * Safari on an iPhone or iPad (not Chrome, Firefox or Edge there, whose menus differ). iPadOS
+ * Safari says it's a Mac; its touch screen gives it away.
+ */
 export function onIosSafari(): boolean {
   const ua = navigator.userAgent
-  return /iPhone|iPod/.test(ua) && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua)
+  const ios = /iPhone|iPod|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+  return ios && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua)
+}
+
+/** A touch screen is the main pointer: a phone or a tablet, not a desktop (with or without one). */
+export function onTouchDevice(): boolean {
+  return window.matchMedia('(pointer: coarse)').matches
 }
 
 export function useInstallPrompt() {
