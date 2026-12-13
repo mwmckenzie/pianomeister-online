@@ -364,11 +364,11 @@ test.describe('tablet portrait', () => {
   })
 })
 
-/** Round 6: the range's ends, upright and sideways, for the sheets. */
+/** The installed range's ends (round 7), upright and sideways, for the sheets. */
 for (const viewport of [
-  { width: 360, height: 550 },
-  { width: 430, height: 800 },
-  { width: 640, height: 320 },
+  { width: 360, height: 640 },
+  { width: 430, height: 900 },
+  { width: 640, height: 340 },
   { width: 930, height: 430 },
 ] as const) {
   const size = `${viewport.width}x${viewport.height}`
@@ -378,14 +378,14 @@ for (const viewport of [
     test(`@visual touch: the range's ends, ${size}`, async ({ page }) => {
       test.setTimeout(240_000)
       await openMoment(page)
-      await shoot(page, `r6-${size}-play`)
+      await shoot(page, `r7-${size}-play`)
       await page.getByTestId('open-tools-drawer').tap()
       await expect(page.getByTestId('tools-drawer')).toBeVisible()
-      await shoot(page, `r6-${size}-tools`)
+      await shoot(page, `r7-${size}-tools`)
       await page.getByTestId('tools-drawer').getByTestId('drawer-close').tap()
       await page.goto('./#/library')
       await expect(page.getByTestId('song-row').first()).toBeVisible()
-      await shoot(page, `r6-${size}-library`)
+      await shoot(page, `r7-${size}-library`)
     })
   })
 }
