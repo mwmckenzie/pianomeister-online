@@ -531,3 +531,253 @@ Done this round:
   - the loop editor's handles, − + and Play/Pause;
   - Review hands' pinch;
   - a playlist row's sheet.
+
+## Round 6 (2026-12-13): the range, phase 5, and the close-out
+
+Round 5 was pushed to #62 first, with its title and description updated.
+
+### What was done
+
+- **The goal widens** (`docs/milestones/m13.md`, brief decision 140):
+  - upright 360–430 × 550–800, sideways 640–930 × 320–430, bars shown or hidden;
+  - below 360 wide usable (may scroll, nothing cut);
+  - tablets as before; Chrome on Android and Safari on iOS;
+  - Matt's phone a spot-check, not the target.
+- **Form factors** across the range: 430×932 and 320×568 upright, and 640×320, 667×320, 932×430 sideways, all as intended (13 unit tests).
+  - New `oneColumn(form)`: true on phones and tablets upright.
+  - New `data-columns` on `<html>`.
+- **Safe areas:**
+  - `viewport-fit=cover`, and `--safe-top/right/bottom/left` tokens (`env(safe-area-inset-*, 0px)`);
+  - applied to the round buttons, the timeline and overview toggle, the HUD's columns, both drawers, the panels over the player (side and bottom), the page frame and its pinned footers, the loop editor's head, work area and panel, and Home's corner;
+  - **heights:** the player is `position: fixed; inset: 0`, and pages and dialogs use `100dvh`, so both follow the browser bars.
+- **Tablet portrait** (800×1280):
+  - the desktop player with both icon columns at 48 px (the hover names are off there: a touch screen never hovers);
+  - panels over the player from the right;
+  - every page in its one-column layout, wider; the picker keeps its two columns there (songs beside the bookmarks), as sideways on a phone.
+- **Every target at the minimum** (44, 48 on a tablet upright), found by the new sweep:
+  - **a hit-area utility** (`.touch-hit`, `base.css`): a transparent `::before` grows a small control's tap area where there are touch targets, while what's drawn keeps its size. Used on link-style buttons, sort headers, the manage tabs, chips, the swatches and the highlight dots;
+  - **full-size controls** where a grown area would reach over a neighbour: the reset icons, the shortcut `+`, tags and their ×, credit links, Advanced in Review hands, Home's All playlists;
+  - **sized by `max(…, var(--target-min))`:** search, combobox, select, segmented control, colour fields, presets, the playlist selects, the HUD's buttons, the picker's controls and Resume;
+  - **the checkbox:** drawn 24 px inside a full target (a transparent border);
+  - **the loop editor's lane chips:** a 44 px hit area, drawn thin;
+  - **the picker's Library sideways:** an outlined 44 px button;
+  - **Review hands' zoom − and + upright:** 44 px;
+  - **the timeline:** a 44 px tap area over its 28 px strip; sideways it grows up to the screen's edge, not down over the transport.
+- **No hover-only actions:**
+  - the shortcut chip's × showed only on hover (invisible but tappable): now always beside its chip on touch, 44 px;
+  - chart values vanished as the finger lifted: a tapped value now stays until the next tap;
+  - the app has no right-click (`contextmenu`) actions, so none needed a long-press.
+- **Review hands upright:** the roll scrolls into view and pinches. A test for it, and a finger now reaches half a target round a note on the roll (`noteAt`'s reach, unit tested).
+- **Found by the audit and fixed:**
+  - **the listening HUD sideways:** at 320–340 high the menu column overlapped the song's lines. Now the menu is icons only and the lines start beside it;
+  - **the overview strip at 930×430:** the room check let it open on a phone, reaching into the zone. Never on a phone now (round 2's design: the loop editor);
+  - **Settings turning one-column with the window open** (a tablet rotated upright) went back to the tab list. It keeps the open tab now (`colours.spec` caught it);
+  - **at 320 high**, Playlists' columns and the Library's list had no room; now they scroll (the Library only on screens under 480 high, so upright its filters stay put as on the board);
+  - **the page's ×** overlapped the actions row below it at 360 wide (the title row was 20 px tall); the title row is now a target tall;
+  - **"bar N of M" sideways** was as wide as the composer line, so its empty end met the zone at 750–860 px; now only as wide as its words.
+
+### Landscape at 320 high: the top-band rule doesn't hold (not built, as asked)
+
+Measured with the ruled zone, sideways in 4/4:
+
+| Size    | Zone's top | bar:beat (x, y)  | Transport | Menu, tools |
+| ------- | ---------- | ---------------- | --------- | ----------- |
+| 640×320 | 76 (band)  | 46–150, 86–126   | 28–72     | clear       |
+| 667×320 | 76 (band)  | 46–150, 86–126   | 28–72     | clear       |
+| 750×340 | band       | clear            | clear     | clear       |
+| 3/4     | band       | clear (narrower) | clear     | clear       |
+
+- bar:beat crosses the zone's top-left corner by about 10 px, at 320 high only.
+- Upright and at 340 high or more, everything is clear.
+- `touch.spec.ts` keeps it as `test.fixme` at 640×320 in 4/4.
+
+**What I'd change:** sideways under about 340 high, a compact HUD with bar:beat moved into the band:
+
+1. The title block becomes two lines: the title, then "composer · setup" on one line (12 px), from y 28 to 64.
+2. bar:beat goes on the title's row in the band, at 28 px numerals instead of 40, right of the title block and left of the transport (about x 200–300 at 640 wide).
+3. "bar N of M" is hidden there: the timeline shows the position.
+
+The band stays 76 px and nothing is drawn below it on the left.
+
+**The alternative:** a band that grows (no, round 4), or bar:beat hidden under 340 high. The proposal keeps the counter.
+
+### Side by side
+
+| Sheet                                              | Against                                         | Differences                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `docs/design/m13/build/round6-tablet-portrait.jpg` | `tablet-port-play`                              | **State:** the board has a loop and 85 %, so values show beside the right icons; the build is at Full song, 100 %. **Profile icon:** shown only with two or more profiles. **Shortcuts icon:** in the build, not on the board. **Highway:** narrower at the top in the build (the look's camera), with the same 88 keys. **Icons:** the board draws them brighter; the build keeps the quiet HUD's resting opacity |
+| `round6-portrait-360x550.jpg`, `…-430x800.jpg`     | `phone-port-play`, `phone-library` (360×780)    | **Keyboard:** the board fits it to the song (G2–C6); the build has 88 keys (round 3's answer). **Library:** the build shows Title ↑ and Length as the sort header; the board shows Title · Composer and Length ▾. The rest follows the boards                                                                                                                                                                      |
+| `round6-landscape-640x320.jpg`, `…-930x430.jpg`    | `phone-land-play`, `phone-land-tools` (792×360) | **Transport:** in the top band (round 3's option B), where the board has it beside the highway. **At 640×320:** bar:beat crosses the zone (above). **Tools drawer:** it scrolls at 320 high; Playback options is below Save as bookmark                                                                                                                                                                            |
+
+Checked by eye at the same size and state; there's no pixel diff, because no board is at these sizes.
+
+### The sweep (`e2e/touchSweep.spec.ts`, `@range`, on demand)
+
+**What it walks:**
+
+- the player, both drawers, Playback options, the Playfield panel's three tabs, the picker (a song too);
+- Settings and every tab;
+- the Library and a song's details, Bookmarks and editing one;
+- Playlists and a playlist, Stats, Home, the loop editor, Review hands.
+
+**How it fails:**
+
+- **Too small:** any visible control smaller than `--target-min` either way. It counts a grown `::before`/`::after`, a slider by its row, and a control through its label.
+- **Overlapping:** any two reachable controls whose tap areas overlap, clipped to their scrolling boxes, in the same layer.
+
+**Result:** all 11 range projects pass (31.8 s, 4 workers).
+
+**What it can't check:**
+
+- **Hover-only controls:** a control at opacity 0 counts as hidden, so a hover-only one is skipped. The audit and the grep for `:hover … opacity: 1` found the one there was (the shortcut ×).
+- **The 8 px gap itself:** it checks that tap areas don't overlap, not that drawn controls are 8 px apart. Rows in a list and the segments of a control touch by design.
+- **Gestures:** drags, pinches, swipes and long-presses, beyond what the touch tests do (pinch on Review hands, swipe on Home, the loop editor's handles).
+- **Canvas content:** the keyboard, the highway and the Review roll's notes (the roll's reach is unit-tested instead).
+- **What only shows mid-interaction:** a select's open list, a toast, a dialog other than the two the audit opens.
+- **Real safe areas, real browser bars, real fingers.**
+
+### The audit again (`e2e/touchAudit.spec.ts`, `@range`, on demand)
+
+- **The run:** round 1's script is an e2e spec now: 35 states at each range project, 385 in all, silent, with the Safari insets emulated.
+- **The matrix:** `node scripts/touch-audit-matrix.mjs` prints it.
+- **The comparison:** finding by finding, in `docs/milestones/m13-audit.md` → "Round 6".
+- **In all:**
+  - 34 fixed (one of them also changed);
+  - 9 changed by design;
+  - 6 still open: polish, each with a reason and a roadmap note;
+  - 2 fixed on phones but open in part: 3, at 320 high in 4/4, and 8, hover holding the HUD on tablets;
+  - 1 never a problem.
+- **The six still open:**
+  - 6: the custom-setup hint is a hover title;
+  - 9: 10 px bar numbers;
+  - 26: the rotator pauses on hover only;
+  - 42: the split help is in hover titles;
+  - 45: small chart axes;
+  - 49: hover-only explanations.
+
+### WebKit (`--project=webkit-touch`, on demand)
+
+**Result:** 27 passed and 2 skipped, the same as Chromium (the skips are the 320-high `fixme`s).
+
+**Differences from Chromium:**
+
+- **Web Audio:** Playwright's WebKit for Windows has none (`AudioContext` is undefined; Safari on iOS has it). Without it no song loads. `e2e/stubAudio.ts` puts in a silent stand-in, only where it's missing, so the layout is tested and sound never is.
+- **CDP-only steps:** the pinch and the swipe use the DevTools protocol, so they're in `touchPages.spec.ts`, which is Chromium-only. On WebKit only `touch.spec.ts` runs.
+
+**What only a real iPhone can show:**
+
+- the real safe areas (the notch, the home indicator) and the bars sliding in and out;
+- Safari's own gestures at the edges (back swipe, the bottom bar);
+- a tap on the edge;
+- sound, and its unlock on the first tap;
+- the real fps on that GPU.
+
+### The keyboard-only table: final
+
+| Action                         | Status       | Why it's fine for now                                                                                   |
+| ------------------------------ | ------------ | ------------------------------------------------------------------------------------------------------- |
+| Pause in the loop editor       | fixed (r5)   | Play from bar N is Pause while playing                                                                  |
+| Play a playlist from a row     | fixed (r5)   | the row's sheet, Play from here                                                                         |
+| Listening tempo −, +, 100 %    | roadmap idea | listening is lean-back and each song plays at its own tempo; if wanted, Tempo − + in the listening menu |
+| Seek ±5 s while listening      | roadmap idea | a tap on the listening timeline seeks by bar                                                            |
+| Cycle the listening HUD's mode | roadmap idea | it's in Settings → Appearance                                                                           |
+| Coarse slider steps            | roadmap idea | a finger drags; the loop's From and To have − +                                                         |
+| The perf readout               | roadmap idea | a debugging tool, not for players; `?perf=1` opens it anywhere                                          |
+
+The three listening items are one roadmap idea, "Listening mode's keyboard-only actions on touch". The other two are one idea each.
+
+### Close-out
+
+- **Roadmap** (rule 5):
+  - milestone 13's history row (#62);
+  - the plan table: milestone 13 done;
+  - the three ideas above.
+- **`CLAUDE.md`:**
+  - `@touch` added to the area tags;
+  - the range and WebKit projects under Commands.
+- **The PR's title and description** (rule 6): drafted below, to set when this round is pushed.
+
+> **feat(m13): Mobile and touch — most modern phones and tablets, every control usable by touch**
+>
+> Milestone 13 (`docs/milestones/m13.md`, brief decisions 139 and 140): PianoMeister works on phones from 360×550 to 430×800 upright and 640×320 to 930×430 sideways, and on tablets both ways, in Chrome on Android and Safari on iOS.
+>
+> - **The touch audit** (round 1, `docs/milestones/m13-audit.md`): 52 findings. Re-run across the range in round 6: 34 fixed, 9 changed by design, 6 open (polish), 2 open in part.
+> - **The phone player:**
+>   - sideways, the transport in a top band outside the protected zone, a menu drawer and a tools drawer;
+>   - upright, the HUD above the highway with a bottom sheet;
+>   - panels open over the player and pause it.
+> - **Pages in one column** on phones and tablets upright: Library, Bookmarks, Playlists (a row sheet), Settings, Home, Stats, the picker, the loop editor, Review hands (pinch zoom).
+> - **Touch rules:** targets of 44 px (48 on a tablet upright) whose tap areas don't overlap; no hover-only actions; safe areas and dynamic viewport heights.
+> - **Tests:**
+>   - `touch.spec.ts` and `touchPages.spec.ts` at the range's ends, in CI;
+>   - the sweep and the audit (`@range`, 11 sizes) and WebKit, on demand.
+>
+> 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+### Decisions I made that weren't in the instructions
+
+- **Tablet portrait's picker** keeps two columns (songs beside the bookmarks), as sideways on a phone, rather than the three steps used upright on a phone: at 800 wide both fit.
+- **Hover names off on a tablet upright:** they'd be invisible boxes over the playfield.
+- **No overview strip on any phone,** even at 930 wide, where it would fit: it reached the zone.
+- **The Library's list scrolls with its filters** only under 480 high.
+- **The WebKit project uses a silent `AudioContext` stand-in,** only where the browser has none.
+- **The sweep's spacing rule:** tap areas mustn't overlap, rather than a literal 8 px gap between drawn controls (which list rows and segments break by design).
+- **The audit marks a state n/a where it doesn't exist by design:** the strip and the shortcuts sheet on a phone. It writes a record so the matrix shows it.
+
+### Checks
+
+- **`npm run check`:** passes. 1,594 unit tests in 203 files. Lint: 0 errors, 14 warnings; the 6 older ones plus 8 in the new on-demand audit and sweep specs (conditionals over sizes, a skip).
+- **`npm run build`:** passes.
+- **`touch.spec.ts`** (360×550, 430×800, 640×320, 930×430): 27 passed, 2 skipped (the 320-high `fixme`), 51.6 s.
+- **`touchPages.spec.ts`:** 30 passed, 48.8 s. New: the Review roll upright (scroll to, pinch) and Home's swipe to the Listen card.
+- **The sweep:** 11 of 11 range projects pass.
+- **The audit:** 385 states. After the fixes, every state was re-run at every size. Four failed under load (four workers) and passed alone: listening at three upright sizes, Stats on Safari.
+- **WebKit:** 27 passed, 2 skipped.
+- **The `@visual` review shots:** the tablet and the range's ends, 5 passed.
+- **`npm run test:e2e:affected`:** 296 of 297 pass (2 skipped), 3.8 min. The one failure, `pages.spec.ts:62` ("Stats closes back to where it was opened"), passes 3 of 3 alone with `--repeat-each=3`: a flake under the run's load.
+- **Test time, `touch.spec.ts` and `touchPages.spec.ts`:**
+  - **Before:** 29 tests in 37 s locally (4 workers), at one size each. CI e2e run 49147765690 (on baec4b9): shards 5:23, 5:32, 4:18 and 9:04; 9:05 wall clock.
+  - **After, locally:** 59 tests in 1 min 40 s (4 workers), so about 63 s more worker time; over 4 shards, about 15–30 s each.
+  - **After, in CI:** to be measured on this round's push (shard times from `gh run view`).
+
+### Known issues and open questions
+
+1. **320 high:** may I build the compact HUD above, or would you prefer the alternative?
+2. **`CLAUDE.md` says the e2e workflow runs by hand only,** but `.github/workflows/e2e.yml` runs it on every pull request (since milestone 11 Phase 5). Shall I correct `CLAUDE.md`?
+3. **Polish left open:** 6 findings (above) and tablet hover holding the HUD. Roadmap entries, or leave them as noted here?
+
+### Review checklist
+
+**On your phone** (Chrome, both ways; bars shown and hidden: scroll a page to hide them):
+
+- [ ] The ☰ and tools buttons, the drawers and the transport sit clear of the notch or rounded corners, and of the gesture bar.
+- [ ] Every control is easy to hit:
+  - Settings' reset icons and toggles;
+  - the shortcut rows (the × beside each key);
+  - a song's tags;
+  - the sort headers;
+  - Home's dots and links.
+- [ ] Charts in Stats: tap a bar; the value stays until you tap another.
+- [ ] Listening mode sideways: icons on the left, the song's lines beside them.
+- [ ] Rotate with Settings open: it stays on the tab.
+
+**On the Tab S4** (upright):
+
+- [ ] The desktop player with both icon columns; panels from the right.
+- [ ] Library, Bookmarks, Playlists, Settings, Stats in one column, wider; the picker in two columns.
+- [ ] Rotate both ways mid-use.
+
+**On an iPhone, if one is to hand** (Safari):
+
+- [ ] The notch and home indicator: nothing under them, sideways and upright.
+- [ ] The bottom bar shown and hidden: the transport and the bottom sheet stay in view.
+- [ ] The first tap starts sound.
+- [ ] A swipe from the left edge goes back in Safari; it shouldn't seek or open a drawer.
+
+**The sheets:**
+
+- [ ] `docs/design/m13/build/round6-tablet-portrait.jpg`
+- [ ] `docs/design/m13/build/round6-portrait-360x550.jpg`
+- [ ] `docs/design/m13/build/round6-portrait-430x800.jpg`
+- [ ] `docs/design/m13/build/round6-landscape-640x320.jpg`
+- [ ] `docs/design/m13/build/round6-landscape-930x430.jpg`
