@@ -808,7 +808,7 @@ Not in the table: 35 and 39 (to make), and the other two Clementi movements (`so
   - the highway shots were a throwaway Playwright file, run headless with every song paused and stepped bar by bar.
   - Both are deleted, with copies kept outside the repo.
 - **On the branch:** docs only (the spec, the plan, the roadmap and this report).
-- **CI:** recorded after the push.
+- **CI on `e790430`:** docs only. `changes` and `docs` ran and passed; `check`, `counters`, `bench`, the e2e shards and `report` were skipped. The PR is mergeable.
 
 ### Questions
 
