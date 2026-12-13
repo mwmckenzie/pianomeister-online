@@ -1317,3 +1317,76 @@ Not in the table: 35 and 39 (to make), and the other two Clementi movements (`so
 - [ ] **Listening mode:** a playlist with Maple Leaf Rag; bar lines on its own grid.
 - [ ] **An old profile** (or a backup from before): plays and bookmarks on "Minuet in G" kept; no meter override.
 - [ ] **`docs/CREDITS.md`:** "Bundled songs" reads right.
+
+## Round 11 (2026-12-13): your answers; the last checks before merge
+
+### Your answers (round 10)
+
+1. **Push the six commits:** done (`68d74d4`).
+2. **Keep the background hands pass for bundled songs,** and note in the spec that it's the one exception to "songs load when opened".
+3. **The strong tier:** rerun only the two disturbed cells with `--cells`, the display awake, and replace them in `baseline-strong.json`.
+4. **piano-midi.de:** link each song's source to its composer's page under `http://piano-midi.de/`.
+5. **Before merge:**
+   - trace the weak-cpu long task in the render loop's frame callback and classify it;
+   - fix `cages.spec.ts:55` if the background pass is the cause and the fix is cheap, or list it as flaky.
+
+### What was done
+
+| Commit      | What                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `d794e1b`   | **piano-midi.de sources** link their composer's page: `beeth.htm`, `chopin.htm`, `debuss.htm`, `liszt.htm`, `mozart.htm`, `schub.htm`, `schum.htm`, in the manifest and `CREDITS.md`. Only the 14 links change; the attribution keeps the wording the licence asks for. **The spec** notes the background hands pass as the one exception to "songs load when opened" (636 KB once, idle only, never during playback). |
+| `f243972`   | **The pass skips a song detected since it made its list** (`Library.isDetected`): the cages flake's cause, below.                                                                                                                                                                                                                                                                                                      |
+| this commit | `docs/perf/baseline-strong.json` with the two cells measured again, and this report.                                                                                                                                                                                                                                                                                                                                   |
+
+### The two strong cells
+
+- **Rerun** on `d794e1b` with `--cells="inferno minimal normal, inferno ultra dense"`, with the display awake. Both rounds of each cell came out clean:
+
+  | Cell                     | p95 ms                 | Dropped | Notes never / late |
+  | ------------------------ | ---------------------- | ------- | ------------------ |
+  | Inferno, Minimal, normal | 33.4 (30 fps, its cap) | 0 %     | 0 / 0              |
+  | Inferno, Ultra, dense    | 8.4 (120 fps)          | 0 %     | 0 / 0              |
+
+- **In the baseline,** the two disturbed round-1 cells are replaced by these, and the run's notes say so.
+- **The baseline now has no frame over 50 ms in any cell.** Three cells drop one frame each (0.09–0.17 %): Crystal at High (normal), and the crossfade and pause/resume at Ultra.
+
+### The weak-cpu long task: browser work, not this milestone
+
+- **The cell:** Classic, Ultra, normal, round 2, in round 10's weak-cpu run.
+- **Two long frames, as recorded:**
+  - 69.9 ms: 62.5 ms of "tasks before rendering", 5.8 ms of script, 0 ms blocking. The only script attributed is the render loop's frame callback, with 6 ms;
+  - 58.1 ms: no script at all.
+- **So 6 ms of the 70 is our frame;** the rest is the browser's own work before rendering. That's the signature Phase 4 classified as browser work.
+- **The background pass doesn't show:** its detections would appear as script (the database's `onsuccess`, the entries rebuild), and there's none.
+- **Traced** with `--cells="classic ultra normal r2" --trace-run` at CPU 4×: the cell had **0 long frames** (p95 8.4 ms). The trace's long tasks were all between cells, the benchmark's own work: a forced WebGL context loss (115 ms) and the next cell's set-up.
+- **Classification: browser work.** Nothing to fix.
+
+### cages.spec.ts:55: the background pass was the cause, now fixed
+
+- **The cause:** a bundled song is detected when it first opens (round 10), but the pass makes its list at start, so it detected the open Minuet a second time a few seconds later. That refreshed the entries and reloaded the open song's hands in the middle of the test's "nothing recomputed" check.
+- **The fix,** in the app and cheap: the pass asks `Library.isDetected` before each song and skips one detected since its list was made. It's a waste removed, not only a test fix.
+- **Tests:**
+  - a unit test for `isDetected` (current, missing, an older detector's);
+  - the hands-pass e2e now expects "Hands detected for **43** songs": the open Minuet is no longer detected twice.
+- **Checks:**
+  - the cages and hands specs, 3 times each: 33 passed;
+  - the affected set: 253 passed, 0 failed (3.4 min; round 10 had the one flake);
+  - `npm run check`: 1,465 unit tests.
+- **No Flaky tests entry needed.**
+
+### Full validation and the later commits
+
+- **Full validation stands on `34d162a`** (round 10).
+- **Since then, two commits change the app:**
+  - `d794e1b`: the 14 source links in `manifest.json`, data the details panel shows;
+  - `f243972`: the background pass skipping songs already detected, which runs only in idle time and never during playback.
+- **The two strong cells** were measured on `d794e1b`.
+- **If you want full validation on the final head,** it's about 50 minutes on this PC with the display awake. Say so and I'll run it before the merge.
+
+### Questions
+
+1. **Full validation again on the final head,** or does `34d162a`'s stand, given the two commits above?
+
+### Manual checklist (yours, before merging)
+
+As in round 10.

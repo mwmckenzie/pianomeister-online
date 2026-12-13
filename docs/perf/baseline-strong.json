@@ -5,7 +5,7 @@
   "at": "2026-12-13T13:08:15.046Z",
   "suite": "standard",
   "label": "strong",
-  "notes": "quiet audio (0.00003 gain), peak 0.0e+0, 1 contexts",
+  "notes": "quiet audio (0.00003 gain), peak 0.0e+0, 1 contexts · cells inferno/minimal/normal and inferno/ultra/dense, round 1, from a rerun on d794e1b (the first run of each was disturbed: 1 fps frames with no script)",
   "app": {
     "version": "0.0.0",
     "commit": "34d162a",
@@ -2061,32 +2061,32 @@
         "overrides": {},
         "round": 1
       },
-      "seconds": 5.005199999988079,
+      "seconds": 5.000700000017881,
       "frames": {
-        "frames": 63,
-        "fps": 15.5,
+        "frames": 149,
+        "fps": 30,
         "median": 33.3,
         "p95": 33.4,
-        "p99": 1025.1,
-        "longest": 1025.1,
+        "p99": 33.5,
+        "longest": 33.5,
         "over17": 1,
         "over18": 1,
-        "over34": 0.0317,
-        "over35": 0.0317,
-        "dropped": 0.0317
+        "over34": 0,
+        "over35": 0,
+        "dropped": 0
       },
-      "warmUpLongest": 33.5,
+      "warmUpLongest": 208.1,
       "cpu": {
-        "mean": 0.611,
-        "median": 0.5,
-        "p95": 0.9
+        "mean": 0.731,
+        "median": 0.7,
+        "p95": 1
       },
       "hud": {
-        "mean": 0.15,
-        "median": 0.1,
+        "mean": 0.181,
+        "median": 0.2,
         "p95": 0.3
       },
-      "gpuMs": 0.39388241269841273,
+      "gpuMs": 0.22418773333333336,
       "longTasks": {
         "count": 0,
         "totalMs": 0,
@@ -2096,26 +2096,26 @@
       },
       "motionErrorP95": 6.7,
       "audio": {
-        "marginMin": 0.5713,
-        "marginP5": 0.58,
+        "marginMin": 0.5687,
+        "marginP5": 0.5887,
         "handed": 45,
         "late": 0,
         "dropped": 0,
         "expected": 45,
         "missing": 0,
-        "driftMs": 5.5,
+        "driftMs": 7.3,
         "outputLatencyMs": 40,
         "clock": {
           "samples": 52,
-          "rate": 1.0011,
+          "rate": 1.0015,
           "stalls": 0,
           "stalledMs": 0,
           "longestStallMs": 0,
-          "evenLossMs": -5.6,
+          "evenLossMs": -7.3,
           "catchUps": 0,
           "outputRate": 1,
-          "outputLagMs": 47.4,
-          "outputLagMaxMs": 53.8,
+          "outputLagMs": 45,
+          "outputLagMaxMs": 54.2,
           "underruns": 0,
           "underrunMs": 0,
           "baseLatencyMs": 10,
@@ -2124,17 +2124,17 @@
       },
       "renderer": {
         "drawCalls": 17,
-        "triangles": 13201,
+        "triangles": 13297,
         "points": 0,
         "programs": 40,
-        "geometries": 27,
-        "textures": 5,
+        "geometries": 21,
+        "textures": 4,
         "width": 1200,
         "height": 675,
         "targetBytes": 19440000
       },
-      "heapStart": 29486257,
-      "heapEnd": 22017097
+      "heapStart": 34939784,
+      "heapEnd": 53723136
     },
     {
       "cell": {
@@ -2145,86 +2145,61 @@
         "overrides": {},
         "round": 1
       },
-      "seconds": 5.017299999982119,
+      "seconds": 5.000899999976158,
       "frames": {
-        "frames": 242,
-        "fps": 53.6,
+        "frames": 597,
+        "fps": 119.6,
         "median": 8.3,
-        "p95": 8.5,
-        "p99": 416.5,
-        "longest": 1000,
-        "over17": 0.0207,
-        "over18": 0.0207,
-        "over34": 0.0165,
-        "over35": 0.0165,
-        "dropped": 0.0165
+        "p95": 8.4,
+        "p99": 8.5,
+        "longest": 16.7,
+        "over17": 0,
+        "over18": 0,
+        "over34": 0,
+        "over35": 0,
+        "dropped": 0
       },
-      "warmUpLongest": 1000.1,
+      "warmUpLongest": 125,
       "cpu": {
-        "mean": 0.68,
-        "median": 0.6,
+        "mean": 0.929,
+        "median": 0.9,
         "p95": 1.3
       },
       "hud": {
-        "mean": 0.137,
-        "median": 0.1,
-        "p95": 0.3
+        "mean": 0.225,
+        "median": 0.2,
+        "p95": 0.4
       },
-      "gpuMs": 5.340624533333336,
+      "gpuMs": 6.1594864000000005,
       "longTasks": {
-        "count": 4,
-        "totalMs": 2508,
-        "longestMs": 1000,
+        "count": 0,
+        "totalMs": 0,
+        "longestMs": 0,
         "scripts": [],
-        "frames": [
-          {
-            "ms": 999.7,
-            "tasksMs": 997.8,
-            "renderMs": 1.9,
-            "styleMs": 0.1,
-            "scriptMs": 0,
-            "blockingMs": 0
-          },
-          {
-            "ms": 999.6,
-            "tasksMs": 997.9,
-            "renderMs": 1.7,
-            "styleMs": 0.1,
-            "scriptMs": 0,
-            "blockingMs": 0
-          },
-          {
-            "ms": 417.2,
-            "tasksMs": 414.7,
-            "renderMs": 2.5,
-            "styleMs": 0.1,
-            "scriptMs": 0,
-            "blockingMs": 0
-          }
-        ]
+        "frames": []
       },
       "motionErrorP95": 8.3,
       "audio": {
-        "marginMin": 0.5709,
-        "marginP5": 0.5729,
+        "marginMin": 0.5613,
+        "marginP5": 0.5718,
         "handed": 440,
         "late": 0,
         "dropped": 0,
         "expected": 440,
         "missing": 0,
-        "driftMs": -1.3,
+        "driftMs": -0.9,
         "outputLatencyMs": 40,
         "clock": {
           "samples": 52,
-          "rate": 0.9992,
+          "rate": 0.9998,
           "stalls": 0,
           "stalledMs": 0,
           "longestStallMs": 0,
-          "evenLossMs": 3.9,
+          "evenLossMs": 0.9,
           "catchUps": 0,
           "outputRate": 1,
-          "outputLagMs": 47.7,
-          "outputLagMaxMs": 53.6,
+          "outputLagMs": 49.7,
+          "outputLagMaxMs": 53.1,
           "underruns": 0,
           "underrunMs": 0,
           "baseLatencyMs": 10,
@@ -2233,17 +2208,17 @@
       },
       "renderer": {
         "drawCalls": 45,
-        "triangles": 714867,
+        "triangles": 707619,
         "points": 0,
         "programs": 47,
-        "geometries": 27,
-        "textures": 18,
+        "geometries": 23,
+        "textures": 17,
         "width": 1600,
         "height": 900,
         "targetBytes": 157440000
       },
-      "heapStart": 28961863,
-      "heapEnd": 46909813
+      "heapStart": 42465018,
+      "heapEnd": 26563003
     },
     {
       "cell": {
