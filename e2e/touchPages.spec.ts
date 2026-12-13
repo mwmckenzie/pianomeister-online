@@ -439,3 +439,111 @@ for (const viewport of LANDSCAPE) {
     })
   })
 }
+
+/** Chrome's install prompt, as it comes: a beforeinstallprompt whose prompt() is recorded. */
+async function offerInstall(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      prompt: () => {
+        ;(window as { prompted?: boolean }).prompted = true
+        return Promise.resolve()
+      },
+      userChoice: Promise.resolve({ outcome: 'accepted' }),
+    })
+    window.dispatchEvent(event)
+  })
+}
+
+async function openHome(page: Page): Promise<void> {
+  await page.getByTestId('open-app-drawer').tap()
+  await page.getByTestId('drawer-home').tap()
+  await expect(page.getByTestId('greeting')).toBeVisible()
+}
+
+/** Round 7: Home offers the installed app on a phone in a browser tab, once (decision 140). */
+test.describe('installing, on a phone in a tab', () => {
+  test.use({ viewport: { width: 360, height: 640 } })
+
+  test("@touch @welcome Chrome's prompt: Install from Home, and the card goes", async ({
+    page,
+  }) => {
+    await seeded(page)
+    await offerInstall(page)
+    await openHome(page)
+    const card = page.getByTestId('install-card')
+    await expect(card).toContainText('Install PianoMeister for full screen')
+    await page.getByTestId('install-now').tap()
+    await expect
+      .poll(() => page.evaluate(() => (window as { prompted?: boolean }).prompted))
+      .toBe(true)
+    await expect(card).toBeHidden()
+  })
+
+  test('@touch @welcome a dismissed card stays dismissed', async ({ page }) => {
+    await seeded(page)
+    await offerInstall(page)
+    await openHome(page)
+    await page.getByTestId('install-dismiss').tap()
+    await expect(page.getByTestId('install-card')).toBeHidden()
+    await page.reload()
+    await expect(page.getByTestId('hud-bars')).toHaveText('64')
+    await offerInstall(page)
+    await openHome(page)
+    await expect(page.getByTestId('install-card')).toHaveCount(0)
+  })
+
+  test('@touch @welcome installed (display-mode standalone): no card, prompt or not', async ({
+    page,
+  }) => {
+    // Chromium can't emulate display-mode: the one query answers as the installed app's would.
+    await page.addInitScript(() => {
+      const real = window.matchMedia.bind(window)
+      window.matchMedia = (query: string) =>
+        query === '(display-mode: standalone)'
+          ? ({ ...real(query), matches: true, media: query } as MediaQueryList)
+          : real(query)
+    })
+    await seeded(page)
+    await offerInstall(page)
+    await openHome(page)
+    await expect(page.getByTestId('install-card')).toHaveCount(0)
+  })
+
+  test('@touch @welcome no prompt from Chrome, not Safari: no card', async ({ page }) => {
+    await seeded(page)
+    await openHome(page)
+    await expect(page.getByTestId('install-card')).toHaveCount(0)
+  })
+})
+
+test.describe('installing, on an iPhone', () => {
+  test.use({
+    viewport: { width: 390, height: 664 },
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+  })
+
+  test('@touch @welcome Safari: Home says how (Share → Add to Home Screen)', async ({ page }) => {
+    await seeded(page)
+    await openHome(page)
+    await expect(page.getByTestId('install-ios')).toContainText('Add to Home Screen')
+  })
+
+  test('@touch @welcome installed (a home-screen app): no card', async ({ page }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, 'standalone', { get: () => true }),
+    )
+    await seeded(page)
+    await openHome(page)
+    await expect(page.getByTestId('install-card')).toHaveCount(0)
+  })
+})
+
+test('@touch @welcome never on the desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await seeded(page)
+  await offerInstall(page)
+  await page.getByTestId('menu-home').click()
+  await expect(page.getByTestId('greeting')).toBeVisible()
+  await expect(page.getByTestId('install-card')).toHaveCount(0)
+})

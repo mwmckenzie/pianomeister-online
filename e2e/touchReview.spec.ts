@@ -389,3 +389,34 @@ for (const viewport of [
     })
   })
 }
+
+/** Round 7: Home's install card, Chrome's prompt and Safari's way. */
+for (const [label, userAgent] of [
+  ['chrome', undefined],
+  [
+    'ios',
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+  ],
+] as const) {
+  test.describe(`install card, ${label}`, () => {
+    test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, userAgent })
+
+    test(`@visual touch: Home's install card, ${label}`, async ({ page }) => {
+      await openMoment(page)
+      // Safari never offers Chrome's prompt.
+      await page.evaluate((chrome) => {
+        if (!chrome) return
+        window.dispatchEvent(
+          Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+            prompt: () => Promise.resolve(),
+            userChoice: Promise.resolve({ outcome: 'dismissed' }),
+          }),
+        )
+      }, label === 'chrome')
+      await page.getByTestId('open-app-drawer').tap()
+      await page.getByTestId('drawer-home').tap()
+      await expect(page.getByTestId('install-card')).toBeVisible()
+      await shoot(page, `r7-install-${label}`)
+    })
+  })
+}
