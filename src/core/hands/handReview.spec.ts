@@ -49,6 +49,9 @@ describe('review edits', () => {
     const box = (index: number, y: number) => ({ index, x: 10, y, width: 20, height: 4 })
     const boxes = [box(0, 10), box(1, 14)]
     expect(noteAt(boxes, 15, 12)).toBe(0)
+    // A touch reaches further: half a 44 px target (milestone 13).
+    expect(noteAt([{ index: 4, x: 100, y: 100, width: 20, height: 6 }], 125, 118)).toBeNull()
+    expect(noteAt([{ index: 4, x: 100, y: 100, width: 20, height: 6 }], 125, 118, 22)).toBe(4)
     expect(noteAt(boxes, 15, 15)).toBe(1)
     expect(noteAt(boxes, 32, 16)).toBe(1)
     expect(noteAt(boxes, 15, 40)).toBeNull()

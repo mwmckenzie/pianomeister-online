@@ -343,7 +343,16 @@ async function onPointerUp(event: PointerEvent): Promise<void> {
   press = null
   if (done.moved || !editable.value) return
   const { x, y } = local(event)
-  const hit = noteAt(boxes.value, x, y)
+  // A finger is wider than a pointer: it reaches half a touch target round a note.
+  const target = Number.parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue('--target-min'),
+  )
+  const hit = noteAt(
+    boxes.value,
+    x,
+    y,
+    event.pointerType === 'mouse' || !(target > 0) ? undefined : target / 2,
+  )
   if (hit === null) return
   cursor.value = hit
   emit('flip', hit)
