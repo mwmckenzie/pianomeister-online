@@ -1,8 +1,8 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { parseMidi } from '../../song/parseMidi'
+import { readFixture } from '../../testing/readFixture'
 import { BarMap } from '../../timing/BarMap'
 import { TempoMap } from '../../timing/TempoMap'
 import { DEFAULT_ROLLING_SETTINGS } from './DEFAULT_ROLLING_SETTINGS'
@@ -11,7 +11,7 @@ import { planSongCages } from './planSongCages'
 
 describe('planSongCages', () => {
   it('plans from plain data exactly as from the song (what the worker gets)', () => {
-    const song = parseMidi(new Uint8Array(readFileSync('public/songs/minuet-in-g.mid')), {
+    const song = parseMidi(readFixture('minuet-in-g.mid'), {
       fileName: 'minuet-in-g.mid',
     })
     const handOf = (n: { channel: number }): 'right' | 'left' =>

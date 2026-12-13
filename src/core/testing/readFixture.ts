@@ -3,11 +3,14 @@ import { readFileSync } from 'node:fs'
 export type FixtureName =
   'minuet-in-g.mid' | 'canon-in-d.mid' | 'invention-1.mid' | 'pedal-demo.mid' | 'meter-demo.mid'
 
-/** The real songs are bundled library songs; synthetic test files live in test-fixtures/. */
+/**
+ * Canon in D is a bundled library song. The old Minuet and Invention 1 were bundled until
+ * milestone 12 and stay as test files in test-fixtures/, with the synthetic ones.
+ */
 const FOLDERS: Record<FixtureName, string> = {
-  'minuet-in-g.mid': 'public/songs',
+  'minuet-in-g.mid': 'test-fixtures/midi',
   'canon-in-d.mid': 'public/songs',
-  'invention-1.mid': 'public/songs',
+  'invention-1.mid': 'test-fixtures/midi',
   'pedal-demo.mid': 'test-fixtures/midi',
   'meter-demo.mid': 'test-fixtures/midi',
 }
