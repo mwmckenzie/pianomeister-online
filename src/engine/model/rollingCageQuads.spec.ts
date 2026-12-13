@@ -300,10 +300,14 @@ describe('rollingCageQuads', () => {
       expect(kinds([slice(0, 10, 0, 0.3), slice(10, 20, 0, 0.3)])).toContain('narrow')
     })
 
-    it('holds for every bundled song and fixture', () => {
-      const files = [...folder('public/songs'), ...folder('test-fixtures/midi')]
-      expect(files.length).toBeGreaterThan(5)
-      for (const [name, bytes] of files) {
+    // One test per file: 45 bundled songs since milestone 12 are too many for one test's limit.
+    const files = [...folder('public/songs'), ...folder('test-fixtures/midi')]
+    it('finds every bundled song and fixture', () => expect(files.length).toBeGreaterThan(5))
+
+    // 30 s each, though the longest song takes about 2.5 s here: CI runners are slower.
+    it.each(files)(
+      'holds for %s',
+      (name, bytes) => {
         const song = parseMidi(bytes, { fileName: name })
         const barMap = BarMap.fromSong(song, null)
         const cages = planRollingCages(
@@ -316,8 +320,9 @@ describe('rollingCageQuads', () => {
           barMap.ticksPerBeat(Math.max(barMap.firstBar, barMap.tickToPosition(t).bar))
         expect({ name, faults: faultsOf(cages, beat) }).toEqual({ name, faults: [] })
         expect({ name, bare: bareTouches(cages, beat) }).toEqual({ name, bare: 0 })
-      }
-    }, 30_000)
+      },
+      30_000,
+    )
 
     it('holds for random passages', () => {
       const random = mulberry32(611)
