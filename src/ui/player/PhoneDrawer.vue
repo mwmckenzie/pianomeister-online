@@ -8,8 +8,8 @@ import HudRoundButton from './HudRoundButton.vue'
 /**
  * A phone's HUD drawer (milestone 13, decision 3; boards phone-land-menu and phone-land-tools):
  * one desktop icon column opened from its edge as a labelled glass card, its round button in the
- * header's outer corner to close it again. It doesn't pause playback, and taps outside leave it
- * open (the player is still playing under it); its rows close it when they leave the player.
+ * header's outer corner to close it again. It doesn't pause playback. A tap outside it closes it
+ * (round 4) and still does what it does there; its rows close it when they leave the player.
  */
 defineProps<{
   readonly side: 'left' | 'right'
@@ -35,7 +35,26 @@ watch(rows, (el, before) => {
   if (el) observer.observe(el)
   measure()
 })
-onBeforeUnmount(() => observer.disconnect())
+/** A press outside the drawer closes it; not on a round button, which toggles it itself. */
+function onPressOutside(event: PointerEvent): void {
+  const target = event.target
+  if (!(target instanceof Element)) return
+  if (target.closest('[data-drawer-toggle]') !== null) return
+  if (rows.value?.closest('.phone-drawer')?.contains(target) === true) return
+  open.value = false
+}
+watch(
+  open,
+  (isOpen) => {
+    if (isOpen) document.addEventListener('pointerdown', onPressOutside, true)
+    else document.removeEventListener('pointerdown', onPressOutside, true)
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => {
+  observer.disconnect()
+  document.removeEventListener('pointerdown', onPressOutside, true)
+})
 </script>
 
 <template>
@@ -129,7 +148,14 @@ onBeforeUnmount(() => observer.disconnect())
 
 /* Upright, the drawer takes most of the width (46 % of 360 px is too narrow for its names). */
 :root[data-form='phone-portrait'] .phone-drawer {
+  bottom: auto;
   width: min(300px, calc(100vw - 48px));
+  max-height: calc(100% - 8px);
+}
+
+/* Upright, only as tall as its rows (round 4), scrolling if they don't fit. */
+:root[data-form='phone-portrait'] .rows {
+  flex: 0 1 auto;
 }
 
 .drawer-left-enter-active,

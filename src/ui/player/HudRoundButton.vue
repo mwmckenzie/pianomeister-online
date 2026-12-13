@@ -20,6 +20,7 @@ defineProps<{
     :class="{ open: expanded }"
     :aria-label="label"
     :aria-expanded="expanded"
+    data-drawer-toggle
   >
     <AppIcon :name="icon" :size="22" />
   </button>
