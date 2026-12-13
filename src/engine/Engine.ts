@@ -42,6 +42,8 @@ import { Highway } from './Highway'
 import { Keyboard } from './Keyboard'
 import type { CameraPlacement } from './model/CameraPlacement'
 import { cameraFit } from './model/cameraFit'
+import { keyLayout } from './model/keyLayout'
+import type { KeyFit } from '@/core/layout/KeyFit'
 import { KeyStates } from './model/KeyStates'
 import { lineColor } from './model/lineColor'
 import { measureZone } from './model/measureZone'
@@ -198,6 +200,8 @@ export class Engine {
   private settings: PlayerSettings = DEFAULT_SETTINGS
   private keyboardKey = ''
   private placement: CameraPlacement | null = null
+  /** The keys the camera frames (milestone 13: a phone upright fits the song); null for all 88. */
+  private keySpan: { readonly left: number; readonly right: number } | null = null
   /** The song's bars, for the protected zone's reach (two bars ahead). */
   private barMap: BarMap | null = null
   private timeSource: () => number = () => 0
@@ -1338,6 +1342,24 @@ export class Engine {
     return this.effects.particleStats()
   }
 
+  /**
+   * Frames the keyboard from one key to another (both white, as fitOctaves gives), or all 88
+   * keys with null (milestone 13, rule 8). Only the camera moves: every key is still drawn.
+   */
+  setKeyFit(fit: KeyFit | null): void {
+    const keys = keyLayout()
+    const low = fit === null ? undefined : keys.find((k) => k.midi === fit.low)
+    const high = fit === null ? undefined : keys.find((k) => k.midi === fit.high)
+    const span =
+      low === undefined || high === undefined ? null : { left: low.x, right: high.x + high.width }
+    if (span?.left === this.keySpan?.left && span?.right === this.keySpan?.right) return
+    this.keySpan = span
+    // Before the first frame it waits for the mount's placement.
+    if (this.placement === null) return
+    this.placeCamera()
+    this.invalidate()
+  }
+
   /** Debug review aid: marker lines at 1× and 1.5× look-ahead. */
   setGuides(visible: boolean): void {
     this.guides = visible
@@ -1736,6 +1758,7 @@ export class Engine {
       aspect: this.camera.aspect,
       distanceOffset: cam.distanceOffset,
       pan: cam.pan,
+      span: this.keySpan ?? undefined,
     })
     this.placement = placement
     this.camera.position.set(placement.position.x, placement.position.y, placement.position.z)

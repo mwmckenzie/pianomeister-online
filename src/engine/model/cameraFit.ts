@@ -18,6 +18,8 @@ const DEG = Math.PI / 180
  * camera farther along its view ray, a negative one closer (cropping the outer keys). The
  * visible highway ends where the top screen ray meets the ground, and that length is 1.5× the
  * look-ahead, so notes fade through a haze in the top third before reaching the screen edge.
+ * With a `span` (world x, white-key units) that stretch of the keyboard fills the width instead of
+ * all 52 white keys: a phone held upright shows the song's octaves (milestone 13, rule 8).
  */
 export function cameraFit(input: {
   readonly tiltDeg: number
@@ -25,14 +27,17 @@ export function cameraFit(input: {
   readonly aspect: number
   readonly distanceOffset: number
   readonly pan: number
+  readonly span?: { readonly left: number; readonly right: number }
 }): CameraPlacement {
   const tilt = input.tiltDeg * DEG
   const halfFov = Math.tan((input.fovDeg * DEG) / 2)
-  const centerX = KEYBOARD.width / 2 + input.pan
+  const left = input.span?.left ?? 0
+  const width = (input.span?.right ?? KEYBOARD.width) - left
+  const centerX = left + width / 2 + input.pan
   const nowZ = -KEYBOARD.whiteLength
 
   // Depth of the front edge along the view axis that makes it span the viewport width.
-  const depth = (KEYBOARD.width / 2 / (input.aspect * halfFov)) * (1 + input.distanceOffset)
+  const depth = (width / 2 / (input.aspect * halfFov)) * (1 + input.distanceOffset)
 
   // Put the front edge (at the origin's height and z) on the bottom-margin screen ray.
   const bottomAngle = Math.atan((1 - FRAME_MARGIN) * halfFov)

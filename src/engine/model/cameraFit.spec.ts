@@ -96,6 +96,22 @@ describe('cameraFit', () => {
     }
   })
 
+  it('fills the width with a span of the keyboard instead of all of it', () => {
+    const aspect = 9 / 16
+    // C2 to C6: white keys 15 to 43 from A0.
+    const cam = cameraFit({
+      tiltDeg: 45,
+      fovDeg: FOV,
+      aspect,
+      distanceOffset: 0,
+      pan: 0,
+      span: { left: 15, right: 44 },
+    })
+    expect(project(cam, aspect, { x: 15, y: 0, z: 0 }).x).toBeCloseTo(-1, 2)
+    expect(project(cam, aspect, { x: 44, y: 0, z: 0 }).x).toBeCloseTo(1, 2)
+    expect(cam.position.x).toBe(29.5)
+  })
+
   it('pans the view sideways', () => {
     const aspect = 16 / 9
     const cam = fit(45, aspect, 0, 10)
