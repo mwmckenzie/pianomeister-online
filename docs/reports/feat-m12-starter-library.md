@@ -326,3 +326,216 @@ Not in the table: 35 and 39 (to make), and the other two Clementi movements (`so
 - **The Gymnopédie edition:** the PDF in `pm-candidates`.
 - **Your verdict on the five** (plan question 2).
 - **The tempos by ear:** Venetian Boat Song, Elite Syncopations, Rumores, Gymnopédie.
+
+## Round 5 (2026-12-13): your listening verdict; the playability check; the proposed list
+
+### Your verdict
+
+- **Mutopia files are used as downloaded,** with no regenerating (plan question 2): the Prelude, the Clementi and The Entertainer are all fine.
+- **Prelude in C: ♩ = 72,** recorded in `source.changes`.
+- **Tempos fine as set:** Venetian Boat Song, Elite Syncopations, Rumores. Gymnopédie: sound, tempo and second half fine.
+- **Moonlight:** the third track is assigned correctly.
+- **Two hand problems:**
+  - the Gymnopédie's opening gives the right hand chords it can't play;
+  - in the Pathétique, the left-hand accompaniment track went to the right hand. Moved to the left by hand, it plays well.
+- **Next:**
+  - a playability check on every file;
+  - the fixes, through the manifest if the app can ship a hand assignment, otherwise by moving notes between tracks;
+  - a roadmap item for the Pathétique's detection;
+  - the proposed final list.
+
+### The playability check
+
+- **Hands:** the app's own detection, with its default split, gives each note's hand, as a player opening the song would see it.
+- **Per hand, two rules:**
+  - **width:** a chord (notes starting within 40 ms of each other) spans more than 16 semitones (a major tenth);
+  - **notes:** more than 5 notes sound at a chord's onset.
+- **Not counted as sounding:**
+  - a note ending within 60 ms of the onset (legato overlap);
+  - a note whose key has been struck again since: a held key can't be struck.
+  - The second exclusion was a refinement. Without it, piano-midi.de's Clair de lune "held" 6–9 notes in bars 10, 12, 15, 17 and 60, where its file overlaps repeated chords.
+- **Bars as the score numbers them:**
+  - the six Mutopia pickups shifted by their length;
+  - piano-midi.de's padded pickups shifted by one, as the manifest's first-bar offset will do.
+- **All 52 files:**
+  - the 36 Mutopia files (the Clementi's three movements included) and the 16 piano-midi.de files;
+  - the prepared version of a file where one exists.
+- **No sound:** it ran as a throwaway Vitest file in `src/`, now deleted. A copy is kept with the scratch tools outside the repo.
+
+### Every file that fails, and where (as downloaded, with today's detection)
+
+44 of the 52 files pass. The 8 that fail:
+
+| File                                                  | Hand, rule       | Bars                                                       | What                             | Cause                                                                                                                                                                                                                                                                       |
+| ----------------------------------------------------- | ---------------- | ---------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M37 Gymnopédie (unfolded)                             | R width          | 5–6, 13–14, 36, 44–45, 52–53, 75                           | up to 21 semitones (A3–F♯5)      | The accompaniment chords are a voice of their own on the treble staff (bars 1–18 and both endings), so LilyPond wrote them into the treble track. From bar 19 the source moves them to the bass staff.                                                                      |
+| P pathetique_2                                        | R width, R notes | width: 10–15, 17–20, 22, 42–44, 60–61, 65–70; notes: 42–43 | width up to 50 (D♯2–F6); 6 notes | Detection put "Accompaniment left" in the right hand (roadmap item below).                                                                                                                                                                                                  |
+| P pathetique_2, with "Accompaniment left" set to left | L width          | 3, 5, 7–8, 29–36, 53–58                                    | 17–19 (e.g. F2 + C4 together)    | The theme's three statements (bars 1–8, 29–36, 51–58) have no "Accompaniment right": the right hand plays the accompaniment under the melody there. Elsewhere, with both accompaniments, "Accompaniment left" is the left hand's, next to the bass (checked in bars 10–11). |
+| P mond_1                                              | R width          | 60, 62–66                                                  | up to 36 (G♯2–G♯5)               | The coda's bass theme (G♯2, the dotted rhythm) is in the melody track "Piano right first".                                                                                                                                                                                  |
+| P chpn-p15 Raindrop                                   | R width          | 4, 8, 23, 79                                               | 17 (C4–F5, an eleventh)          | The inner C under the melody is in the right track; the left hand is free on that beat.                                                                                                                                                                                     |
+| P liz_liebestraum                                     | L width          | 2–4, 8–9, 13, 15–16, 20–22                                 | up to 28 (C2–E4)                 | The tenor melody is in the left track, struck with the bass. The right hand comes in on the half beat, so its thumb is free for the melody.                                                                                                                                 |
+| P deb_clai Clair de lune                              | L width          | 17                                                         | 19 (E♭1–B♭2)                     | The B♭ belongs to the right hand: the Mutopia source has it in the right hand's lower voice, crossing to the bass staff (`rhDownGreen`, `\cl`).                                                                                                                             |
+| M781 Troldhaugen                                      | R notes, R width | 45–47, 183–185                                             | 8 notes, 24 semitones            | On beat 4, the right hand's chord (A♭5–A♭6) and the left hand's (A♭4–E♭5) are both in the upper track: the source moves the left hand's chord to the upper staff.                                                                                                           |
+| M1778 Clair de lune (Mutopia)                         | L width          | 17                                                         | 19                               | The same B♭ as above. Not used: the piano-midi.de file is the one kept.                                                                                                                                                                                                     |
+
+**Still failing after the fixes, and left as they are:** these are the score as written, not a hand assignment.
+
+| File              | Bars                           | What                                                                                                               |
+| ----------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Troldhaugen       | R notes: 48, 186               | A 5-note chord over a whole note: the whole note is held by the pedal.                                             |
+| Troldhaugen       | L width: 72, 92, 104, 124, 136 | Rolled chords: marked `\arpeggio` in the source.                                                                   |
+| Clair de lune (P) | R notes: 17; L notes: 15, 17   | The low E♭ octave and the B♭ are written to last 3 beats while the hands play on: the pedal holds them.            |
+| Pathétique        | L width: 24, 26                | B♭1 with E♭3, and B♭1 with F3 and A♭3: chords in the bass track as downloaded. **Do these play as you have them?** |
+
+### Found along the way: Troldhaugen's left hand runs early
+
+- **LilyPond rounds quintuplet sixteenths down:** 76 ticks each instead of 76.8 (384 ppq), so each 5-note group ends 4 ticks early.
+- **The lower staff has 14 such groups:** seven around bars 49–51 and seven in the reprise. From bar 49 its notes ran 28 ticks (0.07 beat) early against the upper staff's, and 56 ticks (0.15 beat) early after the reprise's groups.
+- **Its meter changes drifted with it:** the 2/4 at tick 85988 instead of 86016. The bar map takes the earlier of the two tracks' events, so every bar line from bar 57 sat 0.07 beat early.
+- **Fixed in the prepared file:**
+  - each group's notes are put at 76.8-tick steps;
+  - everything after a group moves on by the 4 ticks it lost.
+- **Checked:**
+  - both tracks' meter changes now fall on the same ticks;
+  - the upper track is unchanged;
+  - every note keeps its pitch and velocity, and the lower track's notes move by 0–56 ticks.
+- **Scanned every other file:** no other track drifts. Rumores de la Caleta's onsets sit 4–5 ticks (about 1 % of a beat) off the grid in both tracks, 1 tick apart: invisible, so left alone.
+- **A roadmap item** (below), since uploads from LilyPond can hit it.
+
+### The fixes: moving notes, not the manifest
+
+- **The app can't ship a hand assignment for a bundled song today.**
+  - The manifest has no hands field, and detection reads the file alone.
+  - Adding one would be small: voice roles by `track:channel`, used in place of detection's guess. But it's an app change, and the spec keeps those to the licence fields (with your additions: the first-bar offset and the review mark).
+- **It wouldn't be enough anyway.**
+  - In all but the Pathétique, the wrong notes share a track with right ones, which a per-track assignment can't separate.
+  - Even the Pathétique's track changes hands by section.
+- **So the notes move between tracks** in the prepared files, recorded in `source.changes`.
+  - Every note keeps its pitch, time, length and velocity, checked file by file. Only its track changes, and its channel where the tracks' channels differ.
+  - Re-run on the prepared files with today's detection, every file gets the right hands: all pass except the score-as-written cases above.
+  - CC BY-SA allows changes as long as they're indicated, which the `changes` field does.
+
+| File                       | Moved                                                                                                           | `source.changes` (to add)                                                                                                                                                                             |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M37 Gymnopédie             | 151 notes, treble track → bass track                                                                            | "The accompaniment chords moved from the treble track to the bass track: the left hand plays them."                                                                                                   |
+| P pathetique_2             | all 622 notes of "Accompaniment left": 210 → "Accompaniment right", 412 → "Piano left"; its track is left empty | "The 'Accompaniment left' track's notes moved: in the theme's statements (bars 1–8, 29–36, 51–58) to 'Accompaniment right', elsewhere to 'Piano left', so each track holds one hand's notes."         |
+| P mond_1                   | 21 notes, bars 60–67, "Piano right first" → "Piano left"                                                        | "The coda's bass theme (bars 60–67) moved from 'Piano right first' to 'Piano left'."                                                                                                                  |
+| P liz_liebestraum          | 87 notes, bars 1–24, F3 and up, "Piano left" → "Piano right"                                                    | "The tenor melody in bars 1–24 moved from 'Piano left' to 'Piano right' (played by the right hand's thumb)."                                                                                          |
+| P deb_clai                 | 1 note, bar 17, "Piano left" → "Piano right"                                                                    | "Bar 17's B♭ moved from 'Piano left' to 'Piano right', as the score's voices have it."                                                                                                                |
+| P chpn-p15 (reserve)       | 4 notes, "Piano right" → "Piano left"                                                                           | "The inner C in bars 4, 8, 23 and 79 moved from 'Piano right' to 'Piano left'."                                                                                                                       |
+| M781 Troldhaugen (reserve) | the timing fix, and 18 notes, upper → lower                                                                     | "The lower staff's timing restored where LilyPond's rounding of 14 quintuplets made it run up to 56 ticks early; the left hand's chord on beat 4 of bars 45–47 and 183–185 moved to the lower track." |
+| M5 Prelude in C            | tempo only                                                                                                      | "Tempo set by us: ♩ = 72 (the typesetter's ♩ = 60 replaced)."                                                                                                                                         |
+
+- **To check by playing:**
+  - **Liebestraum:** I couldn't check the hands against a score; Mutopia has no source for it. The move gives the melody to the right hand's thumb. If your edition gives it to the left hand, the bass must be rolled, and the move should go.
+  - **Pathétique:** the theme's statements now go to the right hand, which differs from what you tried (all of "Accompaniment left" in the left hand). The check shows that version needs F2 and C4 together in the left hand in bars 3, 5 and 7.
+- **All prepared files are in** `C:\Users\Matt\Music\pm-candidates\prepared\`, under the downloads' names. The downloads stay untouched.
+
+### The proposed final list
+
+32 pieces, one file each. Difficulty follows the spec's estimates, which held up in testing. Once you approve it, the list moves into the plan (section 11 has this round's decisions).
+
+| #   | Piece                                     | File                                       | Licence         | Difficulty         | Genre            | Changes                          |
+| --- | ----------------------------------------- | ------------------------------------------ | --------------- | ------------------ | ---------------- | -------------------------------- |
+| 1   | Bach: Prelude in C, BWV 846               | M 5                                        | PD              | intermediate       | baroque          | tempo ♩ = 72                     |
+| 2   | Bach: Invention No. 8, BWV 779            | M 61                                       | PD              | intermediate       | baroque          |                                  |
+| 3   | Bach (Petzold): Minuet in G, BWV Anh. 114 | **T, to make**                             | CC0             | early intermediate | baroque          |                                  |
+| 4   | Pachelbel: Canon in D, our arrangement    | **T, to make**                             | CC0             | intermediate       | baroque          |                                  |
+| 5   | Clementi: Sonatina Op. 36 No. 1, 1st mvt  | M 804 (`sonatina-1.mid`)                   | PD              | early intermediate | classical        |                                  |
+| 6   | Mozart: Sonata K. 545, 1st mvt            | P `mz_545_1`                               | CC BY-SA 3.0 DE | intermediate       | classical        |                                  |
+| 7   | Mozart: Rondo alla Turca                  | P `mz_331_3`                               | CC BY-SA 3.0 DE | late intermediate  | classical        |                                  |
+| 8   | Beethoven: Für Elise                      | P `elise`                                  | CC BY-SA 3.0 DE | intermediate       | classical        |                                  |
+| 9   | Beethoven: Moonlight Sonata, 1st mvt      | P `mond_1`                                 | CC BY-SA 3.0 DE | intermediate       | classical        | hands (coda)                     |
+| 10  | Beethoven: Pathétique, 2nd mvt            | P `pathetique_2`                           | CC BY-SA 3.0 DE | late intermediate  | classical        | hands                            |
+| 11  | Schumann: The Happy Farmer                | P `scn68_10`                               | CC BY-SA 3.0 DE | early intermediate | romantic         |                                  |
+| 12  | Schumann: Träumerei                       | P `scn15_7`                                | CC BY-SA 3.0 DE | intermediate       | romantic         |                                  |
+| 13  | Chopin: Prelude in E minor                | P `chpn-p4`                                | CC BY-SA 3.0 DE | early intermediate | romantic         |                                  |
+| 14  | Chopin: Mazurka Op. 7 No. 1               | P `chpn_op7_1`                             | CC BY-SA 3.0 DE | intermediate       | romantic, polish |                                  |
+| 15  | Chopin: Nocturne Op. 9 No. 2              | M 1590                                     | CC BY-SA 3.0    | late intermediate  | romantic         |                                  |
+| 16  | Chopin: Fantaisie-Impromptu               | P `chpn_op66`                              | CC BY-SA 3.0 DE | advanced           | romantic         |                                  |
+| 17  | Tchaikovsky: Old French Song              | M 2080                                     | PD              | early intermediate | romantic         |                                  |
+| 18  | Liszt: Liebestraum No. 3                  | P `liz_liebestraum`                        | CC BY-SA 3.0 DE | advanced           | romantic         | hands (bars 1–24)                |
+| 19  | Debussy: Clair de lune                    | P `deb_clai`                               | CC BY-SA 3.0 DE | advanced           | impressionist    | hands (one note)                 |
+| 20  | Debussy: Golliwogg's Cakewalk             | P `debussy_cc_6`                           | CC BY-SA 3.0 DE | advanced           | impressionist    |                                  |
+| 21  | Satie: Gymnopédie No. 1                   | M 37                                       | PD              | intermediate       | impressionist    | repeat written out, tempo, hands |
+| 22  | Joplin: The Entertainer                   | M 263                                      | PD              | late intermediate  | ragtime          |                                  |
+| 23  | Joplin: Maple Leaf Rag                    | M 23                                       | PD              | advanced           | ragtime          |                                  |
+| 24  | Joplin: Solace                            | M 482                                      | PD              | late intermediate  | ragtime          |                                  |
+| 25  | Gershwin: Prelude No. 2                   | **T, to make**                             | CC0             | late intermediate  | jazz             |                                  |
+| 26  | Bartók: Romanian Folk Dances Nos. 1–3     | **T, to make** (No. 2's notes from M 2162) | CC0             | intermediate       | folk, hungarian  |                                  |
+| 27  | Albéniz: Rumores de la Caleta             | M 898                                      | PD              | advanced           | folk, spanish    | tempos by section                |
+| 28  | Swedish dance No. 9 (1814 collection)     | M 831                                      | CC BY 2.5       | early intermediate | folk, swedish    |                                  |
+| 29  | Swedish dance No. 1 (1814 collection)     | M 815                                      | CC BY 2.5       | early intermediate | folk, swedish    |                                  |
+| 30  | Carolan's Concerto                        | **T, to make**                             | CC0             | intermediate       | folk, celtic     |                                  |
+| 31  | The Londonderry Air                       | **T, to make**                             | CC0             | early intermediate | folk, celtic     |                                  |
+| 32  | Sí Bheag Sí Mhór                          | **T, to make**                             | CC0             | early intermediate | folk, celtic     |                                  |
+
+- **By difficulty:** 9 early intermediate, 11 intermediate, 6 late intermediate, 6 advanced.
+- **By genre:**
+
+  | Genre         | Pieces |
+  | ------------- | ------ |
+  | baroque       | 4      |
+  | classical     | 6      |
+  | romantic      | 8      |
+  | impressionist | 3      |
+  | ragtime       | 3      |
+  | jazz          | 1      |
+  | folk          | 7      |
+
+- **By licence:**
+
+  | Licence                         | Pieces |
+  | ------------------------------- | ------ |
+  | PD                              | 9      |
+  | CC BY-SA 3.0 DE (piano-midi.de) | 13     |
+  | CC BY-SA 3.0 (the Nocturne)     | 1      |
+  | CC BY 2.5 (the Swedish dances)  | 2      |
+  | CC0 (ours)                      | 7      |
+
+- **Still to make:**
+  - Minuet, Canon, Gershwin and the three Celtic pieces;
+  - Bartók Nos. 1 and 3. My proposal is one file for Nos. 1–3, with No. 2's notes from Mutopia (PD, recorded in `changes`): No. 2 alone is 13 s.
+
+**Passed but not proposed (the reserve):** every one of these passes the checks and could replace a piece above.
+
+| Candidate                                                      | Why it's in the reserve                       |
+| -------------------------------------------------------------- | --------------------------------------------- |
+| Musette (M 79)                                                 | 20 s                                          |
+| Minuet in G minor (M 76)                                       | close to the Minuet in G                      |
+| Prelude in C minor (M 550)                                     | a third Bach keyboard piece                   |
+| Tambourin (M 487)                                              |                                               |
+| Of Foreign Lands and Peoples (P `scn15_1`)                     | a second short Schumann                       |
+| Inquiétude (M 230)                                             | 26 s                                          |
+| Raindrop Prelude (P `chpn-p15`; prepared, hands moved)         | a fifth Chopin                                |
+| Moment musical No. 3 (P `schumm-3`)                            |                                               |
+| Venetian Boat Song (M 1741; prepared, tempo)                   |                                               |
+| Wedding Day at Troldhaugen (M 781; prepared, timing and hands) | 366 s; the list has 6 advanced pieces already |
+| Elite Syncopations (M 1540; prepared, tempo)                   | a fourth Joplin rag                           |
+| The other eight Swedish dances                                 |                                               |
+
+**Dropped:**
+
+- Fantasia K. 397 (your answer D).
+- The Mutopia files of the four pieces where piano-midi.de's is used: 931, 354, 1023, 1778.
+
+### Roadmap items added
+
+- **Detection gives extra tracks their channel's hand,** which is how the Pathétique's accompaniment went right.
+- **LilyPond's quintuplets drift,** which is how Troldhaugen's left hand ran early.
+
+### Checks
+
+- Docs only on the branch:
+  - the candidate and prepared files are outside the repo;
+  - the throwaway test file is deleted;
+  - the scripts are in the scratch folder.
+- CI on this round's commit: see below.
+
+### Questions
+
+1. **The list:** approve it, or swap pieces in from the reserve.
+2. **Bartók:** one file for Nos. 1–3, or three files?
+3. **The Pathétique's theme statements in the right hand,** and **the Liebestraum melody in the right hand:** do they play as you'd play them?
+4. **The Gymnopédie edition:** does "second half fine" settle it, or do you still want the comparison with the 1888 edition?
+5. **A permanent guard:** the playability check as a unit test over every bundled song, so a future file can't ship with hands a player can't play. It would be a small pure function in `core/hands` with its own tests, run over `public/songs` in `npm run check`. In scope, or a roadmap item?

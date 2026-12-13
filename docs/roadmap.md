@@ -500,6 +500,18 @@ The section of that name at the end of this file.
 ## Other ideas (unscheduled)
 
 - **Uploads from LilyPond get the title "control track"** _(found in milestone 12, round 2)_: LilyPond names its MIDI's conductor track "control track", and `guessSongMetadata` takes a conductor track's name as the title. 21 of the 36 Mutopia candidate files came out as "control track" (bundled songs set their title in the manifest, so it doesn't block milestone 12). Fix: treat "control track" as a generic name (`isGeneric`), so the file name is used.
+- **Detection gives extra tracks their channel's hand** _(found in milestone 12, round 5)_:
+  - **What happens:** detection picks one voice for the right hand and one for the left. Every other voice takes its channel's default hand (`initialRoles` → `rolesFromChannels`).
+  - **Where it went wrong:** piano-midi.de puts every track on channel 0, so in its 3- and 4-track files every extra track goes right. The Pathétique's "Accompaniment left" went right, and the right hand got chords over four octaves wide. Uploads hit the same.
+  - **Fix:**
+    - let an extra voice's name ("left", "right"…) and its pitch decide its hand too;
+    - and flag splits a hand can't play: a chord wider than a tenth, or more than five notes at once, as in milestone 12's candidate check.
+  - **Bundled songs aren't affected:** milestone 12 moves those notes in the file.
+- **LilyPond's quintuplets drift** _(found in milestone 12, round 5)_:
+  - **What happens:** LilyPond's MIDI rounds each note of a 5-in-4 sixteenth group down (76 ticks instead of 76.8 at 384 ppq). A staff with many such groups runs early against the others: Wedding Day at Troldhaugen's left hand ended 56 ticks early.
+  - **The meter events drift with it,** and the bar map takes the earlier of two tracks' disagreeing events, so the bar lines move too.
+  - **Fix for uploads:** when two tracks' copies of a meter change disagree by under a beat, re-align the drifting track to the other.
+  - **Bundled songs aren't affected:** milestone 12 corrects that file.
 - **A stage per song** _(after milestone 11.6)_: a stage per song in a playlist, per bookmark, or per song outside playlists, defaulting to "keep current". 11.6 has a stage per playlist only (decision 134): the song table has no room for a second column yet.
 - **Playlist seam frame** _(performance follow-up, present since milestone 11; mostly done in milestone 11 Phase 4)_:
   - **Before Phase 4:** placing a playlist's next song on the timeline cost a 45–57 ms first draw on the PC (strong to weak-cpu), after the worker's 16–21 ms reply; **on the Galaxy Tab S4 the seam frame took 960 ms** (Study, Balanced, crossfade cell). Evidence: `docs/reports/feat-m11-5-rolling-cages.md`, round 11.

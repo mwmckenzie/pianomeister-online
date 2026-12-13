@@ -119,6 +119,7 @@ The Mutopia pages and files were checked on 2026-12-12: the licence on each piec
 - **What the files show:** most use one velocity for the whole piece (90 or 127), and a few vary it by dynamic (10, 17, 30). Pedal is in 24 and 33 only.
 - **Regenerating** from the `.ly` (`\unfoldRepeats`, `articulate.ly`) needs **LilyPond, which isn't installed here** (MuseScore 4 is). It would be a tool on your PC, not a project dependency. Each regenerated file records it in `changes`.
 - **Repeats:** whether each file writes them out is part of check 3 (the bar map) in testing; regeneration is the fix where they aren't.
+- **Answer (2026-12-13, after listening):** the Mutopia files are used as downloaded, with no regenerating. Changes to a file are the ones in its `source.changes`: tempos, the Gymnopédie's repeat, and the hand and timing fixes of section 11.
 
 ## 5. Plan question 3: the stored-data mapping
 
@@ -314,3 +315,39 @@ The marks are as typeset in each `.ly` (from the edition). The values are my pro
 - **Fix for the Gymnopédie,** with your ruling on "files as downloaded":
   - unfold the repeat in the file (recorded in `changes`), as the tempo fix is;
   - or keep it as it is, half length.
+
+## 11. Round 5 (2026-12-13): playability, hand fixes, the list
+
+### The playability check (on every candidate)
+
+- **The hands:** the app's own detection gives each note's hand.
+- **Per hand, a file fails** if:
+  - a chord (onsets within 40 ms) spans more than 16 semitones;
+  - or more than 5 notes sound at a chord's onset.
+- **Not counted as sounding:**
+  - a note ending within 60 ms of the onset;
+  - a note whose key has been struck again since.
+- **Bars are the score's,** with the first-bar offsets applied.
+- **The results** are in the report, round 5: 8 of the 52 files fail.
+
+### The hand fixes: notes move between tracks
+
+- **Not through the manifest:**
+  - the app has no way to ship a hand assignment for a bundled song, and adding one is an app change beyond the licence fields;
+  - and a per-track assignment can't separate wrong notes from right ones in the same track, which is the case in every file but the Pathétique.
+- **So the notes move between tracks in the file,** recorded in `source.changes`.
+  - Every note keeps its pitch, time, length and velocity.
+  - With the notes moved, today's detection gives every file the right hands.
+- **The files:**
+  - Gymnopédie: the accompaniment chords to the bass track;
+  - Pathétique: "Accompaniment left" emptied into "Accompaniment right" (the theme's statements) and "Piano left";
+  - Moonlight: the coda's bass theme to "Piano left";
+  - Liebestraum: the tenor melody to "Piano right";
+  - Clair de lune: one B♭ to "Piano right";
+  - in the reserve, Raindrop and Troldhaugen.
+- **Troldhaugen also gets a timing fix:** LilyPond's rounded quintuplets made its lower track run up to 56 ticks early.
+
+### The list
+
+- **The proposed list of 32 is in the report,** round 5, with the reserve. It moves here once approved.
+- **Step 5.4 (the songs) uses the prepared files** from `pm-candidates\prepared` where they exist.
