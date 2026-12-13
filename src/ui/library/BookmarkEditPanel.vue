@@ -16,6 +16,7 @@ import { formatPracticeTime } from '@/core/stats/formatPracticeTime'
 import type { PreRollMode } from '@/core/transport/PreRollMode'
 
 import AppButton from '../components/AppButton.vue'
+import AppIcon from '../components/AppIcon.vue'
 import PracticeChart from '../components/PracticeChart.vue'
 import RangeSliderField from '../components/RangeSliderField.vue'
 import ResetButton from '../components/ResetButton.vue'
@@ -32,6 +33,8 @@ import { useStatsStore } from '../stores/statsStore'
  * again (it then follows the settings). A draft duplicate says so at the top.
  */
 const props = defineProps<{
+  /** A back button over the fields (a phone's one column, milestone 13). */
+  readonly back?: boolean
   readonly song: LibraryEntry
   readonly bookmark: Bookmark
   /** A draft's source name: it's kept only once something changes. */
@@ -41,6 +44,7 @@ const props = defineProps<{
   readonly isDraft: boolean
 }>()
 const emit = defineEmits<{
+  back: []
   edit: [edit: BookmarkEdit]
   load: []
   openEditor: []
@@ -175,6 +179,17 @@ const chart = computed(() => stats.chart({ entryId: props.bookmark.id }))
 
 <template>
   <aside class="edit" aria-label="Bookmark" data-testid="bookmark-panel">
+    <!-- On a phone the editing is a step of its own, back to the list (board phone-bookmarks). -->
+    <button
+      v-if="back"
+      type="button"
+      class="back"
+      data-testid="bookmark-back"
+      @click="emit('back')"
+    >
+      <AppIcon name="chevronLeft" :size="22" />
+      <span>{{ song.title }}</span>
+    </button>
     <div class="scroll">
       <p v-if="duplicateOf !== null" class="note" data-testid="bookmark-duplicate-note">
         Duplicate of “{{ duplicateOf }}” · change something to keep it
@@ -565,5 +580,35 @@ const chart = computed(() => stats.chart({ entryId: props.bookmark.id }))
 .open-editor,
 .small {
   flex: 1 1 calc(50% - var(--space-2));
+}
+
+.back {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--target-min);
+  margin: 4px 16px 0 6px;
+  padding: 0 var(--space-2) 0 0;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+/* A phone's one column: the whole width, Load in player and Open in editor pinned below. */
+:root[data-form^='phone'] .edit {
+  width: 100%;
+  border-left: 0;
+}
+
+:root[data-form^='phone'] .scroll {
+  padding: 8px 16px 16px;
+}
+
+:root[data-form^='phone'] .actions {
+  padding: 12px 16px;
+  border-top: 1px solid var(--divider);
 }
 </style>

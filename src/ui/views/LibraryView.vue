@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { confidencePercent } from '@/core/hands/confidencePercent'
 import { needsHandsCheck } from '@/core/hands/needsHandsCheck'
 import type { LibraryEntry } from '@/core/library/LibraryEntry'
+import { BUNDLED_TAGS } from '@/core/library/BUNDLED_TAGS'
 import { filterEntries } from '@/core/library/filterEntries'
 import { formatAddedAt } from '@/core/library/formatAddedAt'
 import { formatUploadToast } from '@/core/library/formatUploadToast'
@@ -40,6 +41,7 @@ import { usePracticeStore } from '../stores/practiceStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useStatsStore } from '../stores/statsStore'
 import { pageListCommand } from '../input/pageListCommand'
+import { useFormFactor } from '../layout/useFormFactor'
 import { useToastStore } from '../stores/toastStore'
 
 /**
@@ -63,6 +65,39 @@ const importInput = useTemplateRef<HTMLInputElement>('importInput')
 const songList = useTemplateRef<HTMLElement>('songList')
 
 const selectedId = ref<string | null>(null)
+/*
+ * A phone (milestone 13, boards phone-library and phone-song): one column at a time, the list
+ * and then the chosen song's details with ‹ back; the filters as three selects over the list,
+ * Upload, Import and Export pinned at the bottom.
+ */
+const form = useFormFactor()
+const phone = computed(() => form.value === 'phone-portrait' || form.value === 'phone-landscape')
+const step = ref<'list' | 'details'>('list')
+const sortOpen = ref(false)
+const tagsOpen = ref(false)
+function choose(songId: string): void {
+  selectedId.value = songId
+  if (phone.value) step.value = 'details'
+}
+/** A phone row's second line: the composer, and the song's difficulty if it has one. */
+function phoneSubtitle(e: LibraryEntry): string {
+  const difficulty = e.tags.find((t) => (BUNDLED_TAGS.difficulty as readonly string[]).includes(t))
+  return [e.composer, difficulty].filter(Boolean).join(' · ')
+}
+const sourceOptions = computed(() =>
+  sources.value.map((s) => ({ value: s.value, label: `${s.label} ${s.count}` })),
+)
+const tagsLabel = computed(() =>
+  tagFilter.value.length === 0 ? 'Tags' : `Tags · ${tagFilter.value.length}`,
+)
+const SORT_LABELS: Partial<Record<LibrarySortField, string>> = {
+  title: 'Title',
+  composer: 'Composer',
+  duration: 'Length',
+  plays: 'Plays',
+  last: 'Last practised',
+  dateAdded: 'Added',
+}
 const exportOpen = ref(false)
 const splitOpen = ref(false)
 const uploadResults = ref<readonly UploadResult[]>([])
@@ -79,6 +114,11 @@ const GROUP_OPTIONS = [
   { value: 'composer', label: 'Composer' },
   { value: 'tag', label: 'Tag' },
 ] as const
+/** A phone's group select says what it is in its closed state (board phone-library). */
+const PHONE_GROUP_OPTIONS = GROUP_OPTIONS.map((o) => ({
+  value: o.value,
+  label: `Group: ${o.label.toLowerCase()}`,
+}))
 const COLUMNS: readonly {
   readonly field: LibrarySortField
   readonly label: string
@@ -453,12 +493,43 @@ onBeforeUnmount(() => {
       <template #title><ManageTabs active="library" /></template>
       <template #actions>
         <SearchField
+          v-if="!phone || step === 'list'"
           v-model="search"
           label="Search library"
           data-list-search
           data-testid="search"
         />
+        <!-- A phone: sorting and the storage line behind ⋯; the buttons are pinned below. -->
+        <AppPopover
+          v-if="phone && step === 'list'"
+          v-model:open="sortOpen"
+          side="bottom"
+          align="end"
+          label="Sort and storage"
+        >
+          <template #trigger>
+            <AppButton icon="more" aria-label="Sort and storage" data-testid="library-more" />
+          </template>
+          <div class="menu" role="menu" data-testid="library-more-menu">
+            <button
+              v-for="c in COLUMNS"
+              :key="c.field"
+              type="button"
+              role="menuitemradio"
+              :aria-checked="sortField === c.field"
+              :data-testid="`sort-menu-${c.field}`"
+              @click="(sortBy(c.field), (sortOpen = false))"
+            >
+              Sort by {{ SORT_LABELS[c.field] }}
+              <template v-if="sortField === c.field">
+                {{ sortDirection === 'asc' ? '↑' : '↓' }}</template
+              >
+            </button>
+            <p class="menu-note">{{ storageLine }}</p>
+          </div>
+        </AppPopover>
         <AppButton
+          v-if="!phone"
           variant="primary"
           :disabled="busy"
           data-testid="upload"
@@ -466,7 +537,13 @@ onBeforeUnmount(() => {
         >
           Upload MIDI
         </AppButton>
-        <AppPopover v-model:open="exportOpen" side="bottom" align="end" label="Export">
+        <AppPopover
+          v-if="!phone"
+          v-model:open="exportOpen"
+          side="bottom"
+          align="end"
+          label="Export"
+        >
           <template #trigger>
             <AppButton :disabled="busy" data-testid="export">Export</AppButton>
           </template>
@@ -490,7 +567,12 @@ onBeforeUnmount(() => {
           v-model:open="splitOpen"
           :song-id="selectedId"
         />
-        <AppButton :disabled="busy" data-testid="import" @click="importInput?.click()">
+        <AppButton
+          v-if="!phone"
+          :disabled="busy"
+          data-testid="import"
+          @click="importInput?.click()"
+        >
           Import
         </AppButton>
         <input
@@ -512,8 +594,31 @@ onBeforeUnmount(() => {
         />
       </template>
 
+      <template v-if="phone && step === 'list'" #footer>
+        <AppButton
+          variant="primary"
+          :disabled="busy"
+          data-testid="upload"
+          @click="uploadInput?.click()"
+        >
+          Upload MIDI
+        </AppButton>
+        <AppButton :disabled="busy" data-testid="import" @click="importInput?.click()">
+          Import
+        </AppButton>
+        <AppPopover v-model:open="exportOpen" side="top" align="end" label="Export">
+          <template #trigger>
+            <AppButton :disabled="busy" data-testid="export">Export</AppButton>
+          </template>
+          <div class="menu" role="menu" data-testid="export-menu">
+            <button type="button" role="menuitem" data-testid="export-backup" @click="exportBackup">
+              Back up library
+            </button>
+          </div>
+        </AppPopover>
+      </template>
       <div class="body">
-        <aside class="filters" aria-label="Filters">
+        <aside v-if="!phone" class="filters" aria-label="Filters">
           <div class="group sources" role="group" aria-labelledby="source-heading">
             <h2 id="source-heading" class="section-caps">Source</h2>
             <button
@@ -564,7 +669,46 @@ onBeforeUnmount(() => {
           </p>
         </aside>
 
-        <section class="list" aria-label="Songs">
+        <section v-show="!phone || step === 'list'" class="list" aria-label="Songs">
+          <div v-if="phone" class="phone-filters" role="group" aria-label="Filters">
+            <SelectField
+              :model-value="sourceFilter"
+              :options="sourceOptions"
+              label="Source"
+              data-testid="source-select"
+              @update:model-value="chooseSource($event as (typeof sources)[number]['value'])"
+            />
+            <AppPopover
+              v-if="store.allTags.length > 0"
+              v-model:open="tagsOpen"
+              side="bottom"
+              align="start"
+              label="Tags"
+            >
+              <template #trigger>
+                <AppButton data-testid="tags-select">{{ tagsLabel }} ▾</AppButton>
+              </template>
+              <div class="chips tag-menu" role="group" aria-label="Filter by tag">
+                <button
+                  v-for="tag in store.allTags"
+                  :key="tag"
+                  type="button"
+                  class="chip"
+                  :aria-pressed="tagFilter.some((t) => t.toLowerCase() === tag.toLowerCase())"
+                  :data-testid="`tag-filter-${tag}`"
+                  @click="clickTag(tag)"
+                >
+                  {{ tag }}
+                </button>
+              </div>
+            </AppPopover>
+            <SelectField
+              v-model="groupBy"
+              :options="PHONE_GROUP_OPTIONS"
+              label="Group by"
+              data-testid="group"
+            />
+          </div>
           <div v-if="uploadSummary || importSummary || error || store.error" class="notices">
             <p v-if="uploadSummary" class="notice" data-testid="upload-summary">
               {{ uploadSummary }}
@@ -587,7 +731,9 @@ onBeforeUnmount(() => {
           </div>
           <div class="table-head" role="row">
             <span
-              v-for="c in COLUMNS"
+              v-for="c in phone
+                ? COLUMNS.filter((c) => c.field === 'title' || c.field === 'duration')
+                : COLUMNS"
               :key="c.field"
               role="columnheader"
               :class="{ num: c.num }"
@@ -632,7 +778,7 @@ onBeforeUnmount(() => {
                 :key="`${group.label}/${e.songId}/${e.songId === pulseId ? pulseKey : 0}`"
                 role="option"
                 :title="e.title"
-                :subtitle="bookmarkCount(e.songId)"
+                :subtitle="phone ? phoneSubtitle(e) : bookmarkCount(e.songId)"
                 :hint="handsHint(e)"
                 :selected="e.songId === selectedId"
                 :aria-selected="e.songId === selectedId"
@@ -640,18 +786,21 @@ onBeforeUnmount(() => {
                 :pulse="e.songId === pulseId"
                 :data-pulse="e.songId === pulseId ? 'true' : undefined"
                 data-testid="song-row"
-                @click="selectedId = e.songId"
+                @click="choose(e.songId)"
                 @dblclick="play(e.songId)"
               >
-                <span class="cell-text composer" :title="e.composer">{{ e.composer }}</span>
+                <span v-if="!phone" class="cell-text composer" :title="e.composer">{{
+                  e.composer
+                }}</span>
                 <span class="num">{{ formatTime(e.facts.durationSeconds) }}</span>
-                <span class="num" data-testid="row-plays">{{
+                <AppIcon v-if="phone" name="chevronRight" :size="18" class="row-chevron" />
+                <span v-if="!phone" class="num" data-testid="row-plays">{{
                   formatPlays(stats.song(e.songId).plays)
                 }}</span>
-                <span class="num muted" data-testid="row-last">{{
+                <span v-if="!phone" class="num muted" data-testid="row-last">{{
                   formatLastPracticed(stats.song(e.songId).lastPlayedAt, stats.now)
                 }}</span>
-                <span class="num muted added" data-testid="row-added">{{
+                <span v-if="!phone" class="num muted added" data-testid="row-added">{{
                   formatAddedAt(e.addedAt, now)
                 }}</span>
               </SongRow>
@@ -664,19 +813,21 @@ onBeforeUnmount(() => {
           >
             {{ emptyText }}
           </p>
-          <button type="button" class="drop-zone" @click="uploadInput?.click()">
+          <button v-if="!phone" type="button" class="drop-zone" @click="uploadInput?.click()">
             Drop .mid files anywhere to add them
           </button>
         </section>
 
         <SongDetailsPanel
-          v-if="selectedId !== null"
+          v-if="selectedId !== null && (!phone || step === 'details')"
           :song-id="selectedId"
+          :back="phone"
+          @back="step = 'list'"
           @close="selectedId = rows[0]?.songId ?? null"
           @play="selectedId !== null && play(selectedId)"
           @bookmarks="selectedId !== null && openBookmarks(selectedId)"
         />
-        <aside v-else class="no-details" aria-label="Song details">
+        <aside v-else-if="!phone" class="no-details" aria-label="Song details">
           {{ store.loaded ? 'No song selected.' : '' }}
         </aside>
       </div>
@@ -992,5 +1143,56 @@ onBeforeUnmount(() => {
   .table-head {
     padding: 12px 14px;
   }
+}
+
+/* Milestone 13, a phone (board phone-library): the list alone, its row the title and composer
+   over each other, the length and a chevron; the filters as selects above it. */
+:root[data-form^='phone'] .library-page :deep(.page-actions .search-field) {
+  min-width: 0;
+}
+
+:root[data-form^='phone'] .list {
+  --song-columns: minmax(0, 1fr) 52px 18px;
+  --song-row-padding: 12px 16px;
+}
+
+:root[data-form^='phone'] .table-head {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 10px 16px;
+}
+
+:root[data-form^='phone'] .table-head > :last-child {
+  display: grid;
+}
+
+:root[data-form^='phone'] .phone-filters :deep(.select-trigger) {
+  min-width: 0;
+}
+
+:root[data-form^='phone'] .phone-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0 16px 12px;
+}
+
+:root[data-form^='phone'] .row-chevron {
+  color: var(--text-3);
+}
+
+.tag-menu {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: min(320px, 80vw);
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.menu-note {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3) 0;
+  border-top: 1px solid var(--divider);
+  color: var(--text-3);
+  font-size: var(--text-sm);
 }
 </style>

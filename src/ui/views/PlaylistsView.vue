@@ -42,6 +42,7 @@ import { goBack } from '../router/goBack'
 import { usePlaylistActions } from '../playlists/usePlaylistActions'
 import { useLibraryStore } from '../stores/libraryStore'
 import { usePlaylistStore } from '../stores/playlistStore'
+import { useFormFactor } from '../layout/useFormFactor'
 import { useProfileStore } from '../stores/profileStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useToastStore } from '../stores/toastStore'
@@ -168,6 +169,8 @@ const rows = computed(() => {
       missing: song === undefined,
       length: song === undefined ? '—' : formatTime(song.facts.durationSeconds),
       look: lookValue(e.lookId, PLAYLIST_LOOK),
+      /** A phone row's meta line names the row's look (board phone-playlist). */
+      lookName: e.lookId === null ? 'Playlist look' : lookName(e.lookId),
       swatch: swatch(lookOf(e.lookId) === null ? p.lookId : e.lookId),
     }
   })
@@ -274,6 +277,22 @@ async function createPlaylist(): Promise<void> {
     nameInput.value?.focus()
     nameInput.value?.select()
   })
+}
+
+/*
+ * A phone (milestone 13, board phone-playlist): one column at a time. Your playlists; a
+ * playlist with ‹ back, its songs with ↑ ↓ and × on each row; and Add songs, a step of its own.
+ */
+const form = useFormFactor()
+const phone = computed(() => form.value === 'phone-portrait' || form.value === 'phone-landscape')
+const step = ref<'list' | 'edit' | 'add'>('list')
+async function open(id: string): Promise<void> {
+  await select(id)
+  if (phone.value) step.value = 'edit'
+}
+async function createOnPhone(): Promise<void> {
+  await createPlaylist()
+  step.value = 'edit'
 }
 
 async function select(id: string): Promise<void> {
@@ -586,11 +605,18 @@ onMounted(async () => {
     >
       <template #title><ManageTabs active="playlists" /></template>
       <template #actions>
-        <span class="spacer" />
-        <AppButton variant="primary" data-testid="playlist-new" @click="createPlaylist">
+        <span v-if="!phone" class="spacer" />
+        <AppButton
+          v-if="!phone"
+          variant="primary"
+          data-testid="playlist-new"
+          @click="createPlaylist"
+        >
           New playlist
         </AppButton>
-        <AppButton data-testid="playlist-import" @click="fileInput?.click()">Import</AppButton>
+        <AppButton v-if="!phone" data-testid="playlist-import" @click="fileInput?.click()"
+          >Import</AppButton
+        >
         <input
           ref="fileInput"
           type="file"
@@ -601,6 +627,12 @@ onMounted(async () => {
         />
       </template>
 
+      <template v-if="phone && step === 'list'" #footer>
+        <AppButton variant="primary" data-testid="playlist-new" @click="createOnPhone">
+          New playlist
+        </AppButton>
+        <AppButton data-testid="playlist-import" @click="fileInput?.click()">Import</AppButton>
+      </template>
       <div
         v-if="store.loaded && store.playlists.length === 0"
         class="empty-all"
@@ -612,7 +644,7 @@ onMounted(async () => {
       </div>
 
       <div v-else class="body">
-        <aside class="lists" aria-label="Playlists">
+        <aside v-show="!phone || step === 'list'" class="lists" aria-label="Playlists">
           <h2 class="section-caps">Your playlists</h2>
           <button
             v-for="p in store.playlists"
@@ -621,7 +653,7 @@ onMounted(async () => {
             class="list-item"
             :aria-pressed="current?.id === p.id"
             data-testid="playlist-item"
-            @click="select(p.id)"
+            @click="open(p.id)"
           >
             <span class="list-name" :title="p.name">{{ p.name }}</span>
             <span class="list-meta">{{ meta(p) }}</span>
@@ -634,7 +666,20 @@ onMounted(async () => {
           <p class="note">Listening isn’t practice: nothing is logged while a playlist plays.</p>
         </aside>
 
-        <section v-if="current" class="editor" aria-label="Playlist editor">
+        <section
+          v-if="current && (!phone || step === 'edit')"
+          class="editor"
+          aria-label="Playlist editor"
+        >
+          <button
+            v-if="phone"
+            type="button"
+            class="back"
+            data-testid="playlist-back"
+            @click="step = 'list'"
+          >
+            <AppIcon name="chevronLeft" :size="22" /><span>Your playlists</span>
+          </button>
           <div class="editor-head">
             <div class="name-row">
               <label class="name-field">
@@ -711,6 +756,7 @@ onMounted(async () => {
               </span>
               <span class="spacer" />
               <AppButton
+                v-if="!phone"
                 aria-label="Export playlist"
                 data-testid="playlist-export"
                 @click="exportOne"
@@ -751,6 +797,15 @@ onMounted(async () => {
                     Duplicate
                   </button>
                   <button
+                    v-if="phone"
+                    type="button"
+                    role="menuitem"
+                    data-testid="playlist-export"
+                    @click="exportOne"
+                  >
+                    Export
+                  </button>
+                  <button
                     type="button"
                     role="menuitem"
                     data-testid="playlist-export-all"
@@ -772,7 +827,8 @@ onMounted(async () => {
             </div>
           </div>
 
-          <div class="cols" aria-hidden="true">
+          <h3 v-if="phone" class="section-caps songs-caps">Songs · ↑ ↓ to reorder</h3>
+          <div v-else class="cols" aria-hidden="true">
             <span /><span>#</span><span>Song</span><span>Length</span><span>Look</span><span />
           </div>
           <div class="rows" role="list" aria-label="Songs in this playlist">
@@ -796,6 +852,7 @@ onMounted(async () => {
               @drop.prevent="onDrop(r.index)"
             >
               <span
+                v-if="!phone"
                 class="handle"
                 draggable="true"
                 role="img"
@@ -811,10 +868,29 @@ onMounted(async () => {
                 <span class="title" :title="r.title" data-testid="playlist-row-title">{{
                   r.title
                 }}</span>
-                <span class="composer">{{ r.composer }}</span>
+                <span class="composer"
+                  >{{ r.composer
+                  }}<template v-if="phone"> · {{ r.length }} · {{ r.lookName }}</template></span
+                >
               </span>
-              <span class="len">{{ r.length }}</span>
-              <span class="row-look" :class="{ own: r.look !== PLAYLIST_LOOK }">
+              <template v-if="phone">
+                <IconButton
+                  icon="arrowUp"
+                  :label="`Move ${r.title} up`"
+                  :disabled="r.index === 0"
+                  data-testid="playlist-row-up"
+                  @click.stop="move(r.index, r.index - 1)"
+                />
+                <IconButton
+                  icon="arrowDown"
+                  :label="`Move ${r.title} down`"
+                  :disabled="r.index === rows.length - 1"
+                  data-testid="playlist-row-down"
+                  @click.stop="move(r.index, r.index + 1)"
+                />
+              </template>
+              <span v-if="!phone" class="len">{{ r.length }}</span>
+              <span v-if="!phone" class="row-look" :class="{ own: r.look !== PLAYLIST_LOOK }">
                 <span class="dot" :style="{ background: r.swatch }" />
                 <SelectField
                   :model-value="r.look"
@@ -835,6 +911,15 @@ onMounted(async () => {
             <p v-if="rows.length === 0" class="empty" data-testid="playlist-empty">
               Add songs from the panel on the right
             </p>
+            <button
+              v-if="phone"
+              type="button"
+              class="add-link"
+              data-testid="playlist-add-open"
+              @click="step = 'add'"
+            >
+              + Add songs…
+            </button>
             <p v-else class="hint">
               Drag to reorder · per-song looks override the playlist’s look for that song only
             </p>
@@ -844,7 +929,16 @@ onMounted(async () => {
           </p>
         </section>
 
-        <aside v-if="current" class="add" aria-label="Add songs">
+        <aside v-if="current && (!phone || step === 'add')" class="add" aria-label="Add songs">
+          <button
+            v-if="phone"
+            type="button"
+            class="back"
+            data-testid="playlist-add-back"
+            @click="step = 'edit'"
+          >
+            <AppIcon name="chevronLeft" :size="22" /><span>{{ current.name }}</span>
+          </button>
           <h2 class="section-caps">Add songs</h2>
           <SearchField
             v-model="search"
@@ -1388,5 +1482,73 @@ onMounted(async () => {
     gap: 8px;
     padding-inline: 14px;
   }
+}
+
+/* Milestone 13, a phone (board phone-playlist): one column at a time. */
+:root[data-form^='phone'] .body {
+  flex-direction: column;
+}
+
+:root[data-form^='phone'] .lists,
+:root[data-form^='phone'] .editor,
+:root[data-form^='phone'] .add {
+  width: 100%;
+  flex: 1;
+  border: 0;
+}
+
+.back {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--target-min);
+  margin: 0 16px 0 6px;
+  padding: 0 var(--space-2) 0 0;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+:root[data-form^='phone'] .toolbar {
+  flex-wrap: wrap;
+}
+
+:root[data-form^='phone'] .toolbar .spacer {
+  display: none;
+}
+
+:root[data-form^='phone'] .row {
+  grid-template-columns: 20px minmax(0, 1fr) var(--target-min) var(--target-min) var(--target-min);
+  gap: 8px;
+  padding: 8px 16px;
+}
+
+:root[data-form^='phone'] .row .composer {
+  white-space: normal;
+}
+
+.songs-caps {
+  margin: 12px 16px 4px;
+}
+
+.add-link {
+  min-height: var(--target-min);
+  margin: 4px 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: var(--text-base);
+  text-align: left;
+  cursor: pointer;
+}
+
+:root[data-form^='phone'] .name-row {
+  flex-direction: column;
+  align-items: stretch;
 }
 </style>
