@@ -157,8 +157,9 @@ test('@hands songs from an older version are detected in the background; own han
     SONG_IDS.canon,
   )
   await page.reload()
-  // The Canon's own channel map stays the player's; the other 44 are detected again.
-  await expect(page.getByTestId('toast')).toContainText('Hands detected for 44 songs', {
+  // The Canon's own channel map stays the player's. The Minuet, the open song, is detected as it
+  // opens, so the pass skips it: 43 are detected in the background.
+  await expect(page.getByTestId('toast')).toContainText('Hands detected for 43 songs', {
     timeout: 60_000,
   })
   await row(page, 'Canon in D').click()

@@ -274,6 +274,12 @@ export class Library {
     return true
   }
 
+  /** True when the song has a detection from the current detector (the pass can skip it). */
+  async isDetected(songId: string): Promise<boolean> {
+    const detected = await this.db.handDetections.get(songId)
+    return detected !== undefined && detected.detectorVersion >= DETECTOR_VERSION
+  }
+
   /**
    * Songs the background pass should detect: on its first run every song without a current
    * detection; after a detector change only songs detected by an older version.

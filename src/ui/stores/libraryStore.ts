@@ -144,7 +144,9 @@ export const useLibraryStore = defineStore('library', () => {
         isPlaying: songIsPlaying,
         idle: whenIdle,
         wait: () => new Promise((resolve) => setTimeout(resolve, 1000)),
-        detect,
+        // A song detected since the pass made its list (opened meanwhile) isn't done twice: that
+        // would refresh the entries, and the open song's hands, for nothing.
+        detect: async (songId) => !(await library.isDetected(songId)) && detect(songId),
         onFailed: (songId, e) =>
           console.warn(`[library] Couldn't detect the hands of ${songId}:`, e),
       }),

@@ -237,6 +237,15 @@ describe('the background pass', () => {
     expect(await library.songsToDetect()).toEqual([all[0]])
   })
 
+  it('knows a song detected since its list was made, so the pass can skip it', async () => {
+    const id = await minuet()
+    expect(await library.isDetected(id)).toBe(false)
+    const first = await detect(id)
+    expect(await library.isDetected(id)).toBe(true)
+    await db.handDetections.put({ songId: id, ...first, detectorVersion: 0 })
+    expect(await library.isDetected(id)).toBe(false)
+  })
+
   it('is quiet in a database made by this version', async () => {
     expect(await library.handsPassIsQuiet()).toBe(true)
     await db.appState.delete(NEW_DATABASE_KEY)
