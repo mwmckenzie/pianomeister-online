@@ -447,3 +447,87 @@ The table carries forward to phase 5's report, as asked.
 - [ ] In landscape:
   - the transport and the faded tools in the top band;
   - a tap outside a drawer closes it.
+
+## Round 5 (2026-12-13): the round 4 fixes, and phase 4 (picker, loop editor, Review hands)
+
+### What was done
+
+- **Pushed round 4** (nine commits) to #62, and updated its title and description (rule 6).
+- **A row's long name ends in an ellipsis before its right column on a phone:**
+  - **The cause:** the Bookmarks name was a flex box. Flex boxes ignore `text-overflow`, so a long auto-name was clipped flush against "14 plays".
+  - **The fix:** on a phone it's a block box; the Library's song titles (SongRow) and the playlist and picker rows end in an ellipsis too.
+  - **The check** in `touchPages.spec.ts`, at 360 px: every row's name in the Library, Bookmarks, a playlist and the picker ends at least 4 px before its right column. A name too long for its box must end in an ellipsis on a block box (a flex box only clips it).
+  - **Shown to fail:** without the fix, the check fails on exactly "Bars 1–8 · 100% · both hands · no pre-roll". A first version passed anyway, because the flex box declared an ellipsis it couldn't draw; the check now rejects that.
+- **The roadmap's Ideas:** "Long-press drag to reorder on touch".
+- **A playlist song row's sheet on a phone:** a tap on a row (outside ↑ ↓ ×) opens a small sheet from the bottom with the song's name, **Play from here** (listening from that song) and the song's **Look** select (the desktop's per-song look). This takes "play a playlist from a chosen row" off the keyboard-only table.
+- **Phase 4:**
+  - **The picker** (board phone-picker):
+    - **Sideways:** the songs on the left (title over composer, the length) and the chosen song's bookmarks on the right, headed "Minuet in G · Bookmarks", each row with its practice time and last practice. Details › shows the song's details in that column, with ‹ back. Library, + Playlist, Cancel and Load bookmark are pinned. The search stays on the title's row (a page's actions now take a second row only upright).
+    - **Upright:** one column at a time: songs, then bookmarks with ‹ back, then details. Library shows on the songs step; Cancel is left to the × so + Playlist and Load fit.
+  - **The loop editor** (board phone-loop-editor):
+    - **Layout:** the title, zoom and × on one row; the roll and the bookmark lanes at full width (no minimap on a phone); along the bottom, the bookmark's line with Right hand and Left hand buttons, then From and To with − + steppers, Play from N and Load in player.
+    - **Large handles:** on touch the roll draws a 28 × 44 grip at each loop handle's middle, and each handle's target is 44 px wide.
+    - **Upright:** the zoom choices take their own row, and From and To one row each.
+  - **Pause in the loop editor:** Play from bar N turns into Pause while playing, on every screen. OverviewHost gains `pause()`. This takes it off the keyboard-only table.
+  - **Review hands** (board phone-review-hands):
+    - **Sideways:** Save at the top; the voices and split method on the left; the proposed roll on the right, filling the height, with − + and "Tap a note to flip its hand · pinch or − + to zoom". The current roll, Compare with, Clear flips and the voices' reasons stay on larger screens, as on the board.
+    - **Upright:** the voices and split method over the roll.
+    - **Pinch zoom** (HandRoll): two fingers zoom around their middle, and the second finger cancels the first's pan or flip.
+
+### Side by side
+
+- **Landscape:** `docs/design/m13/build/round5-landscape.jpg`, the three boards beside the build at 792 × 360.
+- **Upright:** `docs/design/m13/build/round5-portrait.jpg`, the three pages at 360 × 780; there are no boards for these.
+
+**Differences:**
+
+1. **The picker:**
+   - The song list keeps its column head ("TITLE · COMPOSER").
+   - The bookmark rows keep their range bars and bar ranges ("17–32").
+   - "Library…" stays a text button; the board has it outlined.
+2. **The loop editor:**
+   - The zoom keeps today's four choices (Whole song, 32, 16, 8 bars); the board shows three.
+   - The bar tags (17, 32) stay above the roll.
+   - The summary keeps "pre-roll 2".
+3. **Review hands:**
+   - The legend keeps Uncertain.
+   - A voice's line keeps "· right hand".
+   - The split method's name is cut with an ellipsis ("Phrase look-ahead · recom…").
+
+### Still keyboard-only
+
+Carried forward to phase 5, two items fewer:
+
+| Action                         | Today                         | Suggestion                                                                                |
+| ------------------------------ | ----------------------------- | ----------------------------------------------------------------------------------------- |
+| Listening tempo −, +, 100 %    | keys − + 0                    | the tools drawer's Tempo − / + in the listening HUD's menu                                |
+| Seek ±5 s while listening      | Shift+← →                     | tapping the listening timeline already seeks by bar; or a long-press on Previous and Next |
+| Cycle the listening HUD's mode | D                             | a row in the listening menu                                                               |
+| Coarse slider steps            | Shift+arrows, PageUp/PageDown | dragging covers it; none needed                                                           |
+| The perf readout               | Ctrl+Alt+P                    | a debug tool, `?perf=1` already works; none needed                                        |
+
+Done this round:
+
+- **Pause in the loop editor:** Play from bar N is Pause while playing.
+- **Playing a playlist from a chosen row:** the row's sheet, Play from here.
+
+### Checks
+
+- **`npm run check`:** passes; 1,591 unit tests in 203 files. Lint: 0 errors, 6 warnings (the older ones).
+- **`npm run build`:** passes.
+- **`e2e/touchPages.spec.ts`:** 14 of 14 pass. New:
+  - row names clear of their right column;
+  - the playlist row's sheet (look and Play from here);
+  - the picker upright (three steps) and sideways (two columns, Details);
+  - the loop editor's steppers and Play/Pause;
+  - Review hands' Save in view and a real two-finger pinch (touch events through the DevTools protocol).
+- **`npm run test:e2e:affected`:** 265 of 266 pass. The one failure, `player.spec.ts:679` ("during a count-in the HUD shows the target bar dimmed…"), was a click timing out under the run's load; alone with `--repeat-each=3` it passes 3 of 3. It's a flake, not touched by this round.
+
+### Review checklist
+
+- [ ] `docs/design/m13/build/round5-landscape.jpg` and `round5-portrait.jpg`.
+- [ ] On the phone:
+  - the picker both ways;
+  - the loop editor's handles, − + and Play/Pause;
+  - Review hands' pinch;
+  - a playlist row's sheet.
