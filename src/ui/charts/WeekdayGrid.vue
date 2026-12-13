@@ -70,7 +70,7 @@ function show(name: string, band: number, ms: number, x: number, y: number): voi
           :class="`level-${level(ms)}`"
           data-testid="weekday-cell"
           @pointerenter="show(row.name, b, ms, LEFT + b * PITCH, r * PITCH)"
-          @pointerleave="tip = null"
+          @pointerleave="$event.pointerType === 'mouse' && (tip = null)"
         />
       </g>
       <text
