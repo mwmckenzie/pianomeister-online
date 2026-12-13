@@ -4,6 +4,12 @@ import type { FormFactor } from './FormFactor'
 export const PHONE_LANDSCAPE_MAX_HEIGHT = 500
 /** Below this width a portrait viewport is a phone's (Matt's phone: about 360 × 780). */
 export const PHONE_PORTRAIT_MAX_WIDTH = 600
+/**
+ * A phone held sideways: the top band, from the screen's top to the transport row's bottom (CSS
+ * px), is outside the protected zone at any look-ahead (brief decision 139, its third exception).
+ * The HUD's text and transport sit there, over the highway's far end.
+ */
+export const PHONE_LANDSCAPE_TOP_BAND = 76
 /** Below this width a portrait viewport is a tablet's; its pages go to one column (rule 9). */
 export const TABLET_PORTRAIT_MAX_WIDTH = 900
 

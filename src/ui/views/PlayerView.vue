@@ -15,7 +15,8 @@ import {
 import { RouterView, useRoute, useRouter } from 'vue-router'
 
 import type { CommandId } from '@/core/commands/CommandId'
-import { panelsOver } from '@/core/layout/formFactorOf'
+import { panelsOver, PHONE_LANDSCAPE_TOP_BAND } from '@/core/layout/formFactorOf'
+import { zoneBelow } from '@/core/zone/zoneBelow'
 import { fitOctaves } from '@/core/layout/fitOctaves'
 import { noteName } from '@/core/noteName'
 import type { TransportState } from '@/core/transport/TransportState'
@@ -290,6 +291,13 @@ const profileOpen = ref(false)
 // tools drawer stays open but fades to its button and three tools (PhoneToolsFaded).
 watch(controlsHidden, (hidden) => {
   if (hidden) appDrawerOpen.value = false
+})
+// One drawer at a time: opening one shuts the other.
+watch(appDrawerOpen, (open) => {
+  if (open) toolsDrawerOpen.value = false
+})
+watch(toolsDrawerOpen, (open) => {
+  if (open) appDrawerOpen.value = false
 })
 watch(phoneHud, (phone) => {
   if (phone) return
@@ -1171,7 +1179,13 @@ watch(sceneStill, (still) => engine?.setFrozen(still))
  */
 function zoneNow() {
   if (sceneStill.value || onBench.value || listening.active) return null
-  return engine?.protectedZone() ?? null
+  return ruledZone()
+}
+
+/** The engine's zone as the rule has it: a phone held sideways keeps its top band out (decision 139). */
+function ruledZone() {
+  const zone = engine?.protectedZone() ?? null
+  return zone !== null && phoneLandscape.value ? zoneBelow(zone, PHONE_LANDSCAPE_TOP_BAND) : zone
 }
 watch(onWelcome, (welcome) => {
   if (!welcome) return
@@ -1711,7 +1725,7 @@ onMounted(() => {
       pianomeisterLabels: labels,
       pianomeisterNoteColors: () => engine?.noteColorHexes() ?? null,
       // Design rule 1 (milestone 11 Phase 1d): the zone on screen, whatever is showing.
-      pianomeisterZone: () => engine?.protectedZone() ?? null,
+      pianomeisterZone: ruledZone,
       // Timing under load (milestone 11 Phase 4): each drawn frame's song position against the
       // visual clock, a busy main thread, and a loop.
       pianomeisterTiming: {
@@ -2016,7 +2030,7 @@ ${customHint}`
             label="Menu"
             :expanded="appDrawerOpen"
             class="drawer-button"
-            :class="{ dim: controlsHidden }"
+            :class="{ dim: controlsHidden, gone: phonePortrait && toolsDrawerOpen && controlsHidden }"
             data-testid="open-app-drawer"
             @click="appDrawerOpen = !appDrawerOpen"
           />
@@ -2945,6 +2959,13 @@ ${customHint}`
 /* Idle while playing: the buttons dim with the controls (the board's faded ☰) but stay. */
 .drawer-button.dim {
   opacity: 0.4;
+}
+
+/* Upright, ☰ steps aside while the tools are faded: their row needs its place (round 4); a touch
+   brings it back with the rest. */
+.drawer-button.gone {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .tools-anchor {
