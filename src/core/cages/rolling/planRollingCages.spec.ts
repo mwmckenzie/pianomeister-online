@@ -513,10 +513,13 @@ describe('planRollingCages', () => {
     }
   })
 
-  it('keeps every note inside its hand’s simplified cage, with no seams or gaps: every bundled song and fixture', () => {
-    const files = [...folder('public/songs'), ...folder('test-fixtures/midi')]
-    expect(files.length).toBeGreaterThan(5)
-    for (const [name, bytes] of files) {
+  // One test per file: 45 bundled songs since milestone 12 are too many for one test's limit.
+  const files = [...folder('public/songs'), ...folder('test-fixtures/midi')]
+  it('finds every bundled song and fixture', () => expect(files.length).toBeGreaterThan(5))
+
+  it.each(files)(
+    'keeps every note inside its hand’s simplified cage, with no seams or gaps: %s',
+    (name, bytes) => {
       const song = parseMidi(bytes, { fileName: name })
       // Hands by channel parity: any split will do, the rule holds for every split.
       const byChannel = (n: Note): Hand => (n.channel % 2 === 0 ? 'right' : 'left')
@@ -551,6 +554,8 @@ describe('planRollingCages', () => {
         under: 0,
         slivers: 0,
       })
-    }
-  }, 30_000)
+    },
+    // 30 s each, though the longest song takes about 2.5 s here: CI runners are slower.
+    30_000,
+  )
 })
