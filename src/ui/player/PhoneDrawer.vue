@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { onBeforeUnmount, ref, watch } from 'vue'
+
 import GlassPanel from '../components/GlassPanel.vue'
 import type { IconName } from '../components/IconName'
 import HudRoundButton from './HudRoundButton.vue'
@@ -16,11 +18,29 @@ defineProps<{
   readonly closeLabel: string
 }>()
 const open = defineModel<boolean>('open', { required: true })
+
+/*
+ * Rows stay 44 px, so on a short phone the drawer scrolls (round 3); while more rows sit below,
+ * its bottom edge fades out to say so.
+ */
+const rows = ref<HTMLElement | null>(null)
+const more = ref(false)
+function measure(): void {
+  const el = rows.value
+  more.value = el !== null && el.scrollHeight - el.scrollTop - el.clientHeight > 1
+}
+const observer = new ResizeObserver(measure)
+watch(rows, (el, before) => {
+  if (before) observer.unobserve(before)
+  if (el) observer.observe(el)
+  measure()
+})
+onBeforeUnmount(() => observer.disconnect())
 </script>
 
 <template>
   <Transition :name="`drawer-${side}`">
-    <GlassPanel v-if="open" as="aside" class="phone-drawer" :class="side" :aria-label="title">
+    <GlassPanel v-if="open" as="aside" class="phone-drawer" :class="`edge-${side}`" :aria-label="title">
       <header class="head">
         <h2 class="title">{{ title }}</h2>
         <HudRoundButton
@@ -32,7 +52,14 @@ const open = defineModel<boolean>('open', { required: true })
           @click="open = false"
         />
       </header>
-      <div class="rows">
+      <div
+        ref="rows"
+        class="rows"
+        :class="{ more }"
+        :data-more="more ? 'yes' : 'no'"
+        data-testid="drawer-rows"
+        @scroll.passive="measure"
+      >
         <slot />
       </div>
     </GlassPanel>
@@ -53,11 +80,12 @@ const open = defineModel<boolean>('open', { required: true })
   padding: 0 6px;
 }
 
-.phone-drawer.left {
+/* edge-, not left/right: the player's HUD columns are .left and .right, and its rules would match. */
+.phone-drawer.edge-left {
   left: 4px;
 }
 
-.phone-drawer.right {
+.phone-drawer.edge-right {
   right: 4px;
 }
 
@@ -70,7 +98,7 @@ const open = defineModel<boolean>('open', { required: true })
   padding-left: 10px;
 }
 
-.right .head {
+.edge-right .head {
   padding-right: 0;
 }
 
@@ -92,6 +120,16 @@ const open = defineModel<boolean>('open', { required: true })
   flex-direction: column;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.rows.more {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+}
+
+/* Upright, the drawer takes most of the width (46 % of 360 px is too narrow for its names). */
+:root[data-form='phone-portrait'] .phone-drawer {
+  width: min(300px, calc(100vw - 48px));
 }
 
 .drawer-left-enter-active,

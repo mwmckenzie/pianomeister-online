@@ -5,8 +5,10 @@ import type { ToolsState } from './ToolsState'
 /**
  * The practice tools drawer faded (milestone 13, decision 3; board phone-land-tools-faded):
  * playing, once the play controls auto-hide, the drawer's card, labels and other rows fade and
- * these stay around its round button: Tempo − value + to its left, Loop and Metronome under it.
- * Icons only, their colour the state; each keeps a full touch target.
+ * Tempo − value +, Loop and Metronome stay, in one row where the transport was (it fades with the
+ * controls). Round 3, option B: in landscape that's the top band on the bpm's line, so they keep
+ * clear of the protected zone; the board drew them beside and under the tools button.
+ * Icons only, their colour the state; each keeps a full touch target, 8 px apart.
  */
 defineProps<{ readonly state: ToolsState }>()
 const emit = defineEmits<{ loop: []; tempoStep: [direction: -1 | 1]; metronome: [] }>()
@@ -17,96 +19,72 @@ const emit = defineEmits<{ loop: []; tempoStep: [direction: -1 | 1]; metronome: 
        and metronome change mid-song and the drawer stays faded. -->
   <div
     class="faded-tools"
+    role="toolbar"
+    aria-label="Practice tools"
     data-testid="tools-faded"
     @pointerdown.stop
     @pointermove.stop
     @touchstart.stop
   >
-    <div class="tempo" role="group" aria-label="Tempo">
-      <button
-        type="button"
-        class="step"
-        aria-label="Tempo down"
-        data-testid="faded-tempo-down"
-        @click="emit('tempoStep', -1)"
-      >
-        −
-      </button>
-      <span class="percent" :class="{ on: state.tempoPercent !== 100 }"
-        >{{ state.tempoPercent }} %</span
-      >
-      <button
-        type="button"
-        class="step"
-        aria-label="Tempo up"
-        data-testid="faded-tempo-up"
-        @click="emit('tempoStep', 1)"
-      >
-        +
-      </button>
-      <AppIcon name="tempo" :size="22" class="tempo-icon" />
-    </div>
-    <div class="column">
-      <button
-        type="button"
-        class="icon-only"
-        :class="{ on: state.loopOn, secondary: true }"
-        :aria-label="`Loop · ${state.loopValue}`"
-        :aria-pressed="state.loopOn"
-        data-testid="faded-loop"
-        @click="emit('loop')"
-      >
-        <AppIcon name="loop" :size="22" />
-      </button>
-      <button
-        type="button"
-        class="icon-only"
-        :class="{ on: state.metronomeOn }"
-        :aria-label="`Metronome · ${state.metronomeValue}`"
-        :aria-pressed="state.metronomeOn"
-        data-testid="faded-metronome"
-        @click="emit('metronome')"
-      >
-        <AppIcon name="metronome" :size="22" />
-      </button>
-    </div>
+    <AppIcon name="tempo" :size="20" class="tempo-icon" />
+    <button
+      type="button"
+      class="step"
+      aria-label="Tempo down"
+      data-testid="faded-tempo-down"
+      @click="emit('tempoStep', -1)"
+    >
+      −
+    </button>
+    <span class="percent" :class="{ on: state.tempoPercent !== 100 }"
+      >{{ state.tempoPercent }} %</span
+    >
+    <button
+      type="button"
+      class="step"
+      aria-label="Tempo up"
+      data-testid="faded-tempo-up"
+      @click="emit('tempoStep', 1)"
+    >
+      +
+    </button>
+    <button
+      type="button"
+      class="icon-only"
+      :class="{ on: state.loopOn, secondary: true }"
+      :aria-label="`Loop · ${state.loopValue}`"
+      :aria-pressed="state.loopOn"
+      data-testid="faded-loop"
+      @click="emit('loop')"
+    >
+      <AppIcon name="loop" :size="22" />
+    </button>
+    <button
+      type="button"
+      class="icon-only"
+      :class="{ on: state.metronomeOn }"
+      :aria-label="`Metronome · ${state.metronomeValue}`"
+      :aria-pressed="state.metronomeOn"
+      data-testid="faded-metronome"
+      @click="emit('metronome')"
+    >
+      <AppIcon name="metronome" :size="22" />
+    </button>
   </div>
 </template>
 
 <style scoped>
-/* Around the 44 px round button: the tempo row to its left, the column under it. */
 .faded-tools {
-  position: absolute;
-  top: 0;
-  right: 0;
-  pointer-events: none;
-}
-
-.faded-tools > * {
-  pointer-events: auto;
-}
-
-.tempo {
-  position: absolute;
-  top: 0;
-  right: calc(var(--target-min) + 8px);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   filter: var(--icon-shadow-hud);
-}
-
-.column {
-  position: absolute;
-  top: calc(var(--target-min) + 4px);
-  right: 0;
-  display: flex;
-  flex-direction: column;
 }
 
 .step,
 .icon-only {
   display: grid;
+  flex-shrink: 0;
   width: var(--target-min);
   height: var(--target-min);
   place-items: center;
@@ -121,8 +99,8 @@ const emit = defineEmits<{ loop: []; tempoStep: [direction: -1 | 1]; metronome: 
 }
 
 .step {
-  background: rgb(5 7 15 / 55%);
   border: 1px solid rgb(255 255 255 / 10%);
+  background: rgb(5 7 15 / 55%);
 }
 
 .icon-only.on {
@@ -134,7 +112,7 @@ const emit = defineEmits<{ loop: []; tempoStep: [direction: -1 | 1]; metronome: 
 }
 
 .percent {
-  min-width: 4.2ch;
+  min-width: 4ch;
   color: var(--text-1);
   font-size: var(--text-base);
   font-variant-numeric: tabular-nums;

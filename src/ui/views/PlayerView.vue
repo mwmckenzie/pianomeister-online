@@ -16,6 +16,8 @@ import { RouterView, useRoute, useRouter } from 'vue-router'
 
 import type { CommandId } from '@/core/commands/CommandId'
 import { panelsOver } from '@/core/layout/formFactorOf'
+import { fitOctaves } from '@/core/layout/fitOctaves'
+import { noteName } from '@/core/noteName'
 import type { TransportState } from '@/core/transport/TransportState'
 import { commandForEvent } from '@/core/commands/shortcutBindings'
 import { tempoSliderRange } from '@/core/practice/tempoSliderRange'
@@ -260,6 +262,25 @@ const controlsHidden = useIdleHide(
  */
 const form = useFormFactor()
 const phoneLandscape = computed(() => form.value === 'phone-landscape')
+const phonePortrait = computed(() => form.value === 'phone-portrait')
+/** Either way round, a phone's HUD has the round buttons and drawers instead of the columns. */
+const phoneHud = computed(() => phoneLandscape.value || phonePortrait.value)
+/**
+ * A phone held upright fits the keyboard to the song in whole octaves, unless Full 88 is on in
+ * Playback options (milestone 13, rule 8); every other layout shows all 88 keys.
+ */
+const songOctaves = computed(() => {
+  const song = loaded.value
+  return song === null ? null : fitOctaves(song.notes.map((note) => note.midi))
+})
+const keyFit = computed(() => (phonePortrait.value && !ui.full88 ? songOctaves.value : null))
+const keyFitLabel = computed(() => {
+  const fit = songOctaves.value
+  return phonePortrait.value && fit !== null
+    ? `${noteName(fit.low)}–${noteName(fit.high)}`
+    : undefined
+})
+watch(keyFit, (fit) => engine?.setKeyFit(fit))
 const overPanels = computed(() => panelsOver(form.value))
 const appDrawerOpen = ref(false)
 const toolsDrawerOpen = ref(false)
@@ -270,7 +291,7 @@ const profileOpen = ref(false)
 watch(controlsHidden, (hidden) => {
   if (hidden) appDrawerOpen.value = false
 })
-watch(phoneLandscape, (phone) => {
+watch(phoneHud, (phone) => {
   if (phone) return
   appDrawerOpen.value = false
   toolsDrawerOpen.value = false
@@ -1793,6 +1814,7 @@ onMounted(() => {
     engine.mount(canvas.value)
     autoQuality.attachEngine(engine)
     engine.setFrozen(sceneStill.value)
+    engine.setKeyFit(keyFit.value)
     protectedZone.setSource(zoneNow)
     resizeObserver = new ResizeObserver(() => engine?.resize())
     resizeObserver.observe(canvas.value)
@@ -1851,6 +1873,7 @@ onBeforeUnmount(() => {
       editor: onEditor,
       overview: stripShown,
       'phone-landscape': phoneLandscape,
+      'phone-portrait': phonePortrait,
       'panels-over': overPanels,
     }"
     :style="{ '--title-room': `${stripBox.titleRoom}px` }"
@@ -1988,7 +2011,7 @@ ${customHint}`
 
           <!-- A phone held sideways: the column is one round button and a drawer (decision 3). -->
           <HudRoundButton
-            v-if="phoneLandscape"
+            v-if="phoneHud"
             icon="list"
             label="Menu"
             :expanded="appDrawerOpen"
@@ -2129,7 +2152,7 @@ ${customHint}`
             </div>
             <!-- Each toggle's text is its status at rest and "Name · status" on hover or focus,
                  in one place (Phase 1e); it is also the button's name. -->
-            <div v-if="!phoneLandscape" class="toggles">
+            <div v-if="!phoneHud" class="toggles">
               <HudToggle
                 icon="playbackOptions"
                 :on="playbackOpen"
@@ -2200,7 +2223,17 @@ ${customHint}`
             </div>
           </section>
 
-          <div v-if="phoneLandscape" class="tools-anchor">
+          <!-- The tools drawer faded (decision 3): where the transport was, which has faded too
+               (round 3, option B: in the top band on the bpm's line, clear of the zone). -->
+          <PhoneToolsFaded
+            v-if="phoneHud && toolsDrawerOpen && controlsHidden"
+            class="faded-slot"
+            :state="toolsState"
+            @loop="toggleLoop"
+            @tempo-step="stepTempo"
+            @metronome="toggleMetronome"
+          />
+          <div v-if="phoneHud" class="tools-anchor">
             <HudRoundButton
               icon="sliders"
               label="Practice tools"
@@ -2209,13 +2242,6 @@ ${customHint}`
               :class="{ dim: controlsHidden && !toolsDrawerOpen }"
               data-testid="open-tools-drawer"
               @click="toolsDrawerOpen = !toolsDrawerOpen"
-            />
-            <PhoneToolsFaded
-              v-if="toolsDrawerOpen && controlsHidden"
-              :state="toolsState"
-              @loop="toggleLoop"
-              @tempo-step="stepTempo"
-              @metronome="toggleMetronome"
             />
           </div>
 
@@ -2263,6 +2289,8 @@ ${customHint}`
       v-model:open="playbackOpen"
       v-model:tempo-percent="tempoPercent"
       v-model:metronome-on-mode="lastMetronomeMode"
+      v-model:full88="ui.full88"
+      :key-fit-label="keyFitLabel"
       :current-bpm="hudText.currentBpm"
       :loop="shownLoop"
       :draft="loopDraft"
@@ -2275,7 +2303,7 @@ ${customHint}`
       @revert="practice.backToLoaded()"
     />
 
-    <template v-if="phoneLandscape && !listening.active">
+    <template v-if="phoneHud && !listening.active">
       <PhoneAppDrawer
         v-model:open="appDrawerOpen"
         :profile-name="profiles.active.name"
@@ -2687,7 +2715,7 @@ ${customHint}`
 }
 
 .player.phone-landscape .side {
-  top: 36px;
+  top: 32px;
 }
 
 .player.phone-landscape .left {
@@ -2719,8 +2747,195 @@ ${customHint}`
   margin-top: 0 !important;
 }
 
-.player.phone-landscape .playback {
-  margin-top: 4px;
+/*
+ * Round 3, option B: the transport in the top band on the bpm's line, left of the bpm, clear of
+ * the zone's trapezoid (the board's place under the bpm crossed its right edge at 792 × 360); the
+ * faded tools take its place while it's faded. The tools button stays under the tempo text.
+ */
+.player.phone-landscape .right {
+  display: grid;
+  grid-template-areas:
+    'slot tempo'
+    '. tools'
+    '. status';
+  grid-template-columns: auto auto;
+  align-items: start;
+  justify-items: end;
+  column-gap: 16px;
+}
+
+.player.phone-landscape .tempo {
+  grid-area: tempo;
+}
+
+.player.phone-landscape .playback,
+.player.phone-landscape .faded-slot {
+  grid-area: slot;
+  margin-top: 0;
+}
+
+/*
+ * A 44 px row from y 28, right under the timeline, to y 72: at the default look-ahead the zone's
+ * top edge is at y 106 in 3/4 and y 75 in 4/4 at 792 × 360 (round 3, measured).
+ */
+.player.phone-landscape .playback,
+.player.phone-landscape .faded-slot {
+  margin-top: -4px;
+}
+
+.player.phone-landscape .tools-anchor {
+  grid-area: tools;
+}
+
+.player.phone-landscape .status {
+  grid-area: status;
+}
+
+.player.phone-landscape .transport :deep(.icon-button.lg) {
+  width: 44px;
+  height: 44px;
+}
+
+.player.phone-portrait .transport :deep(.icon-button.lg) {
+  width: 52px;
+  height: 52px;
+}
+
+/*
+ * Milestone 13, a phone held upright (board phone-port-play): the HUD stacked in a band above the
+ * playfield, which starts under it; the transport row with ☰ and the tools button at its ends.
+ */
+.player.phone-portrait {
+  --hud-band: 236px;
+}
+
+.player.phone-portrait .canvas {
+  position: absolute;
+  top: var(--hud-band);
+  left: 0;
+  height: calc(100% - var(--hud-band));
+}
+
+.player.phone-portrait .timeline-strip {
+  right: 52px;
+  left: 12px;
+}
+
+.player.phone-portrait .overview-toggle {
+  top: 0;
+  right: 4px;
+  width: var(--target-min);
+  height: 32px;
+}
+
+.player.phone-portrait .side {
+  top: 36px;
+}
+
+.player.phone-portrait .left {
+  left: 12px;
+  max-width: calc(100% - 150px);
+}
+
+.player.phone-portrait .right {
+  right: 12px;
+  left: 12px;
+}
+
+.player.phone-portrait .song {
+  --text-hero: 40px;
+}
+
+.player.phone-portrait .tempo {
+  --text-hero: 34px;
+}
+
+.player.phone-portrait .title {
+  font-size: var(--text-base);
+}
+
+.player.phone-portrait .composer,
+.player.phone-portrait .sub {
+  font-size: var(--text-xs);
+}
+
+.player.phone-portrait .time {
+  margin-top: 0 !important;
+}
+
+/* The transport row, 140 px under the columns' top: centred, the round buttons at its ends. */
+.player.phone-portrait .playback,
+.player.phone-portrait .faded-slot {
+  position: absolute;
+  top: 140px;
+  left: 50%;
+  margin: 0;
+  translate: -50% 0;
+}
+
+.player.phone-portrait .faded-slot {
+  top: 144px;
+}
+
+.player.phone-portrait .playback :deep(.transport) {
+  margin-right: 0;
+}
+
+.player.phone-portrait .tools-anchor {
+  position: absolute;
+  top: 144px;
+  right: 0;
+}
+
+.player.phone-portrait .drawer-button {
+  margin-top: 0;
+}
+
+.player.phone-portrait .left .drawer-button {
+  position: absolute;
+  top: 144px;
+  left: 0;
+}
+
+/* The faded row is narrower in portrait: no tempo icon, the value tight between − and +. */
+.player.phone-portrait .faded-slot :deep(.tempo-icon) {
+  display: none;
+}
+
+.player.phone-portrait .faded-slot :deep(.percent) {
+  min-width: 0;
+  margin: 0 -4px;
+  white-space: nowrap;
+}
+
+/* Panels come up from the bottom over the player (board phone-port-sheet). */
+.player.phone-portrait.panels-over > .sidebar,
+.player.phone-portrait.panels-over > .dock {
+  top: auto;
+  left: 0;
+  width: 100%;
+  height: min(67%, calc(100% - 64px));
+  border-radius: 20px 20px 0 0;
+  overflow: hidden;
+}
+
+/* The board's grab handle (a mark only: the panel closes with its ×, or a tap above it). */
+.player.phone-portrait.panels-over > .sidebar::before,
+.player.phone-portrait.panels-over > .dock::before {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  left: calc(50% - 20px);
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 22%);
+  content: '';
+}
+
+.player.phone-portrait > .sidebar-enter-from,
+.player.phone-portrait > .sidebar-leave-to {
+  transform: translateY(calc(var(--move) * 40px));
 }
 
 .drawer-button {
