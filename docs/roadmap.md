@@ -509,6 +509,14 @@ The section of that name at the end of this file.
 
 ## Other ideas (unscheduled)
 
+- **Touch polish** _(milestone 13, round 6)_: what the touch audit left open, each small:
+  - the custom-setup hint ("Doesn't match a bookmark …") is only in a hover title (finding 6);
+  - the timeline's bar numbers are 10 px (finding 9);
+  - the highlight rotator pauses on hover only, so on touch it keeps rotating (finding 26);
+  - Review hands' advanced split settings explain themselves only in hover titles (finding 42);
+  - chart axes and weekday letters are under 12 px (finding 45);
+  - "Esc always closes" and why Delete is disabled are only in hover titles (finding 49);
+  - on a tablet, hovering still holds the HUD up; a tap brings it back (finding 8).
 - **Listening mode's keyboard-only actions on touch** _(milestone 13, round 6)_: the listening tempo (− + 0), seek ±5 s (Shift+← →) and cycling the HUD's mode (D) have no button. Fine for now: listening is lean-back, each song plays at its own tempo, a tap on the listening timeline seeks by bar, and the HUD's mode is in Settings → Appearance. If touch listening needs more, put them in the listening HUD's menu.
 - **Coarse slider steps on touch** _(milestone 13, round 6)_: Shift+arrows and PageUp/PageDown step sliders in tens. Fine for now: a finger drags the slider, and the loop's From and To have − + steppers.
 - **The perf readout on touch** _(milestone 13, round 6)_: Ctrl+Alt+P opens it. Fine for now: it's a debugging tool, not for players, and `?perf=1` in the address opens it on any device.
