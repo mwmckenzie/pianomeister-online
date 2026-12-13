@@ -306,3 +306,38 @@ test.describe('phone portrait pages', () => {
     await shoot(page, 'page-stats')
   })
 })
+
+/** Phase 4: the picker, the loop editor and Review hands, sideways and upright. */
+for (const [label, viewport] of [
+  ['landscape', { width: 792, height: 360 }],
+  ['portrait', { width: 360, height: 780 }],
+] as const) {
+  test.describe(`phone ${label}, phase 4`, () => {
+    test.use({ viewport })
+
+    test(`@visual touch: the picker, the loop editor and Review hands, ${label}`, async ({
+      page,
+    }) => {
+      test.setTimeout(240_000)
+      await seeded(page)
+      await page.getByTestId('open-app-drawer').tap()
+      await page.getByTestId('drawer-picker').tap()
+      await expect(page.getByTestId('song-picker')).toBeVisible()
+      await page
+        .getByTestId('picker-song')
+        .filter({ has: page.getByTestId('song-title').getByText('Minuet in G', { exact: true }) })
+        .tap()
+      await expect(page.getByTestId('picker-bookmark').first()).toBeVisible()
+      await shoot(page, `p4-${label}-picker`)
+      await page.keyboard.press('Escape')
+
+      await page.goto('./#/editor?bookmark=bm-b')
+      await expect(page.getByTestId('editor-name')).toHaveText('B section')
+      await shoot(page, `p4-${label}-editor`)
+
+      await page.goto(`./#/hands/${SONG_IDS.minuet}`)
+      await expect(page.getByTestId('review-counts')).toHaveText(/Right [1-9]/)
+      await shoot(page, `p4-${label}-review`)
+    })
+  })
+}

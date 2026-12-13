@@ -186,7 +186,7 @@ async function namesClear(page: Page, row: string, name: string, right: string):
   return page.evaluate(
     ({ row, name, right }) =>
       [...document.querySelectorAll(`[data-testid="${row}"]`)].flatMap((r) => {
-        const n = r.querySelector<HTMLElement>(`[data-testid="${name}"]`)
+        const n = r.querySelector<HTMLElement>(name)
         const c = r.querySelector<HTMLElement>(right)
         if (n === null || c === null) return []
         const nb = n.getBoundingClientRect()
@@ -210,15 +210,22 @@ test("@touch @library @bookmarks @playlists a row's name never runs into its rig
   await seeded(page)
   await page.goto('./#/library')
   await expect(page.getByTestId('song-row').first()).toBeVisible()
-  expect(await namesClear(page, 'song-row', 'song-title', '.num')).toEqual([])
+  expect(await namesClear(page, 'song-row', '[data-testid="song-title"]', '.num')).toEqual([])
   await page.goto('./#/bookmarks')
   await expect(page.getByTestId('bookmark-row').first()).toBeVisible()
-  expect(await namesClear(page, 'bookmark-row', 'bookmark-row-name', '.plays')).toEqual([])
+  expect(
+    await namesClear(page, 'bookmark-row', '[data-testid="bookmark-row-name"]', '.plays'),
+  ).toEqual([])
   await page.goto('./#/playlists')
   await page.getByTestId('playlist-item').filter({ hasText: 'Evening' }).tap()
   await expect(page.getByTestId('playlist-row').first()).toBeVisible()
   expect(
-    await namesClear(page, 'playlist-row', 'playlist-row-title', '[data-testid="playlist-row-up"]'),
+    await namesClear(
+      page,
+      'playlist-row',
+      '[data-testid="playlist-row-title"]',
+      '[data-testid="playlist-row-up"]',
+    ),
   ).toEqual([])
 })
 
@@ -239,8 +246,10 @@ test('@touch @welcome Home on a phone: one column, ☰ at the top left, Resume t
   await page.getByTestId('open-app-drawer').tap()
   await page.getByTestId('drawer-home').tap()
   await expect(page.getByTestId('greeting')).toBeVisible()
-  const menu = await page.getByTestId('open-app-drawer').boundingBox()
-  expect(menu?.y).toBeLessThan(40)
+  const menuTop = await page
+    .getByTestId('open-app-drawer')
+    .evaluate((e) => e.getBoundingClientRect().top)
+  expect(menuTop).toBeLessThan(40)
   await page.getByTestId('resume').tap()
   await expect(page).not.toHaveURL(/welcome/)
 })
@@ -255,5 +264,121 @@ test.describe('phone landscape', () => {
     await expect(page.getByTestId('details-play')).toBeInViewport()
     await page.getByTestId('details-back').tap()
     await expect(page.getByTestId('upload')).toBeInViewport()
+  })
+})
+
+/** The picker from the player's ☰ (phase 4). */
+async function openPicker(page: Page): Promise<void> {
+  await page.getByTestId('open-app-drawer').tap()
+  await page.getByTestId('drawer-picker').tap()
+  await expect(page.getByTestId('song-picker')).toBeVisible()
+}
+
+test('@touch @library the picker upright: songs, then the bookmarks with back, then the details', async ({
+  page,
+}) => {
+  await seeded(page)
+  await openPicker(page)
+  await expect(page.getByTestId('picker-load')).toHaveCount(0)
+  await page
+    .getByTestId('picker-song')
+    .filter({ has: page.getByTestId('song-title').getByText('Minuet in G', { exact: true }) })
+    .tap()
+  await expect(page.getByTestId('picker-bookmark').first()).toBeVisible()
+  // On screen whole (its box: the observer reads the animated dialog a few px short).
+  const load = await page.getByTestId('picker-load').boundingBox()
+  expect((load?.x ?? 999) + (load?.width ?? 0)).toBeLessThanOrEqual(360)
+  expect((load?.y ?? 999) + (load?.height ?? 0)).toBeLessThanOrEqual(780)
+  expect(await namesClear(page, 'picker-bookmark', '.entry-title', '.phone-times')).toEqual([])
+  await page.getByTestId('picker-details-open').tap()
+  await expect(page.getByTestId('picker-meter')).toBeVisible()
+  await page.getByTestId('picker-details-back').tap()
+  await page.getByTestId('picker-load-back').tap()
+  await expect(page.getByTestId('picker-song').first()).toBeVisible()
+})
+
+test('@touch @loop the loop editor on a phone: − + step the range; Play from becomes Pause', async ({
+  page,
+}) => {
+  await seeded(page)
+  await page.goto('./#/editor?bookmark=bm-b')
+  await expect(page.getByTestId('editor-from')).toHaveValue('17')
+  await page.getByTestId('editor-from-up').tap()
+  await expect(page.getByTestId('editor-from')).toHaveValue('18')
+  await page.getByTestId('editor-from-down').tap()
+  await expect(page.getByTestId('editor-from')).toHaveValue('17')
+  const play = page.getByTestId('editor-play-from')
+  await expect(play).toHaveText('Play from 17')
+  await play.tap()
+  await expect(play).toHaveText('Pause')
+  await play.tap()
+  await expect(play).toHaveText('Play from 17')
+  await expect(page.getByTestId('editor-load')).toBeInViewport({ ratio: 1 })
+})
+
+test.describe('phone landscape, phase 4', () => {
+  test.use({ viewport: { width: 792, height: 360 } })
+
+  test('@touch @library the picker sideways: songs beside the bookmarks, Details › in their place', async ({
+    page,
+  }) => {
+    await seeded(page)
+    await openPicker(page)
+    await expect(page.getByTestId('picker-song').first()).toBeInViewport()
+    await expect(page.getByTestId('picker-full-song')).toBeInViewport()
+    await expect(page.getByTestId('picker-details')).toBeHidden()
+    await page.getByTestId('picker-details-open').tap()
+    await expect(page.getByTestId('picker-details')).toBeVisible()
+    await page.getByTestId('picker-details-back').tap()
+    await expect(page.getByTestId('picker-full-song')).toBeVisible()
+    // On screen whole (its box: the observer reads the animated dialog a few px short).
+    const load = await page.getByTestId('picker-load').boundingBox()
+    expect((load?.y ?? 999) + (load?.height ?? 0)).toBeLessThanOrEqual(360)
+  })
+
+  test('@touch @hands Review hands sideways: Save at the top, and two fingers pinch to zoom', async ({
+    page,
+  }) => {
+    await seeded(page)
+    await page.goto(`./#/hands/${SONG_IDS.minuet}`)
+    await expect(page.getByTestId('review-counts')).toHaveText(/Right [1-9]/)
+    await expect(page.getByTestId('review-save')).toBeInViewport({ ratio: 1 })
+    const roll = page.getByTestId('review-proposed')
+    const box = await roll.evaluate((e) => {
+      const r = e.getBoundingClientRect()
+      return { x: r.x, y: r.y, width: r.width, height: r.height }
+    })
+    const before = await page.evaluate(
+      () =>
+        document.querySelector('[data-testid="review-scroller"] > div')?.getBoundingClientRect()
+          .width ?? 0,
+    )
+    // Two fingers apart: zoom in (the scroller's content grows).
+    const cdp = await page.context().newCDPSession(page)
+    const y = box.y + box.height / 2
+    const mid = box.x + box.width / 2
+    const touch = (type: string, d: number) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints:
+          type === 'touchEnd'
+            ? []
+            : [
+                { x: mid - d, y, id: 1 },
+                { x: mid + d, y, id: 2 },
+              ],
+      })
+    await touch('touchStart', 30)
+    for (const d of [50, 80, 110, 140]) await touch('touchMove', d)
+    await touch('touchEnd', 0)
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            document.querySelector('[data-testid="review-scroller"] > div')?.getBoundingClientRect()
+              .width ?? 0,
+        ),
+      )
+      .toBeGreaterThan(before * 1.5)
   })
 })
