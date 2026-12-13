@@ -40,6 +40,7 @@ test.use({
   hasTouch: true,
   headless: true,
   launchOptions: { args: ['--mute-audio'] },
+  actionTimeout: 10_000,
 })
 
 async function frames(page: Page, count = 30): Promise<void> {
@@ -73,21 +74,24 @@ async function play(page: Page): Promise<void> {
 }
 
 async function pause(page: Page): Promise<void> {
-  // A tap anywhere wakes the controls; then the play button pauses.
-  await page.getByTestId('hud-title').tap()
-  // The tools drawer lies over the transport (as on the board): shut it first.
-  const drawer = page.getByTestId('tools-drawer')
-  if (await drawer.isVisible()) await drawer.getByTestId('drawer-close').tap()
-  await page.getByTestId('play-pause').tap()
+  // Space, not a tap: with the controls hiding after 1 s, a tap race on a slow software-rendered
+  // page made these review shots flaky (the touch path itself is tested in touch.spec.ts).
+  await page.keyboard.press('Space')
   await expect(page.getByTestId('transport-state')).not.toHaveText('playing')
+  // Paused, nothing hides: shut the tools drawer if it's open (it lies over the transport).
+  const drawer = page.getByTestId('tools-drawer')
+  if ((await page.getByTestId('open-tools-drawer').getAttribute('aria-expanded')) === 'true') {
+    await expect(drawer).toBeVisible()
+    await drawer.getByTestId('drawer-close').tap()
+  }
+  await expect(drawer).toBeHidden()
 }
 
-test('@visual touch: the phone landscape player, its drawers and panels', async ({ page }) => {
-  test.setTimeout(180_000)
+/** The boards' setup: silent, the controls hiding after 1 s, Moment musical No. 3 at bar 30. */
+async function openMoment(page: Page): Promise<void> {
   await page.route('**/samples/**', (route) =>
     route.fulfill({ body: silentWav(), contentType: 'audio/wav' }),
   )
-  // The controls hide after 1 s of no touch while playing, so the faded states come quickly.
   await page.addInitScript(
     (value) => localStorage.setItem('pianomeister.settings', value),
     JSON.stringify({
@@ -100,7 +104,9 @@ test('@visual touch: the phone landscape player, its drawers and panels', async 
   await page.addInitScript(() =>
     localStorage.setItem('pianomeister.ui', JSON.stringify({ sidebarOpen: false })),
   )
-  // The boards' song, Moment musical No. 3, at bar 30 (Full song).
+  // Through the Library at a tablet's size (its phone layout is phase 3), then the phone's.
+  const phone = page.viewportSize()
+  await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto(`./#/library`)
   await page
     .getByTestId('song-row')
@@ -113,56 +119,85 @@ test('@visual touch: the phone landscape player, its drawers and panels', async 
   await expect(page.getByTestId('sample-status')).toHaveClass(/visually-hidden/, {
     timeout: 60_000,
   })
+  if (phone !== null) await page.setViewportSize(phone)
   for (let i = 1; i < 30; i++) await page.keyboard.press('ArrowRight')
   await expect(page.getByTestId('hud-bar-beat')).toHaveText('30:1')
+}
 
-  await shoot(page, 'p1-play')
+/** The tools in the board's state: a loop on, 85 %, a pre-roll (the drawer open). */
+async function boardTools(page: Page): Promise<void> {
+  await page.getByTestId('open-tools-drawer').tap()
+  await expect(page.getByTestId('tools-drawer')).toBeVisible()
+  await page.getByTestId('tools-loop').tap()
+  await expect(page.getByTestId('tools-loop')).toHaveAttribute('aria-pressed', 'true')
+  for (let i = 0; i < 3; i++) await page.getByTestId('tools-tempo-down').tap()
+  await expect(page.getByTestId('tools-tempo-value')).toHaveText('85 %')
+  await page.getByTestId('tools-pre-roll').tap()
+  await expect(page.getByTestId('tools-pre-roll')).toHaveAttribute('aria-pressed', 'true')
+}
+
+/** Every state of the boards, named `<prefix>-<state>`. */
+async function everyState(page: Page, prefix: string): Promise<void> {
+  await shoot(page, `${prefix}-play`)
 
   await page.getByTestId('open-app-drawer').tap()
   await expect(page.getByTestId('app-drawer')).toBeVisible()
-  await shoot(page, 'p1-menu')
+  await shoot(page, `${prefix}-menu`)
 
-  // Playing: once the controls hide, the menu closes itself back to ☰.
+  // Playing, the menu open: once the controls hide, it closes itself back to ☰. (Upright the
+  // drawer covers Play, so play first, then open it.)
+  await page.getByTestId('app-drawer').getByTestId('drawer-close').tap()
   await play(page)
+  await page.getByTestId('open-app-drawer').tap()
   await expect(page.getByTestId('app-drawer')).toBeHidden()
-  await shoot(page, 'p1-menu-faded')
+  await shoot(page, `${prefix}-menu-faded`)
   await pause(page)
 
-  // The tools in the board's state: a loop on, 85 %, a pre-roll.
-  await page.getByTestId('open-tools-drawer').tap()
-  await expect(page.getByTestId('tools-drawer')).toBeVisible()
-  if ((await page.getByTestId('tools-loop').getAttribute('aria-pressed')) !== 'true') {
-    await page.getByTestId('tools-loop').tap()
-  }
-  while (Number((await page.getByTestId('tools-tempo-value').textContent())?.split(' ')[0]) > 85) {
-    await page.getByTestId('tools-tempo-down').tap()
-  }
-  if ((await page.getByTestId('tools-pre-roll').getAttribute('aria-pressed')) !== 'true') {
-    await page.getByTestId('tools-pre-roll').tap()
-  }
-  await shoot(page, 'p1-tools')
+  await boardTools(page)
+  await shoot(page, `${prefix}-tools`)
 
   // Playing (started with the drawer shut, as the transport is under it), then the drawer open:
-  // once the controls hide it fades to its button, Loop, Tempo and Metronome.
+  // once the controls hide it fades to Tempo, Loop and Metronome where the transport was.
   await page.getByTestId('tools-drawer').getByTestId('drawer-close').tap()
   await play(page)
   await page.getByTestId('open-tools-drawer').tap()
   await expect(page.getByTestId('faded-loop')).toBeVisible()
-  await shoot(page, 'p1-tools-faded')
+  await shoot(page, `${prefix}-tools-faded`)
   await pause(page)
 
   await page.getByTestId('open-tools-drawer').tap()
-  if (!(await page.getByTestId('tools-drawer').isVisible())) {
-    await page.getByTestId('open-tools-drawer').tap()
-  }
+  await expect(page.getByTestId('tools-drawer')).toBeVisible()
   await page.getByTestId('tools-playback').tap()
   await expect(page.getByTestId('playback-panel')).toBeVisible()
-  await shoot(page, 'p1-sheet')
+  await shoot(page, `${prefix}-sheet`)
   await page.getByTestId('docked-panel-close').tap()
 
   await page.getByTestId('open-app-drawer').tap()
   await page.getByTestId('drawer-playfield').tap()
   await expect(page.getByTestId('playfield-sidebar')).toBeVisible()
   await page.getByTestId('sidebar-tab-look').tap()
-  await shoot(page, 'p1-playfield')
+  await shoot(page, `${prefix}-playfield`)
+}
+
+test('@visual touch: the phone landscape player, its drawers and panels', async ({ page }) => {
+  test.setTimeout(180_000)
+  await openMoment(page)
+  await everyState(page, 'land')
+})
+
+test.describe('phone portrait', () => {
+  test.use({ viewport: { width: 360, height: 780 } })
+
+  test('@visual touch: the phone portrait player, its drawers and panels', async ({ page }) => {
+    test.setTimeout(180_000)
+    await openMoment(page)
+    await everyState(page, 'port')
+    // The keyboard with all 88 keys, from Playback options.
+    await page.getByTestId('close-sidebar').tap()
+    await page.getByTestId('open-tools-drawer').tap()
+    await page.getByTestId('tools-playback').tap()
+    await page.getByTestId('keyboard-fit').getByText('Full 88', { exact: true }).tap()
+    await page.getByTestId('docked-panel-close').tap()
+    await shoot(page, 'port-full88')
+  })
 })

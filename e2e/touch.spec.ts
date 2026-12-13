@@ -35,6 +35,60 @@ async function openPlayer(page: Page): Promise<void> {
   await expect(page.getByTestId('sample-status')).toHaveClass(/visually-hidden/)
 }
 
+/** Canon in D (4/4, the tight case: two bars are 8 of the 10 look-ahead beats), at a desktop
+ * size through the picker, then back to the phone's. */
+async function openCanon(page: Page): Promise<void> {
+  const phone = page.viewportSize()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openPlayer(page)
+  await page.getByTestId('open-picker').click()
+  await page.getByTestId('song-picker').getByText('Canon in D', { exact: true }).click()
+  await page.getByRole('button', { name: 'Load full song' }).click()
+  await expect(page.getByTestId('hud-title')).toHaveText('Canon in D')
+  if (phone !== null) await page.setViewportSize(phone)
+}
+
+/** Which of these cross the engine's zone now. */
+async function crossing(page: Page, targets: Record<string, Locator>): Promise<string[]> {
+  const z = await zone(page)
+  expect(z, 'the engine reports the zone').not.toBeNull()
+  const found: string[] = []
+  for (const [name, locator] of Object.entries(targets)) {
+    if (boxMeetsZone(await boxOf(locator), z as ProtectedZone)) found.push(name)
+  }
+  return found
+}
+
+/** The HUD a phone shows, paused: text, transport and the two round buttons. */
+const hudTargets = (page: Page): Record<string, Locator> => ({
+  title: page.getByTestId('hud-title'),
+  barBeat: page.getByTestId('hud-bar-beat'),
+  bpm: page.getByTestId('hud-bpm'),
+  time: page.getByTestId('hud-position'),
+  stop: page.getByTestId('stop'),
+  previousBar: page.getByRole('button', { name: 'Previous bar' }),
+  play: page.getByTestId('play-pause'),
+  nextBar: page.getByRole('button', { name: 'Next bar' }),
+  menu: page.getByTestId('open-app-drawer'),
+  tools: page.getByTestId('open-tools-drawer'),
+})
+
+/** The tools drawer faded while playing. */
+const fadedTargets = (page: Page): Record<string, Locator> => ({
+  tempoDown: page.getByTestId('faded-tempo-down'),
+  tempoUp: page.getByTestId('faded-tempo-up'),
+  loop: page.getByTestId('faded-loop'),
+  metronome: page.getByTestId('faded-metronome'),
+  tools: page.getByTestId('open-tools-drawer'),
+})
+
+/** Plays, then opens the tools drawer and waits for it to fade (the drawer covers the transport). */
+async function fadeTools(page: Page): Promise<void> {
+  await play(page)
+  await page.getByTestId('open-tools-drawer').tap()
+  await expect(page.getByTestId('faded-loop')).toBeVisible()
+}
+
 async function play(page: Page): Promise<void> {
   await page.getByTestId('play-pause').tap()
   await expect(page.getByTestId('transport-state')).toHaveText('playing')
@@ -65,27 +119,12 @@ test('@touch @smoke the landscape phone player: two round buttons, its HUD clear
     expect(box.right - box.left, id).toBeGreaterThanOrEqual(44)
     expect(box.bottom - box.top, id).toBeGreaterThanOrEqual(44)
   }
-  // Paused after playing is practising: the HUD's text and the two buttons stay out of the zone
-  // (decision 131). Not the transport: at 792 × 360 the board's place for it, under the bpm,
-  // crosses the zone's right edge (Stop and Previous bar); an open question in round 2's report.
+  // Paused after playing is practising: nothing of the HUD crosses the zone (decision 131),
+  // the transport included since round 3 (on the bpm's line, option B).
   await play(page)
   await page.getByTestId('play-pause').tap()
   await expect(page.getByTestId('transport-state')).not.toHaveText('playing')
-  const z = await zone(page)
-  expect(z).not.toBeNull()
-  const hud = [
-    'hud-title',
-    'hud-bar-beat',
-    'hud-bpm',
-    'hud-position',
-    'open-app-drawer',
-    'open-tools-drawer',
-  ]
-  const crossing: string[] = []
-  for (const id of hud) {
-    if (boxMeetsZone(await boxOf(page.getByTestId(id)), z as ProtectedZone)) crossing.push(id)
-  }
-  expect(crossing).toEqual([])
+  expect(await crossing(page, hudTargets(page))).toEqual([])
   expect(errors).toEqual([])
 })
 
@@ -150,6 +189,8 @@ test('@touch Playback options opens over the player, which keeps its size and pa
   // The loop's From and To with touch-sized − and +.
   const nudge = await boxOf(page.getByTestId('loop-from-up'))
   expect(nudge.bottom - nudge.top).toBeGreaterThanOrEqual(44)
+  // The keyboard switch is a phone-upright thing.
+  await expect(page.getByTestId('keyboard-fit')).toHaveCount(0)
   // A tap on the dimmed player beside it closes it.
   await page.getByTestId('panel-scrim').tap({ position: { x: 100, y: 200 } })
   await expect(page.getByTestId('playback-panel')).toBeHidden()
@@ -173,6 +214,74 @@ test("@touch the Playfield panel over the player: the Look tab's sections open o
   await expect(panel.getByTestId('look-save-new')).toHaveCount(0)
   await panel.getByTestId('look-menu').tap()
   await expect(page.getByTestId('look-save-new')).toBeVisible()
+})
+
+for (const meter of ['3/4', '4/4'] as const) {
+  test(`@touch landscape, ${meter}: the transport and the faded tools stay out of the zone`, async ({
+    page,
+  }) => {
+    if (meter === '4/4') await openCanon(page)
+    else await openPlayer(page)
+    expect(await crossing(page, hudTargets(page))).toEqual([])
+    await fadeTools(page)
+    expect(await crossing(page, fadedTargets(page))).toEqual([])
+  })
+}
+
+test('@touch the app drawer scrolls its 44 px rows, its bottom edge fading while more sit below', async ({
+  page,
+}) => {
+  await openPlayer(page)
+  await page.getByTestId('open-app-drawer').tap()
+  const rows = page.getByTestId('app-drawer').getByTestId('drawer-rows')
+  const row = await boxOf(page.getByTestId('drawer-home'))
+  expect(row.bottom - row.top).toBeGreaterThanOrEqual(44)
+  await expect(rows).toHaveAttribute('data-more', 'yes')
+  await page.getByTestId('drawer-profile').scrollIntoViewIfNeeded()
+  await expect(rows).toHaveAttribute('data-more', 'no')
+})
+
+test.describe('phone portrait', () => {
+  test.use({ viewport: { width: 360, height: 780 } })
+
+  test('@touch the portrait player: the HUD stacked above the playfield, out of the zone', async ({
+    page,
+  }) => {
+    await openPlayer(page)
+    // The playfield starts under the HUD's band.
+    const canvas = await boxOf(page.getByTestId('stage'))
+    const transport = await boxOf(page.getByTestId('play-pause'))
+    expect(canvas.top).toBeGreaterThanOrEqual(transport.bottom)
+    await play(page)
+    await page.getByTestId('play-pause').tap()
+    await expect(page.getByTestId('transport-state')).not.toHaveText('playing')
+    expect(await crossing(page, hudTargets(page))).toEqual([])
+    await fadeTools(page)
+    expect(await crossing(page, fadedTargets(page))).toEqual([])
+  })
+
+  test('@touch portrait: panels come up from the bottom and pause; Full 88 in Playback options', async ({
+    page,
+  }) => {
+    await openPlayer(page)
+    await play(page)
+    await page.getByTestId('open-tools-drawer').tap()
+    await page.getByTestId('tools-playback').tap()
+    const panel = page.getByTestId('playback-panel')
+    await expect(panel).toBeVisible()
+    await expect(page.getByTestId('transport-state')).not.toHaveText('playing')
+    const box = await boxOf(panel)
+    expect(box.top).toBeGreaterThan(200)
+    expect(Math.round(box.bottom)).toBe(780)
+    expect(Math.round(box.right - box.left)).toBe(360)
+    // The keyboard fits the song's octaves; Full 88 is remembered.
+    const fit = page.getByTestId('keyboard-fit')
+    await expect(fit.getByText('Fit song', { exact: true })).toHaveAttribute('data-state', 'on')
+    await fit.getByText('Full 88', { exact: true }).tap()
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('pianomeister.ui')))
+      .toContain('"full88":true')
+  })
 })
 
 test('@touch a desktop window keeps the icon columns and docks its panels', async ({ page }) => {
