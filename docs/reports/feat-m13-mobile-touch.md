@@ -946,3 +946,61 @@ None has flaked twice yet. A second time gets a fix.
 **The sheets:**
 
 - [ ] `docs/design/m13/build/round7-*.jpg`
+
+## Round 8 (2026-12-13): the round 7 answers
+
+Round 7 (10 commits) is on #62.
+
+### What was done
+
+- **bar:beat sideways under 720 wide:** numerals at 32 px instead of 40 (`PlayerView.vue`, a `max-width: 719px` rule on the phone-landscape song block). Nothing else moves.
+  - The 640×340 `fixme` is now a passing test.
+  - New sizes, 700×340 and 720×360 (where it's back to 40 px), check the top band at the shortest and longest look-ahead (2 and 32 beats), in 3/4 and 4/4. The check is a shared helper, `holdsTopBand`.
+  - All 16 band tests pass: 640×340, 700×340, 720×360 and 930×430.
+- **The install card's wording:**
+  - heading "Install the app";
+  - Android Chrome: "Full screen, no address bar." with Install;
+  - iOS Safari: "Tap Share, then Add to Home Screen." (with the Share icon).
+- **Tablets in a tab get the card too:**
+  - **The rule** is now a touch screen as the main pointer (`pointer: coarse`), not the phone form. A tablet held sideways has the desktop's form, and only touch tells it apart from a desktop.
+  - **Never on a desktop,** even if Chrome offers its prompt there (unit-tested).
+  - **iPad Safari** says it's a Mac; a touch screen (`maxTouchPoints > 1`) gives it away.
+  - **Where it goes on a tablet:** in Home's right column, heading the cards. Upright, Home is now one column (see below), so there the card is above Resume, as on a phone.
+- **Found on the tablet and fixed:**
+  - **Home upright on a tablet** (800×1280) wasn't one column: the cards column covered Resume's "Choose another…". Round 6 made the other pages below 900 px one column but left Home phone-only. It's now one column there, clear of the icon column.
+  - **The app menu's hover name** stayed over Home's content after a tap on a tablet sideways (a touch screen keeps `:hover`). The names now show on hover only where the device can hover, and still on keyboard focus.
+- **Decision 140 and the spec** say the card is for phones and tablets.
+
+### Side by side
+
+There's no board for the card or the 32 px counter, so these show the build only:
+
+- `docs/design/m13/build/round8-install-card-phone.jpg`: Android Chrome and iPhone Safari at 360×640.
+- `round8-install-card-tablet.jpg` (800×1280) and `round8-install-card-tablet-sideways.jpg` (1280×800).
+- `round8-landscape-640x340.jpg`: bar:beat at 32 px.
+
+### Checks
+
+- **`npm run check`:** passes. 1,599 unit tests in 204 files. Lint: 0 errors, 17 warnings (the 16 of round 7, plus one conditional in a review shot).
+- **`npm run build`:** passes.
+- **`touch.spec.ts`:** every band test passes, 16 in all (640×340, 700×340, 720×360, 930×430; 3/4 and 4/4; look-ahead 2 and 32). No `fixme` is left.
+- **`touchPages.spec.ts`:** the install tests, 10 of 10:
+  - a phone with Chrome's prompt, dismissed, no prompt, installed;
+  - an iPhone with Safari, and installed;
+  - an Android tablet both ways;
+  - an iPad;
+  - the desktop.
+- **`npm run test:e2e:affected`:** 317 of 317 pass (4.0 min).
+- **The sweep:** all 12 range projects pass, the floor included (32.9 s).
+- **WebKit:** 37 of 37 pass.
+- **The `@visual` shots:** the install card (phone both ways, tablet both ways) and 640×340.
+
+### The merge command (not run)
+
+After Matt's checklists on the installed app:
+
+```
+gh pr merge 62 --squash --delete-branch
+```
+
+The squash commit takes the PR's title and description (rule 6), which are kept current.

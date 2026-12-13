@@ -335,7 +335,7 @@ The list skips the in-between numbers used until milestone 11 (7.5, 9.1, 10.5, 1
        - **phones sideways:** 640–930 wide, 340–430 high;
        - **tablets:** 1280 × 800 both ways.
      - **In a browser tab: a floor, not a target.** Everything reachable and nothing cut off; it may be tighter, and the zone rule (decision 131) may give way. No layout is made just for the tab. Below 360 wide it stays usable (it may scroll, nothing is cut off).
-     - **Installing:** on a phone in a browser tab, Home offers it once (a dismissable card): Install on Android Chrome, Share → Add to Home Screen on iOS Safari. Never on the desktop or once installed.
+     - **Installing:** on a phone or tablet in a browser tab, Home offers it once (a dismissable card, "Install the app"): Install on Android Chrome ("Full screen, no address bar"), "Tap Share, then Add to Home Screen." on iPhone and iPad Safari. Never on the desktop or once installed; × dismisses it for good.
      - **Browsers:** Chrome on Android and Safari on iOS.
      - **Screen edges:** respect the safe areas (`viewport-fit=cover`, `env(safe-area-inset-*)`); heights follow the dynamic viewport; the iOS status bar is black-translucent over the app.
      - **Testing:** a single device (Matt's phone) is a spot-check, never the target.
