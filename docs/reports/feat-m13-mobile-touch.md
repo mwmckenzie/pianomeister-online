@@ -606,7 +606,7 @@ The band stays 76 px and nothing is drawn below it on the left.
 | Sheet                                              | Against                                         | Differences                                                                                                                                                                                                                                                                                                                                                                                                        |
 | -------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `docs/design/m13/build/round6-tablet-portrait.jpg` | `tablet-port-play`                              | **State:** the board has a loop and 85 %, so values show beside the right icons; the build is at Full song, 100 %. **Profile icon:** shown only with two or more profiles. **Shortcuts icon:** in the build, not on the board. **Highway:** narrower at the top in the build (the look's camera), with the same 88 keys. **Icons:** the board draws them brighter; the build keeps the quiet HUD's resting opacity |
-| `round6-portrait-360x550.jpg`, `…-430x800.jpg`     | `phone-port-play`, `phone-library` (360×780)    | **Keyboard:** the board fits it to the song (G2–C6); the build has 88 keys (round 3's answer). **Library:** the build shows Title ↑ and Length as the sort header; the board shows Title · Composer and Length ▾. The rest follows the boards                                                                                                                                                                      |
+| `round6-portrait-360x550.jpg`, `…-430x800.jpg`     | `phone-port-play`, `phone-library` (360×780)    | **Keyboard:** the board fits it to the song (G2–C6); the build fits it too, to C2–C6 (the song's whole octaves). _Corrected in round 7: this line first said the build had 88 keys, which was wrong._ **Library:** the build shows Title ↑ and Length as the sort header; the board shows Title · Composer and Length ▾. The rest follows the boards                                                               |
 | `round6-landscape-640x320.jpg`, `…-930x430.jpg`    | `phone-land-play`, `phone-land-tools` (792×360) | **Transport:** in the top band (round 3's option B), where the board has it beside the highway. **At 640×320:** bar:beat crosses the zone (above). **Tools drawer:** it scrolls at 320 high; Playback options is below Save as bookmark                                                                                                                                                                            |
 
 Checked by eye at the same size and state; there's no pixel diff, because no board is at these sizes.
@@ -781,3 +781,132 @@ The three listening items are one roadmap idea, "Listening mode's keyboard-only 
 - [ ] `docs/design/m13/build/round6-portrait-430x800.jpg`
 - [ ] `docs/design/m13/build/round6-landscape-640x320.jpg`
 - [ ] `docs/design/m13/build/round6-landscape-930x430.jpg`
+
+## Round 7 (2026-12-13): the installed app as the target, installing, and the keyboard
+
+### The push, and CI's time
+
+**Round 6 is on #62:** 10 commits. The PR's title and description now cover the whole milestone, with the installed-app target.
+
+**E2E on that push** (run 49164223425, adf4663): passed, with 1 flaky test (below).
+
+| Shard      | Before (49147765690, baec4b9) | After (49164223425, adf4663) |
+| ---------- | ----------------------------- | ---------------------------- |
+| 1          | 5:23                          | 6:36                         |
+| 2          | 5:32                          | 5:21                         |
+| 3          | 4:18                          | 6:50                         |
+| 4          | 9:04                          | 8:31                         |
+| Wall clock | 9:05                          | 8:45                         |
+
+**The touch tests alone** (`touch.spec.ts` and `touchPages.spec.ts`, from each test's time in the logs):
+
+- **before:** 29 tests, 195 s of worker time;
+- **after:** 57 tests, 315 s, so about 30 s more per shard;
+- **all tests:** 1,965 s before, 2,204 s after.
+
+**Round 7's sizes** keep the same count, so CI's cost stays about the same. The install tests add 7 short ones (about 13 s in all).
+
+### What was done
+
+- **The target is the installed app** (Matt; decision 140 and the spec updated):
+  - **designed for:** standalone, upright 360–430 wide, sideways 640–930 × 340–430, after the system bars and safe areas;
+  - **in a browser tab: a floor.** Everything reachable, nothing cut; it may be tighter, and the zone rule may give way;
+  - **so** no compact HUD, and the 320-high `fixme` tests are gone.
+- **Test sizes:**
+  - `touch.spec.ts` and `touchPages.spec.ts` run at 360×640 and 430×900 upright, 640×340 and 930×430 sideways;
+  - **the range projects:**
+    - upright: 360×640, 375×667, 390×780, 412×860, 430×900;
+    - sideways: 640×340, 750×360, 860×390, 930×430;
+    - the tablet upright and `range-safari`;
+    - **new, `range-floor-640x320`:** the browser tab with its bars. There the sweep checks only that every control can be reached (on screen or by scrolling, and not covered in its own layer), not sizes or spacing.
+- **Found by the sweep at 640×340:** the loop editor's To field ran under Play from bar. The fields are a little tighter sideways now (10 px gap, 48 px inputs).
+- **Installing:**
+  - **The deployed app is installable:**
+    - the page links the manifest at `/pianomeister-online/manifest.webmanifest` (Vite adds the base);
+    - the manifest and its icons (192, 512, 180, SVG) load with the right types;
+    - Chrome's own check (`Page.getInstallabilityErrors`, Pixel 7 emulation, on the live site) reports **no errors and no manifest errors**;
+    - **nothing is missing.** There's no service worker, and Chrome doesn't need one to install: it dropped that requirement in 2023. Offline support stays its own roadmap item;
+    - whether Chrome offers Install also depends on its engagement heuristics, which only the phone can show.
+  - **Home's install card** (`InstallCard.vue`, in Home's card style, under the greeting):
+    - **Android Chrome:** "Install PianoMeister for full screen" and Install. Chrome's `beforeinstallprompt` is caught from the start (`main.ts`, `installPrompt.ts`), since it fires once and early;
+    - **iOS Safari:** "To install: Share, then Add to Home Screen", with the Share icon (new in `ICONS.ts`);
+    - **shown only on a phone in a browser tab.** Never on a tablet or the desktop; never once installed (`display-mode: standalone`, iOS's `navigator.standalone`, or `appinstalled`);
+    - **× dismisses it for good** (`installDismissed`, UI state);
+    - **the decision** is a pure function, `installOfferFor` (`src/core/layout`, 5 unit tests).
+- **Standalone:**
+  - **the iOS status bar** is black-translucent (`index.html` already had it), so the app draws under it; the safe-area tokens keep the HUD and pages clear of it;
+  - **Android's navigation or gesture bar sideways:** with `display: standalone`, Chrome lays the page out inside the system bars, so nothing sits under them. A camera cutout comes through as a safe-area inset, which the edges already respect. Only the phone can confirm this (checklist).
+- **The upright keyboard:**
+  - **It was right; my report was wrong.** Round 6's sheets show Fit song (C2–C6 for Moment musical, 29 white keys), and its table said 88 keys. Put beside Full 88 at the same size, the difference is plain: about twice as many, half as wide. That line is corrected above.
+  - **The default:** a fresh profile gets Fit song (`full88: false` in the UI state), on a fresh page and after a rotation from sideways (both checked).
+  - **Now asserted on what's drawn,** not only the switch: with a fresh profile, the hit line runs past both edges (wider than 1.3 × the screen); with Full 88 it's inside the screen.
+  - **The two upright sheets are redone** at the installed sizes and labelled Fit song.
+- **`CLAUDE.md`:** e2e runs on every PR (a docs-only change skips it) and by hand; it isn't a required check yet.
+- **Roadmap:** one idea, "Touch polish": the six open findings and tablet hover holding the HUD.
+
+### Side by side
+
+| Sheet                                               | Against                                         | Differences                                                                                                                                                        |
+| --------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `docs/design/m13/build/round7-portrait-360x640.jpg` | `phone-port-play`, `phone-library` (360×780)    | **Keyboard:** Fit song in both; the board's G2–C6 is a drawing, the build's C2–C6 is the song's whole octaves. **Library:** the sort header reads Title ↑ · Length |
+| `round7-portrait-430x900.jpg`                       | the same                                        | the same; the extra height goes to the highway                                                                                                                     |
+| `round7-landscape-640x340.jpg`, `…-930x430.jpg`     | `phone-land-play`, `phone-land-tools` (792×360) | as round 6: the transport is in the top band (option B)                                                                                                            |
+| `round7-install-card.jpg`                           | no board                                        | new: Chrome's and Safari's versions at 360×640                                                                                                                     |
+
+Checked by eye at the same size and state; there's no pixel diff, because no board is at these sizes.
+
+### Flakes
+
+| Test                                                                | Seen                                        | Action        |
+| ------------------------------------------------------------------- | ------------------------------------------- | ------------- |
+| `player.spec.ts:679`, the count-in shows the target bar dimmed      | once (round 5, local affected run)          | one-off, left |
+| `pages.spec.ts:62`, Stats closes back to where it was opened        | once (round 6, local affected run)          | one-off, left |
+| `starterLibrary.spec.ts:106`, a bookmark on a replaced song says so | once (CI, 49164223425, passed on its retry) | one-off, left |
+| `touchAudit` listening (24) and Stats (27), on demand               | once each (round 6, under four workers)     | one-off, left |
+
+None has flaked twice yet. A second time gets a fix.
+
+### Decisions I made that weren't in the instructions
+
+- **The card's place:** right under the greeting, above Resume, so it's seen first. Its heading is "Full screen".
+- **Phones only,** as asked, so tablets get no card, even in a tab.
+- **iOS:** Safari only (not Chrome, Firefox or Edge on iOS, whose Share menus differ). Chrome on Android gets the card only once it has offered its prompt, so a browser that can't install shows nothing.
+- **The floor's check** ignores what's under a drawer, a panel or its scrim. That's by design (decision 139); within a layer, a covered control counts.
+- **`display-mode` can't be emulated in Chromium,** so the "installed" test stands in `matchMedia` for that one query.
+
+### Checks
+
+_(filled in below once the runs finish)_
+
+### Questions
+
+1. **The card's wording:** "Full screen" as its heading, and "Install PianoMeister for full screen" with Install; on iOS, "To install: Share, then Add to Home Screen". Change anything?
+2. **On an Android tablet in a tab** there's no card. Should tablets get it too?
+
+### Review checklist (on the installed app)
+
+**Install it first:**
+
+- [ ] On the phone in Chrome, open Home: the card shows, and Install installs it.
+- [ ] Open the installed app: no card.
+- [ ] In a tab again, × the card: it doesn't come back after a reload.
+
+**The phone, installed:**
+
+- [ ] Upright: Fit song by default; Playback options → Keyboard → Full 88 and back.
+- [ ] Sideways both ways: nothing under the camera cutout, and nothing under the gesture or navigation bar.
+- [ ] The loop editor sideways: From, To and Play from are clear of each other.
+- [ ] The rest of round 6's phone list.
+
+**The Tab S4, installed:**
+
+- [ ] Round 6's tablet list.
+
+**An iPhone, if one is to hand:**
+
+- [ ] In Safari, Home shows the Share line; Add to Home Screen from there.
+- [ ] Installed, the status bar is see-through over the app, and the HUD and pages are clear of it and of the home indicator.
+
+**The sheets:**
+
+- [ ] `docs/design/m13/build/round7-*.jpg`
