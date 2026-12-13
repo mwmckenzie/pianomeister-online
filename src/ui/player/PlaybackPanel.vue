@@ -28,6 +28,11 @@ const props = defineProps<{
   readonly lastBar: number
   /** The mode the metronome icon turns on (the last one that wasn't off). */
   readonly metronomeOnMode: Exclude<MetronomeMode, 'off'>
+  /**
+   * On a phone held upright (milestone 13, rule 8): the song's octaves the keyboard fits, as
+   * "C2–C6", for the Keyboard section's Fit song | Full 88 switch; absent elsewhere.
+   */
+  readonly keyFitLabel?: string
 }>()
 const emit = defineEmits<{
   set: [range: LoopRange]
@@ -39,6 +44,11 @@ const emit = defineEmits<{
 }>()
 const open = defineModel<boolean>('open', { default: false })
 const tempoPercent = defineModel<number>('tempoPercent', { required: true })
+const full88 = defineModel<boolean>('full88', { default: false })
+const KEYBOARD_CHOICES = [
+  { value: 'fit', label: 'Fit song' },
+  { value: 'full', label: 'Full 88' },
+] as const
 const practice = usePracticeStore()
 // Only the × has a tooltip here (milestone 11 Phase 1d); reset icons keep their names.
 provide(resetTooltipsKey, false)
@@ -118,6 +128,24 @@ const backName = computed(() => practice.bookmark?.name ?? 'Full song')
         />
       </div>
       <SettingRow setting-key="audio.metronomeVolume" />
+    </section>
+    <section
+      v-if="keyFitLabel !== undefined"
+      class="section"
+      aria-label="Keyboard"
+      data-section="keyboard"
+    >
+      <h3 class="section-caps">Keyboard</h3>
+      <div class="row">
+        <span class="label">{{ full88 ? 'All 88 keys' : `${keyFitLabel} · the song's octaves` }}</span>
+        <SegmentedControl
+          :model-value="full88 ? 'full' : 'fit'"
+          :options="KEYBOARD_CHOICES"
+          label="Keyboard"
+          data-testid="keyboard-fit"
+          @update:model-value="full88 = $event === 'full'"
+        />
+      </div>
     </section>
     <!-- "Back to" and the name on its own dim line: auto names are long (up to two lines, then
          an ellipsis; the full name in the tooltip). -->

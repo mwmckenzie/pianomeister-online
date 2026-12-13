@@ -148,7 +148,7 @@ function showEveryone(): void {
 .combo-anchor {
   display: flex;
   align-items: center;
-  min-height: 38px;
+  min-height: max(38px, var(--target-min));
   border: 1px solid var(--border-field);
   border-radius: 10px;
   background: rgb(255 255 255 / 5%);
@@ -161,7 +161,7 @@ function showEveryone(): void {
 .combo-input {
   flex: 1;
   min-width: 0;
-  height: 36px;
+  height: max(36px, var(--target-min));
   padding: 0 12px;
   border: 0;
   background: transparent;
@@ -178,7 +178,7 @@ function showEveryone(): void {
   display: grid;
   place-items: center;
   align-self: stretch;
-  width: 36px;
+  width: max(36px, var(--target-min));
   border: 0;
   border-left: 1px solid rgb(255 255 255 / 10%);
   background: transparent;
@@ -208,7 +208,7 @@ function showEveryone(): void {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  min-height: 36px;
+  min-height: max(36px, var(--target-min));
   padding: 8px 10px;
   border-radius: 8px;
   font-size: var(--text-md);

@@ -152,7 +152,7 @@ const conflictLabel = computed(() =>
           <span v-else class="chip-group">
             <button
               type="button"
-              class="chip"
+              class="chip touch-hit"
               :disabled="fixed"
               :aria-label="`${command.label}: ${settings.keyLabel(key)}. Change`"
               data-testid="shortcut-key"
@@ -382,5 +382,28 @@ const conflictLabel = computed(() =>
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
+}
+
+/*
+ * A touch screen has no hover (milestone 13, round 6): the × is always there, beside its chip as
+ * a full target, not hidden at the chip's corner.
+ */
+:root[data-columns='one'] .chip-group {
+  gap: 4px;
+}
+
+:root[data-columns='one'] .remove {
+  position: static;
+  width: var(--target-min);
+  height: var(--target-min);
+  border-radius: 8px;
+  background: transparent;
+  font-size: var(--text-md);
+  opacity: 1;
+}
+
+:root[data-columns='one'] .add {
+  width: var(--target-min);
+  height: var(--target-min);
 }
 </style>

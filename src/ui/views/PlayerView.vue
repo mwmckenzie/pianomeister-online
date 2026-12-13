@@ -15,6 +15,10 @@ import {
 import { RouterView, useRoute, useRouter } from 'vue-router'
 
 import type { CommandId } from '@/core/commands/CommandId'
+import { panelsOver, PHONE_LANDSCAPE_TOP_BAND } from '@/core/layout/formFactorOf'
+import { zoneBelow } from '@/core/zone/zoneBelow'
+import { fitOctaves } from '@/core/layout/fitOctaves'
+import { noteName } from '@/core/noteName'
 import type { TransportState } from '@/core/transport/TransportState'
 import { commandForEvent } from '@/core/commands/shortcutBindings'
 import { tempoSliderRange } from '@/core/practice/tempoSliderRange'
@@ -57,6 +61,13 @@ import { usePlaylistStore } from '../stores/playlistStore'
 import { useStatsStore } from '../stores/statsStore'
 import { playerActionsKey } from '../player/playerActionsKey'
 import HudToggle from '../player/HudToggle.vue'
+import HudRoundButton from '../player/HudRoundButton.vue'
+import type { AppDrawerItem } from '../player/AppDrawerItem'
+import PhoneAppDrawer from '../player/PhoneAppDrawer.vue'
+import PhoneToolsDrawer from '../player/PhoneToolsDrawer.vue'
+import PhoneToolsFaded from '../player/PhoneToolsFaded.vue'
+import type { ToolsState } from '../player/ToolsState'
+import { useFormFactor } from '../layout/useFormFactor'
 import PlaybackPanel from '../player/PlaybackPanel.vue'
 import PlayerTimeline from '../player/PlayerTimeline.vue'
 import type { Playhead } from '../player/Playhead'
@@ -244,6 +255,77 @@ const controlsHidden = useIdleHide(
     !settingsOpen.value &&
     !playbackOpen.value,
 )
+
+/*
+ * Milestone 13: the form factor. On a phone held sideways the two icon columns collapse into
+ * round buttons that open drawers (decision 3); on phones and tablets upright too, panels open
+ * over the player instead of beside it, and opening one pauses playback (decision 4).
+ */
+const form = useFormFactor()
+const phoneLandscape = computed(() => form.value === 'phone-landscape')
+const phonePortrait = computed(() => form.value === 'phone-portrait')
+/** Either way round, a phone's HUD has the round buttons and drawers instead of the columns. */
+const phoneHud = computed(() => phoneLandscape.value || phonePortrait.value)
+/**
+ * A phone held upright fits the keyboard to the song in whole octaves, unless Full 88 is on in
+ * Playback options (milestone 13, rule 8); every other layout shows all 88 keys.
+ */
+const songOctaves = computed(() => {
+  const song = loaded.value
+  return song === null ? null : fitOctaves(song.notes.map((note) => note.midi))
+})
+const keyFit = computed(() => (phonePortrait.value && !ui.full88 ? songOctaves.value : null))
+const keyFitLabel = computed(() => {
+  const fit = songOctaves.value
+  return phonePortrait.value && fit !== null
+    ? `${noteName(fit.low)}–${noteName(fit.high)}`
+    : undefined
+})
+watch(keyFit, (fit) => engine?.setKeyFit(fit))
+const overPanels = computed(() => panelsOver(form.value))
+const appDrawerOpen = ref(false)
+const toolsDrawerOpen = ref(false)
+/** The profile switcher, opened from its menu item or the phone drawer's "Me · switch". */
+const profileOpen = ref(false)
+// Playing, once the controls auto-hide: the app drawer closes itself back to its button; the
+// tools drawer stays open but fades to its button and three tools (PhoneToolsFaded).
+watch(controlsHidden, (hidden) => {
+  if (hidden) appDrawerOpen.value = false
+})
+// One drawer at a time: opening one shuts the other.
+watch(appDrawerOpen, (open) => {
+  if (open) toolsDrawerOpen.value = false
+})
+watch(toolsDrawerOpen, (open) => {
+  if (open) appDrawerOpen.value = false
+})
+watch(phoneHud, (phone) => {
+  if (phone) return
+  appDrawerOpen.value = false
+  toolsDrawerOpen.value = false
+})
+/** The tools drawer's card: open and not faded. */
+const toolsCardOpen = computed({
+  get: () => toolsDrawerOpen.value && !controlsHidden.value,
+  set: (open: boolean) => (toolsDrawerOpen.value = open),
+})
+/** A panel over the player (decision 4): playback pauses while it's open. */
+const panelOverPlayer = computed(
+  () =>
+    overPanels.value &&
+    (playbackOpen.value || ui.sidebarOpen || profileOpen.value || pickerOpen.value),
+)
+watch(panelOverPlayer, (open) => {
+  if (!open) return
+  waitingToPlay.value = false
+  if (session?.transport.state === 'playing') session.transport.pause()
+})
+/** Closes whichever panel is over the player (a tap on the dimmed player beside it). */
+function closePanelOver(): void {
+  playbackOpen.value = false
+  ui.sidebarOpen = false
+  profileOpen.value = false
+}
 
 /** Tracks focus within the playfield panel (focusout to a child is followed by a focusin). */
 function trackSidebarFocus(event: FocusEvent): void {
@@ -1097,7 +1179,13 @@ watch(sceneStill, (still) => engine?.setFrozen(still))
  */
 function zoneNow() {
   if (sceneStill.value || onBench.value || listening.active) return null
-  return engine?.protectedZone() ?? null
+  return ruledZone()
+}
+
+/** The engine's zone as the rule has it: a phone held sideways keeps its top band out (decision 139). */
+function ruledZone() {
+  const zone = engine?.protectedZone() ?? null
+  return zone !== null && phoneLandscape.value ? zoneBelow(zone, PHONE_LANDSCAPE_TOP_BAND) : zone
 }
 watch(onWelcome, (welcome) => {
   if (!welcome) return
@@ -1108,10 +1196,13 @@ watch(onWelcome, (welcome) => {
 /** The overview strip (brief decision 105): open state kept across reloads, hidden on overlays. */
 /**
  * Below this many px between the columns the strip isn't shown (the chevron and V open the
- * loop editor instead); it comes back by itself when there's room again.
+ * loop editor instead); it comes back by itself when there's room again. Never on a phone
+ * (milestone 13): sideways, even 930 px wide, it would reach down into the protected zone.
  */
 const STRIP_MIN_ROOM = 360
-const stripFits = computed(() => stripBox.value.room >= STRIP_MIN_ROOM)
+const stripFits = computed(
+  () => !form.value.startsWith('phone') && stripBox.value.room >= STRIP_MIN_ROOM,
+)
 const stripShown = computed(
   () =>
     ui.overviewOpen &&
@@ -1175,6 +1266,9 @@ provide(overviewHostKey, {
   playFrom: (bar) => {
     seekBar(bar)
     if (!playing.value) togglePlay()
+  },
+  pause: () => {
+    if (playing.value) togglePlay()
   },
   loadBookmark,
   saveSelection,
@@ -1324,6 +1418,73 @@ function togglePreRoll(): void {
 }
 
 const preRollBeats = computed(() => practice.current.preRollBeats)
+
+/** The phone's practice tools (milestone 13): the right column's states, as its toggles show. */
+const toolsState = computed<ToolsState>(() => {
+  const range = shownLoop.value
+  const beats = preRollBeats.value
+  const metronome = metronomeMode.value
+  return {
+    overviewOpen: stripShown.value,
+    loopOn: range !== null,
+    loopValue:
+      range === null
+        ? 'off'
+        : range.startBar === range.endBar
+          ? `bar ${range.startBar}`
+          : `bars ${range.startBar}–${range.endBar}`,
+    tempoPercent: tempoPercent.value,
+    preRollOn: beats > 0,
+    preRollValue: beats > 0 ? `${beats} ${beats === 1 ? 'beat' : 'beats'}` : 'off',
+    metronomeOn: metronome !== 'off',
+    metronomeValue: metronome === 'off' ? 'off' : metronome === 'preRoll' ? 'pre-roll' : 'on',
+    canSave: entry.value !== null,
+    playbackOpen: playbackOpen.value,
+  }
+})
+
+/** Playback options from the tools drawer: the drawer gives way to the panel over the player. */
+function openPlaybackFromTools(): void {
+  toolsDrawerOpen.value = false
+  playbackOpen.value = true
+}
+
+/** The phone's app drawer (decision 3): the desktop app menu's places, plus Bookmarks and Playlists. */
+function goFromDrawer(item: AppDrawerItem): void {
+  switch (item) {
+    case 'home':
+      goHome()
+      return
+    case 'picker':
+      openPicker()
+      return
+    case 'library':
+      openLibrary()
+      return
+    case 'bookmarks':
+      void router.push({ name: 'bookmarks' })
+      return
+    case 'playlists':
+      void router.push({ name: 'playlists' })
+      return
+    case 'stats':
+      openStats()
+      return
+    case 'playfield':
+      toggleSidebar()
+      return
+    case 'settings':
+      openSettings()
+      return
+    case 'profile':
+      // One profile: nothing to switch to, so its place in Settings.
+      if (profiles.profiles.length > 1) profileOpen.value = true
+      else {
+        ui.settingsTabRequest = 'profiles'
+        openSettings()
+      }
+  }
+}
 
 /** What each player command does; its keys come from the shortcuts (decisions 80, 88). */
 const PLAYER_ACTIONS: Readonly<Partial<Record<CommandId, () => void>>> = {
@@ -1570,7 +1731,7 @@ onMounted(() => {
       pianomeisterLabels: labels,
       pianomeisterNoteColors: () => engine?.noteColorHexes() ?? null,
       // Design rule 1 (milestone 11 Phase 1d): the zone on screen, whatever is showing.
-      pianomeisterZone: () => engine?.protectedZone() ?? null,
+      pianomeisterZone: ruledZone,
       // Timing under load (milestone 11 Phase 4): each drawn frame's song position against the
       // visual clock, a busy main thread, and a loop.
       pianomeisterTiming: {
@@ -1673,6 +1834,7 @@ onMounted(() => {
     engine.mount(canvas.value)
     autoQuality.attachEngine(engine)
     engine.setFrozen(sceneStill.value)
+    engine.setKeyFit(keyFit.value)
     protectedZone.setSource(zoneNow)
     resizeObserver = new ResizeObserver(() => engine?.resize())
     resizeObserver.observe(canvas.value)
@@ -1730,6 +1892,9 @@ onBeforeUnmount(() => {
       welcome: onWelcome,
       editor: onEditor,
       overview: stripShown,
+      'phone-landscape': phoneLandscape,
+      'phone-portrait': phonePortrait,
+      'panels-over': overPanels,
     }"
     :style="{ '--title-room': `${stripBox.titleRoom}px` }"
   >
@@ -1864,7 +2029,22 @@ ${customHint}`
             </p>
           </section>
 
+          <!-- A phone held sideways: the column is one round button and a drawer (decision 3). -->
+          <HudRoundButton
+            v-if="phoneHud"
+            icon="list"
+            label="Menu"
+            :expanded="appDrawerOpen"
+            class="drawer-button"
+            :class="{
+              dim: controlsHidden,
+              gone: phonePortrait && toolsDrawerOpen && controlsHidden,
+            }"
+            data-testid="open-app-drawer"
+            @click="appDrawerOpen = !appDrawerOpen"
+          />
           <nav
+            v-else
             class="app-menu fades"
             :class="{ hidden: controlsHidden }"
             aria-label="App"
@@ -1931,7 +2111,7 @@ ${customHint}`
               data-testid="menu-shortcuts"
               @click="ui.shortcutsOpen = true"
             />
-            <ProfileMenu v-if="profiles.profiles.length > 1" />
+            <ProfileMenu v-if="profiles.profiles.length > 1" v-model:open="profileOpen" />
           </nav>
         </div>
 
@@ -1995,7 +2175,7 @@ ${customHint}`
             </div>
             <!-- Each toggle's text is its status at rest and "Name · status" on hover or focus,
                  in one place (Phase 1e); it is also the button's name. -->
-            <div class="toggles">
+            <div v-if="!phoneHud" class="toggles">
               <HudToggle
                 icon="playbackOptions"
                 :on="playbackOpen"
@@ -2066,6 +2246,28 @@ ${customHint}`
             </div>
           </section>
 
+          <!-- The tools drawer faded (decision 3): where the transport was, which has faded too
+               (round 3, option B: in the top band on the bpm's line, clear of the zone). -->
+          <PhoneToolsFaded
+            v-if="phoneHud && toolsDrawerOpen && controlsHidden"
+            class="faded-slot"
+            :state="toolsState"
+            @loop="toggleLoop"
+            @tempo-step="stepTempo"
+            @metronome="toggleMetronome"
+          />
+          <div v-if="phoneHud" class="tools-anchor">
+            <HudRoundButton
+              icon="sliders"
+              label="Practice tools"
+              :expanded="toolsDrawerOpen"
+              class="drawer-button"
+              :class="{ dim: controlsHidden && !toolsDrawerOpen }"
+              data-testid="open-tools-drawer"
+              @click="toolsDrawerOpen = !toolsDrawerOpen"
+            />
+          </div>
+
           <p class="status">
             <span v-if="waitingToPlay" data-testid="waiting-to-play"
               >Waiting for piano samples ·
@@ -2095,12 +2297,23 @@ ${customHint}`
         @focusout="trackSidebarFocus($event)"
       />
     </Transition>
+    <!-- On phones and tablets upright, panels open over the player (decision 4): tapping the
+         dimmed player beside one closes it. -->
+    <div
+      v-if="panelOverPlayer && !pickerOpen"
+      class="panel-scrim"
+      aria-hidden="true"
+      data-testid="panel-scrim"
+      @click="closePanelOver"
+    />
     <!-- Tempo, loop and profile open here, beside the playfield (DockedPanel). -->
     <div id="player-dock" class="dock" />
     <PlaybackPanel
       v-model:open="playbackOpen"
       v-model:tempo-percent="tempoPercent"
       v-model:metronome-on-mode="lastMetronomeMode"
+      v-model:full88="ui.full88"
+      :key-fit-label="keyFitLabel"
       :current-bpm="hudText.currentBpm"
       :loop="shownLoop"
       :draft="loopDraft"
@@ -2112,6 +2325,32 @@ ${customHint}`
       @nudge="loopNudge.nudge"
       @revert="practice.backToLoaded()"
     />
+
+    <template v-if="phoneHud && !listening.active">
+      <PhoneAppDrawer
+        v-model:open="appDrawerOpen"
+        :profile-name="profiles.active.name"
+        :playfield-open="ui.sidebarOpen"
+        @go="goFromDrawer"
+      />
+      <PhoneToolsDrawer
+        v-model:open="toolsCardOpen"
+        :state="toolsState"
+        @overview="toggleOverview"
+        @loop="toggleLoop"
+        @tempo-step="stepTempo"
+        @pre-roll="togglePreRoll"
+        @metronome="toggleMetronome"
+        @save="saveAsBookmark"
+        @playback-options="openPlaybackFromTools"
+      />
+      <!-- The profile switcher from "Me · switch" (the desktop menu's item has its own). -->
+      <ProfileMenu
+        v-if="profiles.profiles.length > 1"
+        v-model:open="profileOpen"
+        :with-trigger="false"
+      />
+    </template>
 
     <SongPicker
       v-if="pickerLoaded"
@@ -2156,7 +2395,10 @@ ${customHint}`
 .stage {
   position: relative;
   min-width: 0;
-  overflow: hidden;
+  /* Clip, not hidden: the stage never scrolls. The timeline's playhead carrier overhangs its
+     right edge by the played share, and on a phone something scrolled the stage sideways by it,
+     shifting the whole HUD off the screen (milestone 13, round 2). */
+  overflow: clip;
 }
 
 .canvas {
@@ -2203,8 +2445,8 @@ ${customHint}`
   top: 2px;
   right: 24px;
   display: grid;
-  width: 24px;
-  height: 24px;
+  width: max(24px, var(--target-min));
+  height: max(24px, var(--target-min));
   place-items: center;
   padding: 0;
   border: 0;
@@ -2244,6 +2486,11 @@ ${customHint}`
   top: 0;
   right: 56px;
   left: 28px;
+}
+
+/* A tablet upright: the overview toggle is a 48 px target, so the strip ends 8 px short of it. */
+:root[data-form='tablet-portrait'] .timeline-strip {
+  right: calc(24px + var(--target-min) + 8px);
 }
 
 .side {
@@ -2445,6 +2692,336 @@ ${customHint}`
 .sidebar-leave-to {
   opacity: 0;
   transform: translateX(calc(var(--move) * 40px));
+}
+
+/*
+ * Milestone 13, phones and tablets upright: panels open over the player, which keeps its size
+ * (decision 4). The playfield panel and the docked panels leave the grid for the right edge, over
+ * a scrim that dims the player beside them.
+ */
+.player.panels-over {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.player.panels-over > .sidebar,
+.player.panels-over > .dock {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  width: min(calc(400px + var(--safe-right)), 100%);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) 0;
+  background: var(--bg);
+}
+
+.player.panels-over > .dock > :deep(.side-panel) {
+  width: 100%;
+}
+
+.panel-scrim {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  background: rgb(5 7 15 / 55%);
+}
+
+/*
+ * Milestone 13, a phone held sideways (board phone-land-play): today's HUD, scaled into the
+ * corners above the protected zone (bar:beat about 40 px, bpm about 38 px), the columns as two
+ * round buttons where they start on the desktop.
+ */
+.player.phone-landscape .timeline-strip {
+  top: var(--safe-top);
+  right: calc(52px + var(--safe-right));
+  left: calc(20px + var(--safe-left));
+}
+
+.player.phone-landscape .overview-toggle {
+  top: var(--safe-top);
+  right: calc(6px + var(--safe-right));
+  width: var(--target-min);
+  height: var(--target-min);
+}
+
+.player.phone-landscape .side {
+  top: calc(32px + var(--safe-top));
+}
+
+/* Sideways on an iPhone the notch takes one side: the columns keep clear of it. */
+/* Only as wide as its words: the composer line stretched its box over the zone's edge, with
+   nothing drawn there (round 6, 750–860 px wide). */
+.player.phone-landscape .bar-of {
+  align-self: flex-start;
+}
+
+.player.phone-landscape .left {
+  left: calc(20px + var(--safe-left));
+}
+
+.player.phone-landscape .right {
+  right: calc(20px + var(--safe-right));
+}
+
+.player.phone-landscape .song {
+  --text-hero: 40px;
+}
+
+/* The narrowest phones sideways (under 720 wide): bar:beat at 32 px, or its corner crosses the
+   zone's edge in 4/4 (14 px at 640 wide; round 8). Nothing else moves. */
+@media (max-width: 719px) {
+  .player.phone-landscape .song {
+    --text-hero: 32px;
+  }
+}
+
+.player.phone-landscape .tempo {
+  --text-hero: 38px;
+}
+
+.player.phone-landscape .title {
+  font-size: var(--text-base);
+}
+
+.player.phone-landscape .composer,
+.player.phone-landscape .sub {
+  font-size: var(--text-xs);
+}
+
+.player.phone-landscape .time {
+  margin-top: 0 !important;
+}
+
+/*
+ * Round 3, option B: the transport in the top band on the bpm's line, left of the bpm, clear of
+ * the zone's trapezoid (the board's place under the bpm crossed its right edge at 792 × 360); the
+ * faded tools take its place while it's faded. The tools button stays under the tempo text.
+ */
+.player.phone-landscape .right {
+  display: grid;
+  grid-template-areas:
+    'slot tempo'
+    '. tools'
+    '. status';
+  grid-template-columns: auto auto;
+  align-items: start;
+  justify-items: end;
+  column-gap: 16px;
+}
+
+.player.phone-landscape .tempo {
+  grid-area: tempo;
+}
+
+.player.phone-landscape .playback,
+.player.phone-landscape .faded-slot {
+  grid-area: slot;
+  margin-top: 0;
+}
+
+/*
+ * A 44 px row from y 28, right under the timeline, to y 72: at the default look-ahead the zone's
+ * top edge is at y 106 in 3/4 and y 75 in 4/4 at 792 × 360 (round 3, measured).
+ */
+.player.phone-landscape .playback,
+.player.phone-landscape .faded-slot {
+  margin-top: -4px;
+}
+
+.player.phone-landscape .tools-anchor {
+  grid-area: tools;
+}
+
+.player.phone-landscape .status {
+  grid-area: status;
+}
+
+.player.phone-landscape .transport :deep(.icon-button.lg) {
+  width: 44px;
+  height: 44px;
+}
+
+.player.phone-portrait .transport :deep(.icon-button.lg) {
+  width: 52px;
+  height: 52px;
+}
+
+/*
+ * Milestone 13, a phone held upright (board phone-port-play): the HUD stacked in a band above the
+ * playfield, which starts under it; the transport row with ☰ and the tools button at its ends.
+ */
+.player.phone-portrait {
+  --hud-band: calc(236px + var(--safe-top));
+}
+
+.player.phone-portrait .canvas {
+  position: absolute;
+  top: var(--hud-band);
+  left: 0;
+  height: calc(100% - var(--hud-band));
+}
+
+.player.phone-portrait .timeline-strip {
+  top: var(--safe-top);
+  right: 52px;
+  left: 12px;
+}
+
+.player.phone-portrait .overview-toggle {
+  top: var(--safe-top);
+  right: 4px;
+  width: var(--target-min);
+  height: var(--target-min);
+}
+
+.player.phone-portrait .side {
+  top: calc(36px + var(--safe-top));
+}
+
+.player.phone-portrait .left {
+  left: 12px;
+  max-width: calc(100% - 150px);
+}
+
+.player.phone-portrait .right {
+  right: 12px;
+  left: 12px;
+}
+
+.player.phone-portrait .song {
+  --text-hero: 40px;
+}
+
+.player.phone-portrait .tempo {
+  --text-hero: 34px;
+}
+
+.player.phone-portrait .title {
+  font-size: var(--text-base);
+}
+
+.player.phone-portrait .composer,
+.player.phone-portrait .sub {
+  font-size: var(--text-xs);
+}
+
+.player.phone-portrait .time {
+  margin-top: 0 !important;
+}
+
+/* The transport row, 140 px under the columns' top: centred, the round buttons at its ends. */
+.player.phone-portrait .playback,
+.player.phone-portrait .faded-slot {
+  position: absolute;
+  top: 140px;
+  left: 50%;
+  margin: 0;
+  translate: -50% 0;
+}
+
+.player.phone-portrait .faded-slot {
+  top: 144px;
+}
+
+.player.phone-portrait .playback :deep(.transport) {
+  margin-right: 0;
+}
+
+.player.phone-portrait .tools-anchor {
+  position: absolute;
+  top: 144px;
+  right: 0;
+}
+
+.player.phone-portrait .drawer-button {
+  margin-top: 0;
+}
+
+.player.phone-portrait .left .drawer-button {
+  position: absolute;
+  top: 144px;
+  left: 0;
+}
+
+/* The faded row is narrower in portrait: no tempo icon, the value tight between − and +. */
+.player.phone-portrait .faded-slot :deep(.tempo-icon) {
+  display: none;
+}
+
+.player.phone-portrait .faded-slot :deep(.percent) {
+  min-width: 0;
+  margin: 0 -4px;
+  white-space: nowrap;
+}
+
+/* Panels come up from the bottom over the player (board phone-port-sheet). */
+.player.phone-portrait.panels-over > .sidebar,
+.player.phone-portrait.panels-over > .dock {
+  top: auto;
+  left: 0;
+  width: 100%;
+  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+  height: min(67%, calc(100% - 64px));
+  border-radius: 20px 20px 0 0;
+  overflow: hidden;
+}
+
+/* The board's grab handle (a mark only: the panel closes with its ×, or a tap above it). */
+.player.phone-portrait.panels-over > .sidebar::before,
+.player.phone-portrait.panels-over > .dock::before {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  left: calc(50% - 20px);
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 22%);
+  content: '';
+}
+
+.player.phone-portrait > .sidebar-enter-from,
+.player.phone-portrait > .sidebar-leave-to {
+  transform: translateY(calc(var(--move) * 40px));
+}
+
+.drawer-button {
+  margin-top: 8px;
+}
+
+/* Idle while playing: the buttons dim with the controls (the board's faded ☰) but stay. */
+.drawer-button.dim {
+  opacity: 0.4;
+}
+
+/* Upright, ☰ steps aside while the tools are faded: their row needs its place (round 4); a touch
+   brings it back with the rest. */
+.drawer-button.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tools-anchor {
+  position: relative;
+  align-self: flex-end;
+}
+
+/* Home on a phone (board phone-home): of the HUD only ☰, at the top left. */
+.player.welcome.phone-landscape .song,
+.player.welcome.phone-portrait .song {
+  display: none;
+}
+
+.player.welcome.phone-landscape .side.left,
+.player.welcome.phone-portrait .side.left {
+  z-index: 1;
+  top: calc(12px + var(--safe-top));
+}
+
+.player.welcome .left .drawer-button {
+  position: static;
+  margin: 0;
 }
 
 @media (width < 900px) {

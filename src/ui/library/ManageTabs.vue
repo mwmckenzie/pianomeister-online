@@ -22,7 +22,7 @@ const TABS = [
       :key="tab.name"
       :to="{ name: tab.name }"
       replace
-      class="tab"
+      class="tab touch-hit"
       :class="{ active: active === tab.name }"
       :aria-current="active === tab.name ? 'page' : undefined"
       :data-testid="`tab-${tab.name}`"
@@ -71,5 +71,14 @@ const TABS = [
   border-radius: 4px;
   outline: none;
   box-shadow: var(--focus-ring-field);
+}
+
+/* A phone: the three tabs fit beside the × (board phone-library). */
+:root[data-form^='phone'] .tabs {
+  gap: 16px;
+}
+
+:root[data-form^='phone'] .tab {
+  font-size: var(--text-lg);
 }
 </style>

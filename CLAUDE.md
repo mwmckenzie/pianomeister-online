@@ -16,6 +16,7 @@ Browser-based piano practice visualizer: MIDI songs scroll down a perspective no
 - `npm run test:e2e:smoke` — the `@smoke` set only (~17 main-path tests)
 - `npm run test:e2e` — the full functional suite (chromium + polish) against the production preview. **Only when asked;** the full suite runs in CI.
 - `npm run test:e2e:dev` — Playwright against the dev server (5173, reused if running) for quick checks. Expect flakes in full runs: on the dev server the ~230 sample downloads saturate HTTP/1.1's six connections and lazy chunks queue behind them.
+- `npx playwright test --project=range-360x640` (and the other `range-*` projects: the phone range, a tablet upright, `range-safari`) — the touch sweep and audit (`@range`), on demand only; `node scripts/touch-audit-matrix.mjs` prints the audit's matrix. `--project=webkit-touch` runs `touch.spec.ts` on WebKit, on demand.
 - `npm run test:visual` / `npm run test:perf` — visual review shots / frame timings, also against the production preview. Only when a milestone asks; never in CI.
 - `npm run bench:hands -- <folder>` — scores the hand-split methods on a **local** folder of MIDI files with tracks named right/left (`--algos=beam,chord`, `--params=<JSON>`). Never commit those files; not part of `check`.
 - `npm run perf:fast` — the fast loop of perf work (see Performance work). Not part of `check`.
@@ -29,7 +30,7 @@ Keep local test time small; the full e2e suite runs in CI.
 
 1. **Unit tests.** While working, run only the related tests (`npm run test:unit:changed`, or `npx vitest related <files> --run`). Run the full `npm run check` once, before a PR (and whenever you call a task done).
 2. **E2e tags.** Every functional spec test carries an area tag at the start of its title:
-   - Areas: `@player`, `@library`, `@bookmarks`, `@looks`, `@loop`, `@welcome`, `@stats`, `@settings`, `@shortcuts`, `@playlists`, `@cages`, `@hands`, `@colours`, `@bench`, `@stages`; others as areas arrive.
+   - Areas: `@player`, `@library`, `@bookmarks`, `@looks`, `@loop`, `@welcome`, `@stats`, `@settings`, `@shortcuts`, `@playlists`, `@cages`, `@hands`, `@colours`, `@bench`, `@stages`, `@touch`; others as areas arrive.
    - About 15 main-path tests also carry `@smoke` (a minute or two).
    - New specs and tests get a tag. When a new source folder appears, add it to the map in `scripts/e2e-affected.mjs`.
 3. **During a milestone,** run only `npm run test:e2e:affected` locally. Never the full suite locally unless asked.
@@ -38,10 +39,10 @@ Keep local test time small; the full e2e suite runs in CI.
    - Suspected flakes: `--last-failed --repeat-each=3`.
    - A failure only CI shows: reproduce it with `CI=1` (headless, so software WebGL) and `PW_CPU_THROTTLE=8` (or more), which slows each page's main thread to about a runner's speed.
    - Fix them or name them in the report. Never re-run the whole suite to confirm.
-5. **CI:** the `check` job (`.github/workflows/ci.yml`: type-check, lint, unit tests, build) runs on every pull request and is the required check. The full e2e suite (`.github/workflows/e2e.yml`) runs **on manual trigger only** until CI e2e is workable (roadmap, milestone 11 Phase 5):
+5. **CI:** the `check` job (`.github/workflows/ci.yml`: type-check, lint, unit tests, build) runs on every pull request and is the required check. The full e2e suite (`.github/workflows/e2e.yml`) runs on every pull request to main (a docs-only change skips it) and by hand (Actions → E2E → Run workflow). It isn't a required check yet:
    - On the production build, sharded across 4 runners, with 1 retry.
    - A test that passes on its retry is listed as flaky in the job summary and doesn't fail the job.
-   - The visual, perf, range and sheet projects never run in CI or automatically, only when a milestone asks.
+   - The visual, perf, range, webkit-touch and sheet projects never run in CI or automatically, only when a milestone asks.
 6. **Before opening a PR:** `npm run check` and `npm run test:e2e:affected`. **After pushing:** read CI with `gh pr checks <n>` and fix real failures.
 7. **Waits:** wait on state (an element gone, an attribute set, a still frame), never on a fixed sleep for an animation or timer. The expect timeout (10 s) is a safety net for loads under parallel load, not a reason to wait.
 
@@ -120,6 +121,7 @@ The rules (also at the top of `docs/roadmap.md`, with the history):
 3. **Fixes after a merge** are `fix(mN)` PRs, where N is the milestone whose work introduced the bug, where known; otherwise the current milestone.
 4. **Small fixes found together go out together:** one PR, with each fix's milestone named in its description (rule 3 still decides the numbers), not one PR per fix.
 5. **The roadmap's history table is updated once per milestone, by that milestone's own branch:** it adds rows for everything merged since the last update. Fix PRs don't touch `docs/roadmap.md`.
+6. **Before asking for a merge, update the PR's title and description to cover the whole milestone,** not only its first round: the squash commit takes them.
 
 ## Working rules
 

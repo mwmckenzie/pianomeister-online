@@ -58,8 +58,8 @@ function picked(event: Event): void {
 }
 
 .swatch {
-  width: 36px;
-  height: 36px;
+  width: max(36px, var(--target-min));
+  height: max(36px, var(--target-min));
   padding: 0;
   border: 1px solid var(--border-strong);
   border-radius: 10px;
@@ -78,7 +78,7 @@ function picked(event: Event): void {
 
 .hex {
   width: 6.5em;
-  min-height: 36px;
+  min-height: max(36px, var(--target-min));
   padding: 0 var(--space-3);
   border: 1px solid var(--border);
   border-radius: 10px;

@@ -6,6 +6,9 @@ import type { SettingsTabId } from '@/core/settings/SettingHome'
 import { SETTINGS_LAYOUT } from '@/core/settings/SETTINGS_LAYOUT'
 
 import AppButton from '../components/AppButton.vue'
+import AppPopover from '../components/AppPopover.vue'
+import ProfileBadge from '../components/ProfileBadge.vue'
+import { useProfileStore } from '../stores/profileStore'
 import AppPage from '../components/AppPage.vue'
 import TabbedWindow from '../components/TabbedWindow.vue'
 import { pageListCommand } from '../input/pageListCommand'
@@ -80,6 +83,33 @@ function resetShortcuts(): void {
   toasts.showUndo('Shortcuts reset to defaults', () => settings.restoreShortcuts(previous))
 }
 
+/** A phone's list of tabs says what's in each (board phone-settings). */
+const HINTS: Record<string, string> = {
+  practice: 'Tempo steps, pre-roll, practice tempo',
+  audio: 'Volume, sound, metronome',
+  appearance: 'Colours, motion, player controls',
+  shortcuts: 'When a keyboard is connected',
+  profiles: 'Profiles on this device, their colours',
+  library: 'Hand detection, backup, storage',
+  about: 'Version, credits, licences',
+}
+/*
+ * A phone's profile row over the list (board phone-settings): Switch, and ⋯ with Rename and
+ * Delete, which open the Profiles tab doing just that (ProfilesTab answers ui.profileAction).
+ */
+const profiles = useProfileStore()
+const switchOpen = ref(false)
+const moreOpen = ref(false)
+async function switchProfile(id: string): Promise<void> {
+  switchOpen.value = false
+  if (id !== profiles.activeId) await profiles.switchTo(id)
+}
+function profileAction(action: 'rename' | 'delete'): void {
+  moreOpen.value = false
+  ui.profileAction = action
+  active.value = 'profiles'
+}
+
 const tabs = computed(() => {
   const settingsTabs = SETTINGS_LAYOUT.tabs.map((t) => ({
     value: t.id,
@@ -92,7 +122,7 @@ const tabs = computed(() => {
     { value: 'profiles', title: 'Profiles' },
     ...settingsTabs.filter((t) => t.value === 'library'),
     { value: 'about', title: 'About' },
-  ]
+  ].map((t) => ({ ...t, hint: HINTS[t.value] }))
 })
 /** Next / Previous tab (decision 90) step through the tabs and wrap around. */
 function onKeyDown(event: KeyboardEvent): void {
@@ -129,6 +159,72 @@ const changed = computed(() =>
       close-testid="close-settings"
       @close="open = false"
     >
+      <template #nav-header>
+        <h3 class="section-caps nav-caps">Profile</h3>
+        <div class="profile-row" data-testid="settings-profile-row">
+          <ProfileBadge :name="profiles.active.name" :color="profiles.active.color" :size="40" />
+          <span class="profile-names">
+            <span class="profile-name">{{ profiles.active.name }}</span>
+            <span class="profile-count"
+              >{{ profiles.profiles.length }}
+              {{ profiles.profiles.length === 1 ? 'profile' : 'profiles' }} on this device</span
+            >
+          </span>
+          <AppPopover
+            v-if="profiles.profiles.length > 1"
+            v-model:open="switchOpen"
+            side="bottom"
+            align="end"
+            label="Switch profile"
+          >
+            <template #trigger>
+              <AppButton data-testid="settings-profile-switch">Switch</AppButton>
+            </template>
+            <div class="menu" role="menu">
+              <button
+                v-for="profile in profiles.profiles"
+                :key="profile.id"
+                type="button"
+                role="menuitemradio"
+                :aria-checked="profile.id === profiles.activeId"
+                :data-testid="`settings-switch-${profile.name}`"
+                @click="switchProfile(profile.id)"
+              >
+                {{ profile.name }}
+              </button>
+            </div>
+          </AppPopover>
+          <AppPopover v-model:open="moreOpen" side="bottom" align="end" label="Profile actions">
+            <template #trigger>
+              <AppButton
+                icon="more"
+                aria-label="Profile actions"
+                data-testid="settings-profile-more"
+              />
+            </template>
+            <div class="menu" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="settings-profile-rename"
+                @click="profileAction('rename')"
+              >
+                Rename…
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="danger"
+                :disabled="profiles.profiles.length < 2"
+                data-testid="settings-profile-delete"
+                @click="profileAction('delete')"
+              >
+                Delete…
+              </button>
+            </div>
+          </AppPopover>
+        </div>
+      </template>
       <template #practice><PracticeTab @navigate="open = false" /></template>
       <template #audio><AudioTab @navigate="open = false" /></template>
       <template #appearance>
@@ -191,5 +287,60 @@ const changed = computed(() =>
 .count {
   color: var(--text-4);
   font-size: var(--text-sm);
+}
+
+.nav-caps {
+  margin: 8px 0 4px;
+}
+
+.profile-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 8px 0 12px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.profile-names {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.profile-name {
+  font-size: var(--text-lg);
+}
+
+.profile-count {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1);
+}
+
+.menu button {
+  min-height: var(--target-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-1);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu .danger {
+  color: var(--danger, #ff8a8a);
+}
+
+.menu button:disabled {
+  color: var(--text-4);
+  cursor: default;
 }
 </style>

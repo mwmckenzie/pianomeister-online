@@ -36,7 +36,7 @@ defineExpose({ focus: () => input.value?.focus() })
   align-items: center;
   gap: 10px;
   min-width: 0;
-  height: 40px;
+  height: max(40px, var(--target-min));
   padding: 0 14px;
   border-radius: var(--radius-md);
   background: var(--field);

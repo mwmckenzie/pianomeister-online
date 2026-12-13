@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { oneColumn } from '@/core/layout/formFactorOf'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -23,6 +24,8 @@ import { formatPracticeTime } from '@/core/stats/formatPracticeTime'
 
 import AppButton from '../components/AppButton.vue'
 import AppIcon from '../components/AppIcon.vue'
+import AppPopover from '../components/AppPopover.vue'
+import { useFormFactor } from '../layout/useFormFactor'
 import PageLayout from '../components/PageLayout.vue'
 import RoutePage from '../components/RoutePage.vue'
 import SegmentedControl from '../components/SegmentedControl.vue'
@@ -55,6 +58,20 @@ const library = useLibraryStore()
 const bookmarks = useBookmarkStore()
 const { stats, today, weekStart } = usePracticeDays()
 
+/*
+ * A phone (milestone 13, board phone-stats): the short range names, Export CSV in ⋯ beside the
+ * title, and every section stacked one after another.
+ */
+const form = useFormFactor()
+/** One column (rule 7): phones and, from round 6, tablets upright. */
+const phone = computed(() => oneColumn(form.value))
+const moreOpen = ref(false)
+const PHONE_RANGES = [
+  { value: '7d', label: '7 d' },
+  { value: '30d', label: '30 d' },
+  { value: '12m', label: '12 mo' },
+  { value: 'all', label: 'All' },
+] as const
 const RANGES = [
   { value: '7d', label: '7 days' },
   { value: '30d', label: '30 days' },
@@ -310,10 +327,32 @@ function close(): void {
       close-label="Close stats"
       @close="close"
     >
+      <!-- A phone: ⋯ (Export CSV) beside the title, so the range and song fit on one row. -->
+      <template v-if="phone" #title>
+        <span class="phone-title" data-testid="stats-title"
+          >Stats · {{ profiles.active.name }}</span
+        >
+        <AppPopover v-model:open="moreOpen" side="bottom" align="end" label="More">
+          <template #trigger>
+            <AppButton icon="more" aria-label="More: export CSV" data-testid="stats-more" />
+          </template>
+          <div class="menu" role="menu">
+            <button
+              type="button"
+              role="menuitem"
+              :disabled="inWindow.length === 0"
+              data-testid="export-csv"
+              @click="(exportCsv(), (moreOpen = false))"
+            >
+              Export CSV
+            </button>
+          </div>
+        </AppPopover>
+      </template>
       <template #actions>
         <SegmentedControl
           v-model="range"
-          :options="RANGES"
+          :options="phone ? PHONE_RANGES : RANGES"
           label="Range"
           data-testid="stats-range"
         />
@@ -323,8 +362,13 @@ function close(): void {
           label="Song"
           data-testid="stats-song"
         />
-        <span class="spacer" />
-        <AppButton :disabled="inWindow.length === 0" data-testid="export-csv" @click="exportCsv">
+        <span v-if="!phone" class="spacer" />
+        <AppButton
+          v-if="!phone"
+          :disabled="inWindow.length === 0"
+          data-testid="export-csv"
+          @click="exportCsv"
+        >
           Export CSV
         </AppButton>
       </template>
@@ -595,5 +639,57 @@ function close(): void {
   .row.three > :last-child {
     grid-column: 1 / -1;
   }
+}
+
+/* A phone: three headline figures a row, every chart on its own row. */
+:root[data-columns='one'] .headlines {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+:root[data-columns='one'] .row,
+:root[data-columns='one'] .row.three {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:root[data-columns='one'] .row > *,
+:root[data-columns='one'] .row.two > :first-child,
+:root[data-columns='one'] .row.two > :last-child,
+:root[data-columns='one'] .row.three > * {
+  grid-column: 1 / -1;
+  box-shadow: none;
+}
+
+:root[data-columns='one'] .row > * + * {
+  border-top: 1px solid var(--divider);
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1);
+}
+
+.menu button {
+  min-height: var(--target-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-1);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.phone-title {
+  font-size: var(--text-2xl);
+}
+
+:root[data-columns='one'] .stats-page :deep(.page-actions .select-trigger) {
+  min-width: 0;
+}
+
+:root[data-columns='one'] .stats-page :deep(.page-actions .segment) {
+  padding: 0 10px;
 }
 </style>

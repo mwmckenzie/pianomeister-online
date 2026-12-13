@@ -16,6 +16,10 @@ interface UiState {
   overviewOpen: boolean
   /** The loop editor's hand visibility toggles (view only, brief decision 106). */
   editorHands: { right: boolean; left: boolean }
+  /** A phone held upright shows all 88 keys instead of the song's octaves (milestone 13, rule 8). */
+  full88: boolean
+  /** Home's install card was dismissed: it never shows again (milestone 13, round 7). */
+  installDismissed: boolean
 }
 
 const DEFAULTS: UiState = {
@@ -24,6 +28,8 @@ const DEFAULTS: UiState = {
   sidebarSection: null,
   overviewOpen: false,
   editorHands: { right: true, left: true },
+  full88: false,
+  installDismissed: false,
 }
 
 function readHands(raw: unknown): UiState['editorHands'] {
@@ -58,6 +64,9 @@ function read(): UiState {
       sidebarSection: readSection(r.sidebarSection, r.sidebarSections),
       overviewOpen: typeof r.overviewOpen === 'boolean' ? r.overviewOpen : DEFAULTS.overviewOpen,
       editorHands: readHands(r.editorHands),
+      full88: typeof r.full88 === 'boolean' ? r.full88 : DEFAULTS.full88,
+      installDismissed:
+        typeof r.installDismissed === 'boolean' ? r.installDismissed : DEFAULTS.installDismissed,
     }
   } catch {
     return { ...DEFAULTS }
@@ -76,9 +85,11 @@ export const useUiStateStore = defineStore('uiState', () => {
   const sidebarSection = ref<string | null>(initial.sidebarSection)
   const overviewOpen = ref(initial.overviewOpen)
   const editorHands = ref(initial.editorHands)
+  const full88 = ref(initial.full88)
+  const installDismissed = ref(initial.installDismissed)
 
   watch(
-    [sidebarOpen, sidebarTab, sidebarSection, overviewOpen, editorHands],
+    [sidebarOpen, sidebarTab, sidebarSection, overviewOpen, editorHands, full88, installDismissed],
     () => {
       try {
         localStorage.setItem(
@@ -89,6 +100,8 @@ export const useUiStateStore = defineStore('uiState', () => {
             sidebarSection: sidebarSection.value,
             overviewOpen: overviewOpen.value,
             editorHands: editorHands.value,
+            full88: full88.value,
+            installDismissed: installDismissed.value,
           }),
         )
       } catch {
@@ -104,6 +117,8 @@ export const useUiStateStore = defineStore('uiState', () => {
   const settingsTabRequest = ref<string | null>(null)
   /** A section of the requested tab to scroll to (the Device tab's "Motion settings…"). */
   const settingsSectionRequest = ref<string | null>(null)
+  /** Settings' phone profile row asks the Profiles tab to rename or delete the active profile. */
+  const profileAction = ref<'rename' | 'delete' | null>(null)
   /** The colour set to edit when Settings opens on Appearance ("Edit colours…"). */
   const colourSetRequest = ref<NoteColourSetId | null>(null)
   /**
@@ -138,9 +153,12 @@ export const useUiStateStore = defineStore('uiState', () => {
     sidebarSection,
     overviewOpen,
     editorHands,
+    full88,
+    installDismissed,
     shortcutsOpen,
     settingsTabRequest,
     settingsSectionRequest,
+    profileAction,
     colourSetRequest,
     unsavedWork,
     setUnsaved,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { oneColumn } from '@/core/layout/formFactorOf'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
 import { formatTempoRange } from '@/core/library/formatTempoRange'
@@ -26,6 +27,7 @@ import AddToPlaylistMenu from '../playlists/AddToPlaylistMenu.vue'
 import AppPage from '../components/AppPage.vue'
 import PageLayout from '../components/PageLayout.vue'
 import AppIcon from '../components/AppIcon.vue'
+import { useFormFactor } from '../layout/useFormFactor'
 import MeterReadout from '../components/MeterReadout.vue'
 import PracticeChart from '../components/PracticeChart.vue'
 import RangeBar from '../components/RangeBar.vue'
@@ -84,6 +86,24 @@ const sortDirection = ref<'asc' | 'desc'>('desc')
 const loadSort = ref<LoadSort | null>(null)
 const loadDirection = ref<'asc' | 'desc'>('desc')
 const highlightedId = ref<string | null>(null)
+/*
+ * A phone (milestone 13, board phone-picker): sideways, the songs on the left and the chosen
+ * song's bookmarks on the right, Details › showing its stats in that column; upright, one column
+ * at a time: the songs, then the bookmarks with ‹ back, then the details.
+ */
+const form = useFormFactor()
+/** One column (rule 7): phones and, from round 6, tablets upright. */
+const phone = computed(() => oneColumn(form.value))
+const upright = computed(() => form.value === 'phone-portrait')
+const phoneStep = ref<'songs' | 'load' | 'details'>('songs')
+function pickSong(songId: string): void {
+  highlightedId.value = songId
+  if (upright.value) phoneStep.value = 'load'
+}
+function phoneBack(): void {
+  phoneStep.value =
+    phoneStep.value === 'details' && upright.value ? 'load' : upright.value ? 'songs' : 'load'
+}
 const selectedEntryId = ref<string | null>(null)
 const searchField = useTemplateRef<{ focus: () => void }>('searchField')
 const songList = useTemplateRef<HTMLElement>('songList')
@@ -369,7 +389,7 @@ const LOAD_SORTS = SONG_SORTS
           />
         </template>
         <div class="columns">
-          <section class="songs" aria-label="Songs">
+          <section v-show="!upright || phoneStep === 'songs'" class="songs" aria-label="Songs">
             <div class="list-head">
               <span class="title-sorts">
                 <SortableHeader
@@ -431,19 +451,23 @@ const LOAD_SORTS = SONG_SORTS
                 :selected="song.songId === highlighted?.songId"
                 :aria-selected="song.songId === highlighted?.songId"
                 data-testid="picker-song"
-                @click="highlightedId = song.songId"
+                @click="pickSong(song.songId)"
                 @dblclick="emit('load', song.songId, null)"
               >
-                <span class="num" :class="{ muted: !bookmarks.forSong(song.songId).length }">{{
-                  bookmarks.forSong(song.songId).length || '—'
-                }}</span>
-                <span class="num" data-testid="picker-song-plays">{{
+                <span v-if="phone" class="num">{{ formatTime(song.facts.durationSeconds) }}</span>
+                <span
+                  v-if="!phone"
+                  class="num"
+                  :class="{ muted: !bookmarks.forSong(song.songId).length }"
+                  >{{ bookmarks.forSong(song.songId).length || '—' }}</span
+                >
+                <span v-if="!phone" class="num" data-testid="picker-song-plays">{{
                   formatPlays(stats.song(song.songId).plays)
                 }}</span>
-                <span class="num" data-testid="picker-song-time">{{
+                <span v-if="!phone" class="num" data-testid="picker-song-time">{{
                   formatPracticeTime(stats.song(song.songId).playedMs)
                 }}</span>
-                <span class="num last" data-testid="picker-song-lastcell">{{
+                <span v-if="!phone" class="num last" data-testid="picker-song-lastcell">{{
                   formatLastPracticed(stats.song(song.songId).lastPlayedAt, stats.now)
                 }}</span>
               </SongRow>
@@ -451,7 +475,21 @@ const LOAD_SORTS = SONG_SORTS
             </ul>
           </section>
 
-          <section class="details" aria-label="Song details" data-testid="picker-details">
+          <section
+            v-show="!phone || phoneStep === 'details'"
+            class="details"
+            aria-label="Song details"
+            data-testid="picker-details"
+          >
+            <button
+              v-if="phone"
+              type="button"
+              class="phone-back"
+              data-testid="picker-details-back"
+              @click="phoneBack"
+            >
+              <AppIcon name="chevronLeft" :size="22" /><span>Bookmarks</span>
+            </button>
             <template v-if="highlighted">
               <div>
                 <h3 class="detail-title" :title="highlighted.title">{{ highlighted.title }}</h3>
@@ -540,8 +578,35 @@ const LOAD_SORTS = SONG_SORTS
             </template>
           </section>
 
-          <section class="load" aria-label="Load">
-            <div class="list-head">
+          <section
+            v-show="!phone || phoneStep === 'load' || (!upright && phoneStep === 'songs')"
+            class="load"
+            aria-label="Load"
+          >
+            <div v-if="phone" class="phone-load-head">
+              <button
+                v-if="upright"
+                type="button"
+                class="phone-back"
+                aria-label="Back to the songs"
+                data-testid="picker-load-back"
+                @click="phoneStep = 'songs'"
+              >
+                <AppIcon name="chevronLeft" :size="22" />
+              </button>
+              <span class="section-caps phone-load-title"
+                >{{ highlighted?.title ?? '' }} · Bookmarks</span
+              >
+              <button
+                type="button"
+                class="details-link"
+                data-testid="picker-details-open"
+                @click="phoneStep = 'details'"
+              >
+                Details ›
+              </button>
+            </div>
+            <div v-else class="list-head">
               <span class="section-caps">Load</span>
               <SortableHeader
                 v-for="s in LOAD_SORTS"
@@ -590,11 +655,21 @@ const LOAD_SORTS = SONG_SORTS
                       :soft="item.bookmarkId === null"
                     />
                   </span>
-                  <span class="num">{{ formatPlays(item.totals.plays) }}</span>
-                  <span class="num">{{ formatPracticeTime(item.totals.playedMs) }}</span>
-                  <span class="num last">{{
-                    formatLastPracticed(item.totals.lastPlayedAt, stats.now)
-                  }}</span>
+                  <template v-if="phone">
+                    <span class="phone-times">
+                      <span>{{ formatPracticeTime(item.totals.playedMs) }}</span>
+                      <span class="muted">{{
+                        formatLastPracticed(item.totals.lastPlayedAt, stats.now)
+                      }}</span>
+                    </span>
+                  </template>
+                  <template v-else>
+                    <span class="num">{{ formatPlays(item.totals.plays) }}</span>
+                    <span class="num">{{ formatPracticeTime(item.totals.playedMs) }}</span>
+                    <span class="num last">{{
+                      formatLastPracticed(item.totals.lastPlayedAt, stats.now)
+                    }}</span>
+                  </template>
                 </li>
                 <li v-if="index === 0" class="separator" role="presentation" />
               </template>
@@ -610,17 +685,24 @@ const LOAD_SORTS = SONG_SORTS
 
         <template #footer>
           <div class="foot">
-            <AppButton variant="text" data-testid="open-library" @click="emit('openLibrary')">
-              Library…
+            <AppButton
+              v-if="!upright || phoneStep === 'songs'"
+              :variant="phone ? 'outline' : 'text'"
+              data-testid="open-library"
+              @click="emit('openLibrary')"
+            >
+              {{ phone ? 'Library' : 'Library…' }}
             </AppButton>
             <span class="spacer" />
             <AddToPlaylistMenu
-              v-if="highlighted"
+              v-if="highlighted && (!upright || phoneStep !== 'songs')"
               :song-id="highlighted.songId"
               @done="open = false"
             />
-            <AppButton @click="open = false">Cancel</AppButton>
+            <!-- Upright the × closes it: room for + Playlist and Load beside each other. -->
+            <AppButton v-if="!upright" @click="open = false">Cancel</AppButton>
             <AppButton
+              v-if="!upright || phoneStep !== 'songs'"
               variant="primary"
               :disabled="highlighted === null"
               data-testid="picker-load"
@@ -893,5 +975,103 @@ dd {
     --load-columns: minmax(0, 1fr) 28px 62px 60px;
     width: 300px;
   }
+}
+
+/* Milestone 13, a phone (board phone-picker). */
+:root[data-columns='one'] .songs,
+:root[data-columns='one'] .load,
+:root[data-columns='one'] .details {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  border: 0;
+}
+
+:root[data-columns='one']:not([data-form='phone-portrait']) .songs {
+  border-right: 1px solid var(--divider);
+}
+
+:root[data-columns='one'] .songs {
+  --song-columns: minmax(0, 1fr) 44px;
+}
+
+:root[data-columns='one'] .songs .list-head > :not(.title-sorts) {
+  display: none;
+}
+
+:root[data-columns='one'] .load {
+  --load-columns: minmax(0, 1fr) auto;
+}
+
+.phone-load-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  padding: 4px 14px;
+}
+
+.phone-load-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.details-link {
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.phone-back {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.phone-times {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-columns='one'] .entry {
+  min-height: max(52px, var(--target-min));
+}
+
+:root[data-columns='one'] .foot {
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+}
+
+:root[data-columns='one'] .foot .spacer {
+  flex: 1;
+}
+
+:root[data-form='phone-portrait'] .foot > :not(.spacer) {
+  flex: 1;
+}
+
+:root[data-form='phone-portrait'] .foot .spacer {
+  display: none;
 }
 </style>

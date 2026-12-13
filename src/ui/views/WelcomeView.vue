@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { greeting } from '@/core/insights/greeting'
 import { pickHighlights } from '@/core/insights/pickHighlights'
 import { pickSuggestions } from '@/core/insights/pickSuggestions'
+import { oneColumn } from '@/core/layout/formFactorOf'
 
 import { pageListCommand } from '../input/pageListCommand'
 import { usePracticeStore } from '../stores/practiceStore'
@@ -15,8 +16,10 @@ import { usePracticeDays } from '../stats/usePracticeDays'
 import CalendarCard from '../welcome/CalendarCard.vue'
 import ListenCard from '../welcome/ListenCard.vue'
 import HighlightRotator from '../welcome/HighlightRotator.vue'
+import { useFormFactor } from '../layout/useFormFactor'
 import ProfileChip from '../welcome/ProfileChip.vue'
 import ResumeCard from '../welcome/ResumeCard.vue'
+import InstallCard from '../welcome/InstallCard.vue'
 import SuggestionChips from '../welcome/SuggestionChips.vue'
 import WeekCard from '../welcome/WeekCard.vue'
 
@@ -77,6 +80,15 @@ onMounted(() => {
   if (!library.loaded) void library.refresh()
 })
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
+
+/*
+ * A phone (milestone 13, board phone-home): one scrolling column, ☰ (the player's) at the top
+ * left and the profile chip at the top right; the twelve-week calendar and the highlight stay
+ * on the larger screens.
+ */
+const form = useFormFactor()
+/** One column (rule 7): phones and, from round 8, tablets upright. */
+const phone = computed(() => oneColumn(form.value))
 </script>
 
 <template>
@@ -93,15 +105,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
     <div class="profile">
       <ProfileChip />
     </div>
+    <InstallCard v-if="phone" />
     <div class="resume">
       <ResumeCard ref="resumeCard" />
     </div>
     <div class="cards">
+      <InstallCard v-if="!phone" class="install" />
       <WeekCard />
-      <CalendarCard />
+      <CalendarCard v-if="!phone" />
       <ListenCard />
     </div>
-    <div class="highlight">
+    <div v-if="!phone" class="highlight">
       <HighlightRotator :highlights="highlights" />
     </div>
     <div class="next">
@@ -176,6 +190,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
   box-shadow: inset 1px 0 0 var(--divider);
 }
 
+/* On a tablet the install card heads the right column, as wide as its cards (round 8). */
+.cards > .install {
+  width: 300px;
+}
+
 .cards > :deep(* + *) {
   border-top: 1px solid var(--divider);
 }
@@ -190,5 +209,38 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
   right: calc(var(--welcome-right) + 300px + 48px);
   bottom: 48px;
   left: var(--welcome-left);
+}
+
+:root[data-columns='one'] .welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 72px 16px 24px;
+  overflow-y: auto;
+}
+
+:root[data-columns='one'] .welcome > * {
+  position: static;
+}
+
+:root[data-columns='one'] .welcome > .profile {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+}
+
+:root[data-columns='one'] .hello {
+  font-size: 34px;
+}
+
+:root[data-columns='one'] .cards {
+  padding-left: 0;
+  box-shadow: none;
+}
+
+/* A tablet upright keeps the desktop's icon column at the left: the column starts clear of it. */
+:root[data-form='tablet-portrait'] .welcome {
+  padding-right: calc(32px + var(--safe-right));
+  padding-left: calc(96px + var(--safe-left));
 }
 </style>

@@ -20,7 +20,8 @@ import { useElementSize } from '../overview/useElementSize'
  * One piano-roll lane of the Review hands page, on the overview's geometry. A lane with
  * `describe` is the editable one: a click flips a note, and the whole lane is one Tab stop — a
  * real button over the focused note, moved with ←/→ (time order), Home and End; Enter or Space
- * flips. Drag pans, Ctrl/⌘ + wheel zooms, the wheel pans.
+ * flips. Drag pans, Ctrl/⌘ + wheel zooms, the wheel pans; on touch two fingers pinch to zoom
+ * (milestone 13), as − + do.
  */
 const props = defineProps<{
   /** In time order. */
@@ -289,13 +290,39 @@ function local(event: PointerEvent | WheelEvent): { x: number; y: number } {
   return { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) }
 }
 
+/** Touch points down now, and a pinch between two of them (milestone 13). */
+const touches = new Map<number, number>()
+let pinch: { distance: number; view: OverviewView; anchor: number } | null = null
+
+function pinchDistance(): number {
+  const [a = 0, b = 0] = [...touches.values()]
+  return Math.max(1, Math.abs(a - b))
+}
+
 function onPointerDown(event: PointerEvent): void {
+  if (event.pointerType !== 'mouse') {
+    touches.set(event.pointerId, local(event).x)
+    if (touches.size === 2) {
+      // A second finger: a pinch around their middle, and no pan or flip from the first.
+      const [a = 0, b = 0] = [...touches.values()]
+      pinch = { distance: pinchDistance(), view: props.view, anchor: scale.value.tick((a + b) / 2) }
+      press = null
+      box.value?.setPointerCapture(event.pointerId)
+      return
+    }
+  }
   if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return
   press = { id: event.pointerId, x: local(event).x, startTick: props.view.startTick, moved: false }
   box.value?.setPointerCapture(event.pointerId)
 }
 
 function onPointerMove(event: PointerEvent): void {
+  if (touches.has(event.pointerId)) touches.set(event.pointerId, local(event).x)
+  if (pinch !== null && touches.size === 2) {
+    const factor = pinch.distance / pinchDistance()
+    emit('view', zoomAround(pinch.view, factor, pinch.anchor, props.layout))
+    return
+  }
   if (press === null || press.id !== event.pointerId) return
   const dx = local(event).x - press.x
   if (!press.moved && Math.abs(dx) < DRAG_PX) return
@@ -304,13 +331,28 @@ function onPointerMove(event: PointerEvent): void {
   emit('view', clampView({ startTick, span: props.view.span }, props.layout))
 }
 
+function endTouch(event: PointerEvent): void {
+  touches.delete(event.pointerId)
+  if (touches.size < 2) pinch = null
+}
+
 async function onPointerUp(event: PointerEvent): Promise<void> {
+  endTouch(event)
   const done = press
   if (done?.id !== event.pointerId) return
   press = null
   if (done.moved || !editable.value) return
   const { x, y } = local(event)
-  const hit = noteAt(boxes.value, x, y)
+  // A finger is wider than a pointer: it reaches half a touch target round a note.
+  const target = Number.parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue('--target-min'),
+  )
+  const hit = noteAt(
+    boxes.value,
+    x,
+    y,
+    event.pointerType === 'mouse' || !(target > 0) ? undefined : target / 2,
+  )
   if (hit === null) return
   cursor.value = hit
   emit('flip', hit)
@@ -341,7 +383,7 @@ function onWheel(event: WheelEvent): void {
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
     @pointerup="onPointerUp"
-    @pointercancel="press = null"
+    @pointercancel="(endTouch($event), (press = null))"
     @wheel="onWheel"
   >
     <canvas ref="canvas" class="layer" aria-hidden="true" />

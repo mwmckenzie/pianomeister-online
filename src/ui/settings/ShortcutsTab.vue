@@ -31,7 +31,7 @@ const groups = computed(() =>
     in a text field, stay with that control.
     <button
       type="button"
-      class="link"
+      class="link touch-hit"
       data-testid="open-shortcuts-sheet"
       @click="ui.shortcutsOpen = true"
     >

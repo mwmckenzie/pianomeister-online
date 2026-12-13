@@ -9,6 +9,7 @@ Living document. The brief (`docs/brief.md`) records _decided_ scope; this file 
 3. **Fixes after a merge** are `fix(mN)` PRs, where N is the milestone whose work introduced the bug, where known; otherwise the current milestone.
 4. **Small fixes found together go out together:** one PR, with each fix's milestone named in its description (rule 3 still decides the numbers), not one PR per fix.
 5. **This history table is updated once per milestone, by that milestone's own branch:** it adds rows for everything merged since the last update. Fix PRs don't touch this file.
+6. **Before asking for a merge, update the PR's title and description to cover the whole milestone,** not only its first round: the squash commit takes them.
 
 Old names (files, branches, reports, PRs) stay as they were; the history below is the index.
 
@@ -16,48 +17,51 @@ Old names (files, branches, reports, PRs) stay as they were; the history below i
 
 In merge order on `main`. The number is the one used at the time. Dependency bumps and docs-only PRs (#1–#6, #11, #12) aren't listed.
 
-| Number             | Merged     | PR                                | Goal                                                                                                                                          |
-| ------------------ | ---------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0                  | 2026-11-15 | — (`c027fa3`, straight to `main`) | Setup: base path, hash router, check script, placeholder page                                                                                 |
-| 1                  | 2026-11-15 | #7                                | Core: MIDI import, bar map, transport                                                                                                         |
-| 2                  | 2026-11-15 | #8                                | Audio: sampled piano, look-ahead scheduler, hands, pedal, metronome                                                                           |
-| 3                  | 2026-11-15 | #9                                | Engine: 3D highway, keyboard, effects, player screen                                                                                          |
-| 4                  | 2026-11-16 | #10                               | Song library: uploads, song details, backup                                                                                                   |
-| 5                  | 2026-11-16 | #13                               | Visual clarity: notes, lanes and keys that read apart                                                                                         |
-| 6                  | 2026-11-17 | #15                               | UI foundation: design system, settings registry, HUD, sidebar                                                                                 |
-| 7                  | 2026-11-18 | #16                               | Profiles, bookmarks, stats                                                                                                                    |
-| 7.5                | 2026-11-19 | #17                               | Shortcuts: rebind every command                                                                                                               |
-| 7.6                | 2026-11-19 | #18                               | Now playing and play tracking                                                                                                                 |
-| 7.7                | 2026-11-20 | #19                               | Welcome and stats pages                                                                                                                       |
-| 8                  | 2026-11-20 | #20                               | Section overview and loop editor                                                                                                              |
-| 9                  | 2026-11-22 | #21                               | Visual polish: post-processing and shader styles                                                                                              |
-| 9.1                | 2026-11-23 | #23                               | Looks v2 and built-in looks                                                                                                                   |
-| 9.2                | 2026-11-23 | #24                               | Practice clarity: loop visibility, black notes, deeper black keys                                                                             |
-| —                  | 2026-11-23 | #25                               | E2e hardening and testing policy (standalone)                                                                                                 |
-| 9.5                | 2026-11-24 | #27                               | Playlist mode                                                                                                                                 |
-| 10                 | 2026-11-24 | #28                               | Hand cages                                                                                                                                    |
-| 10.5               | 2026-11-24 | #29                               | Hand detection and split                                                                                                                      |
-| 10.6               | 2026-11-25 | #31                               | Note colour set editor                                                                                                                        |
-| 11, Phase 0        | 2026-11-25 | #32                               | Measure performance: benchmark mode                                                                                                           |
-| 11, Phase 1a       | 2026-11-26 | #33                               | Draw only what's in view, nothing at rest                                                                                                     |
-| 11, Phase 1b       | 2026-12-05 | #38                               | Rounded note heads with 2 bevel segments                                                                                                      |
-| 11, Phase 1c       | 2026-12-05 | #39                               | HUD renders only what changes; Play waits for samples; MIDI parsed once                                                                       |
-| 11, Phase 1d       | 2026-12-06 | #42                               | Protected zone, page shell, Playback options, Esc rule, finer slider steps. _Not performance; would be its own milestone under the new rule._ |
-| 11, fix            | 2026-12-06 | #43                               | Right-column toggles always toggle; centred cage borders; playfield layer order                                                               |
-| 11, Phase 1e       | 2026-12-06 | #44                               | Every page on the shared page shell. _Not performance; would be its own milestone under the new rule._                                        |
-| 11, fix            | 2026-12-07 | #45                               | GPU pixel cases: window buffers presized; the refill effect measured on its own                                                               |
-| 11.5               | 2026-12-10 | #46                               | Rolling hand cages. _Not performance; would be its own milestone under the new rule._                                                         |
-| 11.6               | 2026-12-10 | #48                               | Global playfield, Stages and Set for all Looks. _Not performance; would be its own milestone under the new rule._                             |
-| 11, fix (docs)     | 2026-12-10 | #49                               | GPU square-heads pixel cases traced, kept as known issues                                                                                     |
-| 11, Phase 3a       | 2026-12-10 | #50                               | Quality levels Ultra to Minimal and their cuts                                                                                                |
-| 11, Phase 4 clock  | 2026-12-11 | #51                               | The audio clock in the benchmark; real, inaudible audio on the PC                                                                             |
-| 11, Phase 3b       | 2026-12-11 | #52                               | Auto quality: the probe, the governor, the Device tab                                                                                         |
-| 11, Phase 4 timing | 2026-12-12 | #53                               | Timing safety under load                                                                                                                      |
-| 11, Phase 5        | 2026-12-12 | #54                               | CI and regression guard; the milestone 11 close-out                                                                                           |
-| 11, fix            | 2026-12-12 | #56                               | The governor's noisy-series test in 5 trials, not 20: 5.6 s on a runner, over Vitest's 5 s                                                    |
-| 7.6, fix           | 2026-12-12 | #57                               | The e2e seed waits for the player's own last opened write, which a slow runner landed after the seed                                          |
-| —                  | 2026-12-12 | #59                               | CI: the long jobs skip on docs-only changes; a docs-only push doesn't redeploy (standalone)                                                   |
-| 9.1, fix           | 2026-12-12 | #58                               | A saved look's pick waits for its database write, so a reload straight after saving keeps it (stages too)                                     |
+| Number             | Merged     | PR                                | Goal                                                                                                                                                                                                                                              |
+| ------------------ | ---------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0                  | 2026-11-15 | — (`c027fa3`, straight to `main`) | Setup: base path, hash router, check script, placeholder page                                                                                                                                                                                     |
+| 1                  | 2026-11-15 | #7                                | Core: MIDI import, bar map, transport                                                                                                                                                                                                             |
+| 2                  | 2026-11-15 | #8                                | Audio: sampled piano, look-ahead scheduler, hands, pedal, metronome                                                                                                                                                                               |
+| 3                  | 2026-11-15 | #9                                | Engine: 3D highway, keyboard, effects, player screen                                                                                                                                                                                              |
+| 4                  | 2026-11-16 | #10                               | Song library: uploads, song details, backup                                                                                                                                                                                                       |
+| 5                  | 2026-11-16 | #13                               | Visual clarity: notes, lanes and keys that read apart                                                                                                                                                                                             |
+| 6                  | 2026-11-17 | #15                               | UI foundation: design system, settings registry, HUD, sidebar                                                                                                                                                                                     |
+| 7                  | 2026-11-18 | #16                               | Profiles, bookmarks, stats                                                                                                                                                                                                                        |
+| 7.5                | 2026-11-19 | #17                               | Shortcuts: rebind every command                                                                                                                                                                                                                   |
+| 7.6                | 2026-11-19 | #18                               | Now playing and play tracking                                                                                                                                                                                                                     |
+| 7.7                | 2026-11-20 | #19                               | Welcome and stats pages                                                                                                                                                                                                                           |
+| 8                  | 2026-11-20 | #20                               | Section overview and loop editor                                                                                                                                                                                                                  |
+| 9                  | 2026-11-22 | #21                               | Visual polish: post-processing and shader styles                                                                                                                                                                                                  |
+| 9.1                | 2026-11-23 | #23                               | Looks v2 and built-in looks                                                                                                                                                                                                                       |
+| 9.2                | 2026-11-23 | #24                               | Practice clarity: loop visibility, black notes, deeper black keys                                                                                                                                                                                 |
+| —                  | 2026-11-23 | #25                               | E2e hardening and testing policy (standalone)                                                                                                                                                                                                     |
+| 9.5                | 2026-11-24 | #27                               | Playlist mode                                                                                                                                                                                                                                     |
+| 10                 | 2026-11-24 | #28                               | Hand cages                                                                                                                                                                                                                                        |
+| 10.5               | 2026-11-24 | #29                               | Hand detection and split                                                                                                                                                                                                                          |
+| 10.6               | 2026-11-25 | #31                               | Note colour set editor                                                                                                                                                                                                                            |
+| 11, Phase 0        | 2026-11-25 | #32                               | Measure performance: benchmark mode                                                                                                                                                                                                               |
+| 11, Phase 1a       | 2026-11-26 | #33                               | Draw only what's in view, nothing at rest                                                                                                                                                                                                         |
+| 11, Phase 1b       | 2026-12-05 | #38                               | Rounded note heads with 2 bevel segments                                                                                                                                                                                                          |
+| 11, Phase 1c       | 2026-12-05 | #39                               | HUD renders only what changes; Play waits for samples; MIDI parsed once                                                                                                                                                                           |
+| 11, Phase 1d       | 2026-12-06 | #42                               | Protected zone, page shell, Playback options, Esc rule, finer slider steps. _Not performance; would be its own milestone under the new rule._                                                                                                     |
+| 11, fix            | 2026-12-06 | #43                               | Right-column toggles always toggle; centred cage borders; playfield layer order                                                                                                                                                                   |
+| 11, Phase 1e       | 2026-12-06 | #44                               | Every page on the shared page shell. _Not performance; would be its own milestone under the new rule._                                                                                                                                            |
+| 11, fix            | 2026-12-07 | #45                               | GPU pixel cases: window buffers presized; the refill effect measured on its own                                                                                                                                                                   |
+| 11.5               | 2026-12-10 | #46                               | Rolling hand cages. _Not performance; would be its own milestone under the new rule._                                                                                                                                                             |
+| 11.6               | 2026-12-10 | #48                               | Global playfield, Stages and Set for all Looks. _Not performance; would be its own milestone under the new rule._                                                                                                                                 |
+| 11, fix (docs)     | 2026-12-10 | #49                               | GPU square-heads pixel cases traced, kept as known issues                                                                                                                                                                                         |
+| 11, Phase 3a       | 2026-12-10 | #50                               | Quality levels Ultra to Minimal and their cuts                                                                                                                                                                                                    |
+| 11, Phase 4 clock  | 2026-12-11 | #51                               | The audio clock in the benchmark; real, inaudible audio on the PC                                                                                                                                                                                 |
+| 11, Phase 3b       | 2026-12-11 | #52                               | Auto quality: the probe, the governor, the Device tab                                                                                                                                                                                             |
+| 11, Phase 4 timing | 2026-12-12 | #53                               | Timing safety under load                                                                                                                                                                                                                          |
+| 11, Phase 5        | 2026-12-12 | #54                               | CI and regression guard; the milestone 11 close-out                                                                                                                                                                                               |
+| 11, fix            | 2026-12-12 | #56                               | The governor's noisy-series test in 5 trials, not 20: 5.6 s on a runner, over Vitest's 5 s                                                                                                                                                        |
+| 7.6, fix           | 2026-12-12 | #57                               | The e2e seed waits for the player's own last opened write, which a slow runner landed after the seed                                                                                                                                              |
+| —                  | 2026-12-12 | #59                               | CI: the long jobs skip on docs-only changes; a docs-only push doesn't redeploy (standalone)                                                                                                                                                       |
+| 9.1, fix           | 2026-12-12 | #58                               | A saved look's pick waits for its database write, so a reload straight after saving keeps it (stages too)                                                                                                                                         |
+| 12                 | 2026-12-13 | #60                               | Starter library: 45 songs, beginner to advanced, with sources and licences (the squash commit kept round 1's title by mistake)                                                                                                                    |
+| 12, fix            | 2026-12-13 | #61                               | The every-song cage tests run one test per song: the deploy runner timed them out                                                                                                                                                                 |
+| 13                 | 2026-12-13 | #62                               | Mobile and touch: most modern phones (360–430 × 550–800 upright, 640–930 × 320–430 sideways) and tablets, every control usable by touch; phone HUD with drawers, panels over the player, pages in one column, the touch sweep and audit on demand |
 
 ## Milestone plan
 
@@ -80,13 +84,14 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 10.5 | **Hand detection and split**                 | Per-note right/left hand assignment from the MIDI (voice detection with confidence and reasons, note-level split for two-handed voices, overrides); replaces milestone 10's `handOf(note)` and feeds the hand cages. Source brief: `docs/milestones/m10-5-hand-detection-brief.md`                          | ✅ done |
 | 10.6 | **Note colour set editor** _(spec first)_    | Settings → Appearance → Note colours: edit the built-in note colour sets in place (reset per colour and per set), save, rename, duplicate and delete custom sets, live preview; looks carry the custom set they use                                                                                         | ✅ done |
 | 11   | **Performance on weak hardware**             | Benchmark mode first (Phase 0), then wasted work, the renderer, quality levels with an automatic governor, timing under load, CI guard; a PR per phase. Brief: `docs/milestones/m11-performance.md`. Close-out: `docs/reports/feat-m11-phase5-ci.md`, "Milestone 11 close-out"                              | ✅ done |
-| 12   | **Starter library**                          | About 40–45 well-known piano pieces that anyone may use and redistribute (public domain compositions, freely licensed MIDI), beginner to advanced. Spec: `docs/milestones/m12.md`                                                                                                                           | started |
+| 12   | **Starter library**                          | About 40–45 well-known piano pieces that anyone may use and redistribute (public domain compositions, freely licensed MIDI), beginner to advanced. Spec: `docs/milestones/m12.md`                                                                                                                           | ✅ done |
+| 13   | **Mobile and touch**                         | Every page laid out for phones and tablets (portrait and landscape) and every control usable by touch; phone first. Spec: `docs/milestones/m13.md`                                                                                                                                                          | ✅ done |
 
 ### Planned, in order _(numbered when each starts)_
 
 1. ✅ **Saved-look fix:** `fix(m9.1)`, #58 ("Saved look lost on reload within milliseconds of saving", below).
-2. **Starter library: our own arrangements:** Gershwin, Bartók, three Celtic pieces (split from milestone 12).
-3. **Tablet and touch layouts:** narrow and portrait layouts, pinch zoom on the Review page, two-pass sample loading.
+2. ✅ **Mobile and touch:** milestone 13, #62 (spec `docs/milestones/m13.md`).
+3. **Two-pass sample loading.**
 4. **Offline:** a service worker (brief decision 33).
 5. **MIDI input.**
 6. **Practice analysis page.**
@@ -471,21 +476,15 @@ Phase 1b made 2 bevel segments (300 triangles) the rounded head at every level; 
 
 A `fix(m9.1)` PR: saved looks moved to the database in milestone 9.1, whose work introduced the race (rule 3). "Saved look lost on reload within milliseconds of saving", under Standalone items above.
 
-### Starter library: our own arrangements _(split from milestone 12, 2026-12-13)_
-
-- **What:** the starter library's pieces that have no free MIDI anywhere, made by us and released as CC0:
-  - Gershwin, Prelude No. 2, typeset from the 1927 first edition;
-  - Bartók, Romanian Folk Dances Nos. 1–3, as one file, typeset from the 1918 Universal Edition (No. 2's notes may come from Mutopia 2162, which is public domain);
-  - three Celtic pieces: Carolan's Concerto, the Londonderry Air and Sí Bheag Sí Mhór.
-- **Why split:** milestone 12 ships the ready files and the two files of our own that it needs now (Minuet and Canon replace today's bundled songs, and the tests move to them).
-- **Celtic settings:** PDMX had no usable piano setting of the three tunes (milestone 12 report, round 6). Its Carolan entries are melody lines only, and its Londonderry Air piano settings are uploads of unknown arrangements. So these are our own arrangements, or 19th-century public domain settings typeset.
-- **Same rules as milestone 12:** the spec's rules 1–6, the candidate checks, the playability test, and Matt listening.
-
-### Tablet and touch layouts
+### Mobile and touch _(milestone 13, started 2026-12-13; spec `docs/milestones/m13.md`)_
 
 - Layouts for narrow and portrait screens that keep the HUD columns and the overview strip out of the protected zone (brief decision 131).
 - Touch pinch zoom on the Review page (drag pans and the buttons zoom since milestone 10.5).
-- **Two-pass sample loading, raised in priority** _(Galaxy Tab S4, milestone 11 Phase 3, `test-results/bench/bench-tablet-2026-12-10-1938.json`)_: on the tablet the samples finished loading at **23.4 s**, the first frame came at 11.1 s and the song opened at 5.2 s (production build over USB port forwarding, so no network delay is counted). Load the middle octaves first so a tablet can play within seconds; do it early in milestone 12.
+- The spec replaces these notes where they differ.
+
+### Two-pass sample loading _(next after milestone 13)_
+
+- **Raised in priority** _(Galaxy Tab S4, milestone 11 Phase 3, `test-results/bench/bench-tablet-2026-12-10-1938.json`)_: on the tablet the samples finished loading at **23.4 s**, the first frame came at 11.1 s and the song opened at 5.2 s (production build over USB port forwarding, so no network delay is counted). Load the middle octaves first so a tablet can play within seconds.
 - **Sample decoding is CPU-bound (1.0–1.3 s):** consider with two-pass loading. Locally all 177 files (14.9 MB) download in 0.15–0.2 s, then take 1.0–1.3 s more to decode (milestone 11 Phase 1c report, round 1), so a first pass of fewer samples would shorten decoding as well as download.
 
 ### Offline
@@ -510,6 +509,28 @@ The section of that name at the end of this file.
 
 ## Other ideas (unscheduled)
 
+- **Touch polish** _(milestone 13, round 6)_: what the touch audit left open, each small:
+  - the custom-setup hint ("Doesn't match a bookmark …") is only in a hover title (finding 6);
+  - the timeline's bar numbers are 10 px (finding 9);
+  - the highlight rotator pauses on hover only, so on touch it keeps rotating (finding 26);
+  - Review hands' advanced split settings explain themselves only in hover titles (finding 42);
+  - chart axes and weekday letters are under 12 px (finding 45);
+  - "Esc always closes" and why Delete is disabled are only in hover titles (finding 49);
+  - on a tablet, hovering still holds the HUD up; a tap brings it back (finding 8).
+- **Listening mode's keyboard-only actions on touch** _(milestone 13, round 6)_: the listening tempo (− + 0), seek ±5 s (Shift+← →) and cycling the HUD's mode (D) have no button. Fine for now: listening is lean-back, each song plays at its own tempo, a tap on the listening timeline seeks by bar, and the HUD's mode is in Settings → Appearance. If touch listening needs more, put them in the listening HUD's menu.
+- **Coarse slider steps on touch** _(milestone 13, round 6)_: Shift+arrows and PageUp/PageDown step sliders in tens. Fine for now: a finger drags the slider, and the loop's From and To have − + steppers.
+- **The perf readout on touch** _(milestone 13, round 6)_: Ctrl+Alt+P opens it. Fine for now: it's a debugging tool, not for players, and `?perf=1` in the address opens it on any device.
+- **Long-press drag to reorder on touch** _(milestone 13, round 5)_: a playlist's songs reorder by HTML5 drag, which touch browsers don't do. On a phone, ↑ ↓ on each row cover it (round 4). A touch drag (long-press a row, then move it) would match the desktop's drag.
+- **Starter library: our own arrangements** _(split from milestone 12; shelved 2026-12-13, out of the planned order)_:
+  - **What:** the starter library's pieces that have no free MIDI anywhere, made by us and released as CC0:
+    - Gershwin, Prelude No. 2, typeset from the 1927 first edition;
+    - Bartók, Romanian Folk Dances Nos. 1–3, as one file, typeset from the 1918 Universal Edition (No. 2's notes may come from Mutopia 2162, which is public domain);
+    - three Celtic pieces: Carolan's Concerto, the Londonderry Air and Sí Bheag Sí Mhór.
+  - **Why split:** milestone 12 ships the ready files and the two files of our own that it needs now (Minuet and Canon replace today's bundled songs, and the tests move to them).
+  - **Celtic settings:** PDMX had no usable piano setting of the three tunes (milestone 12 report, round 6). Its Carolan entries are melody lines only, and its Londonderry Air piano settings are uploads of unknown arrangements. So these are our own arrangements, or 19th-century public domain settings typeset.
+  - **Same rules as milestone 12:** the spec's rules 1–6, the candidate checks, the playability test, and Matt listening.
+- **Practice pieces for the library** _(2026-12-13, shelved with the arrangements above)_: developmental, skills and technique pieces (scales, studies, exercises) beside the repertoire, with the same licence rules as milestone 12.
+- **The deploy runs `npm run check` again** _(found after milestone 12, low priority)_: the GitHub Pages deploy checks code that already passed CI on its PR, and that is what failed after #60 (two every-song tests timed out on the deploy runner; fixed in #61). Consider running the slow tests only on the PR.
 - **Uploads from LilyPond get the title "control track"** _(found in milestone 12, round 2)_: LilyPond names its MIDI's conductor track "control track", and `guessSongMetadata` takes a conductor track's name as the title. 21 of the 36 Mutopia candidate files came out as "control track" (bundled songs set their title in the manifest, so it doesn't block milestone 12). Fix: treat "control track" as a generic name (`isGeneric`), so the file name is used.
 - **Test fixtures of our own** _(milestone 12, plan answer A)_: the unit tests still read the old Minuet and Invention No. 1, moved to `test-fixtures/midi/` (milestone 1's spec calls them the author's own files). Replacing them with fixtures made for the tests would mean writing the readers' expected values again (bar maps, facts, hands, cages): about half a day. Only if their origin ever needs to be beyond doubt.
 - **Track names in UTF-16 import as garbled titles** _(found in milestone 12, round 6)_: Mutopia's Mozart Minuet K. 2 names its tracks in UTF-16 with a byte-order mark, so `guessSongMetadata` shows "þÿ M e n u e t t N ° 2…" as the title. Uploads hit it; bundled songs set their title in the manifest. Fix: decode text events that start with a UTF-16 byte-order mark as UTF-16.

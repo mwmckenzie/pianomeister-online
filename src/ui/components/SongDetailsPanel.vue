@@ -15,6 +15,7 @@ import { formatTime } from '../format/formatTime'
 import { useLibraryStore } from '../stores/libraryStore'
 import AddToPlaylistMenu from '../playlists/AddToPlaylistMenu.vue'
 import AppButton from './AppButton.vue'
+import AppIcon from './AppIcon.vue'
 import ComboboxField from './ComboboxField.vue'
 import HandsSection from './HandsSection.vue'
 import IconButton from './IconButton.vue'
@@ -22,8 +23,12 @@ import MeterOverrideEditor from './MeterOverrideEditor.vue'
 import MeterReadout from './MeterReadout.vue'
 import TagEditor from './TagEditor.vue'
 
-const props = defineProps<{ readonly songId: string }>()
-const emit = defineEmits<{ close: []; play: []; bookmarks: [] }>()
+const props = defineProps<{
+  readonly songId: string
+  /** A back button before the file name (a phone's one column, milestone 13). */
+  readonly back?: boolean
+}>()
+const emit = defineEmits<{ close: []; play: []; bookmarks: []; back: [] }>()
 
 const store = useLibraryStore()
 const entry = computed(() => store.entries.find((e) => e.songId === props.songId) ?? null)
@@ -181,6 +186,17 @@ function play(): void {
   <aside class="details" aria-label="Song details" data-testid="song-details">
     <header class="head">
       <h2 class="visually-hidden">{{ entry?.title ?? 'Song' }}</h2>
+      <!-- On a phone the details are a step of their own, back to the list (board phone-song). -->
+      <button
+        v-if="back"
+        type="button"
+        class="back"
+        aria-label="Back to the songs"
+        data-testid="details-back"
+        @click="emit('back')"
+      >
+        <AppIcon name="chevronLeft" :size="22" />
+      </button>
       <p v-if="entry" class="source" :title="entry.fileName" data-testid="details-source">
         {{ entry.source === 'bundled' ? 'Bundled song' : 'Uploaded' }} · {{ entry.fileName }}
       </p>
@@ -361,7 +377,48 @@ function play(): void {
 }
 
 .head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   padding: 18px 18px 0;
+}
+
+.back {
+  display: grid;
+  flex-shrink: 0;
+  width: var(--target-min);
+  height: var(--target-min);
+  place-items: center;
+  margin: -10px 0 -10px -12px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-1);
+  cursor: pointer;
+}
+
+/* A phone's one column: the whole width, the actions pinned at the bottom (board phone-song). */
+:root[data-columns='one'] .details {
+  width: 100%;
+  border-left: 0;
+}
+
+:root[data-columns='one'] .head {
+  padding: 8px 16px 0;
+}
+
+:root[data-columns='one'] .scroll {
+  padding: 12px 16px 16px;
+}
+
+:root[data-columns='one'] .foot {
+  display: flex;
+  padding: 12px 16px;
+}
+
+:root[data-columns='one'] .foot > :deep(*) {
+  flex: 1;
 }
 
 .source {
@@ -500,5 +557,12 @@ dd {
 
 .foot :deep(.btn) {
   width: 100%;
+}
+
+/* Touch: a credit's link is a target tall itself; stacked, grown areas would overlap (round 6). */
+:root[data-columns='one'] .link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
 }
 </style>

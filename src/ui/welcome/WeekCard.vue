@@ -44,7 +44,7 @@ const bars = computed(() =>
   <section class="card" aria-labelledby="week-heading" data-testid="week-card">
     <header class="head">
       <h2 id="week-heading" class="section-caps">This week</h2>
-      <RouterLink :to="{ name: 'stats' }" class="more" data-testid="see-all-stats"
+      <RouterLink :to="{ name: 'stats' }" class="more touch-hit" data-testid="see-all-stats"
         >See all stats</RouterLink
       >
     </header>

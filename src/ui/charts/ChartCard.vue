@@ -19,7 +19,7 @@ const asTable = ref(false)
       <button
         v-if="$slots.table"
         type="button"
-        class="toggle"
+        class="toggle touch-hit"
         :aria-pressed="asTable"
         data-testid="show-table"
         @click="asTable = !asTable"

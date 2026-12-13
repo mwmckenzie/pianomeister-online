@@ -141,7 +141,8 @@ function update(next: number[] | undefined): void {
   position: relative;
   display: flex;
   align-items: center;
-  height: 28px;
+  /* The whole row is the touch target on phones (milestone 13, rule 5). */
+  height: max(28px, var(--target-min));
   touch-action: none;
   user-select: none;
 }
@@ -164,8 +165,8 @@ function update(next: number[] | undefined): void {
 
 .thumb {
   display: block;
-  width: 20px;
-  height: 20px;
+  width: max(20px, calc(var(--target-min) * 0.6));
+  height: max(20px, calc(var(--target-min) * 0.6));
   border-radius: 50%;
   background: var(--primary);
   box-shadow: 0 1px 4px rgb(0 0 0 / 45%);

@@ -71,7 +71,7 @@ onMounted(() => {
       </span>
       <button
         type="button"
-        class="play"
+        class="play touch-hit"
         :aria-label="`Play ${s.playlist.name}`"
         :disabled="s.playlist.entries.length === 0"
         data-testid="listen-play"
@@ -175,5 +175,12 @@ onMounted(() => {
   .item:nth-of-type(n + 3) {
     display: none;
   }
+}
+
+/* A full target itself on touch: a grown tap area would reach over the first Play (round 6). */
+:root[data-columns='one'] .all {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
 }
 </style>

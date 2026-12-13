@@ -42,13 +42,13 @@ withDefaults(
 }
 
 .md {
-  min-height: 44px;
+  min-height: max(44px, var(--target-min));
   padding: 0 18px;
   font-size: var(--text-md);
 }
 
 .sm {
-  min-height: 36px;
+  min-height: max(36px, var(--target-min));
   padding: 0 var(--space-3);
   font-size: var(--text-sm);
 }
@@ -74,7 +74,7 @@ withDefaults(
 }
 
 .text {
-  min-height: 32px;
+  min-height: max(32px, var(--target-min));
   padding: 0 var(--space-1);
   background: transparent;
   color: var(--text-3);
@@ -93,5 +93,10 @@ withDefaults(
 .btn:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+/* An icon-only button (⋯) is a full target wide too (milestone 13). */
+.btn {
+  min-width: var(--target-min);
 }
 </style>

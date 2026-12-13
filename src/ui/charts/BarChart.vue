@@ -130,7 +130,7 @@ const gridLines = computed(() =>
         :aria-label="bar.future ? undefined : `${bar.label}: ${bar.valueText}`"
         data-testid="chart-bar"
         @pointerenter="show(bar)"
-        @pointerleave="hide(bar.key)"
+        @pointerleave="$event.pointerType === 'mouse' && hide(bar.key)"
         @focus="show(bar)"
         @blur="hide(bar.key)"
       >

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { oneColumn } from '@/core/layout/formFactorOf'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import {
   onBeforeRouteLeave,
@@ -32,6 +33,7 @@ import type { OpenedSong } from '@/data/OpenedSong'
 import AppButton from '../components/AppButton.vue'
 import AppDialog from '../components/AppDialog.vue'
 import PageLayout from '../components/PageLayout.vue'
+import { useFormFactor } from '../layout/useFormFactor'
 import RoutePage from '../components/RoutePage.vue'
 import AppIcon from '../components/AppIcon.vue'
 import SelectField from '../components/SelectField.vue'
@@ -403,6 +405,15 @@ const subtitle = computed(() =>
     .filter((t) => t !== undefined && t !== '')
     .join(' · '),
 )
+
+/*
+ * A phone (milestone 13, board phone-review-hands): the voices and split method beside (sideways)
+ * or over (upright) the proposed roll alone, which fills the room; the current roll, Compare with
+ * and the voices' reasons stay on the larger screens. Pinch zooms the roll, as − + do.
+ */
+const form = useFormFactor()
+/** One column (rule 7): phones and, from round 6, tablets upright. */
+const phone = computed(() => oneColumn(form.value))
 </script>
 
 <template>
@@ -591,7 +602,11 @@ const subtitle = computed(() =>
             @view="view = $event"
           />
           <p class="lane-title">
-            <span>Proposed · {{ method.name }} — click a note to flip it</span>
+            <span>{{
+              phone
+                ? 'Tap a note to flip its hand · pinch or − + to zoom'
+                : `Proposed · ${method.name} — click a note to flip it`
+            }}</span>
             <span data-testid="review-compare-text">{{ compareText }}</span>
           </p>
           <HandRoll
@@ -875,5 +890,49 @@ const subtitle = computed(() =>
 
 .scroller > div {
   height: 1px;
+}
+
+:root[data-columns='one'] .reason,
+:root[data-columns='one'] .compare,
+:root[data-columns='one'] [data-testid='review-clear'],
+:root[data-columns='one'] .lane-title:first-of-type,
+:root[data-columns='one'] .current,
+:root[data-columns='one'] .panel .foot {
+  display: none;
+}
+
+:root[data-form='phone-landscape'] .panel {
+  width: 260px;
+  padding-right: 12px;
+  overflow-y: auto;
+}
+
+:root[data-columns='one'] .proposed {
+  flex: 1;
+  min-height: 120px;
+}
+
+:root[data-form='phone-portrait'] .body {
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+:root[data-form='phone-portrait'] .panel {
+  width: auto;
+  flex-shrink: 0;
+}
+
+:root[data-form='phone-portrait'] .work {
+  min-height: 360px;
+}
+
+/* − and + a full target each on touch (round 6). */
+:root[data-columns='one'] .zoom :deep(.btn) {
+  min-width: var(--target-min);
+}
+
+/* A full target itself on touch: a grown tap area would reach over the method above (round 6). */
+:root[data-columns='one'] .disclosure {
+  min-height: var(--target-min);
 }
 </style>

@@ -112,7 +112,7 @@ function update(value: unknown): void {
   justify-content: space-between;
   gap: var(--space-2);
   min-width: 120px;
-  min-height: 38px;
+  min-height: max(38px, var(--target-min));
   padding: 0 10px 0 12px;
   border: 1px solid var(--border-field);
   border-radius: 10px;
@@ -125,7 +125,7 @@ function update(value: unknown): void {
 /* Inline in a row (hands): the reference's 34 px select. */
 .select-trigger.compact {
   min-width: 100px;
-  min-height: 34px;
+  min-height: max(34px, var(--target-min));
   padding: 0 8px 0 10px;
   border-radius: 9px;
   font-size: var(--text-sm);
@@ -173,7 +173,7 @@ function update(value: unknown): void {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  min-height: 38px;
+  min-height: max(38px, var(--target-min));
   padding: 0 var(--space-3);
   border-radius: 8px;
   color: var(--text-1);

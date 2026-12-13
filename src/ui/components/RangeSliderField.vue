@@ -166,7 +166,8 @@ function onThumbKeyDown(event: KeyboardEvent, which: 'start' | 'end'): void {
   position: relative;
   display: flex;
   align-items: center;
-  height: 28px;
+  /* The whole row is the touch target on phones (milestone 13, rule 5). */
+  height: max(28px, var(--target-min));
   touch-action: none;
   user-select: none;
 }
@@ -188,8 +189,8 @@ function onThumbKeyDown(event: KeyboardEvent, which: 'start' | 'end'): void {
 
 .thumb {
   display: block;
-  width: 20px;
-  height: 20px;
+  width: max(20px, calc(var(--target-min) * 0.6));
+  height: max(20px, calc(var(--target-min) * 0.6));
   border: 2px solid var(--secondary);
   border-radius: 50%;
   background: var(--bg-raised);

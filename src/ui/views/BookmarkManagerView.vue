@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { oneColumn } from '@/core/layout/formFactorOf'
 import {
   computed,
   nextTick,
@@ -41,6 +42,8 @@ import { useStatsStore } from '../stores/statsStore'
 import { pageListCommand } from '../input/pageListCommand'
 import { useToastStore } from '../stores/toastStore'
 import { useUiStateStore } from '../stores/uiStateStore'
+import SelectField from '../components/SelectField.vue'
+import { useFormFactor } from '../layout/useFormFactor'
 
 /**
  * The bookmark manager (docs/design/m6/source/QGBookmarks.dc.html, brief decision 69): songs
@@ -65,6 +68,15 @@ const panel = useTemplateRef<InstanceType<typeof BookmarkEditPanel>>('panel')
 
 const search = ref('')
 const songFilter = ref<string | null>(null)
+/*
+ * A phone (milestone 13, board phone-bookmarks): the list, grouped by song, under a select of
+ * the songs; tapping a bookmark opens its editing as a step of its own with ‹ back.
+ */
+const form = useFormFactor()
+/** One column (rule 7): phones and, from round 6, tablets upright. */
+const phone = computed(() => oneColumn(form.value))
+const step = ref<'list' | 'edit'>('list')
+const ALL = '__all__'
 const selectedId = ref<string | null>(null)
 
 /** An unsaved duplicate and the name of the bookmark it was copied from. */
@@ -208,6 +220,19 @@ function answerLeave(discard: boolean): void {
 
 onBeforeRouteLeave(() => confirmLeave())
 onBeforeRouteUpdate(() => confirmLeave())
+
+/** The phone's song select: All bookmarks, then each song with bookmarks, with their counts. */
+const songOptions = computed(() => [
+  { value: ALL, label: `All bookmarks ${total.value}` },
+  ...songsWithBookmarks.value.map((s) => ({
+    value: s.song.songId,
+    label: `${s.song.title} ${s.count}`,
+  })),
+])
+async function choose(id: string): Promise<void> {
+  await select(id)
+  if (phone.value && selectedId.value === id) step.value = 'edit'
+}
 
 function showSong(songId: string | null): void {
   void router.replace({ name: 'bookmarks', query: songId === null ? {} : { song: songId } })
@@ -388,6 +413,7 @@ onMounted(async () => {
       <template #title><ManageTabs active="bookmarks" /></template>
       <template #actions>
         <SearchField
+          v-if="!phone || step === 'list'"
           v-model="search"
           label="Search bookmarks or songs"
           placeholder="Search bookmarks or songs"
@@ -397,7 +423,7 @@ onMounted(async () => {
       </template>
 
       <div class="body">
-        <aside class="filters" aria-label="Show">
+        <aside v-if="!phone" class="filters" aria-label="Show">
           <h2 class="section-caps">Show</h2>
           <button
             type="button"
@@ -424,7 +450,16 @@ onMounted(async () => {
           </button>
         </aside>
 
-        <section class="list" aria-label="Bookmarks">
+        <section v-show="!phone || step === 'list'" class="list" aria-label="Bookmarks">
+          <div v-if="phone" class="phone-filters">
+            <SelectField
+              :model-value="songFilter ?? ALL"
+              :options="songOptions"
+              label="Show"
+              data-testid="bookmark-song-select"
+              @update:model-value="showSong($event === ALL ? null : $event)"
+            />
+          </div>
           <div v-for="group in groups" :key="group.song.songId" class="group" role="group">
             <h3 class="group-head" :title="group.song.title" data-testid="bookmark-group">
               {{ group.song.title }} · {{ group.song.bars }} bars
@@ -439,7 +474,7 @@ onMounted(async () => {
               data-testid="bookmark-row"
               data-list-row
               :data-draft="isDraft(b) ? 'true' : undefined"
-              @click="select(b.id)"
+              @click="choose(b.id)"
             >
               <span class="name-cell">
                 <span class="name" :title="b.name" data-testid="bookmark-row-name">{{
@@ -461,13 +496,22 @@ onMounted(async () => {
                 :total="lastBar(group.song)"
                 :height="6"
               />
-              <span class="num" data-testid="bookmark-row-plays">{{
+              <span class="num plays" data-testid="bookmark-row-plays">{{
                 formatPlays(stats.entry(b.id).plays, true)
               }}</span>
-              <span class="num">{{ formatPracticeTime(stats.entry(b.id).playedMs) }}</span>
-              <span class="num muted">{{
-                formatLastPracticed(stats.entry(b.id).lastPlayedAt, stats.now)
-              }}</span>
+              <template v-if="phone">
+                <span class="num muted time"
+                  >{{ formatPracticeTime(stats.entry(b.id).playedMs) }} ·
+                  {{ formatLastPracticed(stats.entry(b.id).lastPlayedAt, stats.now) }}</span
+                >
+              </template>
+              <template v-else>
+                <span class="num">{{ formatPracticeTime(stats.entry(b.id).playedMs) }}</span>
+                <span class="num muted">{{
+                  formatLastPracticed(stats.entry(b.id).lastPlayedAt, stats.now)
+                }}</span>
+              </template>
+              <AppIcon v-if="phone" name="chevronRight" :size="18" class="row-chevron" />
             </button>
           </div>
           <p v-if="groups.length === 0" class="empty" data-testid="bookmarks-empty">
@@ -482,7 +526,9 @@ onMounted(async () => {
         </section>
 
         <BookmarkEditPanel
-          v-if="selection"
+          v-if="selection && (!phone || step === 'edit')"
+          :back="phone"
+          @back="step = 'list'"
           ref="panel"
           :key="selection.song.songId"
           :song="selection.song"
@@ -701,5 +747,60 @@ onMounted(async () => {
     gap: 8px;
     padding: 12px 14px;
   }
+}
+
+/* Milestone 13, a phone (board phone-bookmarks): one column; a row's name and summary over its
+   range bar on the left, its plays and time on the right, a chevron. */
+:root[data-columns='one'] .phone-filters {
+  padding: 0 16px 8px;
+}
+
+:root[data-columns='one'] .phone-filters :deep(.select-trigger) {
+  min-width: 0;
+}
+
+:root[data-columns='one'] .row {
+  grid-template-areas:
+    'name plays chevron'
+    'bar time chevron';
+  grid-template-columns: minmax(0, 1fr) auto 18px;
+  row-gap: 4px;
+  padding: 12px 16px;
+}
+
+:root[data-columns='one'] .row .name-cell {
+  grid-area: name;
+}
+
+:root[data-columns='one'] .row :deep(.range-bar) {
+  grid-area: bar;
+  max-width: 240px;
+}
+
+:root[data-columns='one'] .row > .plays {
+  grid-area: plays;
+}
+
+:root[data-columns='one'] .row > .time {
+  grid-area: time;
+}
+
+:root[data-columns='one'] .row-chevron {
+  grid-area: chevron;
+  color: var(--text-3);
+}
+
+:root[data-columns='one'] .group-head {
+  padding-right: 16px;
+  padding-left: 16px;
+}
+
+/* A long name ends in an ellipsis before the right column (a flex box can't, round 5). */
+:root[data-columns='one'] .name,
+:root[data-columns='one'] .summary {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

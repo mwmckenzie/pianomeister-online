@@ -62,4 +62,22 @@ defineEmits<{ 'update:modelValue': [value: boolean] }>()
 .toggle:checked::after {
   opacity: 1;
 }
+
+/*
+ * Where there are touch targets (milestone 13): the box is drawn 24 px as before inside a 44 px
+ * (or 48) target, a transparent border around it; an inset shadow draws its outline.
+ */
+:root[data-columns='one'] .toggle,
+:root[data-columns='one'] .toggle:checked {
+  width: var(--target-min);
+  height: var(--target-min);
+  border: calc((var(--target-min) - 24px) / 2) solid transparent;
+  border-radius: calc(6px + (var(--target-min) - 24px) / 2);
+  background-clip: padding-box;
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+}
+
+:root[data-columns='one'] .toggle:checked {
+  box-shadow: none;
+}
 </style>

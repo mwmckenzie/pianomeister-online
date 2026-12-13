@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { oneColumn } from '@/core/layout/formFactorOf'
+import { computed, onMounted, ref } from 'vue'
 
 import AppButton from '../components/AppButton.vue'
 import AppPopover from '../components/AppPopover.vue'
+import { useFormFactor } from '../layout/useFormFactor'
 import { usePlaylistStore } from '../stores/playlistStore'
 import { usePlaylistActions } from './usePlaylistActions'
 
@@ -11,6 +13,10 @@ import { usePlaylistActions } from './usePlaylistActions'
  * profile's playlists, then "New playlist…" (makes one holding the song and opens it).
  */
 const props = defineProps<{ readonly songId: string }>()
+/** A phone's pinned row has room for "+ Playlist" (board phone-song). */
+const form = useFormFactor()
+/** One column (rule 7): phones and, from round 6, tablets upright. */
+const phone = computed(() => oneColumn(form.value))
 const emit = defineEmits<{ done: [] }>()
 const store = usePlaylistStore()
 const actions = usePlaylistActions()
@@ -36,7 +42,9 @@ async function create(): Promise<void> {
 <template>
   <AppPopover v-model:open="open" side="top" align="start" label="Add to playlist">
     <template #trigger>
-      <AppButton data-testid="add-to-playlist">Add to playlist…</AppButton>
+      <AppButton data-testid="add-to-playlist">{{
+        phone ? '+ Playlist' : 'Add to playlist…'
+      }}</AppButton>
     </template>
     <div class="menu" role="menu" data-testid="add-to-playlist-menu">
       <button

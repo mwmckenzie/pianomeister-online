@@ -108,6 +108,15 @@ textarea {
   margin: var(--page-frame-y) auto;
 }
 
+/* A phone (milestone 13): the page is the whole screen, no frame around it. */
+:root[data-form^='phone'] .page-frame {
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100dvh;
+  margin: 0;
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+}
+
 /*
  * A setting row's icon buttons (decision 51; milestone 11.6): reset, and "Set for all looks".
  * Always the same size so the row never shifts; dim, primary when there's something to do.
@@ -244,7 +253,7 @@ textarea {
 
 /* Plain inputs and native selects inside panels (number fields, tag input, meter editor). */
 .form-control {
-  min-height: 40px;
+  min-height: max(40px, var(--target-min));
   padding: 0 var(--space-3);
   border: 1px solid var(--border-field);
   border-radius: 10px;
@@ -261,4 +270,27 @@ textarea {
 
 select.form-control option {
   background: var(--bg-raised);
+}
+
+/*
+ * Milestone 13, round 6: a small control's tap area grows to a full target where there are touch
+ * targets (phones and tablets upright); what's drawn keeps its size. A transparent ::before, so
+ * a control's own ::after (an underline, a check mark) is left alone. Not on an element placed
+ * absolutely: the utility makes it position: relative.
+ */
+:root[data-columns='one'] .touch-hit {
+  position: relative;
+}
+
+:root[data-columns='one'] .touch-hit::before {
+  position: absolute;
+  inset: min(0px, calc((100% - var(--target-min)) / 2));
+  content: '';
+}
+
+/* A row's reset icon is a full target itself where there are touch targets: beside a slider or a
+   field, a grown tap area would reach over its neighbour (round 6). */
+:root[data-columns='one'] .row-icon {
+  width: var(--target-min);
+  height: var(--target-min);
 }

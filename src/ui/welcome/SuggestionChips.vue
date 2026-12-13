@@ -68,7 +68,7 @@ function ago(at: number, now: number): string {
   align-items: center;
   gap: 8px;
   max-width: 100%;
-  height: 34px;
+  height: max(34px, var(--target-min));
   padding: 0 14px;
   border: 1px solid rgb(255 255 255 / 14%);
   border-radius: 999px;

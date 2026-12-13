@@ -82,7 +82,7 @@ const trend = computed(() => {
         v-for="(h, i) in highlights"
         :key="i"
         type="button"
-        class="dot"
+        class="dot touch-hit"
         :class="{ active: i === index }"
         :aria-label="`Highlight ${i + 1} of ${highlights.length}`"
         :aria-current="i === index ? 'true' : undefined"
@@ -179,5 +179,10 @@ p {
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
+}
+
+/* The dots' tap areas don't overlap (round 6). */
+:root[data-columns='one'] .dots {
+  gap: calc(var(--target-min) - 4px);
 }
 </style>

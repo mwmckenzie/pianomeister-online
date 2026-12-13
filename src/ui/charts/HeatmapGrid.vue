@@ -72,7 +72,7 @@ function show(cell: HeatmapCell, x: number, y: number): void {
               :data-level="day.level"
               data-testid="heatmap-day"
               @pointerenter="show(day, w * pitch, d * pitch)"
-              @pointerleave="tip = null"
+              @pointerleave="$event.pointerType === 'mouse' && (tip = null)"
             />
           </template>
         </template>

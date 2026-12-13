@@ -89,7 +89,7 @@ function show(p: (typeof placed.value)[number]): void {
         :aria-label="`Week of ${shortDayLabel(p.week)}: ${p.tempo}%`"
         data-testid="tempo-point"
         @pointerenter="show(p)"
-        @pointerleave="tip = null"
+        @pointerleave="$event.pointerType === 'mouse' && (tip = null)"
         @focus="show(p)"
         @blur="tip = null"
       />

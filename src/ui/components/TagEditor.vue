@@ -41,7 +41,13 @@ function onKeyDown(event: KeyboardEvent): void {
   <div class="tags">
     <span v-for="tag in modelValue" :key="tag" class="tag">
       {{ tag }}
-      <button type="button" :aria-label="`Remove tag ${tag}`" @click="remove(tag)">×</button>
+      <button
+        type="button"
+        :aria-label="`Remove tag ${tag}`"
+        @click="remove(tag)"
+      >
+        ×
+      </button>
     </span>
     <input
       v-model="draft"
@@ -108,5 +114,17 @@ function onKeyDown(event: KeyboardEvent): void {
 input {
   flex: 1 1 8rem;
   min-width: 8rem;
+}
+
+/* Touch: the chip is a target tall and its × a full target, not a grown area over the field
+   beside it (round 6). */
+:root[data-columns='one'] .tag {
+  min-height: var(--target-min);
+  padding-right: 0;
+}
+
+:root[data-columns='one'] .tag button {
+  width: var(--target-min);
+  height: var(--target-min);
 }
 </style>

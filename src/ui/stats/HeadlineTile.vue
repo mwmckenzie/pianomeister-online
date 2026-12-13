@@ -70,4 +70,9 @@ p {
 .note.up {
   color: var(--secondary);
 }
+
+/* A phone's three tiles a row (board phone-stats): less padding so the labels fit. */
+:root[data-columns='one'] .tile {
+  padding: 12px 8px 12px 16px;
+}
 </style>

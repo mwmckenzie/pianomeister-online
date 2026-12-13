@@ -158,14 +158,14 @@ const lower = props.label.toLowerCase()
 /* The select fills the row, as tall as the ⋯ (the mockup's 44 px fields). */
 .select-wrap :deep(.select-trigger) {
   width: 100%;
-  min-height: 44px;
+  min-height: max(44px, var(--target-min));
   border-radius: 12px;
 }
 
 /* The ⋯ beside it: a field-shaped square with the field's border, not a round button. */
 .row :deep(.icon-button.outline) {
-  width: 44px;
-  height: 44px;
+  width: max(44px, var(--target-min));
+  height: max(44px, var(--target-min));
   border-color: var(--border-field);
   border-radius: 12px;
 }

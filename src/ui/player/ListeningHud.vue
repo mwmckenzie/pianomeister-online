@@ -227,7 +227,7 @@ onBeforeUnmount(() => clearTimeout(announceTimer))
     <nav class="menu" :class="{ hidden: idle }" aria-label="Listening" data-testid="listening-menu">
       <button type="button" class="leave" data-testid="listening-leave" @click="emit('leave')">
         <AppIcon name="headphones" :size="20" />
-        <span>Leave listening</span><span class="key">Esc</span>
+        <span class="leave-label">Leave listening</span><span class="key">Esc</span>
       </button>
       <button
         type="button"
@@ -508,5 +508,40 @@ onBeforeUnmount(() => clearTimeout(announceTimer))
   color: var(--secondary);
   font: inherit;
   cursor: pointer;
+}
+
+/*
+ * A phone sideways (milestone 13, round 6): at 320–430 high the menu column reaches up beside the
+ * song's lines, so it's icons only (Leave's words kept for a screen reader) and the lines start to
+ * its right, clear of the safe area.
+ */
+:root[data-form='phone-landscape'] .menu {
+  left: calc(16px + var(--safe-left));
+  bottom: calc(16px + var(--safe-bottom));
+  gap: 4px;
+}
+
+:root[data-form='phone-landscape'] .leave :is(.leave-label, .key) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:root[data-form='phone-landscape'] .leave,
+:root[data-form='phone-landscape'] .mute {
+  justify-content: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+}
+
+:root[data-form='phone-landscape'] .side.left {
+  left: calc(16px + var(--safe-left) + var(--target-min) + 16px);
+}
+
+:root[data-form='phone-landscape'] .side.right {
+  right: calc(16px + var(--safe-right));
 }
 </style>

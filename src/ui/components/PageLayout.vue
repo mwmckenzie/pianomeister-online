@@ -159,4 +159,61 @@ defineEmits<{ close: [] }>()
   top: 18px;
   right: 22px;
 }
+
+/*
+ * Milestone 13, a phone (rule 7, boards phone-library and the other pages): one column. The
+ * title (or the tabs) and the × share the first row, 12 px from the top; the actions take a
+ * second row of their own, under the × too; the footer is pinned at the bottom, its buttons
+ * side by side.
+ */
+:root[data-columns='one'] .page-layout {
+  --page-head-x: 16px;
+}
+
+:root[data-columns='one'] .page-head {
+  flex-wrap: wrap;
+  row-gap: var(--space-3);
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+:root[data-columns='one'] .page-title {
+  overflow-x: auto;
+  /* As tall as the × beside it, so the actions row below starts clear of it (round 6). */
+  align-items: center;
+  min-height: var(--target-min);
+  max-width: 100%;
+  scrollbar-width: none;
+}
+
+/* Upright, the actions take a row of their own; sideways they stay on the title's row. */
+:root[data-form='phone-portrait'] .page-actions:not(:empty) {
+  flex-basis: 100%;
+  margin-right: calc(-44px - var(--space-4));
+}
+
+:root[data-form='phone-landscape'] .page-head {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+:root[data-form='phone-landscape'] .page-foot {
+  padding-top: 8px;
+  padding-bottom: calc(8px + var(--safe-bottom));
+}
+
+:root[data-columns='one'] .page-close {
+  top: 12px;
+  right: 16px;
+}
+
+:root[data-columns='one'] .page-foot {
+  display: flex;
+  gap: var(--space-2);
+  padding: 12px 16px calc(12px + var(--safe-bottom));
+}
+
+:root[data-columns='one'] .page-foot > :deep(*) {
+  flex: 1;
+}
 </style>

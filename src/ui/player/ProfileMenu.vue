@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-
 import ProfileBadge from '../components/ProfileBadge.vue'
 import { useProfileStore } from '../stores/profileStore'
 import { vZoneGuard } from '../zone/vZoneGuard'
@@ -9,10 +7,12 @@ import DockedPanel from './DockedPanel.vue'
 /**
  * The fifth item of the HUD's app menu, shown with two or more profiles (brief decision 66):
  * the active profile's initial in its colour, dim at rest like the other icons, opening a
- * compact switcher. No shortcut.
+ * compact switcher. No shortcut. On a phone (milestone 13) the app drawer's "Me · switch" opens
+ * it instead, through `v-model:open`, and the menu item isn't shown (`withTrigger` false).
  */
+withDefaults(defineProps<{ readonly withTrigger?: boolean }>(), { withTrigger: true })
 const profiles = useProfileStore()
-const open = ref(false)
+const open = defineModel<boolean>('open', { default: false })
 
 async function choose(profileId: string): Promise<void> {
   open.value = false
@@ -22,7 +22,7 @@ async function choose(profileId: string): Promise<void> {
 
 <template>
   <DockedPanel v-model:open="open" label="Switch profile" data-testid="profile-panel">
-    <template #trigger="{ open: shown }">
+    <template v-if="withTrigger" #trigger="{ open: shown }">
       <button
         type="button"
         class="profile-menu"
@@ -62,7 +62,7 @@ async function choose(profileId: string): Promise<void> {
   align-items: center;
   gap: 10px;
   /* Like the other menu items (36 px from milestone 8). */
-  height: 36px;
+  height: max(36px, var(--target-min));
   padding: 0 8px 0 0;
   border: 0;
   border-radius: 8px;

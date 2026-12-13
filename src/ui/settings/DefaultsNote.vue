@@ -22,7 +22,7 @@ function openManager(): void {
 <template>
   <p v-if="practice.bookmark" class="defaults-note" data-testid="defaults-note">
     The defaults for Full song. {{ practice.bookmark.name }} has its own pre-roll ·
-    <a href="#" class="link" data-testid="defaults-note-link" @click.prevent="openManager"
+    <a href="#" class="link touch-hit" data-testid="defaults-note-link" @click.prevent="openManager"
       >edit it in the Bookmark manager</a
     >
   </p>
