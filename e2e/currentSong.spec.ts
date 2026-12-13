@@ -14,7 +14,9 @@ async function openPlayer(page: Page): Promise<void> {
 }
 
 const pickerSong = (page: Page, title: string) =>
-  page.getByTestId('picker-song').filter({ hasText: title })
+  page
+    .getByTestId('picker-song')
+    .filter({ has: page.getByTestId('song-title').getByText(title, { exact: true }) })
 
 test('@library @smoke Change song opens on the current song and its bookmark, whatever the sort', async ({
   page,
@@ -30,7 +32,7 @@ test('@library @smoke Change song opens on the current song and its bookmark, wh
   await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
   // Load Canon's "Ending" bookmark.
   await page.keyboard.press('o')
-  await pickerSong(page, 'Canon').click()
+  await pickerSong(page, 'Canon in D').click()
   await page.getByTestId('picker-bookmark').filter({ hasText: 'Ending' }).click()
   await page.getByTestId('picker-load').click()
   await expect(page.getByTestId('hud-bookmark')).toHaveText('Ending')
@@ -45,7 +47,7 @@ test('@library @smoke Change song opens on the current song and its bookmark, wh
     await expect(picker).toBeHidden()
     await page.keyboard.press('o')
     await expect(picker).toBeVisible()
-    const current = pickerSong(page, 'Canon')
+    const current = pickerSong(page, 'Canon in D')
     await expect(current, sort).toHaveAttribute('aria-selected', 'true')
     await expect(current, sort).toBeInViewport()
     const ending = page.getByTestId('picker-bookmark').filter({ hasText: 'Ending' })
@@ -70,7 +72,9 @@ test('@library the Library opens on the current song, whatever the sort; a hidin
     await page.goto('./#/')
     await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
     await page.goto('./#/library')
-    const current = page.getByTestId('song-row').filter({ hasText: 'Minuet in G' })
+    const current = page
+      .getByTestId('song-row')
+      .filter({ has: page.getByTestId('song-title').getByText('Minuet in G', { exact: true }) })
     await expect(current, sort).toHaveAttribute('aria-selected', 'true')
     await expect(current, sort).toBeInViewport()
     await expect(page.getByRole('listbox', { name: 'Songs' }), sort).toBeFocused()
@@ -87,7 +91,9 @@ test('@library the Library opens on the current song, whatever the sort; a hidin
   await page.getByTestId('current-show').click()
   await expect(page.getByTestId('current-hidden')).toHaveCount(0)
   await expect(page.getByTestId('search')).toHaveValue('')
-  const current = page.getByTestId('song-row').filter({ hasText: 'Minuet in G' })
+  const current = page
+    .getByTestId('song-row')
+    .filter({ has: page.getByTestId('song-title').getByText('Minuet in G', { exact: true }) })
   await expect(current).toHaveAttribute('aria-selected', 'true')
   await expect(current).toBeInViewport()
   expect(errors).toEqual([])

@@ -37,7 +37,10 @@ async function openUpload(page: Page, file: string, title: string) {
   await page.goto('./#/library')
   await page.getByTestId('upload-input').setInputFiles(file)
   await expect(page.getByTestId('upload-summary')).toHaveText('1 added')
-  await page.getByTestId('song-row').filter({ hasText: title }).click()
+  await page
+    .getByTestId('song-row')
+    .filter({ has: page.getByTestId('song-title').getByText(title, { exact: true }) })
+    .click()
   await page.getByTestId('details-play').click()
   await expect(page.getByTestId('hud-title')).toHaveText(title)
 }
@@ -241,7 +244,10 @@ test('@visual pedal demo at bar 2', async ({ page }) => {
 test('@visual library page with details panel', async ({ page }) => {
   await openUpload(page, PEDAL_DEMO, 'Pedal demo')
   await page.goto('./#/library')
-  await page.getByTestId('song-row').filter({ hasText: 'Pedal demo' }).click()
+  await page
+    .getByTestId('song-row')
+    .filter({ has: page.getByTestId('song-title').getByText('Pedal demo', { exact: true }) })
+    .click()
   await expect(page.getByTestId('hand-voice-1:0')).toBeVisible()
   await shoot(page, 'library-details')
 })
@@ -340,7 +346,10 @@ for (const viewport of M6_VIEWPORTS) {
         await showBar(page, 18)
         await page.getByTestId('open-picker').click()
         await page.getByTestId('open-library').click()
-        await page.getByTestId('song-row').filter({ hasText: 'Minuet' }).click()
+        await page
+          .getByTestId('song-row')
+          .filter({ has: page.getByTestId('song-title').getByText('Minuet in G', { exact: true }) })
+          .click()
         await expect(page.getByTestId('song-details')).toBeVisible()
         // The composer list open, as in the mockup.
         await page.getByRole('button', { name: 'Show all composers' }).click()
@@ -411,7 +420,10 @@ for (const viewport of M6_VIEWPORTS) {
 
       test(`@visual m7.6 player full song ${suffix}`, async ({ page }) => {
         await page.getByTestId('open-picker').click()
-        await page.getByTestId('picker-song').filter({ hasText: 'Minuet' }).click()
+        await page
+          .getByTestId('picker-song')
+          .filter({ has: page.getByTestId('song-title').getByText('Minuet in G', { exact: true }) })
+          .click()
         await page.getByTestId('picker-full-song').click()
         await page.getByTestId('picker-load').click()
         await expect(page.getByTestId('hud-full-song')).toBeVisible()
@@ -421,7 +433,10 @@ for (const viewport of M6_VIEWPORTS) {
 
       test(`@visual m7.6 picker other setups ${suffix}`, async ({ page }) => {
         await page.getByTestId('open-picker').click()
-        await page.getByTestId('picker-song').filter({ hasText: 'Minuet' }).click()
+        await page
+          .getByTestId('picker-song')
+          .filter({ has: page.getByTestId('song-title').getByText('Minuet in G', { exact: true }) })
+          .click()
         await expect(page.getByTestId('picker-other-setups')).toBeVisible()
         await settle(page, 30)
         await shoot(page, `m7-6-picker-other-setups-${suffix}`)
@@ -429,7 +444,10 @@ for (const viewport of M6_VIEWPORTS) {
 
       test(`@visual m7 picker ${suffix}`, async ({ page }) => {
         await page.getByTestId('open-picker').click()
-        await page.getByTestId('picker-song').filter({ hasText: 'Minuet' }).click()
+        await page
+          .getByTestId('picker-song')
+          .filter({ has: page.getByTestId('song-title').getByText('Minuet in G', { exact: true }) })
+          .click()
         await page.getByTestId('picker-bookmark').filter({ hasText: 'B section' }).click()
         await expect(page.getByTestId('picker-entry-name')).toHaveText('B section')
         await settle(page, 30)
@@ -438,7 +456,10 @@ for (const viewport of M6_VIEWPORTS) {
 
       test(`@visual m7 library ${suffix}`, async ({ page }) => {
         await page.getByTestId('menu-library').click()
-        await page.getByTestId('song-row').filter({ hasText: 'Minuet' }).click()
+        await page
+          .getByTestId('song-row')
+          .filter({ has: page.getByTestId('song-title').getByText('Minuet in G', { exact: true }) })
+          .click()
         await expect(page.getByTestId('song-details')).toBeVisible()
         await settle(page, 30)
         await shoot(page, `m7-library-${suffix}`)

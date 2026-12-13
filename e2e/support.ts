@@ -61,10 +61,11 @@ export async function openSidebarSection(page: Page, section: string): Promise<v
 }
 
 /** Bundled song ids (content hashes, from public/songs/manifest.json). */
+/** Bundled songs by id (the file's hash). Milestone 12: our Minuet, and Invention No. 8 for No. 1. */
 export const SONG_IDS = {
-  minuet: '23a649ebc53696bc6ce551246cc0ef74ee99f1e1fa964d55a2997999527485ca',
+  minuet: '3e7aa35de192757a7eed2c5ad2e6bbaa7d5a78da774d87cebe92cdc4d233da9a',
   canon: 'a4988dba91c83291e4016da87d19c03bd4ecf0087a186605d8615dd2e241bbb7',
-  invention: '6fec24e88f82fd8c2aea348ac027c3baccf2cb18bc24b362176facc3d6410b9d',
+  invention: '07238719180171f76283756405ee43a0319226e869283bf29affb9e4c360e6f8',
 } as const
 
 /** Rows to write straight into IndexedDB (test-only: the app never seeds data). */
@@ -225,4 +226,9 @@ export function earlierToday(now = Date.now()): number {
   const midnight = new Date(now)
   midnight.setHours(0, 0, 0, 0)
   return midnight.getTime() + Math.floor((now - midnight.getTime()) / 2)
+}
+
+/** The first titles of a sorted list, in order (the library has more songs than a test seeds). */
+export async function expectFirst(titles: Locator, expected: readonly RegExp[]): Promise<void> {
+  for (const [i, title] of expected.entries()) await expect(titles.nth(i)).toHaveText(title)
 }

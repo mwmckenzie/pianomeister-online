@@ -13,6 +13,12 @@ export interface Bookmark {
    */
   readonly autoName: boolean
   readonly config: PracticeConfig & { readonly loop: LoopRange }
+  /**
+   * Its song's bundled file was replaced by one with a different bar count or meter (milestone
+   * 12), so its range may no longer fit: "Song replaced: check the bars". Cleared when its range
+   * is edited or the player confirms it.
+   */
+  readonly checkBars?: boolean
   /** Epoch ms. */
   readonly createdAt: number
   readonly updatedAt: number

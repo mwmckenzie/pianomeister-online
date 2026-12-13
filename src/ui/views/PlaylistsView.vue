@@ -20,6 +20,8 @@ import type { PlaylistRepeat } from '@/core/playlists/PlaylistRepeat'
 import { MAX_PLAYLIST_NAME } from '@/core/playlists/readPlaylist'
 import { moveEntry } from '@/core/playlists/moveEntry'
 import { readPlaylistFile } from '@/core/playlists/readPlaylistFile'
+import { BUNDLED_REPLACEMENTS } from '@/core/library/BUNDLED_REPLACEMENTS'
+import { SongRemap } from '@/core/library/SongRemap'
 import { resolvePlaylist } from '@/core/playlists/resolvePlaylist'
 import { toPlaylistFile } from '@/core/playlists/toPlaylistFile'
 
@@ -402,6 +404,7 @@ async function readImport(raw: unknown, withLooks: boolean) {
     profileId: profiles.activeId,
     playlists: await store.all(),
     songIds: new Set(library.entries.map((e) => e.songId)),
+    remap: new SongRemap(BUNDLED_REPLACEMENTS, new Set(library.entries.map((e) => e.songId))),
     savedLooks: settings.looks.saved,
     savedStages: settings.stages.saved,
     importLooks: withLooks,

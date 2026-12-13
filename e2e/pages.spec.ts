@@ -76,10 +76,11 @@ test('@hands Review hands closes to the Library on its song', async ({ page }) =
   await expect(page.getByTestId('review-counts')).toHaveText(/Right [1-9]\d* notes/)
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('review-hands')).toHaveCount(0)
-  await expect(page.getByTestId('song-row').filter({ hasText: 'Minuet in G' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
+  await expect(
+    page
+      .getByTestId('song-row')
+      .filter({ has: page.getByTestId('song-title').getByText('Minuet in G', { exact: true }) }),
+  ).toHaveAttribute('aria-selected', 'true')
   expect(errors).toEqual([])
 })
 

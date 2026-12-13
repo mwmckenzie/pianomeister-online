@@ -3,6 +3,7 @@ import { planRollingCages } from '../cages/rolling/planRollingCages'
 import { readMidiFile } from '../midi/readMidiFile'
 import { parseMidi } from '../song/parseMidi'
 import { BarMap } from '../timing/BarMap'
+import type { SongMeter } from '../timing/SongMeter'
 import { TempoMap } from '../timing/TempoMap'
 import { assignmentHandOf } from './assignmentHandOf'
 import { extractNotes } from './extractNotes'
@@ -17,14 +18,21 @@ import { resolveHands } from './resolveHands'
  * round 2: beyond the stretch for their hand, comfortable for the other), so each is one click
  * from a flip. Detection itself isn't changed.
  */
-export function reviewSongHands(bytes: Uint8Array, settings: HandSettings): HandReview {
+export function reviewSongHands(
+  bytes: Uint8Array,
+  settings: HandSettings,
+  meter: SongMeter = { override: null, barOneStartTick: null },
+): HandReview {
   const file = readMidiFile(bytes)
   const { hands, uncertain } = resolveHands(
     extractNotes(file),
     { ...settings, flips: {} },
     fileSplitContext(file),
   )
-  const song = parseMidi(bytes, { fileName: '' })
+  const parsed = parseMidi(bytes, { fileName: '' })
+  // The cages group notes by bar, so they use the bars the player shows.
+  const song =
+    meter.barOneStartTick === null ? parsed : { ...parsed, barOneStartTick: meter.barOneStartTick }
   const handOf = assignmentHandOf(song.noteIds, hands)
   const caged =
     handOf === null
@@ -34,7 +42,7 @@ export function reviewSongHands(bytes: Uint8Array, settings: HandSettings): Hand
           handOf,
           {
             tempoMap: new TempoMap(song.ppq, song.tempoEvents),
-            barMap: BarMap.fromSong(song, null),
+            barMap: BarMap.fromSong(song, meter.override),
           },
           DEFAULT_ROLLING_SETTINGS,
         ).likelyWrongHand

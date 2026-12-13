@@ -3,6 +3,8 @@ import { Dexie, type Table } from 'dexie'
 import type { Bookmark } from '@/core/practice/Bookmark'
 import type { Look } from '@/core/looks/Look'
 import type { Playlist } from '@/core/playlists/Playlist'
+import { BUNDLED_REPLACEMENTS } from '@/core/library/BUNDLED_REPLACEMENTS'
+import { SongRemap } from '@/core/library/SongRemap'
 import { settleBookmark } from '@/core/practice/bookmarkNames'
 import { migrateLookValues } from '@/core/settings/loadSettings'
 import { DEFAULT_PROFILE } from '@/core/profiles/DEFAULT_PROFILE'
@@ -17,6 +19,7 @@ import type { StoredHandAssignment } from './StoredHandAssignment'
 import type { StoredMeterOverride } from './StoredMeterOverride'
 import type { StoredSongMeta } from './StoredSongMeta'
 import type { StoredUpload } from './StoredUpload'
+import { remapBundledSongs } from './remapBundledSongs'
 import { toPlainData } from './toPlainData'
 
 /** The first profile ("Me"); data stored before profiles existed belongs to it. */
@@ -33,7 +36,7 @@ export function lastOpenedKey(profileId: string): string {
   return `lastOpened:${profileId}`
 }
 
-const SCHEMA_VERSION = 10
+const SCHEMA_VERSION = 11
 
 /** The settings version saved looks were written with before database v7 (milestone 9.1). */
 const LOOKS_STORED_AT = 8
@@ -144,7 +147,15 @@ export class PianoMeisterDb extends Dexie {
     // v10 (milestone 11.6): stages, device-wide like looks. Saved looks give up their stage
     // keys when the settings store first starts (Stages.adoptFromLooks): that needs the
     // settings on screen, which the database doesn't have.
-    this.version(SCHEMA_VERSION).stores({ stages: 'id, createdAt' })
+    this.version(10).stores({ stages: 'id, createdAt' })
+    // v11 (milestone 12): the bundled Minuet was replaced and Invention 1 dropped, and a song's
+    // id is its file's hash: stored data moves off the old ids once (SongRemap's rules).
+    this.version(SCHEMA_VERSION)
+      .stores({})
+      .upgrade(async (tx) => {
+        const uploads = await tx.table<StoredUpload, string>('uploads').toCollection().primaryKeys()
+        await remapBundledSongs(tx, new SongRemap(BUNDLED_REPLACEMENTS, new Set(uploads)))
+      })
     // A new database starts with the "Me" profile (brief decision 65).
     this.on('populate', (tx) => {
       void tx.table<Profile, string>('profiles').add(DEFAULT_PROFILE)

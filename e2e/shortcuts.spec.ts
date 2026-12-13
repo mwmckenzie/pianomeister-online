@@ -198,7 +198,10 @@ test('@shortcuts tempo keys follow the tempo step and a bookmark’s temporary l
   })
   await expect(page.getByTestId('hud-bars')).toHaveText('64')
   await page.getByTestId('open-picker').click()
-  await page.getByTestId('picker-song').filter({ hasText: 'Minuet' }).click()
+  await page
+    .getByTestId('picker-song')
+    .filter({ has: page.getByTestId('song-title').getByText('Minuet in G', { exact: true }) })
+    .click()
   await page.getByTestId('picker-bookmark').click()
   await page.getByTestId('picker-load').click()
   await expect(page.getByTestId('hud-bookmark')).toHaveText('Opening')

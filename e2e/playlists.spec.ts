@@ -90,12 +90,12 @@ test('@playlists @smoke make a playlist, order it, give a song its own look, and
   const add = (title: string) =>
     page
       .getByTestId('playlist-add-song')
-      .filter({ hasText: title })
+      .filter({ has: page.getByText(title, { exact: true }) })
       .getByTestId('playlist-add-button')
   await add('Minuet in G').click()
   await add('Canon in D').click()
-  await add('Invention No. 1').click()
-  await expect(rowTitles(page)).toHaveText([/Minuet in G/, /Canon in D/, /Invention No\. 1/])
+  await add('Invention No. 8 in F, BWV 779').click()
+  await expect(rowTitles(page)).toHaveText([/Minuet in G/, /Canon in D/, /Invention No\. 8/])
   await expect(page.getByTestId('playlist-meta')).toContainText('3 songs')
   await expect(page.getByTestId('playlist-meta')).toContainText('crossfade 2 s')
 
@@ -108,7 +108,7 @@ test('@playlists @smoke make a playlist, order it, give a song its own look, and
   // Alt+↓ on a focused row moves it, and says so.
   await page.getByTestId('playlist-row').first().focus()
   await page.keyboard.press('Alt+ArrowDown')
-  await expect(rowTitles(page)).toHaveText([/Canon in D/, /Minuet in G/, /Invention No\. 1/])
+  await expect(rowTitles(page)).toHaveText([/Canon in D/, /Minuet in G/, /Invention No\. 8/])
   await expect(page.getByTestId('playlist-announce')).toHaveText(
     'Moved Minuet in G to position 2 of 3',
   )
@@ -122,7 +122,7 @@ test('@playlists @smoke make a playlist, order it, give a song its own look, and
 
   // Everything is saved at once.
   await page.reload()
-  await expect(rowTitles(page)).toHaveText([/Canon in D/, /Minuet in G/, /Invention No\. 1/])
+  await expect(rowTitles(page)).toHaveText([/Canon in D/, /Minuet in G/, /Invention No\. 8/])
   await expect(page.getByTestId('playlist-row-look').nth(1)).toContainText('Blueprint')
   await expect(page.getByTestId('playlist-item')).toContainText('Look: Mist')
 
@@ -362,7 +362,10 @@ test('@playlists @library Add to playlist… from the Library makes a new playli
   page,
 }) => {
   await page.goto('./#/library')
-  await page.getByTestId('song-row').filter({ hasText: 'Canon in D' }).click()
+  await page
+    .getByTestId('song-row')
+    .filter({ has: page.getByTestId('song-title').getByText('Canon in D', { exact: true }) })
+    .click()
   await page.getByTestId('add-to-playlist').click()
   await page.getByTestId('add-to-playlist-new').click()
   await expect(page.getByTestId('playlists-page')).toBeVisible()
@@ -372,7 +375,10 @@ test('@playlists @library Add to playlist… from the Library makes a new playli
 
   // Then the menu lists it.
   await page.getByTestId('tab-library').click()
-  await page.getByTestId('song-row').filter({ hasText: 'Minuet in G' }).click()
+  await page
+    .getByTestId('song-row')
+    .filter({ has: page.getByTestId('song-title').getByText('Minuet in G', { exact: true }) })
+    .click()
   await page.getByTestId('add-to-playlist').click()
   await page.getByTestId('add-to-playlist-item').filter({ hasText: 'New playlist' }).click()
   await expect(page.getByTestId('toast').getByText('Added to “New playlist”')).toBeVisible()

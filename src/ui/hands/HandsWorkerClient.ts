@@ -5,6 +5,7 @@ import type { CachedHands } from '@/core/hands/CachedHands'
 import type { DetectedHands } from '@/core/hands/DetectedHands'
 import type { HandReview } from '@/core/hands/HandReview'
 import type { HandSettings } from '@/core/hands/HandSettings'
+import type { SongMeter } from '@/core/timing/SongMeter'
 
 import type { HandsReply, HandsRequest, HandsResult } from './HandsWorkerMessage'
 
@@ -29,8 +30,8 @@ export class HandsWorkerClient {
     return this.ask({ kind: 'resolve', bytes, settings }) as Promise<CachedHands>
   }
 
-  review(bytes: Uint8Array, settings: HandSettings): Promise<HandReview> {
-    return this.ask({ kind: 'review', bytes, settings }) as Promise<HandReview>
+  review(bytes: Uint8Array, settings: HandSettings, meter: SongMeter): Promise<HandReview> {
+    return this.ask({ kind: 'review', bytes, settings, meter }) as Promise<HandReview>
   }
 
   export(

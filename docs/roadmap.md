@@ -7,6 +7,8 @@ Living document. The brief (`docs/brief.md`) records _decided_ scope; this file 
 1. **One goal per milestone.** Anything found along the way that isn't that goal becomes its own milestone or a roadmap item, unless it blocks the goal: then it's fixed in the milestone and noted in its report. Phases only if the spec lists them at the start.
 2. **A number is given when a milestone starts** (its spec is committed), and numbers are whole: no more 9.5 or 11.6. Planned work is an ordered list of names, without numbers.
 3. **Fixes after a merge** are `fix(mN)` PRs, where N is the milestone whose work introduced the bug, where known; otherwise the current milestone.
+4. **Small fixes found together go out together:** one PR, with each fix's milestone named in its description (rule 3 still decides the numbers), not one PR per fix.
+5. **This history table is updated once per milestone, by that milestone's own branch:** it adds rows for everything merged since the last update. Fix PRs don't touch this file.
 
 Old names (files, branches, reports, PRs) stay as they were; the history below is the index.
 
@@ -54,7 +56,8 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 11, Phase 5        | 2026-12-12 | #54                               | CI and regression guard; the milestone 11 close-out                                                                                           |
 | 11, fix            | 2026-12-12 | #56                               | The governor's noisy-series test in 5 trials, not 20: 5.6 s on a runner, over Vitest's 5 s                                                    |
 | 7.6, fix           | 2026-12-12 | #57                               | The e2e seed waits for the player's own last opened write, which a slow runner landed after the seed                                          |
-| 9.1, fix           | pending    | #58                               | A saved look's pick waits for its database write, so a reload straight after saving keeps it (stages too)                                     |
+| —                  | 2026-12-12 | #59                               | CI: the long jobs skip on docs-only changes; a docs-only push doesn't redeploy (standalone)                                                   |
+| 9.1, fix           | 2026-12-12 | #58                               | A saved look's pick waits for its database write, so a reload straight after saving keeps it (stages too)                                     |
 
 ## Milestone plan
 
@@ -77,17 +80,18 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 10.5 | **Hand detection and split**                 | Per-note right/left hand assignment from the MIDI (voice detection with confidence and reasons, note-level split for two-handed voices, overrides); replaces milestone 10's `handOf(note)` and feeds the hand cages. Source brief: `docs/milestones/m10-5-hand-detection-brief.md`                          | ✅ done |
 | 10.6 | **Note colour set editor** _(spec first)_    | Settings → Appearance → Note colours: edit the built-in note colour sets in place (reset per colour and per set), save, rename, duplicate and delete custom sets, live preview; looks carry the custom set they use                                                                                         | ✅ done |
 | 11   | **Performance on weak hardware**             | Benchmark mode first (Phase 0), then wasted work, the renderer, quality levels with an automatic governor, timing under load, CI guard; a PR per phase. Brief: `docs/milestones/m11-performance.md`. Close-out: `docs/reports/feat-m11-phase5-ci.md`, "Milestone 11 close-out"                              | ✅ done |
-| 12   | **Starter library**                          | About 30 well-known piano pieces that anyone may use and redistribute (public domain compositions, freely licensed MIDI), early intermediate to advanced. Spec: `docs/milestones/m12.md`                                                                                                                    | started |
+| 12   | **Starter library**                          | About 40–45 well-known piano pieces that anyone may use and redistribute (public domain compositions, freely licensed MIDI), beginner to advanced. Spec: `docs/milestones/m12.md`                                                                                                                           | started |
 
 ### Planned, in order _(numbered when each starts)_
 
 1. ✅ **Saved-look fix:** `fix(m9.1)`, #58 ("Saved look lost on reload within milliseconds of saving", below).
-2. **Tablet and touch layouts:** narrow and portrait layouts, pinch zoom on the Review page, two-pass sample loading.
-3. **Offline:** a service worker (brief decision 33).
-4. **MIDI input.**
-5. **Practice analysis page.**
-6. **MIDI out and pedal/foot-switch mapping.**
-7. **Device validation:** last.
+2. **Starter library: our own arrangements:** Gershwin, Bartók, three Celtic pieces (split from milestone 12).
+3. **Tablet and touch layouts:** narrow and portrait layouts, pinch zoom on the Review page, two-pass sample loading.
+4. **Offline:** a service worker (brief decision 33).
+5. **MIDI input.**
+6. **Practice analysis page.**
+7. **MIDI out and pedal/foot-switch mapping.**
+8. **Device validation:** last.
 
 Details for each are under "Planned work" below.
 
@@ -467,6 +471,16 @@ Phase 1b made 2 bevel segments (300 triangles) the rounded head at every level; 
 
 A `fix(m9.1)` PR: saved looks moved to the database in milestone 9.1, whose work introduced the race (rule 3). "Saved look lost on reload within milliseconds of saving", under Standalone items above.
 
+### Starter library: our own arrangements _(split from milestone 12, 2026-12-13)_
+
+- **What:** the starter library's pieces that have no free MIDI anywhere, made by us and released as CC0:
+  - Gershwin, Prelude No. 2, typeset from the 1927 first edition;
+  - Bartók, Romanian Folk Dances Nos. 1–3, as one file, typeset from the 1918 Universal Edition (No. 2's notes may come from Mutopia 2162, which is public domain);
+  - three Celtic pieces: Carolan's Concerto, the Londonderry Air and Sí Bheag Sí Mhór.
+- **Why split:** milestone 12 ships the ready files and the two files of our own that it needs now (Minuet and Canon replace today's bundled songs, and the tests move to them).
+- **Celtic settings:** PDMX had no usable piano setting of the three tunes (milestone 12 report, round 6). Its Carolan entries are melody lines only, and its Londonderry Air piano settings are uploads of unknown arrangements. So these are our own arrangements, or 19th-century public domain settings typeset.
+- **Same rules as milestone 12:** the spec's rules 1–6, the candidate checks, the playability test, and Matt listening.
+
 ### Tablet and touch layouts
 
 - Layouts for narrow and portrait screens that keep the HUD columns and the overview strip out of the protected zone (brief decision 131).
@@ -496,6 +510,21 @@ The section of that name at the end of this file.
 
 ## Other ideas (unscheduled)
 
+- **Uploads from LilyPond get the title "control track"** _(found in milestone 12, round 2)_: LilyPond names its MIDI's conductor track "control track", and `guessSongMetadata` takes a conductor track's name as the title. 21 of the 36 Mutopia candidate files came out as "control track" (bundled songs set their title in the manifest, so it doesn't block milestone 12). Fix: treat "control track" as a generic name (`isGeneric`), so the file name is used.
+- **Test fixtures of our own** _(milestone 12, plan answer A)_: the unit tests still read the old Minuet and Invention No. 1, moved to `test-fixtures/midi/` (milestone 1's spec calls them the author's own files). Replacing them with fixtures made for the tests would mean writing the readers' expected values again (bar maps, facts, hands, cages): about half a day. Only if their origin ever needs to be beyond doubt.
+- **Track names in UTF-16 import as garbled titles** _(found in milestone 12, round 6)_: Mutopia's Mozart Minuet K. 2 names its tracks in UTF-16 with a byte-order mark, so `guessSongMetadata` shows "þÿ M e n u e t t N ° 2…" as the title. Uploads hit it; bundled songs set their title in the manifest. Fix: decode text events that start with a UTF-16 byte-order mark as UTF-16.
+- **Detection gives extra tracks their channel's hand** _(found in milestone 12, round 5)_:
+  - **What happens:** detection picks one voice for the right hand and one for the left. Every other voice takes its channel's default hand (`initialRoles` → `rolesFromChannels`).
+  - **Where it went wrong:** piano-midi.de puts every track on channel 0, so in its 3- and 4-track files every extra track goes right. The Pathétique's "Accompaniment left" went right, and the right hand got chords over four octaves wide. Uploads hit the same.
+  - **Fix:**
+    - let an extra voice's name ("left", "right"…) and its pitch decide its hand too;
+    - and flag splits a hand can't play: a chord wider than a tenth, or more than five notes at once, as in milestone 12's candidate check.
+  - **Bundled songs aren't affected:** milestone 12 moves those notes in the file.
+- **LilyPond's quintuplets drift** _(found in milestone 12, round 5)_:
+  - **What happens:** LilyPond's MIDI rounds each note of a 5-in-4 sixteenth group down (76 ticks instead of 76.8 at 384 ppq). A staff with many such groups runs early against the others: Wedding Day at Troldhaugen's left hand ended 56 ticks early.
+  - **The meter events drift with it,** and the bar map takes the earlier of two tracks' disagreeing events, so the bar lines move too.
+  - **Fix for uploads:** when two tracks' copies of a meter change disagree by under a beat, re-align the drifting track to the other.
+  - **Bundled songs aren't affected:** milestone 12 corrects that file.
 - **A stage per song** _(after milestone 11.6)_: a stage per song in a playlist, per bookmark, or per song outside playlists, defaulting to "keep current". 11.6 has a stage per playlist only (decision 134): the song table has no room for a second column yet.
 - **Playlist seam frame** _(performance follow-up, present since milestone 11; mostly done in milestone 11 Phase 4)_:
   - **Before Phase 4:** placing a playlist's next song on the timeline cost a 45–57 ms first draw on the PC (strong to weak-cpu), after the worker's 16–21 ms reply; **on the Galaxy Tab S4 the seam frame took 960 ms** (Study, Balanced, crossfade cell). Evidence: `docs/reports/feat-m11-5-rolling-cages.md`, round 11.

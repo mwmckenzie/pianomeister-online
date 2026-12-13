@@ -78,6 +78,37 @@ describe('updateManifest', () => {
     })
   })
 
+  it("keeps a song's hand-set source and first-bar offset", () => {
+    const source = {
+      from: 'mutopia' as const,
+      url: 'https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=37',
+      licence: 'PD-Mutopia',
+      licenceUrl: 'https://creativecommons.org/licenses/publicdomain/',
+      attribution: '',
+      edition: 'Dover',
+      changes: 'Repeat written out.',
+    }
+    const existing = {
+      version: 1 as const,
+      songs: [
+        {
+          id: 'g',
+          fileName: 'g.mid',
+          title: 'G',
+          composer: '',
+          tags: [],
+          facts: facts(1),
+          source,
+          barOneStartTick: 192,
+        },
+      ],
+    }
+    const m = updateManifest(existing, [{ fileName: 'g.mid', id: 'g2', facts: facts(2) }])
+    expect(m.songs[0]?.source).toEqual(source)
+    expect(m.songs[0]?.barOneStartTick).toBe(192)
+    expect(m.songs[0]?.id).toBe('g2')
+  })
+
   it('is stable: updating an up-to-date manifest changes nothing', () => {
     const scanned = [{ fileName: 'a.mid', id: 'a', facts: facts(1) }]
     const once = updateManifest(null, scanned)

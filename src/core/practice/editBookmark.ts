@@ -12,5 +12,12 @@ export function editBookmark(bookmark: Bookmark, edit: BookmarkEdit, now: number
   const autoName = edit.autoName ?? (edit.name === undefined ? bookmark.autoName : false)
   const typed = edit.name?.trim() ?? ''
   const name = autoName ? autoBookmarkName(config) : typed === '' ? bookmark.name : typed
-  return { ...bookmark, config, autoName, name, updatedAt: now }
+  const loop = edit.config?.loop
+  const rangeEdited =
+    loop !== undefined &&
+    (loop.startBar !== bookmark.config.loop.startBar || loop.endBar !== bookmark.config.loop.endBar)
+  // Checked once the range is set again or confirmed; any other edit leaves the mark.
+  const { checkBars, ...rest } = bookmark
+  const keep = checkBars === true && edit.barsChecked !== true && !rangeEdited
+  return { ...rest, ...(keep ? { checkBars } : {}), config, autoName, name, updatedAt: now }
 }

@@ -19,11 +19,14 @@ interface BarMapSource {
   readonly ppq: number
   readonly durationTicks: number
   readonly timeSignatureEvents: readonly TimeSignatureEvent[]
+  /** Where bar 1 starts on the file's own meter (a bundled song's manifest); 0 when absent. */
+  readonly barOneStartTick?: number
 }
 
 /**
  * Bar/beat grid for a song. All seek, loop and pre-roll math goes through this.
- * Bar 1 starts at tick 0, or at the override's barOneStartTick; anything earlier is bar 0.
+ * Bar 1 starts at tick 0, or at the override's barOneStartTick (which also replaces the file's
+ * meter), or at the song's own barOneStartTick (which keeps it); anything earlier is bar 0.
  * Beat unit is the time signature's denominator (compound meters come later).
  */
 export class BarMap {
@@ -42,7 +45,7 @@ export class BarMap {
   static fromSong(song: BarMapSource, override: MeterOverride | null): BarMap {
     const segments =
       override === null
-        ? fileSegments(song.ppq, song.timeSignatureEvents)
+        ? fileSegments(song.ppq, song.timeSignatureEvents, song.barOneStartTick ?? 0)
         : [segment(song.ppq, Math.max(0, override.barOneStartTick), 1, override.timeSignature)]
     return new BarMap(segments, song.durationTicks)
   }
@@ -66,6 +69,7 @@ export class BarMap {
       const own = fileSegments(
         ppq,
         part.events.map((e) => ({ ...e, tick: Math.max(0, e.tick - part.startTick) })),
+        0,
       )
       const prev = segments[segments.length - 1]
       const firstBar =
@@ -81,6 +85,14 @@ export class BarMap {
     }
     if (segments.length === 0) segments.push(segment(ppq, 0, 1, DEFAULT_TIME_SIGNATURE))
     return new BarMap(segments, durationTicks)
+  }
+
+  /** Where each meter starts, from bar 1's (the grid a playlist timeline places per song). */
+  meterSegments(): readonly {
+    readonly startTick: number
+    readonly timeSignature: TimeSignature
+  }[] {
+    return this.segments.map(({ startTick, timeSignature }) => ({ startTick, timeSignature }))
   }
 
   get firstBar(): number {
@@ -180,14 +192,19 @@ function segment(
   }
 }
 
-function fileSegments(ppq: number, events: readonly TimeSignatureEvent[]): MeterSegment[] {
+function fileSegments(
+  ppq: number,
+  events: readonly TimeSignatureEvent[],
+  barOneStartTick: number,
+): MeterSegment[] {
+  const start = Math.max(0, barOneStartTick)
   const sorted = [...events].sort((a, b) => a.tick - b.tick)
-  // Several events on one tick: the last one wins.
+  // Several events on one tick: the last one wins. Events up to bar 1 set bar 1's meter.
   const byTick = new Map<number, TimeSignature>()
   for (const e of sorted) {
-    byTick.set(Math.max(0, e.tick), { numerator: e.numerator, denominator: e.denominator })
+    byTick.set(Math.max(start, e.tick), { numerator: e.numerator, denominator: e.denominator })
   }
-  if (!byTick.has(0)) byTick.set(0, DEFAULT_TIME_SIGNATURE)
+  if (!byTick.has(start)) byTick.set(start, DEFAULT_TIME_SIGNATURE)
 
   const segments: MeterSegment[] = []
   for (const [tick, ts] of [...byTick].sort((a, b) => a[0] - b[0])) {

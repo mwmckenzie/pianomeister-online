@@ -8,12 +8,15 @@ import { strFromU8, unzipSync } from 'fflate'
 import { buildSmf, ev } from '../src/core/testing/buildSmf'
 
 import { sortingHistory } from './practiceSeeds'
-import { choose, seedPractice, watchErrors } from './support'
+import { choose, seedPractice, watchErrors, expectFirst } from './support'
 
 const PEDAL_DEMO = fileURLToPath(new URL('../test-fixtures/midi/pedal-demo.mid', import.meta.url))
 const MINUET = fileURLToPath(new URL('../public/songs/minuet-in-g.mid', import.meta.url))
 
-const row = (page: Page, title: string) => page.getByTestId('song-row').filter({ hasText: title })
+const row = (page: Page, title: string) =>
+  page
+    .getByTestId('song-row')
+    .filter({ has: page.getByTestId('song-title').getByText(title, { exact: true }) })
 
 async function uploadPedalDemo(page: Page) {
   await page.goto('./#/library')
@@ -44,7 +47,7 @@ test('@library @smoke uploads a MIDI file, and reports duplicates and rejected f
   await expect(page.getByTestId('upload-summary')).toHaveText(
     '0 added, 2 duplicate, 2 rejected — not a MIDI file (.mid or .midi); not a readable MIDI file',
   )
-  await expect(page.getByTestId('song-row')).toHaveCount(4)
+  await expect(page.getByTestId('song-row')).toHaveCount(46)
   expect(errors).toEqual([])
 })
 
@@ -53,7 +56,7 @@ test('@library uploads files dropped anywhere on the page, with a drop overlay',
 }) => {
   const errors = watchErrors(page)
   await page.goto('./#/library')
-  await expect(page.getByTestId('song-row')).toHaveCount(3)
+  await expect(page.getByTestId('song-row')).toHaveCount(45)
   const bytes = [...readFileSync(PEDAL_DEMO)]
   const dataTransfer = await page.evaluateHandle((data) => {
     const transfer = new DataTransfer()
@@ -131,8 +134,10 @@ test('@library edits title, composer and tags; they persist and are searchable',
   await expect(row(page, 'Canon (practice)')).toContainText('Pachelbel, Johann')
   await expect(page.getByTestId('tag-filter-wedding')).toBeVisible()
 
+  // The edited composer, and Canon in D (easy)'s "Johann Pachelbel": every word, any order.
   await page.getByTestId('search').fill('pachelbel johann')
-  await expect(page.getByTestId('song-row')).toHaveCount(1)
+  await expect(page.getByTestId('song-row')).toHaveCount(2)
+  await expect(row(page, 'Canon (practice)')).toBeVisible()
   await page.getByTestId('search').fill('')
   await page.getByTestId('tag-filter-wedding').click()
   await expect(page.getByTestId('song-row')).toHaveCount(1)
@@ -289,7 +294,7 @@ test('@library exports, deletes and re-imports an upload with its metadata', asy
   // The confirm scrolls into view as it opens.
   await expect(page.getByTestId('confirm-delete')).toBeInViewport()
   await page.getByTestId('confirm-delete').click()
-  await expect(page.getByTestId('song-row')).toHaveCount(3)
+  await expect(page.getByTestId('song-row')).toHaveCount(45)
 
   await page.getByTestId('import-input').setInputFiles(await download.path())
   // The backup's "Me" is this device's "Me": the import asks, Merge by default (decision 75).
@@ -311,12 +316,13 @@ test('@library the details panel always shows a song; headers sort, including by
   // The first row is selected and its details are shown.
   await expect(page.getByTestId('song-row').first()).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByTestId('song-details')).toBeVisible()
-  await expect(page.getByTestId('meta-title')).toHaveValue('Canon in D')
+  // A–Z, the first of the 45 bundled songs.
+  await expect(page.getByTestId('meta-title')).toHaveValue(/^Allegretto in A minor/)
 
   // ↓ moves the selection.
   await page.getByTestId('song-row').first().click()
   await page.keyboard.press('ArrowDown')
-  await expect(page.getByTestId('meta-title')).toHaveValue(/^Invention No. 1/)
+  await expect(page.getByTestId('meta-title')).toHaveValue(/^Arabesque/)
 
   await page.getByTestId('upload-input').setInputFiles(PEDAL_DEMO)
   await expect(page.getByTestId('upload-summary')).toHaveText('1 added')
@@ -345,19 +351,20 @@ test('@library practice columns sort by header; rows show bookmark counts; Added
   await expect(page.getByTestId('song-row').first()).toBeVisible()
   await seedPractice(page, sortingHistory(Date.now()))
   const titles = page.getByTestId('song-row').locator('.title')
-  await expect(row(page, 'Invention')).toContainText('2 bookmarks')
+  await expect(row(page, 'Invention No. 8 in F, BWV 779')).toContainText('2 bookmarks')
   await expect(row(page, 'Canon in D').getByTestId('row-plays')).toHaveText('5')
   await expect(row(page, 'Canon in D').getByTestId('row-last')).toHaveText('3 days')
   await expect(row(page, 'Minuet in G').getByTestId('row-plays')).toHaveText('—')
 
   await page.getByTestId('sort-plays').click()
-  await expect(titles).toHaveText([/^Canon/, /^Invention/, /^Minuet/])
+  await expectFirst(titles, [/^Canon in D$/, /^Invention/])
   // Ascending keeps songs never played last.
   await page.getByTestId('sort-plays').click()
-  await expect(titles).toHaveText([/^Invention/, /^Canon/, /^Minuet/])
+  await expectFirst(titles, [/^Invention/, /^Canon in D$/])
+  await expect(titles.last()).not.toHaveText(/^(Canon in D|Invention No\. 8)/)
   await page.getByTestId('sort-last').click()
   await expect(page.locator('[aria-sort="descending"]')).toContainText('Last')
-  await expect(titles).toHaveText([/^Invention/, /^Canon/, /^Minuet/])
+  await expectFirst(titles, [/^Invention/, /^Canon in D$/])
 
   await expect(row(page, 'Minuet in G').getByTestId('row-added')).toBeVisible()
   await page.setViewportSize({ width: 1024, height: 768 })
@@ -385,7 +392,7 @@ test('@library an upload is selected, scrolled into view, pulsed and tagged New'
 }) => {
   const errors = watchErrors(page)
   await page.goto('./#/library')
-  await expect(page.getByTestId('song-row')).toHaveCount(3)
+  await expect(page.getByTestId('song-row')).toHaveCount(45)
   await page.getByTestId('upload-input').setInputFiles(PEDAL_DEMO)
   await expect(page.getByTestId('toast').filter({ hasText: 'Added “Pedal demo”' })).toBeVisible()
   const added = row(page, 'Pedal demo')
@@ -419,7 +426,7 @@ test('@library several uploads: all tagged New until the library is left, the fi
   await page.getByTestId('tab-bookmarks').click()
   await expect(page.getByTestId('bookmark-manager')).toBeVisible()
   await page.getByTestId('tab-library').click()
-  await expect(page.getByTestId('song-row')).toHaveCount(6)
+  await expect(page.getByTestId('song-row')).toHaveCount(48)
   await expect(page.getByTestId('song-row-tag')).toHaveCount(0)
   expect(errors).toEqual([])
 })
@@ -431,7 +438,8 @@ test('@library an upload hidden by the search or a filter clears it and says so'
   await page.goto('./#/library')
   await page.getByTestId('source-bundled').click()
   await page.getByTestId('search').fill('canon')
-  await expect(page.getByTestId('song-row')).toHaveCount(1)
+  // Canon in D and Canon in D (easy).
+  await expect(page.getByTestId('song-row')).toHaveCount(2)
   await page.getByTestId('upload-input').setInputFiles(PEDAL_DEMO)
   await expect(
     page

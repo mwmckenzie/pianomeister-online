@@ -80,8 +80,9 @@ const files = [...folder('public/songs'), ...folder('test-fixtures/midi'), ...sy
 
 describe('parseMidi: one read, the same result as the @tonejs/midi parser', () => {
   it('covers every bundled song and fixture', () => {
-    expect(files.filter(([n]) => n.startsWith('public/songs')).length).toBe(3)
-    expect(files.filter(([n]) => n.startsWith('test-fixtures')).length).toBe(9)
+    expect(files.filter(([n]) => n.startsWith('public/songs')).length).toBe(45)
+    // The nine demo files, plus the old Minuet and Invention 1 (bundled until milestone 12).
+    expect(files.filter(([n]) => n.startsWith('test-fixtures')).length).toBe(11)
   })
 
   it.each(files)('%s', (name, bytes) => {

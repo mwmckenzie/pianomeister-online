@@ -41,7 +41,10 @@ const composers = [...new Set((existing?.songs ?? []).map((s) => s.composer).fil
 const scanned = []
 for (const fileName of readdirSync(songsDir).filter((f) => /\.midi?$/i.test(f))) {
   const bytes = new Uint8Array(readFileSync(join(songsDir, fileName)))
-  const song = await importMidi(bytes, { fileName })
+  const imported = await importMidi(bytes, { fileName })
+  // Facts (bars, meter) follow the hand-set first-bar offset, as the app's bar map does.
+  const barOneStartTick = existing?.songs?.find((s) => s.fileName === fileName)?.barOneStartTick
+  const song = barOneStartTick === undefined ? imported : { ...imported, barOneStartTick }
   const guess = guessSongMetadata({ fileName, text: readMidiText(bytes) }, composers)
   scanned.push({ fileName, id: song.id, facts: computeSongFacts(song), guess })
 }

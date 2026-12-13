@@ -4,6 +4,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { importMidi } from '../song/importMidi'
+import { readFixture } from '../testing/readFixture'
+import { BUNDLED_LICENCES } from './BUNDLED_LICENCES'
+import { BUNDLED_REPLACEMENTS } from './BUNDLED_REPLACEMENTS'
+import { BUNDLED_TAGS } from './BUNDLED_TAGS'
+import { creditsLine } from './creditsLine'
 import { computeSongFacts } from './computeSongFacts'
 import { FACTS_VERSION } from './FACTS_VERSION'
 import type { SongManifest } from './SongManifest'
@@ -28,7 +33,11 @@ describe('bundled song manifest', () => {
         continue
       }
       const bytes = new Uint8Array(readFileSync(new URL(entry.fileName, songsDir)))
-      const song = await importMidi(bytes, { fileName: entry.fileName })
+      const imported = await importMidi(bytes, { fileName: entry.fileName })
+      const song =
+        entry.barOneStartTick === undefined
+          ? imported
+          : { ...imported, barOneStartTick: entry.barOneStartTick }
       if (entry.id !== song.id) problems.push(stale(`${entry.fileName} has a stale hash`))
       if (JSON.stringify(entry.facts) !== JSON.stringify(computeSongFacts(song))) {
         problems.push(stale(`${entry.fileName} has stale facts`))
@@ -47,5 +56,65 @@ describe('bundled song manifest', () => {
   it('has a title for every song and starts with the Minuet (the first-run default)', () => {
     expect(manifest.songs.every((s) => s.title.trim() !== '')).toBe(true)
     expect(manifest.songs[0]?.title).toBe('Minuet in G')
+  })
+
+  it('gives every song a source, with a known licence and links that work', () => {
+    const problems: string[] = []
+    for (const { fileName, source } of manifest.songs) {
+      if (source === undefined) {
+        problems.push(`${fileName}: no source (spec rule 4)`)
+        continue
+      }
+      if (!(source.licence in BUNDLED_LICENCES))
+        problems.push(`${fileName}: licence ${source.licence}`)
+      if (!source.licenceUrl.startsWith('https://')) problems.push(`${fileName}: licenceUrl`)
+      // piano-midi.de serves its pages over http only.
+      if (source.from !== 'ours' && !/^https?:\/\//.test(source.url))
+        problems.push(`${fileName}: url`)
+      if (source.from === 'ours' && source.licence !== 'CC0-1.0')
+        problems.push(`${fileName}: ours is CC0`)
+    }
+    expect(problems).toEqual([])
+  })
+
+  it('puts bar 1 inside the song wherever a first-bar offset is set', () => {
+    const bad = manifest.songs
+      .filter(
+        ({ barOneStartTick: t, facts }) => t !== undefined && (t <= 0 || t >= facts.durationTicks),
+      )
+      .map((s) => s.fileName)
+    expect(bad).toEqual([])
+  })
+
+  it('tags every song with exactly one difficulty, and only known tags', () => {
+    const difficulty: readonly string[] = BUNDLED_TAGS.difficulty
+    const known: readonly string[] = [...BUNDLED_TAGS.difficulty, ...BUNDLED_TAGS.genre]
+    const problems = manifest.songs.flatMap(({ fileName, tags }) => [
+      ...(tags.filter((t) => difficulty.includes(t)).length === 1
+        ? []
+        : [`${fileName}: one difficulty`]),
+      ...tags.filter((t) => !known.includes(t)).map((t) => `${fileName}: unknown tag "${t}"`),
+    ])
+    expect(problems).toEqual([])
+  })
+
+  it('lists every song in docs/CREDITS.md, as creditsLine writes it', () => {
+    const credits = readFileSync(new URL('../../../docs/CREDITS.md', import.meta.url), 'utf8')
+    const lines = new Set(credits.split(/\r?\n/))
+    const missing = manifest.songs
+      .filter((s) => s.source !== undefined && !lines.has(creditsLine({ ...s, source: s.source })))
+      .map((s) => `${s.fileName}: update its line in docs/CREDITS.md, "Bundled songs"`)
+    expect(missing).toEqual([])
+  })
+
+  it('names the real files in BUNDLED_REPLACEMENTS: the old Minuet, ours and Invention 1', async () => {
+    const id = async (bytes: Uint8Array) => (await importMidi(bytes, { fileName: 'x.mid' })).id
+    const minuet = manifest.songs.find((s) => s.fileName === 'minuet-in-g.mid')
+    expect(BUNDLED_REPLACEMENTS.renamed).toEqual({
+      [await id(readFixture('minuet-in-g.mid'))]: { newId: minuet?.id, sameBars: true },
+    })
+    expect(BUNDLED_REPLACEMENTS.dropped).toEqual([await id(readFixture('invention-1.mid'))])
+    // Same bars: both Minuets have 64 bars of 3/4.
+    expect([minuet?.facts.bars, minuet?.facts.timeSignatures]).toEqual([64, ['3/4']])
   })
 })

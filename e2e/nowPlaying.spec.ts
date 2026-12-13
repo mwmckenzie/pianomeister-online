@@ -153,7 +153,10 @@ test("@bookmarks deleting a bookmark keeps the song's plays and time; the picker
 
   const picker = async () => {
     await page.getByTestId('open-picker').click()
-    await page.getByTestId('picker-song').filter({ hasText: 'Minuet in G' }).click()
+    await page
+      .getByTestId('picker-song')
+      .filter({ has: page.getByTestId('song-title').getByText('Minuet in G', { exact: true }) })
+      .click()
   }
   await picker()
   await expect(page.getByTestId('picker-song-played')).toHaveText('15×')
@@ -173,7 +176,9 @@ test("@bookmarks deleting a bookmark keeps the song's plays and time; the picker
   await page.getByTestId('bookmark-delete').click()
   await expect(page.getByTestId('bookmark-row')).toHaveCount(0)
   await page.getByTestId('tab-library').click()
-  const minuet = page.getByTestId('song-row').filter({ hasText: 'Minuet in G' })
+  const minuet = page
+    .getByTestId('song-row')
+    .filter({ has: page.getByTestId('song-title').getByText('Minuet in G', { exact: true }) })
   await expect(minuet.getByTestId('row-plays')).toHaveText('15')
   await page.getByTestId('page-close').click()
   await picker()

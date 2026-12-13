@@ -79,7 +79,9 @@ test('@settings a second profile has its own bookmarks and stats; switch from th
   await expect(page.getByTestId('menu-profile')).toBeVisible()
   await page.getByTestId('open-picker').click()
   await expect(page.getByTestId('picker-bookmark')).toHaveCount(0)
-  const minuet = page.getByTestId('picker-song').filter({ hasText: 'Minuet in G' })
+  const minuet = page
+    .getByTestId('picker-song')
+    .filter({ has: page.getByTestId('song-title').getByText('Minuet in G', { exact: true }) })
   await expect(minuet.getByTestId('picker-song-plays')).toHaveText('—')
   await page.keyboard.press('Escape')
 

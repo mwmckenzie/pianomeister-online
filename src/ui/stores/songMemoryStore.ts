@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
+import { BUNDLED_REPLACEMENTS } from '@/core/library/BUNDLED_REPLACEMENTS'
+import { SongRemap } from '@/core/library/SongRemap'
 import { parseSongMemories } from '@/core/practice/parseSongMemories'
 import type { SongMemory } from '@/core/practice/SongMemory'
 import type { LoopRange } from '@/core/transport/LoopRange'
@@ -11,7 +13,13 @@ const STORAGE_KEY = 'pianomeister.songMemory'
 
 function read(): ReturnType<typeof parseSongMemories> {
   try {
-    return parseSongMemories(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}'))
+    const stored = parseSongMemories(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}'))
+    // Milestone 12: memory on the replaced bundled Minuet follows it; Invention 1's goes.
+    const moved = new SongRemap(BUNDLED_REPLACEMENTS).songMemories(stored)
+    if (JSON.stringify(moved) !== JSON.stringify(stored)) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(moved))
+    }
+    return moved
   } catch {
     return {}
   }

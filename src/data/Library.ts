@@ -19,6 +19,8 @@ import { SPLIT_ALGORITHMS } from '@/core/hands/SPLIT_ALGORITHMS'
 import { summariseHands } from '@/core/hands/summariseHands'
 import { voiceId } from '@/core/hands/voiceId'
 import { buildEntries } from '@/core/library/buildEntries'
+import { BUNDLED_REPLACEMENTS } from '@/core/library/BUNDLED_REPLACEMENTS'
+import { SongRemap } from '@/core/library/SongRemap'
 import { computeSongFacts } from '@/core/library/computeSongFacts'
 import { guessSongMetadata } from '@/core/library/guessSongMetadata'
 import type { BackupMergePlan } from '@/core/library/BackupMergePlan'
@@ -130,7 +132,13 @@ export class Library {
     if (entry === null) throw new Error('Song not found in the library')
     const bytes = await this.fileBytes(entry)
     // A song's id is its file's hash, worked out when it entered the library: not again on open.
-    const song: Song = { id: songId, ...parseMidi(bytes, { fileName: entry.fileName }) }
+    const parsed = parseMidi(bytes, { fileName: entry.fileName })
+    // A bundled song's first-bar offset travels with the song, so every bar map built from it
+    // (player, cages, details) numbers bars as the score does.
+    const song: Song =
+      entry.barOneStartTick === null
+        ? { id: songId, ...parsed }
+        : { id: songId, ...parsed, barOneStartTick: entry.barOneStartTick }
     return {
       entry,
       song,
@@ -264,6 +272,12 @@ export class Library {
     if ((await this.entry(songId)) === null) return false
     await this.db.handDetections.put({ songId, ...detected })
     return true
+  }
+
+  /** True when the song has a detection from the current detector (the pass can skip it). */
+  async isDetected(songId: string): Promise<boolean> {
+    const detected = await this.db.handDetections.get(songId)
+    return detected !== undefined && detected.detectorVersion >= DETECTOR_VERSION
   }
 
   /**
@@ -485,11 +499,20 @@ export class Library {
    * compatible library export.
    */
   async prepareImport(bytes: Uint8Array): Promise<PreparedImport> {
-    const [{ readArchive }, { profileCollisions }] = await Promise.all([
+    const [{ readArchive }, { profileCollisions }, { remapLibraryDocument }] = await Promise.all([
       import('@/core/library/readArchive'),
       import('@/core/library/profileCollisions'),
+      import('@/core/library/remapLibraryDocument'),
     ])
-    const archive = readArchive(bytes)
+    const read = readArchive(bytes)
+    // A backup from before milestone 12 holds data on the old bundled Minuet and Invention 1;
+    // songs this library or the backup has stay as they are.
+    const present = new Set([
+      ...read.document.uploads.map((u) => u.songId),
+      ...(await this.entries()).map((e) => e.songId),
+    ])
+    const remap = new SongRemap(BUNDLED_REPLACEMENTS, present)
+    const archive = { ...read, document: remapLibraryDocument(read.document, remap) }
     const incoming = archive.document.practice
     const collisions =
       incoming === undefined ? [] : profileCollisions(incoming, await this.practiceData())

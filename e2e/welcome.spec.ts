@@ -149,7 +149,10 @@ test('@welcome Choose another opens the picker; loading from it opens the player
   await openWelcome(page)
   await page.getByTestId('choose-another').click()
   await expect(page.getByTestId('song-picker')).toBeVisible()
-  await page.getByTestId('picker-song').filter({ hasText: 'Canon' }).click()
+  await page
+    .getByTestId('picker-song')
+    .filter({ has: page.getByTestId('song-title').getByText('Canon in D', { exact: true }) })
+    .click()
   await page.getByTestId('picker-load').click()
   await expect(page.getByTestId('welcome')).toHaveCount(0)
   await expect(page.getByTestId('hud-title')).toHaveText('Canon in D')
@@ -200,11 +203,11 @@ test('@welcome highlights rotate every 8 s and pause while hovered; a suggestion
   await page.getByTestId('highlight-dot').first().click()
   await expect(title).toHaveText('B section went from 70% to 85% this month')
 
-  // "Maybe next": Canon in D was never played.
-  const chip = page.getByTestId('suggestion').filter({ hasText: 'Canon in D' })
+  // "Maybe next": the first song in library order never played, after the Minuet (played).
+  const chip = page.getByTestId('suggestion').filter({ hasText: 'Minuet in G, BWV Anh. 116' })
   await expect(chip).toContainText('never played')
   await chip.click()
-  await expect(page.getByTestId('hud-title')).toHaveText('Canon in D')
+  await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G, BWV Anh. 116')
   expect(errors).toEqual([])
 })
 

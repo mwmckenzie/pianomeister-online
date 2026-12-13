@@ -14,6 +14,8 @@ import { buildSmf, ev } from '@/core/testing/buildSmf'
 import { readFixture } from '@/core/testing/readFixture'
 
 import type { BundledSongs } from './BundledSongs'
+import { BUNDLED_REPLACEMENTS } from '@/core/library/BUNDLED_REPLACEMENTS'
+
 import { Library } from './Library'
 import { makeBookmark, makePracticeData, makeRecord } from '@/core/testing/makePracticeData'
 
@@ -63,11 +65,14 @@ async function uploadPedalDemo(): Promise<string> {
 describe('Library', () => {
   it('lists the bundled songs from the manifest', async () => {
     const entries = await library.entries()
-    expect(entries.map((e) => [e.title, e.source])).toEqual([
-      ['Minuet in G', 'bundled'],
-      ['Canon in D', 'bundled'],
-      ['Invention No. 1 in C major, BWV 772', 'bundled'],
-    ])
+    const manifest = await bundled.manifest()
+    expect(entries).toHaveLength(45)
+    expect(entries.every((e) => e.source === 'bundled')).toBe(true)
+    expect(entries.map((e) => e.title)).toEqual(manifest.songs.map((s) => s.title))
+    // The first-run default stays first (decision 27); Invention 1 left in milestone 12.
+    expect(entries[0]?.title).toBe('Minuet in G')
+    expect(entries.map((e) => e.title)).toContain('Canon in D')
+    expect(entries.map((e) => e.title)).not.toContain('Invention No. 1 in C major, BWV 772')
   })
 
   it('uploads a MIDI file and lists it after the bundled songs', async () => {
@@ -78,14 +83,14 @@ describe('Library', () => {
       title: 'Pedal demo',
     })
     const entries = await library.entries()
-    expect(entries[3]).toMatchObject({
+    expect(entries[45]).toMatchObject({
       source: 'uploaded',
       fileName: 'pedal-demo.mid',
       title: 'Pedal demo',
       bars: 8,
       timeSignature: '4/4',
     })
-    expect(entries[3]?.addedAt).toBeGreaterThan(0)
+    expect(entries[45]?.addedAt).toBeGreaterThan(0)
     expect(persistenceRequests).toBe(1)
   })
 
@@ -99,15 +104,15 @@ describe('Library', () => {
     if (result?.outcome !== 'added') throw new Error('upload failed')
     expect(await library.entry(result.songId)).toMatchObject({
       title: 'Invention No. 8 BWV 779',
-      composer: 'J.S. Bach',
-      original: { title: 'Invention No. 8 BWV 779', composer: 'J.S. Bach' },
+      composer: 'Johann Sebastian Bach',
+      original: { title: 'Invention No. 8 BWV 779', composer: 'Johann Sebastian Bach' },
       edited: false,
     })
     // "Guess from file" guesses afresh and saves nothing.
     await library.setMeta(result.songId, { title: 'Mine', composer: '', tags: [] })
     expect(await library.guessMeta(result.songId)).toEqual({
       title: 'Invention No. 8 BWV 779',
-      composer: 'J.S. Bach',
+      composer: 'Johann Sebastian Bach',
     })
     expect((await library.entry(result.songId))?.title).toBe('Mine')
     // Bundled songs have no file to guess from here.
@@ -118,7 +123,7 @@ describe('Library', () => {
     const results = await library.upload([
       pedalDemo(),
       file('copy.mid', readFixture('pedal-demo.mid')),
-      file('minuet copy.MID', readFixture('minuet-in-g.mid')),
+      file('minuet copy.MID', await bundled.bytes('minuet-in-g.mid')),
       file('notes.txt', new Uint8Array([1])),
       file('bad.mid', new Uint8Array([1, 2, 3, 4])),
     ])
@@ -181,9 +186,29 @@ describe('Library', () => {
     opened = await library.openSong(id)
     expect(opened.override).toBeNull()
 
-    const bundledSong = await library.openSong((await library.entries())[1]?.songId ?? '')
+    const canon = (await library.entries()).find((e) => e.title === 'Canon in D')
+    const bundledSong = await library.openSong(canon?.songId ?? '')
     expect(bundledSong.entry.title).toBe('Canon in D')
     expect(bundledSong.song.notes.length).toBe(1589)
+  })
+
+  it("gives a bundled song its manifest's first-bar offset, and uploads none", async () => {
+    const real = await bundled.manifest()
+    const [first, ...rest] = real.songs
+    if (first === undefined) throw new Error('no bundled songs')
+    const offset: BundledSongs = {
+      manifest: async () => ({ ...real, songs: [{ ...first, barOneStartTick: 480 }, ...rest] }),
+      bytes: bundled.bytes,
+    }
+    const withOffset = new Library(db, offset, { requestPersistence: async () => true })
+    const opened = await withOffset.openSong(first.id)
+    expect(opened.entry.barOneStartTick).toBe(480)
+    expect(opened.song.barOneStartTick).toBe(480)
+
+    const plain = await library.openSong(first.id)
+    expect(plain.song.barOneStartTick).toBeUndefined()
+    const upload = await library.openSong(await uploadPedalDemo())
+    expect(upload.song.barOneStartTick).toBeUndefined()
   })
 
   it('deletes an upload with its metadata, override, hands and last-song pointer', async () => {
@@ -411,6 +436,31 @@ describe('Library', () => {
       ])
       expect(await db.bookmarks.count()).toBe(3)
       expect(await db.profiles.count()).toBe(2)
+    })
+
+    it('reads a backup from before milestone 12 onto the new Minuet', async () => {
+      const [OLD, to] = Object.entries(BUNDLED_REPLACEMENTS.renamed)[0]!
+      // A backup made while the old Minuet was bundled: its data is on the old id.
+      await db.bookmarks.put(makeBookmark({ id: 'bm', profileId: 'default', songId: OLD }))
+      await db.playRecords.put(
+        makeRecord({ id: 'pr', profileId: 'default', songId: OLD, bookmarkId: `full:${OLD}` }),
+      )
+      await db.songMeta.put({ songId: OLD, edit: { title: 'My Minuet', composer: '', tags: [] } })
+      const zip = await library.exportArchive()
+      await db.bookmarks.clear()
+      await db.playRecords.clear()
+      await db.songMeta.clear()
+
+      await library.applyImport(
+        await library.prepareImport(zip),
+        new Map([['default', 'merge']]),
+        newId,
+      )
+      expect((await db.bookmarks.toArray()).map((b) => b.songId)).toEqual([to.newId])
+      expect((await db.playRecords.toArray()).map((r) => [r.songId, r.bookmarkId])).toEqual([
+        [to.newId, `full:${to.newId}`],
+      ])
+      expect((await library.entry(to.newId))?.title).toBe('My Minuet')
     })
 
     it('Add as new and Replace write what the plan says', async () => {

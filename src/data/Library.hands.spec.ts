@@ -1,26 +1,44 @@
 // @vitest-environment node
 import 'fake-indexeddb/auto'
 
-import { readFileSync } from 'node:fs'
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { detectSongHands } from '@/core/hands/detectSongHands'
 import type { HandSettings } from '@/core/hands/HandSettings'
 import * as resolver from '@/core/hands/resolveSongHands'
+import { computeSongFacts } from '@/core/library/computeSongFacts'
 import type { SongManifest } from '@/core/library/SongManifest'
 import { writeMidiFile } from '@/core/midi/writeMidiFile'
+import { importMidi } from '@/core/song/importMidi'
 import { demoCombined } from '@/core/testing/handDemos'
+import { readFixture } from '@/core/testing/readFixture'
 
 import type { BundledSongs } from './BundledSongs'
 import { Library } from './Library'
 import { NEW_DATABASE_KEY, PianoMeisterDb } from './PianoMeisterDb'
 
-const songsDir = new URL('../../public/songs/', import.meta.url)
+// The old bundled Minuet (a test fixture since milestone 12): its hands are on channels 0 and 1,
+// which is what these channel-map cases need.
+const oldMinuet = readFixture('minuet-in-g.mid')
 const bundled: BundledSongs = {
-  manifest: async () =>
-    JSON.parse(readFileSync(new URL('manifest.json', songsDir), 'utf8')) as SongManifest,
-  bytes: async (fileName) => new Uint8Array(readFileSync(new URL(fileName, songsDir))),
+  manifest: async (): Promise<SongManifest> => {
+    const song = await importMidi(oldMinuet, { fileName: 'minuet-in-g.mid' })
+    const facts = computeSongFacts(song)
+    return {
+      version: 1,
+      songs: [
+        {
+          id: song.id,
+          fileName: 'minuet-in-g.mid',
+          title: 'Minuet in G',
+          composer: '',
+          tags: [],
+          facts,
+        },
+      ],
+    }
+  },
+  bytes: async () => oldMinuet,
 }
 
 let db: PianoMeisterDb
@@ -217,6 +235,15 @@ describe('the background pass', () => {
     await db.appState.put({ key: 'handsPass', value: '0.5' })
     await db.handDetections.put({ songId: all[0] ?? '', ...first, detectorVersion: 0 })
     expect(await library.songsToDetect()).toEqual([all[0]])
+  })
+
+  it('knows a song detected since its list was made, so the pass can skip it', async () => {
+    const id = await minuet()
+    expect(await library.isDetected(id)).toBe(false)
+    const first = await detect(id)
+    expect(await library.isDetected(id)).toBe(true)
+    await db.handDetections.put({ songId: id, ...first, detectorVersion: 0 })
+    expect(await library.isDetected(id)).toBe(false)
   })
 
   it('is quiet in a database made by this version', async () => {

@@ -144,7 +144,9 @@ export const useLibraryStore = defineStore('library', () => {
         isPlaying: songIsPlaying,
         idle: whenIdle,
         wait: () => new Promise((resolve) => setTimeout(resolve, 1000)),
-        detect,
+        // A song detected since the pass made its list (opened meanwhile) isn't done twice: that
+        // would refresh the entries, and the open song's hands, for nothing.
+        detect: async (songId) => !(await library.isDetected(songId)) && detect(songId),
         onFailed: (songId, e) =>
           console.warn(`[library] Couldn't detect the hands of ${songId}:`, e),
       }),
@@ -254,6 +256,18 @@ export const useLibraryStore = defineStore('library', () => {
     openSong: async (songId: string): Promise<OpenedSong> => {
       await profiles.load()
       library.setProfile(profiles.activeId)
+      // A bundled song never detected opens with its hands detected first (in the worker), not on
+      // the channel map's guess: since milestone 12 many bundled files keep both hands on channel
+      // 0, and the background pass may not have reached the song yet. Uploads follow the
+      // "detect on upload" setting as before.
+      const entry = entries.value.find((e) => e.songId === songId) ?? (await library.entry(songId))
+      if (entry?.source === 'bundled' && entry.hands.source === 'default') {
+        try {
+          await detect(songId)
+        } catch (e) {
+          console.warn(`[library] Couldn't detect the hands of ${entry.fileName}:`, e)
+        }
+      }
       return library.openSong(songId)
     },
     startEntry: async (): Promise<LastOpened> => {
@@ -317,8 +331,14 @@ export const useLibraryStore = defineStore('library', () => {
         await library.setHands(songId, next, resolved)
       }),
     /** Splits with these settings for the Review page; stores nothing. */
-    reviewHands: async (songId: string, next: HandSettings): Promise<HandReview> =>
-      handsWorker.review(await library.songBytes(songId), next),
+    reviewHands: async (songId: string, next: HandSettings): Promise<HandReview> => {
+      const entry = await library.entry(songId)
+      const meter = {
+        override: entry?.override ?? null,
+        barOneStartTick: entry?.barOneStartTick ?? null,
+      }
+      return handsWorker.review(await library.songBytes(songId), next, meter)
+    },
     /** A copy of the song's file with its current hands split. The stored song stays as it is. */
     exportHands: async (songId: string, options: HandExportOptions): Promise<Uint8Array> => {
       await profiles.load()

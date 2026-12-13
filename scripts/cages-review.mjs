@@ -60,13 +60,13 @@ const BUILT_IN = [
   },
   {
     id: 'minuet-a',
-    file: 'public/songs/minuet-in-g.mid',
+    file: 'test-fixtures/midi/minuet-in-g.mid',
     bars: [1, 16],
     why: 'A melody mostly within a fifth',
   },
   {
     id: 'minuet-b',
-    file: 'public/songs/minuet-in-g.mid',
+    file: 'test-fixtures/midi/minuet-in-g.mid',
     bars: [17, 32],
     why: 'Runs leaving a fifth: moves, ideally in free time',
   },
@@ -84,7 +84,7 @@ const BUILT_IN = [
   },
   {
     id: 'invention',
-    file: 'public/songs/invention-1.mid',
+    file: 'test-fixtures/midi/invention-1.mid',
     bars: [1, 8],
     why: 'Two voices close together: overlaps and the delay rule',
   },

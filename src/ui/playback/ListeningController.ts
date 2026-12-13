@@ -74,6 +74,7 @@ function timelineOf(parts: readonly Part[]): PlaylistTimeline {
       source: {
         song: p.prepared.loaded.song,
         tempoMap: p.prepared.loaded.tempoMap,
+        barMap: p.prepared.loaded.barMap,
         notes: p.prepared.loaded.notes,
         handCages: p.prepared.loaded.handCages,
       },

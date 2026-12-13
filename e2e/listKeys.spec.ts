@@ -32,12 +32,12 @@ test('@shortcuts library: ↑/↓, Shift+↑/↓ and Enter work with no list foc
   const errors = watchErrors(page)
   await openPlayer(page)
   await page.goto('./#/library')
-  // The Library opens on the current song (milestone 9.2), the last row here.
+  // The Library opens on the current song (milestone 9.2).
   await expect(selectedSong(page)).toContainText('Minuet in G')
   // Focus on the page itself, not a list.
   await page.getByTestId('storage-status').click()
   await page.keyboard.press('ArrowUp')
-  await expect(selectedSong(page)).toContainText('Invention')
+  await expect(selectedSong(page)).toContainText('Minuet in F, K. 2')
   await page.keyboard.press('ArrowDown')
   await expect(selectedSong(page)).toContainText('Minuet in G')
 
@@ -53,7 +53,7 @@ test('@shortcuts library: ↑/↓, Shift+↑/↓ and Enter work with no list foc
   await expect(page.getByTestId('song-row')).toHaveCount(0)
   // A tag becomes the only tag; the source is kept.
   await page.keyboard.press('Shift+ArrowDown')
-  await pressed('tag-filter-baroque')
+  await pressed('tag-filter-advanced')
   await pressed('source-uploaded')
   await expect(page.getByTestId('library-empty')).toHaveText(
     'No songs match these filters · Shift+↑ to All songs',
@@ -63,8 +63,8 @@ test('@shortcuts library: ↑/↓, Shift+↑/↓ and Enter work with no list foc
   await page.keyboard.press('Shift+ArrowUp')
   await page.keyboard.press('Shift+ArrowUp')
   await pressed('source-all')
-  await expect(page.getByTestId('tag-filter-baroque')).toHaveAttribute('aria-pressed', 'false')
-  await expect(page.getByTestId('song-row')).toHaveCount(3)
+  await expect(page.getByTestId('tag-filter-advanced')).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByTestId('song-row')).toHaveCount(45)
 
   // Typing in the search field triggers nothing: "]" is text there…
   await page.getByTestId('search').fill('')
@@ -74,7 +74,7 @@ test('@shortcuts library: ↑/↓, Shift+↑/↓ and Enter work with no list foc
   // …but ↑ from the search field still moves the list.
   await page.getByTestId('search').fill('')
   await page.getByTestId('search').press('ArrowUp')
-  await expect(selectedSong(page)).toContainText('Invention')
+  await expect(selectedSong(page)).toContainText('Minuet in F, K. 2')
 
   // ] goes to Bookmarks, [ back (two tabs: either way is the other one).
   await page.getByTestId('storage-status').click()
@@ -86,9 +86,9 @@ test('@shortcuts library: ↑/↓, Shift+↑/↓ and Enter work with no list foc
   // Enter plays the selection (back on the library, the current song is selected again).
   await page.getByTestId('storage-status').click()
   await page.keyboard.press('ArrowUp')
-  await expect(selectedSong(page)).toContainText('Invention')
+  await expect(selectedSong(page)).toContainText('Minuet in F, K. 2')
   await page.keyboard.press('Enter')
-  await expect(page.getByTestId('hud-title')).toContainText('Invention')
+  await expect(page.getByTestId('hud-title')).toContainText('Minuet in F, K. 2')
   expect(errors).toEqual([])
 })
 
@@ -151,9 +151,12 @@ test('@shortcuts picker: ↑/↓ the songs and Shift+↑/↓ the Load list from 
   const search = page.getByTestId('picker-search')
   await expect(search).toBeFocused()
   const song = page.locator('[data-testid="picker-song"][aria-selected="true"]')
-  // A–Z: Canon, Invention, Minuet; Minuet (the one with bookmarks) selected.
+  // A–Z: Minuet in F, K. 2 comes just before Minuet in G (the one with bookmarks), selected.
   await page.getByTestId('picker-sort-title').click()
-  await page.getByTestId('picker-song').filter({ hasText: 'Minuet' }).click()
+  await page
+    .getByTestId('picker-song')
+    .filter({ has: page.getByTestId('song-title').getByText('Minuet in G', { exact: true }) })
+    .click()
   await expect(song).toContainText('Minuet')
   await search.focus()
   // From the search field: Shift+↓ moves the Load list (it doesn't select text).
@@ -162,7 +165,7 @@ test('@shortcuts picker: ↑/↓ the songs and Shift+↑/↓ the Load list from 
   // Focus on the dialog body: ↓ moves the songs (Full song selected again for the new song).
   await page.getByRole('banner').getByRole('heading', { name: 'What to practice' }).click()
   await page.keyboard.press('ArrowUp')
-  await expect(song).toContainText('Invention')
+  await expect(song).toContainText('Minuet in F, K. 2')
   await page.keyboard.press('ArrowDown')
   await expect(song).toContainText('Minuet')
   await expect(page.getByTestId('picker-entry-name')).toHaveText('Full song')

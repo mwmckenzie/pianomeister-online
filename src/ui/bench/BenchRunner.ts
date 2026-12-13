@@ -171,6 +171,9 @@ async function measureAfter(engine: { setFrozen(on: boolean): void }): Promise<n
   return refresh
 }
 
+/** Invention No. 8's hands by channel: its staves are on channels 1 and 2. */
+const INVENTION_HANDS = { right: [1], left: [2] }
+
 interface BenchSongs {
   readonly long: Song
   readonly canon: Song
@@ -190,7 +193,8 @@ async function loadSongs(host: BenchHost): Promise<BenchSongs> {
     return { id: entry.songId, song: (await host.openSong(entry.songId)).song }
   }
   const canon = await bundled('canon-in-d.mid')
-  const invention = await bundled('invention-1.mid')
+  // The light segment and the crossfade's second song (milestone 12: No. 8 replaces No. 1).
+  const invention = await bundled('bach-invention-8.mid')
   return {
     long,
     canon: canon.song,
@@ -252,7 +256,8 @@ async function measure(
             ? songs.invention
             : songs.canon
       const loaded = session.load(song, {
-        handOf: channelHandOf(DEFAULT_HAND_ASSIGNMENT),
+        // Invention No. 8 is on channels 1 (upper staff) and 2 (lower).
+        handOf: channelHandOf(song === songs.invention ? INVENTION_HANDS : DEFAULT_HAND_ASSIGNMENT),
         key: `bench:${song.id}`,
       })
       host.show(loaded)

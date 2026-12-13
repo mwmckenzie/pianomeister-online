@@ -10,7 +10,10 @@ import { expect, test } from './fixtures'
 import { choose, readStore, watchErrors } from './support'
 
 const TWO_HANDS = Buffer.from(writeMidiFile(demoCombined()))
-const row = (page: Page, title: string) => page.getByTestId('song-row').filter({ hasText: title })
+const row = (page: Page, title: string) =>
+  page
+    .getByTestId('song-row')
+    .filter({ has: page.getByTestId('song-title').getByText(title, { exact: true }) })
 const note = (page: Page) => page.getByTestId('hand-note')
 /** The keys of a hand's first cage, as the player computed them (?stats=1). */
 const firstCage = (page: Page, hand: 'right' | 'left') =>

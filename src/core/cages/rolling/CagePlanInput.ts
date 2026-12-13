@@ -21,6 +21,8 @@ export interface CagePlanInput {
   readonly tempoEvents: readonly TempoEvent[]
   readonly timeSignatureEvents: readonly TimeSignatureEvent[]
   readonly durationTicks: number
+  /** The song's first-bar offset (Song.barOneStartTick), when it has one. */
+  readonly barOneStartTick?: number
   readonly override: MeterOverride | null
   readonly settings: RollingSettings
   /** A loop region, planned as its own passage from its notes only (null: the whole song). */

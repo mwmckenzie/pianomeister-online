@@ -145,7 +145,10 @@ for (const viewport of VIEWPORTS) {
       await openPlayer(page, false)
 
       await page.getByTestId('open-picker').click()
-      await page.getByTestId('picker-song').filter({ hasText: 'Canon' }).click()
+      await page
+        .getByTestId('picker-song')
+        .filter({ has: page.getByTestId('song-title').getByText('Canon in D', { exact: true }) })
+        .click()
       await page.getByTestId('picker-bookmark').click()
       await expect(page.getByTestId('picker-entry-name')).toHaveText(LONG)
       await expectContained(page.getByTestId('song-picker'))

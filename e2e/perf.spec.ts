@@ -37,7 +37,10 @@ async function seed(page: Page, stored: unknown | null) {
 
 async function openCanon(page: Page) {
   await page.goto('./#/library')
-  await page.getByTestId('song-row').filter({ hasText: 'Canon in D' }).click()
+  await page
+    .getByTestId('song-row')
+    .filter({ has: page.getByTestId('song-title').getByText('Canon in D', { exact: true }) })
+    .click()
   await page.getByTestId('details-play').click()
   await expect(page.getByTestId('hud-title')).toHaveText('Canon in D')
   // ?stats=1 is read when the player mounts.

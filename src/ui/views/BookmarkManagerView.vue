@@ -448,6 +448,9 @@ onMounted(async () => {
                 <span v-if="isDraft(b)" class="summary" data-testid="bookmark-row-draft"
                   >Unsaved duplicate</span
                 >
+                <span v-else-if="b.checkBars" class="summary" data-testid="bookmark-row-check-bars"
+                  >Song replaced: check the bars</span
+                >
                 <span v-else-if="!b.autoName" class="summary" data-testid="bookmark-row-summary">{{
                   summary(b, group.song)
                 }}</span>

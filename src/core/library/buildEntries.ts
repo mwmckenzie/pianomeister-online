@@ -2,6 +2,7 @@ import type { DetectedHands } from '../hands/DetectedHands'
 import type { MeterOverride } from '../timing/MeterOverride'
 import { effectiveBars } from './effectiveBars'
 import type { LibraryEntry } from './LibraryEntry'
+import type { ManifestSong } from './ManifestSong'
 import { mergeMeta } from './mergeMeta'
 import type { ProfileHandAssignment } from './ProfileHandAssignment'
 import type { SongFacts } from './SongFacts'
@@ -32,6 +33,7 @@ export function buildEntries(
     original: SongMetaFields,
     facts: SongFacts,
     addedAt: number | null,
+    bundled: Pick<ManifestSong, 'source' | 'barOneStartTick'> = {},
   ): LibraryEntry => {
     const edit = meta.get(songId) ?? null
     const override = overrides.get(songId) ?? null
@@ -50,11 +52,13 @@ export function buildEntries(
           ? facts.timeSignatures.join(' → ')
           : `${override.timeSignature.numerator}/${override.timeSignature.denominator}`,
       hands: songHands(facts, hands.get(songId), detections.get(songId)),
+      bundledSource: bundled.source ?? null,
+      barOneStartTick: bundled.barOneStartTick ?? null,
       addedAt,
     }
   }
   return [
-    ...manifest.songs.map((s) => entry(s.id, 'bundled', s.fileName, s, s.facts, null)),
+    ...manifest.songs.map((s) => entry(s.id, 'bundled', s.fileName, s, s.facts, null, s)),
     ...uploads.map((u) =>
       entry(
         u.songId,

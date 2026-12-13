@@ -31,7 +31,10 @@ async function upload(page: Page, name: string, buffer: Buffer): Promise<void> {
   await row(page, name).click()
 }
 
-const row = (page: Page, title: string) => page.getByTestId('song-row').filter({ hasText: title })
+const row = (page: Page, title: string) =>
+  page
+    .getByTestId('song-row')
+    .filter({ has: page.getByTestId('song-title').getByText(title, { exact: true }) })
 const badge = (page: Page) => page.getByTestId('hands-badge')
 
 async function cageCounts(page: Page): Promise<{ right: number; left: number } | null> {
@@ -124,10 +127,13 @@ test('@hands songs from an older version are detected in the background; own han
 }) => {
   await page.goto('./#/library')
   await page.getByTestId('song-row').first().waitFor()
-  await expect.poll(async () => (await readStore(page, 'handDetections')).length).toBe(3)
+  // Every bundled song, one after another while the browser is idle.
+  await expect
+    .poll(async () => (await readStore(page, 'handDetections')).length, { timeout: 60_000 })
+    .toBe(45)
   // As a database from before this version: no detections, and the player's own channel map.
   await page.evaluate(
-    (minuet) =>
+    (canon) =>
       new Promise<void>((resolve, reject) => {
         const open = indexedDB.open('pianomeister')
         open.onsuccess = () => {
@@ -138,7 +144,7 @@ test('@hands songs from an older version are detected in the background; own han
           tx.objectStore('appState').delete('newAt')
           tx.objectStore('handAssignments').put({
             profileId: 'default',
-            songId: minuet,
+            songId: canon,
             hands: { right: [1], left: [0] },
           })
           tx.oncomplete = () => {
@@ -148,14 +154,18 @@ test('@hands songs from an older version are detected in the background; own han
           tx.onerror = () => reject(tx.error)
         }
       }),
-    SONG_IDS.minuet,
+    SONG_IDS.canon,
   )
   await page.reload()
-  await expect(page.getByTestId('toast')).toContainText('Hands detected for 2 songs · 0 to check')
-  await row(page, 'Minuet in G').click()
+  // The Canon's own channel map stays the player's. The Minuet, the open song, is detected as it
+  // opens, so the pass skips it: 43 are detected in the background.
+  await expect(page.getByTestId('toast')).toContainText('Hands detected for 43 songs', {
+    timeout: 60_000,
+  })
+  await row(page, 'Canon in D').click()
   await expect(badge(page)).toHaveText('Edited')
   await expect(page.getByTestId('hand-voice-0:0')).toHaveText('Left')
   await expect(page.getByTestId('hand-voice-1:1')).toHaveText('Right')
-  await row(page, 'Canon in D').click()
-  await expect(badge(page)).toHaveText('Detected · 90 %')
+  await row(page, 'Minuet in G').click()
+  await expect(badge(page)).toHaveText(/^Detected · \d+ %$/)
 })

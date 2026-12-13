@@ -46,6 +46,30 @@ describe('buildEntries', () => {
     })
   })
 
+  it("carries a bundled song's source and first-bar offset; uploads have none", () => {
+    const source = {
+      from: 'piano-midi' as const,
+      url: 'http://www.piano-midi.de/beeth.htm',
+      licence: 'CC-BY-SA-3.0-DE',
+      licenceUrl: 'https://creativecommons.org/licenses/by-sa/3.0/de/',
+      attribution: 'Bernd Krueger, http://www.piano-midi.de',
+      edition: null,
+      changes: null,
+    }
+    const withSource = {
+      version: 1 as const,
+      songs: [{ ...manifest.songs[0]!, source, barOneStartTick: 960 }],
+    }
+    const [bundled, upload] = buildEntries(withSource, uploads, new Map(), new Map())
+    expect(bundled?.bundledSource).toEqual(source)
+    expect(bundled?.barOneStartTick).toBe(960)
+    expect(upload?.bundledSource).toBeNull()
+    expect(upload?.barOneStartTick).toBeNull()
+    const [plain] = buildEntries(manifest, [], new Map(), new Map())
+    expect(plain?.bundledSource).toBeNull()
+    expect(plain?.barOneStartTick).toBeNull()
+  })
+
   it('applies metadata edits and meter overrides', () => {
     const override = { timeSignature: { numerator: 3, denominator: 4 }, barOneStartTick: 0 }
     const [bundled] = buildEntries(

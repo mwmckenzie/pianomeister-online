@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { HandNote } from '../hands/HandNote'
+import { BarMap } from '../timing/BarMap'
 import { TempoMap } from '../timing/TempoMap'
 import { buildTimeline } from './buildTimeline'
 import { GAP_AT_ZERO_SEC } from './GAP_AT_ZERO_SEC'
@@ -193,5 +194,63 @@ describe('buildTimeline', () => {
     expect(t.segments.map((s) => s.deck)).toEqual([0, 1])
     expect(t.segments[0]?.endSec).toBeCloseTo(aEnd, 9)
     expect(sec(t.song.endTick)).toBeCloseTo(t.segments[1]?.endSec ?? 0, 6)
+  })
+})
+
+describe("buildTimeline: bar lines from each song's own bar map", () => {
+  // B has a quarter-note pickup in 3/4 (bar 1 at its tick 960), as LilyPond writes it: no short bar.
+  const a = source(480, 120, [note(0, 480), note(3840, 3840 + 480, 62)])
+  const bSong = source(960, 60, [note(0, 960, 64), note(960, 1920, 65)], [3, 4])
+  const aEnd = songEndSec(a.notes, a.tempoMap)
+  const [, bStart = 0] = songStartTimes([aEnd, songEndSec(bSong.notes, bSong.tempoMap)], 0)
+  const build = (bar: TimelineSource['barMap']) =>
+    buildTimeline([
+      { source: a, startSec: 0, deck: 0 },
+      { source: { ...bSong, barMap: bar }, startSec: bStart, deck: 1 },
+    ])
+  const barOneSec = bStart + 1 // B's bar 1: one beat at 60 bpm after its start
+  const lineAt = (t: ReturnType<typeof buildTimeline>, sec: number) => {
+    const tick = t.song.tempoMap.secondsToTick(sec)
+    const pos = t.song.barMap.tickToPosition(tick)
+    return pos.beat === 1 && pos.beatFraction < 1e-6
+  }
+
+  it("puts the next song's bar 1 where its first-bar offset puts it", () => {
+    const map = BarMap.fromSong(
+      {
+        ppq: 960,
+        durationTicks: 3 * 2880,
+        timeSignatureEvents: [{ tick: 0, numerator: 3, denominator: 4 }],
+        barOneStartTick: 960,
+      },
+      null,
+    )
+    const t = build(map)
+    expect(lineAt(t, barOneSec)).toBe(true)
+    expect(lineAt(t, barOneSec + 3)).toBe(true)
+    // The pickup isn't a bar of its own: no line at the song's start.
+    expect(lineAt(t, bStart)).toBe(false)
+  })
+
+  it('follows a meter override the same way', () => {
+    const map = BarMap.fromSong(
+      {
+        ppq: 960,
+        durationTicks: 3 * 2880,
+        timeSignatureEvents: [{ tick: 0, numerator: 4, denominator: 4 }],
+      },
+      { timeSignature: { numerator: 3, denominator: 4 }, barOneStartTick: 960 },
+    )
+    const t = build(map)
+    expect(lineAt(t, barOneSec)).toBe(true)
+    const bar = t.song.barMap.tickToPosition(t.song.tempoMap.secondsToTick(barOneSec)).bar
+    // The override's 3/4, not the file's 4/4.
+    expect(t.song.barMap.beatsPerBar(bar)).toBe(3)
+  })
+
+  it('without a bar map, starts a bar at the song as before', () => {
+    const t = build(undefined)
+    expect(lineAt(t, bStart)).toBe(true)
+    expect(lineAt(t, barOneSec)).toBe(false)
   })
 })
