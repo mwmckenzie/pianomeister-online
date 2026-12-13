@@ -385,3 +385,14 @@ The marks are as typeset in each `.ly` (from the edition). The values are my pro
   - what moves is the Minuet's uses (to the new Minuet, also 64 bars of 3/4 at ♩ = 126) and Invention 1's (to Invention No. 8, question B).
 - **The tests split (step 5.3):** the old Minuet and Invention 1 move to `test-fixtures/midi/` with `git mv`. The Canon is still bundled, so the unit tests read it from `public/songs/` as before.
 - **The list:** 45 pieces (the 44, plus Canon in D (easy); today's Canon is one of the 44's "Canon in D"). The report has the updated counts.
+
+## 14. Round 10 (2026-12-13): the code round
+
+- **The list of 45 is approved** (rounds 6 and 9) and is now `public/songs/manifest.json`, with `docs/CREDITS.md`, "Bundled songs".
+- **Steps 5.1 to 5.5 are done:**
+  - 5.1 (code round 1): the source fields and the first-bar offset;
+  - 5.2: the mapping, with the check-bars mark;
+  - 5.3: the old Minuet and Invention No. 1 moved to the test fixtures;
+  - 5.4: the songs;
+  - 5.5: the e2e tests and benchmark.
+- **The report** (round 10) has the commits, the decisions taken along the way, the cost check and full validation.

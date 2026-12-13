@@ -1124,3 +1124,196 @@ Not in the table: 35 and 39 (to make), and the other two Clementi movements (`so
    - especially cycles 10, 11 and 19, the simplified runs (bars 37–44 and 73–76);
    - if they sound thin, those cycles are dropped.
 2. **The left hand's plan and the dynamics,** as in the table above.
+
+## Round 10 (2026-12-13): the code round: mapping, fixtures, 45 songs, tests moved; full validation
+
+### Your answers (round 9)
+
+- **Canon in D (easy):** approved as final. All three of our files are done: the Minuet, the Canon and the Canon (easy).
+- **The remaining code work, as one round** with separate commits, stopping once for your review before pushing:
+  - the mapping;
+  - the old fixtures moved with `git mv`;
+  - the 45 songs;
+  - the tests and benchmark moved;
+  - full validation on a clean build of the final commit.
+
+### Commits (local, not pushed)
+
+| Commit    | What                                                                                                                                                                                                                                                                                   |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `3d00324` | **The tests split:** the old Minuet and Invention No. 1 move to `test-fixtures/midi/` with `git mv`. `readFixture` points there; a cage test and `scripts/cages-review.mjs` that named the old paths follow.                                                                           |
+| `2f02c05` | **The 45 songs:** 44 files beside Canon in D (kept as it is). The manifest with titles, composers, tags, a `source` on every song, first-bar offsets and the tempos already in the prepared files. `docs/CREDITS.md`, "Bundled songs". The tag, source, credits and playability tests. |
+| `7c009e7` | **The stored-data mapping,** with the check-bars mark: database v11, backup and playlist-file imports, the per-song memory.                                                                                                                                                            |
+| `39adcca` | **Two fixes the new library needed:** a bundled song is detected before it opens, and the hands panel survives a refresh (below).                                                                                                                                                      |
+| `34d162a` | **The e2e tests and the benchmark move off the old Minuet and Invention No. 1;** three new e2e tests.                                                                                                                                                                                  |
+
+### The songs (step 5.4)
+
+- **`public/songs/`:** 45 files, 636 KB. Canon in D is byte for byte the same.
+- **The manifest:**
+  - the Minuet stays first (the first-run song, decision 27);
+  - every song has its title, composer and tags (one difficulty, then genre and country), and its `source`;
+  - the 13 pickups have their `barOneStartTick` (the six Mutopia pickups, three of the beginner pieces, the six padded piano-midi.de files). Each song's bar count now matches its score: Für Elise 125, the Rondo alla Turca 223, the Happy Farmer 20, Liebestraum 87.
+- **The PDMX scores:**
+  - made into MIDI from their MusicXML with MuseScore 4;
+  - credited "Typeset by … on MuseScore; from the PDMX dataset (Long et al., 2024, CC BY 4.0)";
+  - `CREDITS.md` cites the dataset in full.
+- **Gurlitt's titles:** "Allegretto in A minor (from The First Steps, Op. 82)" and "Reverie (Träumerei)", with the editions as in round 7.
+- **`docs/CREDITS.md`:** a "Bundled songs" section, one line per song from a pure `creditsLine` (licence linked, attribution, edition, changes), sorted by composer.
+- **New tests:**
+  - **the manifest test:**
+    - every song has a source with a known licence and working links; piano-midi.de's pages are http, which the test allows;
+    - exactly one difficulty tag, and only known tags (`BUNDLED_TAGS`);
+    - every song's line is in `CREDITS.md`, exactly as `creditsLine` writes it;
+    - `BUNDLED_REPLACEMENTS` names the real files;
+  - **`bundledPlayability.spec.ts`:**
+    - every bundled song, through the app's own detection, is checked by `playabilityIssues` (`core/hands`, its own 5 tests): no chord wider than a tenth, at most 5 notes at once per hand;
+    - the places that are the score as written are listed by file, hand and bar: Clair de lune bars 15 and 17 (pedal), Pathétique bars 24 and 26. Any other finding fails;
+    - 45 tests, under a second.
+- **`ManifestSong.source`** stays optional in the type: `npm run songs:manifest` adds new files without one. The manifest test makes it required for every bundled song.
+
+### The stored-data mapping (step 5.2)
+
+- **One set of rules, `SongRemap`** (`core/library`, 10 tests), from plan section 5, used four ways:
+  - **database v11** (`remapBundledSongs`): a v10 database seeded with every kind of row, opened as v11 (2 tests);
+  - **a backup from before this milestone:** `remapLibraryDocument` in `prepareImport` (2 tests, and a Library test that imports such a backup onto the new Minuet);
+  - **a playlist file:** `readPlaylistFile`'s new `remap` (1 test);
+  - **the per-song toggle memory** in localStorage, moved once at load (1 test).
+- **The rules:**
+  - plays (their `full:` setups too), bookmarks, playlists, metadata edits and each profile's last song follow the Minuet to its new id;
+  - its hand assignments, detections and meter overrides go;
+  - Invention No. 1 keeps its data as a missing song; only its last-opened entry and memory go.
+- **Ids the library has are left alone,** say if someone uploaded the old file. In the upgrade that's the uploads. In an import it's every song the library or the backup has.
+- **The check-bars mark:**
+  - `Bookmark.checkBars`, set when a replacement's bar count or meter differ;
+  - "Song replaced: check the bars" in the bookmark manager's row, and a note with "Bars are right" in the edit panel;
+  - cleared by editing the range or by that button (`editBookmark`, 1 test).
+  - **Our Minuet has 64 bars of 3/4 like the old one,** so its bookmarks move unmarked. The mark is shown with a seeded bookmark in an e2e test, and I looked at it in a screenshot.
+- **Brief decision 138** gains the mapping and the open-time detection.
+
+### Fixes the new library needed (decisions not in the instructions)
+
+1. **A bundled song is detected before it opens** (`libraryStore.openSong`).
+   - **The problem:** the new Minuet (like the 14 piano-midi.de files, the PDMX scores and our three) keeps both hands on channel 0. Until its hands are detected, the channel map gives every note to the right hand.
+   - **Why now:** the background pass detects one song at a time when the browser is idle, so with 45 songs the first song opened on that guess. The cages e2e showed 64 right-hand cages and 0 left for at least 6 s.
+   - **Now:** a bundled song not yet detected is detected first, in the worker. Uploads follow "Detect hands on upload" as before (an e2e test caught the first version, which detected uploads too).
+2. **The hands panel survives a refresh** (`HandsSection.vue`).
+   - The longer background pass refreshes the entries while an upload is being deleted or imported, so the panel could read a song mid-change and log an error (an e2e test caught it under load).
+   - It now retries a failed load once, after 300 ms, and says nothing about a song that's gone.
+3. **Song rows got `data-testid="song-title"`.**
+   - "Minuet in G, BWV Anh. 116" contains "Minuet in G", and "Canon in D (easy)" contains "Canon in D", so the tests' `hasText` filters matched two rows.
+   - The tests now match a row by its exact title.
+4. **The cage invariant test** (`planRollingCages.spec.ts`, every bundled song) measured slopes against a fixed 480-tick quarter. The planner uses the song's own beat, and Rumores is 384 ppq in 3/8, so the test now measures by the song's beat as the planner does. The planner is unchanged.
+5. **The benchmark's Invention No. 8** is on channels 1 and 2, so its fixed channel split gets right = 1, left = 2.
+6. **A guessed composer takes the library's spelling:** an uploaded Bach invention is now credited "Johann Sebastian Bach" (the manifest's), no longer "J.S. Bach". The Library test that checks this was updated.
+
+### The tests (step 5.5)
+
+- **`SONG_IDS`:** the Minuet's id is ours (same title, 64 bars, ♩ = 126), and `invention` is Invention No. 8.
+- **Exact titles** in every row filter.
+- **Lists of three songs became 45:**
+  - counts (45, 46, 48);
+  - sorts check the seeded songs first (`expectFirst`);
+  - list keys and the picker step to the right neighbours ("Minuet in F, K. 2", "Allegretto…", "Arabesque…");
+  - the side list's first tag is "advanced";
+  - searches for "canon" find 2 songs.
+- **The hands-pass test** moves to the Canon: the new Minuet's single channel can't carry an old channel map. It waits for 45 detections.
+- **The cages contact sheet** uses Invention No. 8 at bar 20, since it has 34 bars.
+- **Three new e2e tests** (`e2e/starterLibrary.spec.ts`):
+  - a v10 database with data on the old Minuet, opened by the app: plays, bookmark and last song on the new Minuet, its meter override gone, no mark;
+  - the check-bars mark and "Bars are right";
+  - a bundled song's Source section (Für Elise: CC BY-SA 3.0 DE with Krueger's attribution; the Minuet: CC0, made for PianoMeister, its changes).
+- **Pixel cases, counters, contact sheets:**
+  - the pixel cases compare culled and unculled frames of the same scene, so they keep no stored images;
+  - the counters (Canon and the long demo) are unchanged, and checked exactly against `e2e/counters.json`;
+  - the crossfade cases play Invention No. 8 → the new Minuet.
+
+### The cost check
+
+| What                   | Result                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| Songs                  | 45 files, 636 KB                                                                     |
+| `manifest.json`        | 68 KB (9 KB gzipped), up from 3.3 KB                                                 |
+| Production build       | 621 files                                                                            |
+| Library, 45 rows shown | 120–235 ms                                                                           |
+| Picker, 45 rows        | 170–340 ms                                                                           |
+| Search                 | 20–90 ms                                                                             |
+| First frame, CPU 4×    | cold 2,907 ms (883 ms after the song), warm 1,714 ms (155 ms after): the median of 3 |
+
+- **The list timings** are on the production build, at CPU 1× and 4×; none is a long task worth naming.
+- **Songs load when opened,** with one exception to decide (question 2). At start only `manifest.json` loads. A song loads when it's opened, or when the Library selects it to show its details.
+  - **But the background hands pass,** from milestone 10.5, fetches every song it hasn't detected, one at a time, when the browser is idle and never during playback. In a new browser that's all 45 files once (636 KB), then they're stored.
+  - Bundled songs are now detected when first opened, so the pass could skip them, leaving each file to load only when it's opened. That would change the Library's hands column ("Detected · 87 %") for songs not opened yet.
+
+### Full validation
+
+**On `34d162a`, a clean tree** (`git status --porcelain -uno` empty). Every result counted below is stamped `34d162a` with no "+".
+
+- **Build:** a clean `npm run build`, 621 files in `dist`. SHA-256 over the sorted file hashes: `df90e4370e0134698dddcb2c6787defbcc23f1aa76f61c909f1f49a34d7484a1`.
+- **The long pixel cases** (`PERF_FULL=1`, pixels and exact): **32 passed, 1 skipped** (7.2 min), as in Phase 4.
+- **The Floor,** twice:
+  - the first two runs were stamped `34d162a+`: I had edited three docs while they ran. I set the edits aside and ran both again on the clean tree; only those count.
+
+  | Cell   | Run 1: p95 ms, dropped | Run 2                |
+  | ------ | ---------------------- | -------------------- |
+  | dense  | 175.0, 100 % (6 fps)   | 183.4, 100 % (6 fps) |
+  | normal | 58.4, 45.5 %           | 58.4, 45.5 %         |
+  | idle   | 58.3, 36.4 %           | 50.1, 9.1 %          |
+
+  Notes never / late: 0 / 0. Clock rate 0.997–1.007. Phase 4 had dense 166.8 / 200.1, normal 58.5 / 66.9, idle 50.2 / 58.5.
+
+- **The standard suite, weak-cpu** (RTX 4090, CPU 4×), 105 cells:
+  - 0 notes never or late;
+  - 12 cells drop 0.09–0.68 % (1–4 frames), in normal, dense, crossfade and pause/resume cells. Phase 4 had 5 of 105;
+  - the crossfade drops in 3 of 5 cells (0.11–0.33 %);
+  - frames over 50 ms: 5, at most 66.8 ms. Two cells have long tasks, one of them the render loop's frame callback (66.6 ms).
+- **The standard suite, strong,** 105 cells:
+  - **The first run** was disturbed from its 28th cell on: every frame took about 1 second with 0 script (the browser holding the window at 1 fps; the run is flagged "refresh rate changed"). It doesn't count.
+  - **The repeated run:** 0 notes never or late; 5 cells drop 0.09–3.17 %.
+  - **Two of those cells** (Inferno at Minimal, normal; Inferno at Ultra, dense) each have frames of about 1 s with 0 script and 0 blocking, the same signature as the disturbed run. I count them as disturbed too.
+  - **The other three** drop one frame each (0.09–0.17 %), one of them the crossfade. Phase 4's strong run had 0 of 105.
+  - **A repeat on the strong tier** with the screen kept awake would settle it. I'd rather you ran it, or told me when the PC is free.
+- **The light segment and the crossfade** now play Invention No. 8 (plan answer B): p95 8.4–33.5 ms on both tiers, the same range as the other segments.
+- **The benchmark baselines are written again:** `docs/perf/baseline-strong.json`, `baseline-weak-cpu.json` and `baseline-floor.json`, from these runs (the strong one is the repeated run). They replace Phase 0's, which predate the quality levels.
+
+### Checks
+
+- **`npm run check`:** passes. 1,464 unit tests in 200 files. Lint has 0 errors; its 4 warnings are the older ones in `e2e/culling.spec.ts`.
+- **`npm run test:e2e:affected` on `34d162a`:** 252 passed, 1 failed (3.3 min; tags @smoke @library @bookmarks @cages @loop @playlists @counters @hands @settings @shortcuts @stats @bench @looks @welcome @player).
+  - **The failure,** `cages.spec.ts:55` ("toggles apply at once, without rebuilding"), passes alone 5 out of 5, and 18 out of 18 at CPU 8× (`CI=1 PW_CPU_THROTTLE=8`).
+  - **Named as a flake.** Likely cause: the longer background pass refreshing the entries during the test's "nothing recomputed" check.
+- **Earlier in the round:**
+  - the polish project: 22 passed;
+  - the counters (`CI=1`, software WebGL): 1 passed, exact;
+  - the hands-related specs run twice each: 58 passed.
+- **No sound anywhere:** the benchmark's audio runs at −90 dB, and the e2e tests are muted.
+
+### Docs
+
+- **Brief decision 138:** the mapping, and detection on first open.
+- **The roadmap:** a line for test fixtures of our own (plan answer A).
+- **The plan:** section 14.
+- **This report.**
+
+### Questions
+
+1. **Push** the five commits and the docs commit to #60?
+2. **The background hands pass:**
+   - keep it for bundled songs, as now (every file loads once, in idle time; the Library's hands column is filled in);
+   - or skip bundled songs, since they're detected when opened (files load only when opened; until then their hands column shows the channel map's figures)?
+3. **The strong tier:**
+   - run the standard suite once more with the screen kept awake, by you or by me when the PC is free;
+   - or accept the repeated run with its two disturbed cells?
+4. **piano-midi.de's pages:**
+   - the sources link the site's index (`midi_files.htm`), or `beeth.htm` for Beethoven;
+   - the site refuses automated requests, so I can't check the composer pages;
+   - can you give me the right page names (e.g. for Chopin, Mozart, Schumann, Debussy, Liszt, Schubert), or keep the index?
+
+### Manual review checklist
+
+- [ ] **The Library:** 45 songs; the Minuet first on a fresh start, its hands split (left-hand cages on the highway).
+- [ ] **A piano-midi.de song** (Für Elise) and one of ours (Minuet): the Source section, its licence link, the attribution and the changes.
+- [ ] **A pickup song** (Für Elise, Maple Leaf Rag): bar 1 where the score's bar 1 is; the pickup is bar 0.
+- [ ] **Listening mode:** a playlist with Maple Leaf Rag; bar lines on its own grid.
+- [ ] **An old profile** (or a backup from before): plays and bookmarks on "Minuet in G" kept; no meter override.
+- [ ] **`docs/CREDITS.md`:** "Bundled songs" reads right.
