@@ -530,7 +530,7 @@ Not in the table: 35 and 39 (to make), and the other two Clementi movements (`so
   - the candidate and prepared files are outside the repo;
   - the throwaway test file is deleted;
   - the scripts are in the scratch folder.
-- CI on this round's commit: see below.
+- CI on `42fed7d`, docs only: `changes` and `docs` ran and passed; `check`, `counters`, `bench`, the e2e shards and `report` were skipped. The PR is mergeable.
 
 ### Questions
 
