@@ -323,6 +323,11 @@ The list skips the in-between numbers used until milestone 11 (7.5, 9.1, 10.5, 1
      - **Replaced and dropped bundled songs:** a song's id is its file's hash, so when a bundled file is replaced its stored data moves to the new id (database v11, backups and playlist files read from before, the per-song memory): plays, bookmarks, playlists, metadata edits and the last song follow it; hand assignments, detections and meter overrides go. A bookmark whose song changed its bar count or meter is marked "Song replaced: check the bars" until its range is edited or confirmed. A dropped song's data stays, as a missing song. Milestone 12 replaced the Minuet (same bars) and dropped Invention No. 1.
      - **A bundled song is detected before it opens** when the background pass hasn't reached it yet, so it never opens on the channel map's guess (many bundled files keep both hands on channel 0). Uploads follow "Detect hands on upload".
 
+139. **Phones and tablets upright: drawers and panels over the player** (milestone 13; spec `docs/milestones/m13.md`, round 2 decisions 3 and 4, confirmed in round 3). Two exceptions to decision 131:
+     - **The phone's drawers** (the app menu and the practice tools, opened from ☰ and the tools button) may cover the zone while they're open, playing or paused. They open only from the player's own tap and don't pause playback. Playing, once the controls auto-hide, the app drawer closes itself, and the tools drawer fades to Tempo − / +, Loop and Metronome, which stay out of the zone (measured at 792 × 360 in 3/4 and 4/4; `e2e/touch.spec.ts`).
+     - **Panels over the player:** on phones and on tablets upright, Playback options, the Playfield panel, the profile switcher and the picker open over the player instead of docked beside it: from the right in landscape, from the bottom in portrait. The player keeps its size, and opening one pauses playback, so a player under an open panel isn't practising. Desktop and tablet landscape keep the docked panels.
+     - **Everything else of the phone's HUD stays out of the zone** as decision 131 says. In landscape, the transport sits in the top band on the bpm's line.
+
 ## Note color palette
 
 Pitch-class colors (from the Unity `MMMColorSchemes_PianoKeys` asset, `colorSecondary`). Each sharp is a darker shade of the natural below it.
