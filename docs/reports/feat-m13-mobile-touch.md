@@ -324,3 +324,126 @@ The table from round 2 carries forward unchanged to the phase 5 report, as asked
   - the keyboard fits the song, and Full 88 in Playback options;
   - panels come up from the bottom and pause.
 - [ ] The Device tab sizes, when you have them.
+
+## Round 4 (2026-12-13): the round 3 answers, and phase 3 (pages in one column)
+
+### What was done
+
+- **Pushed round 3** (five commits) to #62, and updated its title and description (rule 6).
+- **Decision 139, its third exception:**
+  - **The rule:** on a phone in landscape, the top band (from the top of the screen to the bottom of the transport row, y 76, `PHONE_LANDSCAPE_TOP_BAND`) is outside the zone at any look-ahead.
+  - **The code:** `zoneBelow` (core, tested) cuts the engine's trapezoid at that height. The player's zone uses it, and so does the `pianomeisterZone` test hook, which now returns the zone the rule protects rather than the engine's raw one.
+  - **The band doesn't grow.** The brief says it all.
+- **`e2e/touch.spec.ts`** asserts that the transport and the faded tools sit inside the band, and that the whole HUD stays clear of the zone, at the shortest (2 beats) and the longest (32 beats) look-ahead, in 3/4 and 4/4.
+- **Upright, ☰ hides** while the tools are faded (opacity 0, no taps); a touch brings it back with the rest.
+- **The upright app drawer** is only as tall as its rows, and scrolls if they don't fit.
+- **A tap outside an open drawer closes it** and doesn't pause; this wasn't so before. The tap still does what it does where it lands, so a tap on Play closes the drawer and plays. The drawer's own button toggles it. Opening one drawer shuts the other.
+- **Phase 3, the pages in one column on a phone,** in both orientations (the boards are upright):
+  - **The shell** (`PageLayout`, the page frame):
+    - the page is the whole screen;
+    - the tabs (or the title) share the first row with the ×;
+    - the actions take a second row;
+    - the footer is pinned, with its buttons side by side.
+  - **Library:**
+    - **The list:** search with ⋯ (sort, and the storage line); three selects: source with counts, Tags (the tag chips in a popover) and "Group: …". Each row shows the title over "composer · difficulty", the length and ›. Upload MIDI, Import and Export are pinned.
+    - **A song's details:** a step of its own with ‹ back. Play, Bookmarks and + Playlist are pinned.
+  - **Bookmarks:**
+    - **The list:** the song filter as one select ("All bookmarks 4"); rows grouped by song, each with its name and summary over its range bar, "44 plays" and "1 h 13 min · Today" on the right, and ›.
+    - **Editing:** a step with ‹ back; Load in player, Open in editor, Duplicate and Delete pinned.
+  - **Playlists:** three steps.
+    - **Your playlists:** New playlist and Import pinned.
+    - **A playlist:** ‹ back; Name; Play, Shuffle, Repeat; Look, Stage and ⋯ (Export is in ⋯ here). Each song row has its number, its title over "composer · length · look", and ↑ ↓ ×. "+ Add songs…" opens the next step.
+    - **Add songs:** ‹ back.
+  - **Settings:**
+    - **The list:** the profile row (badge, name, "2 profiles on this device", Switch, and ⋯ with Rename… and Delete…), then today's seven tabs as rows, each with a line saying what's in it.
+    - **A tab:** its own page with ‹ back.
+    - **Rename… and Delete…** open the Profiles tab doing exactly that for the active profile (its rename field, its delete dialog).
+  - **Home:** one scrolling column with ☰ (the player's) at the top left and the profile chip at the top right: resume, this week, listen, maybe next. The twelve-week calendar and the highlight stay on larger screens, and the "Enter to resume" keyboard hint is hidden on a phone.
+  - **Stats:**
+    - ⋯ (Export CSV) sits beside the title, so the range (7 d / 30 d / 12 mo / All) and the song select fit one row;
+    - the headline figures sit three to a row;
+    - every chart has a row of its own.
+
+### Fit song, measured
+
+Over the 45 bundled songs (`fitOctaves`, 360 px wide):
+
+|           | Songs                                                                                                               | Range | White keys | Each, at 360 px |
+| --------- | ------------------------------------------------------------------------------------------------------------------- | ----- | ---------- | --------------- |
+| Widest    | 5: Für Elise, Fantaisie-Impromptu, Nocturne Op. 9 No. 2, Clair de lune, Liebestraum No. 3                           | C1–C8 | 50         | 7.2 px          |
+| Narrowest | 5: Gurlitt's Allegretto Op. 82; Schumann's Melody, Soldiers' March and Wild Horseman; Tchaikovsky's Wooden Soldiers | C3–C6 | 22         | 16.4 px         |
+| Full 88   |                                                                                                                     | A0–C8 | 52         | 6.9 px          |
+
+Nothing breaks. For the widest songs the fit is the same as Full 88 within a key on each side; for most songs it doubles the key width. No change, as asked.
+
+### Side by side
+
+`docs/design/m13/build/round4-pages.jpg`: each page board beside the build at 360 × 780 (Library, a song, Bookmarks, a playlist, Settings, Home, Stats). It also shows the states that have no board: a bookmark's editing, Your playlists, Add songs, three Settings tabs and the profile menu. Compared by eye.
+
+**Differences:**
+
+1. **Library:**
+   - It opens scrolled to the current song, as on the desktop; the board starts at the top.
+   - The board's column header reads "TITLE · COMPOSER"; ours reads "TITLE" (sortable).
+   - Group reads "Group: none", as on the board.
+2. **A song:**
+   - Today's Reset to original and the note under Hands are kept.
+   - The meter line keeps today's wording ("bar 1 at tick 720", not "after the pickup").
+   - Override… is on its own line.
+3. **Bookmarks:** as the board. An auto-named bookmark ("Bars 1–8 · 100% · …") shows its name only, as today.
+4. **A playlist:**
+   - Look and Stage keep their labels beside their selects; the board writes "Look: current ▾".
+   - The meta line shows "Playlist look" as on the board.
+   - "Hold and drag" isn't built: drag-to-reorder is HTML5 drag, which touch browsers don't do, so on a phone it's ↑ ↓ only. A touch drag would be new work; question 1.
+   - A row's own look (a select on the desktop) isn't on the phone row, as on the board, so on a phone a song's own look can't be set. Question 2.
+5. **Settings:**
+   - **The list** keeps today's tabs and names (Practice, Audio, Appearance, Shortcuts, Profiles, Library & data, About), as decided. The board's are Appearance, Sound, Practice, Hands, Playfield, Keyboard shortcuts, Backup and About.
+   - **The playfield note:** the "Camera, keyboard and note looks live in the playfield panel" note and its button stay under the list.
+6. **Home:**
+   - "Choose another…" keeps today's label (the board says "Another song…").
+   - This week keeps its chart (the board's is smaller, beside the minutes).
+7. **Stats:** as the board, with today's "Show as table" links kept.
+
+### Found and fixed in this round
+
+- **The pages' frame** left 48 px each side on a phone; it's full-bleed now.
+- **The Profiles tab** was wider than the phone, so its × was off the screen. The profile cards wrap now, and the summary has two figures a row. A new test opens every Settings tab at 360 px and checks the × is on screen and nothing is wider.
+- **The tab list's footer** (Reset all) showed on the Settings list step: a specificity clash with the shell's phone footer rule.
+
+### Still keyboard-only
+
+The table carries forward to phase 5's report, as asked.
+
+### Checks
+
+- **`npm run check`:** passes; 1,591 unit tests in 203 files (zoneBelow 3 new). Lint: 0 errors, 6 warnings (the older ones).
+- **`npm run build`:** passes.
+- **`e2e/touch.spec.ts`:** 17 of 17 pass. New: the band at 2 and 32 beats in 3/4 and 4/4; the outside tap; the upright drawer's height; ☰ hidden while faded.
+- **`e2e/touchPages.spec.ts`** (new, tagged by page plus `@touch`): 8 of 8 pass.
+  - the Library's list, details, back and sorting;
+  - Bookmarks editing and back;
+  - Playlists' ↑ ↓ and Add songs;
+  - Settings' two steps and the profile row's Delete;
+  - every Settings tab fitting the phone;
+  - Stats' Export CSV from ⋯;
+  - Home's ☰ and Resume;
+  - the Library sideways.
+- **`npm run test:e2e:affected`** (tags `@smoke @touch @player @looks @bench @hands @library @bookmarks @playlists @settings @colours @stats @loop @welcome`): 260 of 260 pass.
+
+### Questions
+
+1. **Playlists, "hold and drag":** should a phone get a touch drag (long-press, then move) as well as ↑ ↓? It's new work; ↑ ↓ covers the need.
+2. **A playlist song's own look on a phone:** leave it to the desktop (as the board), or put it in a row's tap (a small sheet with the look select)?
+
+### Review checklist
+
+- [ ] `docs/design/m13/build/round4-pages.jpg`.
+- [ ] On the phone upright:
+  - Library → a song → back;
+  - Bookmarks → a bookmark → back;
+  - a playlist's ↑ ↓;
+  - Settings → a tab → back, and the profile row;
+  - Home and Stats.
+- [ ] In landscape:
+  - the transport and the faded tools in the top band;
+  - a tap outside a drawer closes it.
