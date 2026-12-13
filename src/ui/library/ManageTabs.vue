@@ -72,4 +72,13 @@ const TABS = [
   outline: none;
   box-shadow: var(--focus-ring-field);
 }
+
+/* A phone: the three tabs fit beside the × (board phone-library). */
+:root[data-form^='phone'] .tabs {
+  gap: 16px;
+}
+
+:root[data-form^='phone'] .tab {
+  font-size: var(--text-lg);
+}
 </style>

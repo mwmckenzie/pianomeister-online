@@ -108,6 +108,13 @@ textarea {
   margin: var(--page-frame-y) auto;
 }
 
+/* A phone (milestone 13): the page is the whole screen, no frame around it. */
+:root[data-form^='phone'] .page-frame {
+  width: 100vw;
+  height: 100dvh;
+  margin: 0;
+}
+
 /*
  * A setting row's icon buttons (decision 51; milestone 11.6): reset, and "Set for all looks".
  * Always the same size so the row never shifts; dim, primary when there's something to do.
