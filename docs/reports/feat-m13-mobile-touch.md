@@ -199,3 +199,128 @@ This PC has no `adb` and no phone attached, so the 792 × 360 and 360 × 780 siz
 - [ ] The Device tab readout gives the real viewport in both orientations (for the spec).
 - [ ] A desktop window and the tablet in landscape look as before.
 - [ ] Answer questions 1–4.
+
+## Round 3 (2026-12-13): the round 2 answers, and phase 2 (phone portrait player)
+
+### What was done
+
+- **Pushed round 2** (five commits) to #62, and updated its title and description to cover the milestone so far (rule 6).
+- **Decision 139** is in the brief: the phone's drawers may cover the zone while open; on phones and tablets upright, panels open over the player and pause it. The spec's board notes say what changed and why.
+- **Landscape, option B:**
+  - the transport moved into the top band, on the bpm's line, left of it, as a 44 px row (the play button included);
+  - the faded tools take its place while it's faded (Tempo − value +, Loop, Metronome, in one row);
+  - both round buttons stay where they were.
+- **The app drawer:** its rows stay 44 px and it scrolls, with a soft fade at its bottom edge while more rows sit below (`data-more` on the rows).
+- **The Bars range slider** stays above From and To on the phone.
+- **Phase 2, the phone portrait player** (360 × 780):
+  - **The HUD:** stacked in a 236 px band above the playfield, and the canvas starts under it:
+    - the seek bar with ⌄;
+    - title, composer and setup on the left; bpm, % and time on the right;
+    - bar:beat (40 px);
+    - the transport row, with ☰ and the tools button at its ends.
+  - **The keyboard** fits the song in whole octaves:
+    - **The fit** (`src/core/layout/fitOctaves.ts`, tested): from the C at or below the lowest note to the C at or above the highest, at least two octaves, within the 88 keys.
+    - **The camera** (`cameraFit` gains a `span`; `Engine.setKeyFit`): frames those keys. Only the camera moves; every key is still drawn.
+    - **Fit song | Full 88:** a switch in Playback options' new Keyboard section, shown only on a phone upright and remembered in the UI state.
+    - Phone landscape, tablets and desktop keep all 88 keys.
+  - **Panels come up from the bottom** over the player, about two-thirds high, with the board's grab handle, and pause playback. The Playfield panel's Look sections open one at a time, as in landscape.
+  - **The drawers** take most of the width upright (`min(300px, 100vw − 48px)`).
+
+### Side by side
+
+- **Landscape:** `docs/design/m13/build/round3-landscape.jpg`, every landscape board beside the build at 792 × 360 (the round's changed states: collapsed, the app drawer's fade, the tools faded, Playback options).
+- **Portrait:** `docs/design/m13/build/round3-portrait.jpg`, the two portrait boards (player, Playback options) beside the build at 360 × 780. It also shows the portrait states that have no board: Full 88, the two drawers, the tools faded and the Playfield panel.
+
+**Compared** by eye, state by state, as in round 2: the boards are drawings, so a pixel diff means nothing.
+
+**Differences in landscape, since round 2:**
+
+1. **The transport** is on the bpm's line (option B), not under it. The play button is 44 px rather than the board's larger circle: the row has to fit between the timeline (to y 28) and the zone (y 75 in 4/4).
+2. **The tools button** stays under the tempo text, at y 112–156, where the transport used to start.
+3. **The faded tools** sit in the transport's place, in one row, not beside and under the button.
+
+**Differences in portrait** (board phone-port-play):
+
+1. **The bar:beat line:** the board shows "bar 30:1 of 78" with the time on the same line. The build keeps today's "bar 30:1 beat" with "bar 30 of 78" under it, and the time under the bpm's % line.
+2. **The keyboard's range:** the board labels it "G2–C6 · fit to song" over the keyboard's right end. That spot is inside the zone, so the build shows the range in Playback options' Keyboard section instead ("C2–C6 · the song's octaves"). The fit is whole octaves, C to C.
+3. **The transport row's ends:** the board puts the round buttons 16 px from the screen's edges; the build uses 12 px, so the faded row fits between them.
+
+**Differences in portrait** (board phone-port-sheet):
+
+1. **Today's controls stay** (only the sizes change, rule 1), where the board shows others:
+   - **Loop:** the board has a "Looping | Off" switch; the panel keeps today's Looping and Clear buttons.
+   - **Pre-roll:** the board has Off / 1 bar / 2 beats; the panel keeps today's slider.
+   - **Bars:** the range slider stays (answer 4).
+2. **From and To** stack, label on the left, as on the board.
+
+### The protected zone, measured again
+
+Everything is measured at the default look-ahead and tilt, on the functional tests' render pin, with the engine's own zone (`pianomeisterZone`).
+
+| Viewport  | Meter        | Zone's top       | HUD (text, transport, round buttons)              | Faded tools               |
+| --------- | ------------ | ---------------- | ------------------------------------------------- | ------------------------- |
+| 792 × 360 | 3/4 (Minuet) | y 106, x 189–603 | clear; transport y 28–72, x 474–668               | clear; y 28–72, x 409–659 |
+| 792 × 360 | 4/4 (Canon)  | y 75, x 213–579  | clear; the transport row ends 3 px above the zone | clear                     |
+| 360 × 780 | 3/4          | y 407            | clear; the HUD band ends at y 236                 | clear; y 180–224          |
+
+`e2e/touch.spec.ts` now asserts all of it:
+
+- the HUD's text, the four transport buttons and the two round buttons;
+- the faded tools (Tempo −, +, Loop, Metronome) and the tools button;
+- in 3/4 and 4/4 in landscape, and upright.
+
+**One margin to know about:** in 4/4 in landscape the transport row clears the zone by 3 px at the default look-ahead (10 beats). The zone is two bars ahead, or the look-ahead's end if that's nearer. So with a shorter look-ahead the zone's top climbs higher and the row would cross it. At 8 beats in 4/4, for example, the zone ends at the look-ahead itself, about two-thirds up the highway. There's no room higher up (the timeline ends at y 28). Possible ways out, for later:
+
+- on a phone, the zone counts no further than the default look-ahead's two bars;
+- the top band grows when the look-ahead shrinks.
+
+I haven't changed this; it's your call.
+
+### Decisions I made that weren't in the instructions
+
+- **"The faded tools go above the tools button":** read as the top band above it, in the transport's place, which is free while the transport is faded. Straight above the button lies the tempo text (bpm, %, time), so they wouldn't fit there.
+- **The play button** is 44 px in landscape (to fit the band) and 52 px upright.
+- **Fit song | Full 88** is UI state (remembered across reloads like the open panel), not a setting.
+- **The keyboard's range goes in Playback options,** not over the keyboard, as text in the zone isn't allowed.
+- **Upright, the faded row** leaves 3 px to each round button, under rule 5's 8 px. Its tempo icon is hidden there, and the value sits tight between − and +, so the row fits between the two buttons. The alternative is to hide ☰ while the tools are faded.
+- **The app drawer upright** runs the screen's full height; its nine rows use the top half, and the rest is empty glass.
+- **Found and fixed in this round:** the drawer's side classes were `left` and `right`. The player's HUD columns are `.left` and `.right`, and option B's grid for `.right` made the tools drawer a grid, laying its rows over its title. They're now `edge-left` and `edge-right`.
+
+### Seen in review
+
+- **With the tools drawer open in landscape, the transport is under it,** as on the board: to pause, shut the drawer first.
+- **Upright, the open app drawer covers Play.**
+
+Neither is new to the boards. If you want either changed, the fix is either a narrower drawer, or the drawer closing on any transport tap.
+
+### Still keyboard-only
+
+The table from round 2 carries forward unchanged to the phase 5 report, as asked.
+
+### Checks
+
+- **`npm run check`:** passes; 1,588 unit tests in 202 files (fitOctaves 4, cameraFit's span 1). Lint: 0 errors, 6 warnings (the older ones in `e2e/culling.spec.ts`, and two conditionals in the review spec).
+- **`npm run build`:** passes.
+- **`e2e/touch.spec.ts`:** 11 of 11 pass. The new tests:
+  - the transport and the faded tools out of the zone in 3/4 and 4/4;
+  - the drawer's 44 px rows and its fade;
+  - the portrait HUD above the playfield and out of the zone;
+  - portrait panels from the bottom, pausing, with Full 88 remembered.
+- **The review shots** (`e2e/touchReview.spec.ts`, visual project): 6 of 6 with `--repeat-each=3`. On a slow software-rendered page the 1 s auto-hide raced its taps, so the review helper now pauses with Space; the touch path itself is tested in `touch.spec.ts`.
+- **`npm run test:e2e:affected`** (tags `@smoke @touch @player @looks @bench @loop @playlists`): 150 of 150 pass.
+- **Renderer:** only the camera's framing changes, and only on a phone upright. Desktop and the counters' fixed positions are unchanged.
+
+### Questions
+
+1. **The 4/4 margin** with a shorter look-ahead (above): leave it, or one of the two ways out?
+2. **Upright:** keep the faded row's 3 px gaps to the round buttons, or hide ☰ while the tools are faded?
+
+### Review checklist
+
+- [ ] `docs/design/m13/build/round3-landscape.jpg` and `round3-portrait.jpg`.
+- [ ] On the phone in landscape: the transport on the bpm's line; the tools faded in its place while playing; the app drawer scrolls and fades at the bottom.
+- [ ] On the phone upright:
+  - the HUD above the playfield;
+  - the keyboard fits the song, and Full 88 in Playback options;
+  - panels come up from the bottom and pause.
+- [ ] The Device tab sizes, when you have them.
