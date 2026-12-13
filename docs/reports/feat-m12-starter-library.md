@@ -1010,3 +1010,117 @@ Not in the table: 35 and 39 (to make), and the other two Clementi movements (`so
 3. **The Canon, round 1:**
    - the plan: which cycles to leave out (10, 11 and 19 as proposed), and where the canon voice is added;
    - the draft of cycles 1–6, by ear: the left hand's patterns, the dynamics, and the thirds of the canon in bars 9–12.
+
+## Round 9 (2026-12-13): the Canon stays; Canon in D (easy), the whole piece
+
+### Your answers (round 8)
+
+- **Pushed:** `bea10c5` and `1f6dfd8`.
+- **The Canon: a change of plan (your decision).**
+  - Today's `canon-in-d.mid` is our own transcription. It stays exactly as it is, tagged `late intermediate`, with source "ours", CC0, attribution "PianoMeister", and no changes.
+  - The new arrangement becomes a second song, "Canon in D (easy)", `early intermediate`, CC0.
+  - Cycles 10, 11 and 19 are simplified rather than left out, keeping the shape of their runs.
+  - So the Canon needs no mapping, and nothing on it moves or is measured again.
+- **The Minuet with its ornaments:** approved as final.
+- **The Canon (easy):** rework it for early intermediate, with the runs simplified, and give you the whole piece next.
+
+### Where today's Canon came from (git)
+
+- **First commit:** it came in with milestone 1 (#7, `36d156d`, 2026-11-15) as `test-fixtures/midi/canon-in-d.mid`, in the commit "docs: milestone 1 plan, meter override in brief, MIDI test fixtures".
+- **Moved:** to `public/songs/` in milestone 4 (#10, `6a4e110`, 2026-11-16).
+- **No script made it.** The only Canon-related scripts are milestone 11.5's cage review tools, which read it.
+- **Milestone 1's spec** (`docs/milestones/m1.md`) says the three fixtures are "three of the author's own MIDI files (safe to publish)".
+  - It records the Canon's facts as verified then: type 1, 480 ppq, 4/4, ♩ = 100 with a slowdown from bar 101, the right hand from bar 5, and 246.6 s.
+  - The same line covers the old Minuet and Invention 1. Your decisions for those stand: the Minuet is replaced by ours, and Invention 1 is dropped.
+
+### What changed in the docs
+
+- **Spec:**
+  - "The three songs bundled today" now says the Canon stays, and adds Canon in D (easy). The old wording is quoted, dated.
+  - Its stored-data rule now names the Minuet only.
+  - "Changes after the start" gains a dated line.
+- **Plan:**
+  - section 5 maps the Minuet only (`BUNDLED_RENAMES` has one entry);
+  - section 6 describes Canon (easy);
+  - step 5.2 drops the Canon's overrides rule, and step 5.5 moves only the Minuet's and Invention 1's uses;
+  - a new section 13 records the decision, the Canon's history and the tests split. The Canon is still bundled, so its unit tests keep reading `public/songs/`.
+
+### The list: 45 pieces
+
+- **Changes from round 6:**
+  - #25 becomes today's "Canon in D" (ours, CC0, `late intermediate`, baroque), no longer "to make";
+  - "Canon in D (easy)" is added (ours, CC0, `early intermediate`, baroque).
+- **By level:**
+
+  | Level              | Pieces |
+  | ------------------ | ------ |
+  | beginner           | 8      |
+  | late beginner      | 7      |
+  | early intermediate | 8      |
+  | intermediate       | 10     |
+  | late intermediate  | 6      |
+  | advanced           | 6      |
+
+- **By genre:**
+
+  | Genre         | Pieces |
+  | ------------- | ------ |
+  | baroque       | 8      |
+  | classical     | 9      |
+  | romantic      | 19     |
+  | impressionist | 3      |
+  | ragtime       | 3      |
+  | folk          | 3      |
+
+- **By licence:**
+
+  | Licence                                 | Pieces |
+  | --------------------------------------- | ------ |
+  | PD                                      | 19     |
+  | CC BY-SA 3.0 DE                         | 14     |
+  | CC BY-SA 2.5                            | 3      |
+  | CC BY-SA 3.0                            | 1      |
+  | CC BY 2.5                               | 2      |
+  | CC0 (PDMX)                              | 3      |
+  | CC0 (ours: Minuet, Canon, Canon (easy)) | 3      |
+
+### Canon in D (easy): the whole piece, for your ear
+
+- **The files,** in `C:\Users\Matt\Music\pm-candidates\ours\`: `canon-in-d-easy.mid`, `.pdf` and `.musicxml`. The round-1 draft files are removed.
+- **The frame:**
+  - all 28 cycles of the ground plus a closing chord: 113 bars of 4/4 at ♩ = 100, 272 s;
+  - the last two cycles' final bars slow to ♩ = 90, and the closing D major chord is at ♩ = 72.
+- **The right hand is Pachelbel's violin I,** read straight from the reference (Mutopia #2047), with every value doubled.
+  - **Simplified:** the 32nd-note runs are reduced to the original's 16th grid, one note per 16th, so the run's shape stays and its passing 32nds drop out. That's 63 of violin I's 593 notes, all in cycles 10 and 11 (24 each), 18 (8) and 19 (7).
+  - **The longest held values** are capped at the cycle's end.
+  - **The shortest note** is an eighth, in both hands.
+  - **Cycle 3** has the canon: violin II (cycle 2's line) over violin I, in thirds and sixths, in the right hand.
+- **The left hand** plays the ground throughout (D A B F♯ G D G A, one bass note per half bar), building and easing:
+
+  | Cycles | Left hand                                | Dynamic |
+  | ------ | ---------------------------------------- | ------- |
+  | 1–2    | root and fifth held                      | p       |
+  | 3–5    | root, fifth in quarters                  | mp      |
+  | 6–11   | broken eighths within an octave          | mf      |
+  | 12–13  | quarters again, under the detached notes | mp      |
+  | 14–19  | broken eighths                           | f       |
+  | 20–24  | held fifths, for the lyrical variations  | mp      |
+  | 25–28  | octave bass                              | f       |
+  | end    | the D chord held                         |         |
+
+- **Checked:**
+  - every on-grid note of violin I is in our right hand, and nothing else is added there except cycle 3's canon voice (8 notes) and the closing chord;
+  - the app's checks: 113 bars, hands 90 % (540 right, 642 left), D1–D6;
+  - it passes the playability check (5 notes, a tenth).
+
+### Checks
+
+- **Docs only** on the branch this round (the spec, the plan and this report).
+- **No sound:** the candidate check ran as a throwaway spec, deleted again.
+
+### Questions
+
+1. **Canon in D (easy), the whole piece, by ear:**
+   - especially cycles 10, 11 and 19, the simplified runs (bars 37–44 and 73–76);
+   - if they sound thin, those cycles are dropped.
+2. **The left hand's plan and the dynamics,** as in the table above.

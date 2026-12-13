@@ -128,7 +128,7 @@ The Mutopia pages and files were checked on 2026-12-12: the licence on each piec
 - It runs once per database, before anything reads it, in one transaction.
 - A settings migration is the wrong place: the data is in the database.
 - Doing it "on library load" would repeat the work and race the stores that read the same rows.
-- **The ids:** one table, `BUNDLED_RENAMES` in `src/core/library` (old id → new id, for Canon and Minuet), and Invention 1's old id in `DROPPED_BUNDLED`. The new ids are the hashes of the final files, so this is written once those are fixed (section 8, step 5).
+- **The ids:** one table, `BUNDLED_RENAMES` in `src/core/library` (old id → new id, for the Minuet only since round 9: the Canon stays), and Invention 1's old id in `DROPPED_BUNDLED`. The new ids are the hashes of the final files, so this is written once those are fixed (section 8, step 5).
 
 **One pure function,** `remapReplacedSongs(rows, renames)` in `core/`, applied by three callers:
 
@@ -138,7 +138,7 @@ The Mutopia pages and files were checked on 2026-12-12: the licence on each piec
 
 **Rules, by table:**
 
-| Data                                                                | Canon, Minuet (replaced)                                                                                                   | Invention 1 (dropped)                                      |
+| Data                                                                | Minuet (replaced; Canon stays, section 13)                                                                                 | Invention 1 (dropped)                                      |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | plays, practice time (`playRecords`; `full:<id>` bookmark refs too) | mapped to the new id                                                                                                       | stay on the old id: in the totals, shown as a missing song |
 | playlist entries                                                    | mapped                                                                                                                     | stay: "Missing song", as for a deleted upload              |
@@ -169,7 +169,7 @@ Listed separately, as they cost more than the rest:
 | Piece                                                                 | What                                                                                                                                                                                                                                                   | Size                                           | Cost                                                  |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- | ----------------------------------------------------- |
 | **Minuet in G**, BWV Anh. 114                                         | Typeset from the Bach-Gesellschaft edition (or the 1725 facsimile), repeats written out. Mutopia #75 ("Menuet", Bach-Gesellschaft, PD) looks like the same keyboard setting and can serve as a cross-check; per your decision ours is still made fresh | 32 bars, 64 with repeats (today's file has 64) | small: first                                          |
-| **Canon in D**                                                        | A new solo-piano arrangement (intermediate): the ground bass in the left hand throughout, the canon in the right, building over the variations, about as long as today's file (247 s)                                                                  | about 28 variations of 2 bars                  | large: an arrangement, so your ear decides, in rounds |
+| **Canon in D (easy)** (round 9: a second song; today's Canon stays)   | A new solo-piano arrangement (early intermediate): the ground bass in the left hand throughout, the canon in the right, building over the variations; the 32nd-note runs simplified, not left out                                                      | about 28 variations of 2 bars                  | large: an arrangement, so your ear decides, in rounds |
 | **Bartók**, Romanian Folk Dances Nos. 1 and 3                         | Typeset from the 1918 Universal Edition (not Peter Bartók's revision)                                                                                                                                                                                  | short                                          | medium                                                |
 | **Gershwin**, Prelude No. 2                                           | Typeset from the 1927 first edition                                                                                                                                                                                                                    | about 2½ min, dense                            | medium to large                                       |
 | **Celtic**: Carolan's Concerto, the Londonderry Air, Sí Bheag Sí Mhór | Sources to confirm on IMSLP: Bunting's collections (1796–1840) for the Carolan tunes, Petrie (1855) for the Londonderry Air. If a setting is melody only, ours is an arrangement (CC0)                                                                 | short each                                     | medium: three pieces                                  |
@@ -231,12 +231,12 @@ That's about a day, mostly re-measuring, and it falls out of question A anyway.
      Your verdict decides question 2.
 2. **Testing (me, no sound): checks 2, 3, 4 and 6 for every Mutopia file.** A script outside the repo runs the app's own import, bar map and hand detection on each file in `pm-candidates`. The highway check is a screenshot per file through the app, muted. Results go into the review table.
 3. **piano-midi.de**, once question C is answered: the same checks, plus tracks per hand.
-4. **Our own files in this milestone:** Minuet, then Canon (rounds with you). Bartók Nos. 1–3 (one file), Gershwin and the Celtic pieces moved to the planned item "Starter library: our own arrangements" (round 6).
+4. **Our own files in this milestone:** Minuet (final), then Canon in D (easy) (rounds with you; section 13). Bartók Nos. 1–3 (one file), Gershwin and the Celtic pieces moved to the planned item "Starter library: our own arrangements" (round 6).
 5. **Code, after you approve the list** (one round each, tests first):
    1. **the `source` fields and the first-bar offset** (I):
       - the manifest's `source` object, the song details row, the CREDITS test, a brief decision;
       - a `barOneStartTick` in the manifest wired to the bar map, as the meter override already is for uploads.
-   2. **the stored-data mapping** (section 5), with the bookmark manager's "song replaced: check the bars" mark (E). Hand and meter overrides on the old Canon and Minuet are dropped (F). This needs Canon's and Minuet's final files.
+   2. **the stored-data mapping** (section 5), with the bookmark manager's "song replaced: check the bars" mark (E). Hand and meter overrides on the old Minuet are dropped (F). The Canon isn't mapped: it stays (section 13). This needs the Minuet's final file.
    3. **the tests split** (A):
       - the old three move to `test-fixtures/midi/` with `git mv`;
       - `readFixture` points there; the unit tests that read files use them unchanged;
@@ -248,7 +248,7 @@ That's about a day, mostly re-measuring, and it falls out of question A anyway.
       - the difficulty tags with `beginner` and `late beginner` (spec rule 5);
       - **the playability test:** a pure function in `core/hands` (per hand: no more than 5 notes sounding, no chord wider than 16 semitones; the rules of round 5) with its own unit tests, and a test that runs it over every song in the manifest, in `npm run check`;
       - the cost check, with about 45 songs.
-   5. **the e2e tests, pixel cases, contact sheets and benchmark** move to the new Canon and Minuet, and to Invention No. 8 in the benchmark's light segment and crossfade (B).
+   5. **the e2e tests, pixel cases, contact sheets and benchmark** move to the new Minuet, and to Invention No. 8 in the benchmark's light segment and crossfade (B). Everything on the Canon stays as it is, unmeasured again (section 13).
 6. **Full validation on the final commit:** baselines measured once (counters, pixel cases, contact sheets, the benchmark).
 
 ## 9. Questions
@@ -365,3 +365,23 @@ The marks are as typeset in each `.ly` (from the edition). The values are my pro
   - the playability check as a unit test in this milestone (section 8, step 5.4).
 - **Beginner levels:** spec rule 5 gains `beginner` and `late beginner` (the spec's "Changes after the start").
 - **Candidates checked:** 21 from Mutopia and 6 from PDMX. The results are in the report, round 6. The proposed list (about 44 pieces) moves here once you approve it.
+
+## 13. Round 9 (2026-12-13): the Canon stays; "Canon in D (easy)" is added
+
+**Your decision:**
+
+- **Today's `canon-in-d.mid` stays exactly as it is,** with the same file and the same id. It's our own transcription, made for this project.
+  - Its manifest entry gets the tag `late intermediate` (with `baroque`) and a `source`: `from: "ours"`, licence CC0-1.0, attribution "PianoMeister", no edition, no changes.
+  - Its history, from git: it came in with milestone 1 (#7, 36d156d) as `test-fixtures/midi/canon-in-d.mid`, and moved to `public/songs/` in milestone 4 (#10, 6a4e110). No script made it. Milestone 1's spec (`docs/milestones/m1.md`) lists all three fixtures as "the author's own MIDI files (safe to publish)".
+- **"Canon in D (easy)" is a second song,** our arrangement, CC0, tagged `early intermediate`.
+  - Cycles 10, 11 and 19 are kept, with their 32nd-note runs simplified, keeping the shape of the runs.
+  - If the simplified runs sound thin, those cycles are dropped.
+
+**What changes in the plan:**
+
+- **Stored data (section 5):** only the Minuet (replaced) and Invention 1 (dropped) are mapped. `BUNDLED_RENAMES` has one entry.
+- **Tests, pixel cases, counters, benchmark (section 7, question A):**
+  - nothing that uses the Canon moves or is measured again: its unit tests, the Canon pixel cases in `culling.spec.ts`, the counters, the contact sheets' Canon cells, and the benchmark's normal and loop segments all stay;
+  - what moves is the Minuet's uses (to the new Minuet, also 64 bars of 3/4 at ♩ = 126) and Invention 1's (to Invention No. 8, question B).
+- **The tests split (step 5.3):** the old Minuet and Invention 1 move to `test-fixtures/midi/` with `git mv`. The Canon is still bundled, so the unit tests read it from `public/songs/` as before.
+- **The list:** 45 pieces (the 44, plus Canon in D (easy); today's Canon is one of the 44's "Canon in D"). The report has the updated counts.
