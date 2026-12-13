@@ -12,6 +12,8 @@ import { readSetting, settingDefinition } from '@/core/settings/settingValues'
 
 import AppAccordion from '../components/AppAccordion.vue'
 import AppButton from '../components/AppButton.vue'
+import AppIcon from '../components/AppIcon.vue'
+import { useFormFactor } from '../layout/useFormFactor'
 import GroupHeading from '../components/GroupHeading.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import PanelTabs from '../components/PanelTabs.vue'
@@ -48,6 +50,15 @@ const toasts = useToastStore()
 const resetWithUndo = useResetWithUndo()
 
 const tabs = SETTINGS_LAYOUT.sidebarTabs
+/*
+ * On a phone (milestone 13, board phone-land-playfield) the Look tab's sections are rows, and
+ * each opens on its own in the panel with ← back, instead of folding open under its row.
+ */
+const form = useFormFactor()
+const drillIn = computed(() => form.value === 'phone-landscape' || form.value === 'phone-portrait')
+const openLookSection = computed(() =>
+  sectionsOf('look').find((section) => section.id === ui.sidebarSection),
+)
 const note = computed(() => tabs.find((t) => t.id === ui.sidebarTab)?.note ?? '')
 const sectionsOf = (tab: SidebarTabId) => SETTINGS_LAYOUT.sidebar.filter((s) => s.tab === tab)
 const lookSections = computed(() =>
@@ -216,8 +227,63 @@ async function onDrop(event: DragEvent): Promise<void> {
 
       <!-- Look: the picker, then its sections folding, one open at a time. -->
       <template v-else-if="ui.sidebarTab === 'look'">
-        <LookPicker />
-        <AppAccordion v-model="ui.sidebarSection" class="folds" :items="lookSections">
+        <template v-if="drillIn">
+          <template v-if="openLookSection === undefined">
+            <LookPicker />
+            <nav class="rows" aria-label="Look sections">
+              <button
+                v-for="section in lookSections"
+                :key="section.value"
+                type="button"
+                class="row"
+                :data-testid="`look-row-${section.value}`"
+                @click="ui.sidebarSection = section.value"
+              >
+                <span class="row-title">{{ section.title }}</span>
+                <span v-if="section.changed" class="dot" aria-label="changed" />
+                <AppIcon name="chevronRight" :size="18" class="row-chevron" />
+              </button>
+            </nav>
+          </template>
+          <template v-else>
+            <button
+              type="button"
+              class="back"
+              data-testid="look-section-back"
+              @click="ui.sidebarSection = null"
+            >
+              <AppIcon name="chevronLeft" :size="20" />
+              <span>{{ openLookSection.title }}</span>
+            </button>
+            <div class="drilled">
+              <SettingsSection
+                :section-id="openLookSection.id"
+                :title="openLookSection.title"
+                :show-title="false"
+              >
+                <template v-for="(block, i) in blocks[openLookSection.id]" :key="i">
+                  <GroupHeading
+                    v-if="block.title !== undefined && block.shown"
+                    :title="block.title.toUpperCase()"
+                    :group="{ kind: 'group', section: openLookSection.id, title: block.title }"
+                    :testid="`group-${openLookSection.id}-${block.title.toLowerCase()}`"
+                  />
+                  <template v-for="key in block.keys" :key="key">
+                    <NoteColoursRow v-if="key === 'notes.palette'" />
+                    <SettingRow v-else :setting-key="key" />
+                  </template>
+                </template>
+              </SettingsSection>
+            </div>
+          </template>
+        </template>
+        <LookPicker v-if="!drillIn" />
+        <AppAccordion
+          v-if="!drillIn"
+          v-model="ui.sidebarSection"
+          class="folds"
+          :items="lookSections"
+        >
           <template v-for="section in sectionsOf('look')" :key="section.id" #[section.id]>
             <SettingsSection :section-id="section.id" :title="section.title" :show-title="false">
               <template v-for="(block, i) in blocks[section.id]" :key="i">
@@ -366,6 +432,64 @@ async function onDrop(event: DragEvent): Promise<void> {
 }
 
 .folds :deep(.inner) {
+  padding: 0 30px var(--space-3);
+}
+
+/* The Look tab's sections as rows on a phone (46 px, the board's), each opening on its own. */
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+  padding: 0 30px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: max(46px, var(--target-min));
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--divider);
+  background: none;
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--text-base);
+  text-align: left;
+  cursor: pointer;
+}
+
+.row-title {
+  flex: 1;
+}
+
+.row-chevron {
+  color: var(--text-3);
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.back {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  margin: 4px 30px 0 22px;
+  padding: 0 var(--space-2) 0 0;
+  border: 0;
+  background: none;
+  color: var(--text-strong);
+  font: inherit;
+  font-size: var(--text-base);
+  cursor: pointer;
+}
+
+.drilled {
   padding: 0 30px var(--space-3);
 }
 

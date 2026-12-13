@@ -10,6 +10,7 @@ import { toLookFile } from '@/core/looks/toLookFile'
 import { withSavedColours } from '@/core/looks/withSavedColours'
 
 import AppButton from '../components/AppButton.vue'
+import { useFormFactor } from '../layout/useFormFactor'
 import { useListeningStore } from '../stores/listeningStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useToastStore } from '../stores/toastStore'
@@ -70,6 +71,16 @@ const saved = computed(() => (active.value !== null && !active.value.builtIn ? a
 const naming = ref<'new' | 'rename' | null>(null)
 const name = ref('')
 const menuOpen = ref(false)
+/** On a phone, Save current look… and Copy look move into ⋯ (board phone-land-playfield). */
+const form = useFormFactor()
+const inMenu = computed(() => form.value === 'phone-landscape' || form.value === 'phone-portrait')
+const saveLabel = computed(() =>
+  active.value !== null && modified.value ? 'Save as new…' : 'Save current look…',
+)
+function fromMenu(run: () => void): void {
+  menuOpen.value = false
+  run()
+}
 const picker = ref<InstanceType<typeof SavedPicker> | null>(null)
 
 const now = () => new Date().toISOString()
@@ -244,6 +255,24 @@ function remove(): void {
     @files="onFiles"
   >
     <template #menu>
+      <template v-if="inMenu">
+        <li>
+          <button
+            type="button"
+            class="item"
+            data-testid="look-save-new"
+            @click="fromMenu(() => startNaming('new'))"
+          >
+            {{ saveLabel }}
+          </button>
+        </li>
+        <li>
+          <button type="button" class="item" data-testid="look-copy" @click="fromMenu(copy)">
+            Copy look
+          </button>
+        </li>
+        <li class="divider" role="separator" />
+      </template>
       <li v-if="saved !== null">
         <button type="button" class="item" data-testid="look-rename" @click="startNaming('rename')">
           Rename…
@@ -301,12 +330,19 @@ function remove(): void {
       >
         Update playlist look
       </AppButton>
-      <AppButton size="sm" variant="text" data-testid="look-save-new" @click="startNaming('new')">
-        {{ active !== null && modified ? 'Save as new…' : 'Save current look…' }}
-      </AppButton>
-      <AppButton size="sm" variant="text" data-testid="look-copy" @click="copy">
-        Copy look
-      </AppButton>
+      <template v-if="!inMenu">
+        <AppButton
+          size="sm"
+          variant="text"
+          data-testid="look-save-new"
+          @click="startNaming('new')"
+        >
+          {{ saveLabel }}
+        </AppButton>
+        <AppButton size="sm" variant="text" data-testid="look-copy" @click="copy">
+          Copy look
+        </AppButton>
+      </template>
     </template>
     <template #right>
       <AppButton

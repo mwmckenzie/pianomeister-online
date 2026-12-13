@@ -80,6 +80,10 @@ export const ICONS = {
   playlist: {
     d: 'M4 6h11M4 11h11M4 16h7M17 18V9l4-1M14.5 18a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0',
   },
+  /** Me in the phone's app drawer (milestone 13): a head and shoulders. */
+  person: { d: 'M8.5 7.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M5 20c.8-3.8 3.6-6 7-6s6.2 2.2 7 6' },
+  /** The overview strip in the phone's tools drawer (milestone 13): the strip, its start marked. */
+  overview: { d: 'M4.5 8h15A1.5 1.5 0 0 1 21 9.5v5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 14.5v-5A1.5 1.5 0 0 1 4.5 8zM8 8v8' },
   drag: {
     fill: 'M7.8 6.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0zM13.8 6.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0zM7.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0zM13.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0zM7.8 17.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0zM13.8 17.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0z',
   },
