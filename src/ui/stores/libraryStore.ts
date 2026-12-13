@@ -317,8 +317,14 @@ export const useLibraryStore = defineStore('library', () => {
         await library.setHands(songId, next, resolved)
       }),
     /** Splits with these settings for the Review page; stores nothing. */
-    reviewHands: async (songId: string, next: HandSettings): Promise<HandReview> =>
-      handsWorker.review(await library.songBytes(songId), next),
+    reviewHands: async (songId: string, next: HandSettings): Promise<HandReview> => {
+      const entry = await library.entry(songId)
+      const meter = {
+        override: entry?.override ?? null,
+        barOneStartTick: entry?.barOneStartTick ?? null,
+      }
+      return handsWorker.review(await library.songBytes(songId), next, meter)
+    },
     /** A copy of the song's file with its current hands split. The stored song stays as it is. */
     exportHands: async (songId: string, options: HandExportOptions): Promise<Uint8Array> => {
       await profiles.load()

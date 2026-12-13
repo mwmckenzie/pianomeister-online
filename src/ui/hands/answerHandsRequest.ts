@@ -13,7 +13,7 @@ export function answerHandsRequest(request: HandsRequest): HandsResult {
     case 'resolve':
       return resolveSongHands(request.bytes, request.settings)
     case 'review':
-      return reviewSongHands(request.bytes, request.settings)
+      return reviewSongHands(request.bytes, request.settings, request.meter)
     case 'export':
       return exportSongHands(request.bytes, request.settings, request.options)
     case 'cages':

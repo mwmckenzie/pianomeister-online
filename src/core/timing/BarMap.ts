@@ -87,6 +87,14 @@ export class BarMap {
     return new BarMap(segments, durationTicks)
   }
 
+  /** Where each meter starts, from bar 1's (the grid a playlist timeline places per song). */
+  meterSegments(): readonly {
+    readonly startTick: number
+    readonly timeSignature: TimeSignature
+  }[] {
+    return this.segments.map(({ startTick, timeSignature }) => ({ startTick, timeSignature }))
+  }
+
   get firstBar(): number {
     return this.hasBarZero ? 0 : 1
   }

@@ -100,13 +100,9 @@ export function buildTimeline(
     }
     const startTick = tempoMap.secondsToTick(startSec)
     segments.push({ deck, startSec, endSec, startTick, endTick: tempoMap.secondsToTick(endSec) })
-    meterParts.push({
-      startTick,
-      events: source.song.timeSignatureEvents.map((e) => ({
-        ...e,
-        tick: toTick(source, startSec, e.tick),
-      })),
-    })
+    meterParts.push(
+      meterPart(source, startTick, (t) => toTick(source, startSec, t), ppq, meterParts),
+    )
   })
   notes.sort((a, b) => a.startTick - b.startTick)
   const endTick = Math.max(0, ...segments.map((s) => s.endTick))
@@ -118,5 +114,44 @@ export function buildTimeline(
     segments,
     placements,
     song: { notes, tempoMap, barMap: BarMap.joined(ppq, endTick, meterParts), endTick },
+  }
+}
+
+/**
+ * A song's part of the joined bar grid. With the player's bar map, its meters as the player has
+ * them: the grid is laid back from bar 1 in whole bars, so a pickup (bar 0) gets the song's own
+ * bar lines, never reaching before the previous part's last meter change. Without one, the file's meter from
+ * the song's start.
+ */
+function meterPart(
+  source: TimelineSource,
+  startTick: number,
+  toTick: (songTick: number) => number,
+  ppq: number,
+  before: readonly { readonly startTick: number; readonly events: readonly { tick: number }[] }[],
+): { startTick: number; events: TimeSignatureEvent[] } {
+  const own = source.barMap?.meterSegments()
+  const first = own?.[0]
+  if (own === undefined || first === undefined) {
+    return {
+      startTick,
+      events: source.song.timeSignatureEvents.map((e) => ({ ...e, tick: toTick(e.tick) })),
+    }
+  }
+  const barOne = toTick(first.startTick)
+  const barTicks = (ppq * 4 * first.timeSignature.numerator) / first.timeSignature.denominator
+  const back = Math.max(0, Math.ceil((barOne - startTick) / barTicks - 1e-6))
+  // Segments stay in order: never before the previous part's last meter change.
+  const prev = before[before.length - 1]
+  const floor =
+    prev === undefined ? -Infinity : Math.max(prev.startTick, ...prev.events.map((e) => e.tick))
+  const gridStart = Math.max(floor, barOne - back * barTicks)
+  return {
+    startTick: gridStart,
+    events: own.map((s, i) => ({
+      tick: i === 0 ? gridStart : toTick(s.startTick),
+      numerator: s.timeSignature.numerator,
+      denominator: s.timeSignature.denominator,
+    })),
   }
 }
