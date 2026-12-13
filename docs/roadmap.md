@@ -511,6 +511,10 @@ The section of that name at the end of this file.
 ## Other ideas (unscheduled)
 
 - **Uploads from LilyPond get the title "control track"** _(found in milestone 12, round 2)_: LilyPond names its MIDI's conductor track "control track", and `guessSongMetadata` takes a conductor track's name as the title. 21 of the 36 Mutopia candidate files came out as "control track" (bundled songs set their title in the manifest, so it doesn't block milestone 12). Fix: treat "control track" as a generic name (`isGeneric`), so the file name is used.
+- **The playlist timeline and the hands review's check ignore a song's meter** _(found in milestone 12, code round 1)_:
+  - **What happens:** the joined bar grid in listening mode (`buildTimeline` → `BarMap.joined`) and the likely-wrong-hand check on the Review hands page (`reviewSongHands`) both read the file's own time signatures. So they ignore a meter override, and a bundled song's first-bar offset (decision 138).
+  - **Where it shows:** a song with a pickup draws its listening-mode bar lines early by the pickup, and the review groups bars on the file's grid. The HUD's bar numbers are right in both, since they come from each song's own map.
+  - **Fix:** pass the song's override and offset to both.
 - **Track names in UTF-16 import as garbled titles** _(found in milestone 12, round 6)_: Mutopia's Mozart Minuet K. 2 names its tracks in UTF-16 with a byte-order mark, so `guessSongMetadata` shows "þÿ M e n u e t t N ° 2…" as the title. Uploads hit it; bundled songs set their title in the manifest. Fix: decode text events that start with a UTF-16 byte-order mark as UTF-16.
 - **Detection gives extra tracks their channel's hand** _(found in milestone 12, round 5)_:
   - **What happens:** detection picks one voice for the right hand and one for the left. Every other voice takes its channel's default hand (`initialRoles` → `rolesFromChannels`).

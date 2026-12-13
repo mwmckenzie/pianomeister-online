@@ -816,3 +816,105 @@ Not in the table: 35 and 39 (to make), and the other two Clementi movements (`so
 2. **The two tempos set by us:** Mozart's K. 2 at ♩ = 104 and Schumann's Melody at ♩ = 92, by ear.
 3. **The Gurlitt opus numbers:** look them up in an IMSLP edition, or record "from Op. 82" and "Träumerei" as the scores have them?
 4. **PDMX's licence:** credit the dataset (CC BY 4.0) in `CREDITS.md` next to each score's CC0, as proposed?
+
+## Round 7 (2026-12-13): code round 1, the source fields and the first-bar offset; the Minuet
+
+### Your answers (round 6)
+
+- **The list of 44 is approved,** with Gurlitt's "Träumerei" titled distinctly.
+- **The tempos** for K. 2 and Schumann's Melody stay; you'll confirm them by ear later.
+- **Gurlitt:** up to 15 minutes on IMSLP. If a piece isn't identified, it takes its title from the score's heading, with "opus not identified" in `source`.
+- **PDMX in `CREDITS.md`:** credited (Long et al., 2024, CC BY 4.0) for the three PDMX scores, next to each score's CC0.
+- **Now the code rounds,** in the plan's order, with the Minuet and Canon in parallel. Each round stops for your review before it's pushed.
+
+### Gurlitt (IMSLP, about 5 minutes)
+
+- **Op. 82** is "Die ersten Schritte des jungen Klavierspielers", Op. 82 ("The First Steps of the Young Pianist"):
+  - 100 short pieces in 4 books, first published in 1877 by August Cranz, Hamburg;
+  - per IMSLP, the pieces have no names, "only the Tempo in Italian", and its page lists no keys;
+  - so our piece (Allegretto, A minor, 2/4, 32 bars) is in the right set, but **its number is not identified**.
+- **The "Träumerei"** matches by title only: Op. 210 No. 32 (Der erste Vortrag, Litolff, 1886). IMSLP doesn't give its key or meter, so its B♭ major and 3/4 can't be checked. Under your rule it counts as **opus not identified**, with Op. 210 No. 32 noted as a possible match.
+- **Titles,** for step 5.4 (no second "Träumerei" in the Library):
+  - "Allegretto in A minor (from The First Steps, Op. 82)", with `source.edition`: "Op. 82 (Cranz, 1877); number not identified";
+  - "Reverie (Träumerei)", with `source.edition`: "opus not identified (possibly Op. 210 No. 32, by title)".
+
+### What was built (code round 1, plan step 5.1)
+
+**The `source` fields:**
+
+- **`BundledSource`** (`src/core/library/BundledSource.ts`), the shape from plan section 3:
+  - `from`: `mutopia` | `piano-midi` | `pdmx` | `ours` (`pdmx` added for the PDMX scores);
+  - `url`, `licence`, `licenceUrl`, `attribution`, `edition`, `changes`.
+- **Optional `source` on `ManifestSong`.** It's optional while today's three songs, which have no known source, are still bundled. Step 5.4 makes it required, with the CREDITS test and the difficulty-tag test.
+- **`BUNDLED_LICENCES`** lists the allowed licence ids, with the names shown: PD-Mutopia, CC0 1.0, CC BY 2.5, CC BY-SA 2.5 / 3.0 / 3.0 DE.
+- **The library entry** carries `bundledSource` (null for uploads). `updateManifest` keeps hand edits, so it keeps `source` too, and a test covers that.
+- **The song details panel** gets a **Source** section under File, for bundled songs that have one:
+  - Licence (by name, linked), Attribution (when the licence asks), From (the site, linked), Edition, Changes;
+  - the rows come from a pure `bundledSourceRows` function with its own tests.
+- **The manifest test** checks every source: a known licence, `https` links, and CC0 for ours.
+
+**The first-bar offset** (your answer I):
+
+- **`ManifestSong.barOneStartTick`** (optional): where bar 1 starts on the file's **own** meter. Every later meter change is kept, so the Liebestraum's six and the Pathétique's 9/16 bar stay right.
+- **`BarMap`:** the bar map's source may carry `barOneStartTick`, and the file's segments then start at it. Bar 0 is everything before; meter events up to bar 1 set bar 1's meter. A meter override still replaces it all.
+- **`Song.barOneStartTick`** (optional): `Library.openSong` sets it from the entry. So every bar map built from the song uses it with no change at its call site: the player, the cages, the details panel and the meter editor's view of the file. The cage plan's worker input carries it too.
+- **`npm run songs:manifest`** applies an entry's offset before it computes the facts, so the Library's bar count and meter use it, and the manifest test checks facts the same way.
+- **The details panel's Meter line** shows the song's own bar 1 ("from file · bar 1 at tick 480").
+- **Left as they are, and on the roadmap:** two places that already ignore meter overrides ignore the offset too:
+  - the joined bar grid in listening mode;
+  - the Review hands page's likely-wrong-hand check.
+- **Brief decision 138** records both the source fields and the offset.
+
+**Tests added:**
+
+| File                        | Tests                                                                                                         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `BarMap.spec.ts`            | 4: a pickup at tick 0, a padded pickup with a later meter change, the override winning, the meter up to bar 1 |
+| `buildEntries.spec.ts`      | 1                                                                                                             |
+| `updateManifest.spec.ts`    | 1                                                                                                             |
+| `manifest.spec.ts`          | 2                                                                                                             |
+| `bundledSourceRows.spec.ts` | 3                                                                                                             |
+| `Library.spec.ts`           | 1: `openSong` gives a bundled song its offset, and uploads none                                               |
+
+**Files:**
+
+| Area               | Files                                                                                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/core/library` | `BundledSource`, `BUNDLED_LICENCES`, `bundledSourceRows` (+ spec), `ManifestSong`, `LibraryEntry`, `buildEntries` (+ spec), `manifest.spec`, `updateManifest.spec` |
+| other `src/core`   | `src/core/timing/BarMap` (+ spec), `src/core/song/Song`, `src/core/cages/rolling/CagePlanInput`, `src/core/testing/makeEntry`                                      |
+| `src/data`         | `Library` (+ spec)                                                                                                                                                 |
+| `src/ui`           | `src/ui/components/SongDetailsPanel.vue`, `src/ui/playback/cagePlanInput.ts`                                                                                       |
+| other              | `scripts/build-song-manifest.mjs`, `docs/brief.md`                                                                                                                 |
+
+### The Minuet in G (ours, CC0)
+
+- **In** `C:\Users\Matt\Music\pm-candidates\ours\`: `minuet-in-g.musicxml`, plus the `.mid` and `.pdf` MuseScore 4 renders from it on the command line.
+- **Typeset from the Bach-Gesellschaft edition** (vol. 43/2, 1894) as MusicXML, by a small generator script outside the repo:
+  - 32 bars with repeat signs, and MuseScore plays the repeats in the MIDI: 64 bars;
+  - ♩ = 126, today's file's tempo, so the benchmark and the tests stay comparable.
+- **Cross-checked note for note** against Mutopia #75, which was typeset from the same edition and is in `pm-candidates\minuet-crosscheck\`:
+  - every onset and pitch matches, in both halves, both times;
+  - the one difference is the grace B4 before bar 8's A, which I left out with the other ornaments (below);
+  - note lengths are 95 % of the written ones (MuseScore's playback gap).
+- **The app's checks:**
+  - 64 bars of 3/4, 91 s, G2–B5;
+  - hands 87 % (two tracks, right and left);
+  - passes the playability check.
+  - Today's file is 64 bars, 1:31 and 126 bpm too, with 408 notes to our 406.
+- **The PDF** shows the edition's layout, the left hand's two voices in bars 25, 26 and 29, and the CC0 line. It's for you to compare with the edition.
+
+### Checks
+
+- **`npm run check`:** passes. Type-check, lint (0 errors; the 4 warnings are older, in `e2e/culling.spec.ts`), and 1,341 unit tests in 192 files.
+- **`npm run test:e2e:affected`:** 170 passed (chromium; tags @smoke @cages @library @hands @player @loop @bookmarks @stats).
+- **Viewed:** the Source section, in a screenshot of the details panel. The current Minuet was given a sample `source` for the shot only, and the manifest was restored afterwards. Nothing has a `source` until step 5.4, so no e2e test asserts the section yet; one comes with the songs.
+- **Not pushed:** the commits are local, waiting for your review.
+
+### Questions
+
+1. **This round's code:** approve to push?
+2. **The Minuet's ornaments:**
+   - the edition has mordents in bars 3, 5, 11 and 13, the grace note before bar 8's A, and a trill in bar 30;
+   - MuseScore can play them, but they'd show as quick extra notes on the highway at early intermediate level;
+   - leave them out of the MIDI as now, or play them?
+3. **The Minuet by ear,** from the `.mid` in `pm-candidates\ours`. The Canon comes next, in rounds with you.
