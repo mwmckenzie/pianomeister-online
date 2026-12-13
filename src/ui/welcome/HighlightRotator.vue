@@ -183,6 +183,6 @@ p {
 
 /* The dots' tap areas don't overlap (round 6). */
 :root[data-columns='one'] .dots {
-  gap: calc(var(--target-min) - 10px);
+  gap: calc(var(--target-min) - 4px);
 }
 </style>

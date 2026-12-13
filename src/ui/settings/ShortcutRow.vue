@@ -192,7 +192,7 @@ const conflictLabel = computed(() =>
         <button
           v-else-if="!fixed && keys.length < MAX_KEYS"
           type="button"
-          class="add touch-hit"
+          class="add"
           :aria-label="`Add a key for ${command.label}`"
           data-testid="shortcut-add"
           @click="startRecording(keys.length)"
@@ -400,5 +400,10 @@ const conflictLabel = computed(() =>
   background: transparent;
   font-size: var(--text-md);
   opacity: 1;
+}
+
+:root[data-columns='one'] .add {
+  width: var(--target-min);
+  height: var(--target-min);
 }
 </style>

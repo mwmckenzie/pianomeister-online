@@ -252,4 +252,10 @@ function onKeyDown(event: KeyboardEvent): void {
   inset: min(0px, calc((100% - var(--target-min)) / 2)) 0;
   content: '';
 }
+
+/* A phone sideways: the strip is at the screen's top edge with the transport just below it, so
+   its tap area grows up (to the edge, and past it) rather than down over the transport. */
+:root[data-form='phone-landscape'] .timeline::before {
+  inset: calc(28px - var(--target-min)) 0 0;
+}
 </style>

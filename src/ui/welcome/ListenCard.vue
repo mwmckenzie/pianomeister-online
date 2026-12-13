@@ -59,7 +59,7 @@ onMounted(() => {
   >
     <header class="head">
       <h2 id="listen-heading" class="section-caps">Listen</h2>
-      <RouterLink :to="{ name: 'playlists' }" class="all touch-hit" data-testid="listen-all">
+      <RouterLink :to="{ name: 'playlists' }" class="all" data-testid="listen-all">
         All playlists
       </RouterLink>
     </header>
@@ -175,5 +175,12 @@ onMounted(() => {
   .item:nth-of-type(n + 3) {
     display: none;
   }
+}
+
+/* A full target itself on touch: a grown tap area would reach over the first Play (round 6). */
+:root[data-columns='one'] .all {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
 }
 </style>

@@ -313,7 +313,7 @@ function play(): void {
               <dd :data-testid="`details-credits-${row.label.toLowerCase()}`">
                 <a
                   v-if="row.href"
-                  class="link touch-hit"
+                  class="link"
                   :href="row.href"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -557,5 +557,12 @@ dd {
 
 .foot :deep(.btn) {
   width: 100%;
+}
+
+/* Touch: a credit's link is a target tall itself; stacked, grown areas would overlap (round 6). */
+:root[data-columns='one'] .link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
 }
 </style>

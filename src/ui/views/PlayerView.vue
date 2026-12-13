@@ -2488,6 +2488,11 @@ ${customHint}`
   left: 28px;
 }
 
+/* A tablet upright: the overview toggle is a 48 px target, so the strip ends 8 px short of it. */
+:root[data-form='tablet-portrait'] .timeline-strip {
+  right: calc(24px + var(--target-min) + 8px);
+}
+
 .side {
   position: absolute;
   top: 50px;
@@ -2745,6 +2750,12 @@ ${customHint}`
 }
 
 /* Sideways on an iPhone the notch takes one side: the columns keep clear of it. */
+/* Only as wide as its words: the composer line stretched its box over the zone's edge, with
+   nothing drawn there (round 6, 750–860 px wide). */
+.player.phone-landscape .bar-of {
+  align-self: flex-start;
+}
+
 .player.phone-landscape .left {
   left: calc(20px + var(--safe-left));
 }

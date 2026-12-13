@@ -484,7 +484,7 @@ const phone = computed(() => oneColumn(form.value))
             />
             <button
               type="button"
-              class="disclosure touch-hit"
+              class="disclosure"
               :aria-expanded="advanced"
               data-testid="review-advanced"
               @click="advanced = !advanced"
@@ -929,5 +929,10 @@ const phone = computed(() => oneColumn(form.value))
 /* − and + a full target each on touch (round 6). */
 :root[data-columns='one'] .zoom :deep(.btn) {
   min-width: var(--target-min);
+}
+
+/* A full target itself on touch: a grown tap area would reach over the method above (round 6). */
+:root[data-columns='one'] .disclosure {
+  min-height: var(--target-min);
 }
 </style>

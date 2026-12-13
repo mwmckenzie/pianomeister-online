@@ -43,7 +43,6 @@ function onKeyDown(event: KeyboardEvent): void {
       {{ tag }}
       <button
         type="button"
-        class="touch-hit"
         :aria-label="`Remove tag ${tag}`"
         @click="remove(tag)"
       >
@@ -115,5 +114,17 @@ function onKeyDown(event: KeyboardEvent): void {
 input {
   flex: 1 1 8rem;
   min-width: 8rem;
+}
+
+/* Touch: the chip is a target tall and its × a full target, not a grown area over the field
+   beside it (round 6). */
+:root[data-columns='one'] .tag {
+  min-height: var(--target-min);
+  padding-right: 0;
+}
+
+:root[data-columns='one'] .tag button {
+  width: var(--target-min);
+  height: var(--target-min);
 }
 </style>

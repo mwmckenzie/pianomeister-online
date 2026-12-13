@@ -278,12 +278,19 @@ select.form-control option {
  * a control's own ::after (an underline, a check mark) is left alone. Not on an element placed
  * absolutely: the utility makes it position: relative.
  */
-:root[data-columns='one'] :is(.touch-hit, .row-icon) {
+:root[data-columns='one'] .touch-hit {
   position: relative;
 }
 
-:root[data-columns='one'] :is(.touch-hit, .row-icon)::before {
+:root[data-columns='one'] .touch-hit::before {
   position: absolute;
   inset: min(0px, calc((100% - var(--target-min)) / 2));
   content: '';
+}
+
+/* A row's reset icon is a full target itself where there are touch targets: beside a slider or a
+   field, a grown tap area would reach over its neighbour (round 6). */
+:root[data-columns='one'] .row-icon {
+  width: var(--target-min);
+  height: var(--target-min);
 }

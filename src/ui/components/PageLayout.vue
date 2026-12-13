@@ -179,6 +179,9 @@ defineEmits<{ close: [] }>()
 
 :root[data-columns='one'] .page-title {
   overflow-x: auto;
+  /* As tall as the × beside it, so the actions row below starts clear of it (round 6). */
+  align-items: center;
+  min-height: var(--target-min);
   max-width: 100%;
   scrollbar-width: none;
 }
