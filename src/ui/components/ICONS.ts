@@ -60,6 +60,8 @@ export const ICONS = {
   plus: { d: 'M12 5v14M5 12h14' },
   arrowDown: { d: 'M12 5v14M7 14l5 5 5-5' },
   arrowUp: { d: 'M12 19V5M7 10l5-5 5 5' },
+  /** iOS's Share (a box with an arrow up), for Home's install card (milestone 13). */
+  share: { d: 'M12 15V3M8 7l4-4 4 4M8 11H6v10h12V11h-2' },
   check: { d: 'M5.5 12.5l4 4 9-9' },
   toStart: { d: 'M6.5 5.5v13M18 6.5L10 12l8 5.5' },
   /** Listening mode and playlists (milestone 9.5). */

@@ -18,6 +18,8 @@ interface UiState {
   editorHands: { right: boolean; left: boolean }
   /** A phone held upright shows all 88 keys instead of the song's octaves (milestone 13, rule 8). */
   full88: boolean
+  /** Home's install card was dismissed: it never shows again (milestone 13, round 7). */
+  installDismissed: boolean
 }
 
 const DEFAULTS: UiState = {
@@ -27,6 +29,7 @@ const DEFAULTS: UiState = {
   overviewOpen: false,
   editorHands: { right: true, left: true },
   full88: false,
+  installDismissed: false,
 }
 
 function readHands(raw: unknown): UiState['editorHands'] {
@@ -62,6 +65,8 @@ function read(): UiState {
       overviewOpen: typeof r.overviewOpen === 'boolean' ? r.overviewOpen : DEFAULTS.overviewOpen,
       editorHands: readHands(r.editorHands),
       full88: typeof r.full88 === 'boolean' ? r.full88 : DEFAULTS.full88,
+      installDismissed:
+        typeof r.installDismissed === 'boolean' ? r.installDismissed : DEFAULTS.installDismissed,
     }
   } catch {
     return { ...DEFAULTS }
@@ -81,9 +86,10 @@ export const useUiStateStore = defineStore('uiState', () => {
   const overviewOpen = ref(initial.overviewOpen)
   const editorHands = ref(initial.editorHands)
   const full88 = ref(initial.full88)
+  const installDismissed = ref(initial.installDismissed)
 
   watch(
-    [sidebarOpen, sidebarTab, sidebarSection, overviewOpen, editorHands, full88],
+    [sidebarOpen, sidebarTab, sidebarSection, overviewOpen, editorHands, full88, installDismissed],
     () => {
       try {
         localStorage.setItem(
@@ -95,6 +101,7 @@ export const useUiStateStore = defineStore('uiState', () => {
             overviewOpen: overviewOpen.value,
             editorHands: editorHands.value,
             full88: full88.value,
+            installDismissed: installDismissed.value,
           }),
         )
       } catch {
@@ -147,6 +154,7 @@ export const useUiStateStore = defineStore('uiState', () => {
     overviewOpen,
     editorHands,
     full88,
+    installDismissed,
     shortcutsOpen,
     settingsTabRequest,
     settingsSectionRequest,

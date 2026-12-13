@@ -18,6 +18,7 @@ import HighlightRotator from '../welcome/HighlightRotator.vue'
 import { useFormFactor } from '../layout/useFormFactor'
 import ProfileChip from '../welcome/ProfileChip.vue'
 import ResumeCard from '../welcome/ResumeCard.vue'
+import InstallCard from '../welcome/InstallCard.vue'
 import SuggestionChips from '../welcome/SuggestionChips.vue'
 import WeekCard from '../welcome/WeekCard.vue'
 
@@ -102,6 +103,7 @@ const phone = computed(() => form.value === 'phone-portrait' || form.value === '
     <div class="profile">
       <ProfileChip />
     </div>
+    <InstallCard v-if="phone" class="install" />
     <div class="resume">
       <ResumeCard ref="resumeCard" />
     </div>
