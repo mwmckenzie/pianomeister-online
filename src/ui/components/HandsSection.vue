@@ -35,13 +35,23 @@ const exporting = ref(false)
 const revision = ref(0)
 
 let loads = 0
-async function load(): Promise<void> {
+async function load(retry = true): Promise<void> {
   const mine = ++loads
   try {
     const loaded = await store.handDetails(props.songId)
     if (mine === loads) details.value = loaded
   } catch (e) {
-    if (mine === loads) store.reportError("read the song's hands", e)
+    if (mine !== loads) return
+    // The background pass refreshes the entries while the player deletes or imports a song, so
+    // a load can catch a song mid-change: try once more before calling it an error, and a song
+    // that's gone is simply gone.
+    if (retry) {
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      if (mine === loads) await load(false)
+      return
+    }
+    const gone = !store.entries.some((entry) => entry.songId === props.songId)
+    if (!gone) store.reportError("read the song's hands", e)
   }
 }
 

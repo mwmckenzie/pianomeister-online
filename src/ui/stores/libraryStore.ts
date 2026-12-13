@@ -254,6 +254,18 @@ export const useLibraryStore = defineStore('library', () => {
     openSong: async (songId: string): Promise<OpenedSong> => {
       await profiles.load()
       library.setProfile(profiles.activeId)
+      // A bundled song never detected opens with its hands detected first (in the worker), not on
+      // the channel map's guess: since milestone 12 many bundled files keep both hands on channel
+      // 0, and the background pass may not have reached the song yet. Uploads follow the
+      // "detect on upload" setting as before.
+      const entry = entries.value.find((e) => e.songId === songId) ?? (await library.entry(songId))
+      if (entry?.source === 'bundled' && entry.hands.source === 'default') {
+        try {
+          await detect(songId)
+        } catch (e) {
+          console.warn(`[library] Couldn't detect the hands of ${entry.fileName}:`, e)
+        }
+      }
       return library.openSong(songId)
     },
     startEntry: async (): Promise<LastOpened> => {
