@@ -155,4 +155,15 @@ withDefaults(
 .song-row :slotted(.muted) {
   color: var(--text-3);
 }
+
+/* The title ends in an ellipsis before the row's right column (milestone 13, round 5). */
+.title-line {
+  min-width: 0;
+}
+
+.title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 </style>

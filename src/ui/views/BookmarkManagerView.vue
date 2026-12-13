@@ -792,4 +792,13 @@ onMounted(async () => {
   padding-right: 16px;
   padding-left: 16px;
 }
+
+/* A long name ends in an ellipsis before the right column (a flex box can't, round 5). */
+:root[data-form^='phone'] .name,
+:root[data-form^='phone'] .summary {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 </style>
