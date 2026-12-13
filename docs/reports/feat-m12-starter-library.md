@@ -539,3 +539,280 @@ Not in the table: 35 and 39 (to make), and the other two Clementi movements (`so
 3. **The Pathétique's theme statements in the right hand,** and **the Liebestraum melody in the right hand:** do they play as you'd play them?
 4. **The Gymnopédie edition:** does "second half fine" settle it, or do you still want the comparison with the 1888 edition?
 5. **A permanent guard:** the playability check as a unit test over every bundled song, so a future file can't ship with hands a player can't play. It would be a small pure function in `core/hands` with its own tests, run over `public/songs` in `npm run check`. In scope, or a roadmap item?
+
+## Round 6 (2026-12-13): beginner pieces, PDMX, the list again
+
+### Your answers (round 5)
+
+- **The list:**
+  - accepted, with Moment musical No. 3 (P `schumm-3`) and the Venetian Boat Song (M 1741, prepared) added from the reserve;
+  - Elite Syncopations stays in the reserve.
+- **Scope split:**
+  - this milestone ships the ready files plus our Minuet and Canon;
+  - Gershwin, Bartók Nos. 1–3 (one file) and the three Celtic pieces become the planned item "Starter library: our own arrangements", right after milestone 12.
+- **Pathétique and Liebestraum:** both splits are right. You'll confirm them by ear on the highway.
+- **The Gymnopédie:** settled, with no edition comparison.
+- **The playability check** becomes a unit test over every bundled song, in this milestone.
+- **New:**
+  - beginner and late-beginner pieces (real repertoire), with two difficulty tags below early intermediate;
+  - 21 Mutopia candidates to check;
+  - a capped PDMX search;
+  - then the list again, with about 40–45 pieces.
+
+### What changed in the docs
+
+- **Spec (`m12.md`):**
+  - the goal now reads "beginner to advanced";
+  - rule 5 gains `beginner` (about grade 1–2) and `late beginner` (about grade 2–3), and says "real repertoire, not nursery tunes";
+  - a new section, "Changes after the start", records the beginner levels, the scope split and the playability guard, all dated.
+- **Roadmap:**
+  - milestone 12's row: about 40–45 pieces, beginner to advanced;
+  - "Starter library: our own arrangements" second in the planned list, with its own section;
+  - a new idea: track names in UTF-16 import as garbled titles (below).
+- **Plan:**
+  - section 8: our own files in this milestone are Minuet and Canon only;
+  - step 5.4 now covers the prepared files, the PDMX conversion, the new tags and the playability test (a pure function in `core/hands` plus a test over the manifest, in `npm run check`);
+  - a new section 12 for this round.
+
+### The Mutopia beginner candidates (A)
+
+- **Checked as before:**
+  - **licence:** read from each piece page;
+  - **checks 2, 3 and 4:** the app's own import, bar map and hand detection;
+  - **check 6:** the highway at bar 1 and bar 9, paused, so no sound;
+  - **playability:** round 5's rules.
+- **Where things are:**
+  - downloads: `C:\Users\Matt\Music\pm-candidates\mutopia-beginner\` (with `ly\`);
+  - shots: `shots-beginner\`.
+- **Every file:**
+  - imports with no errors;
+  - splits hands at 70–90 %;
+  - passes the playability check;
+  - draws normally on the highway.
+- **Every title comes out as "control track"** (roadmap item from round 2), so all titles are set in the manifest.
+- **Mozart's K. 2** names its tracks in UTF-16: a new roadmap item.
+
+| Id   | Piece                                                   | Licence      | As downloaded                   | Repeats in the MIDI           | Level (yours) | Proposed |
+| ---- | ------------------------------------------------------- | ------------ | ------------------------------- | ----------------------------- | ------------- | -------- |
+| 77   | Bach: Minuet in G, BWV Anh. 116                         | PD           | 40 bars, 58 s, ♩ = 125          | not written out               | beginner      | **yes**  |
+| 1014 | Bach: Minuet in B♭, Anh. 118                            | PD           | 26 bars, 78 s, ♩ = 60 (default) | not written out, with endings | beginner      | reserve  |
+| 1612 | Bach: Minuet in A minor, Anh. 120                       | PD           | 28 bars + pickup, 64 s, ♩ = 80  | not written out               | beginner      | **yes**  |
+| 1770 | Mozart: Minuet K. 2                                     | PD           | 24 bars, 72 s, ♩ = 60 (default) | first half not written out    | beginner      | **yes**  |
+| 647  | Schumann: Melody, Op. 68 No. 1                          | CC BY-SA 2.5 | 24 bars, 96 s, ♩ = 60           | written out                   | beginner      | **yes**  |
+| 650  | Schumann: Soldiers' March, Op. 68 No. 2                 | CC BY-SA 2.5 | 48 bars, 47 s, ♩ = 120          | written out                   | beginner      | **yes**  |
+| 651  | Schumann: Humming Song, Op. 68 No. 3                    | CC BY-SA 3.0 | 24 bars, 95 s, ♩ = 60           | written out                   | beginner      | reserve  |
+| 202  | Burgmüller: La Candeur, Op. 100 No. 1                   | PD           | 23 bars, 36 s, ♩ = 152          | not written out, with endings | beginner      | **yes**  |
+| 1016 | Bach: Polonaise in G minor, Anh. 119                    | PD           | 16 bars, 48 s, ♩ = 60 (default) | not written out               | late beginner | reserve  |
+| 1614 | Bach: March in E♭, Anh. 127                             | PD           | 28 bars + pickup, 71 s, 𝅗𝅥 = 96 | not written out               | late beginner | **yes**  |
+| 203  | Burgmüller: Arabesque, Op. 100 No. 2                    | PD           | 33 bars, 26 s, ♩ = 152          | not written out, with endings | late beginner | **yes**  |
+| 218  | Burgmüller: La Pastorale, No. 3                         | PD           | 29 bars, 51 s                   | not written out               | late beginner | reserve  |
+| 214  | Burgmüller: Innocence, No. 5                            | PD           | 17 bars, 27 s, ♩ = 112          | not written out, with endings | late beginner | **yes**  |
+| 215  | Burgmüller: Progrès, No. 6                              | PD           | 16 bars, 29 s                   | not written out               | late beginner | reserve  |
+| 653  | Schumann: Little Piece, Op. 68 No. 5                    | CC BY-SA 2.5 | 24 bars + pickup, 86 s          | none                          | late beginner | reserve  |
+| 691  | Schumann: Hunting Song, Op. 68 No. 7                    | CC BY-SA 3.0 | 56 bars + pickup, 72 s          | written out                   | late beginner | reserve  |
+| 655  | Schumann: The Wild Horseman, Op. 68 No. 8               | CC BY-SA 2.5 | 32 bars + pickup, 38 s          | written out                   | late beginner | **yes**  |
+| 675  | Schumann: Folk Song, Op. 68 No. 9                       | CC BY-SA 2.5 | 24 bars, 82 s, ♩ = 60–108       | none                          | late beginner | reserve  |
+| 2032 | Tchaikovsky: Morning Prayer, Op. 39 No. 1               | PD           | 24 bars, 70 s                   | none                          | late beginner | reserve  |
+| 1806 | Tchaikovsky: March of the Wooden Soldiers, Op. 39 No. 5 | PD           | 48 bars, 40 s, ♩ = 140          | none                          | late beginner | **yes**  |
+| 232  | Kuhlau: Sonatina Op. 20 No. 1, 1st mvt                  | PD           | 80 bars, 159 s, ♩ = 120         | exposition not written out    | late beginner | **yes**  |
+
+- **Licences, from each piece page:**
+  - the Schumann pieces are CC BY-SA, with attribution "Philippe Hézaine" (Peters edition);
+  - the rest are Public Domain, with the editions Bach-Gesellschaft, Breitkopf (Mozart), Collection Litolff (Burgmüller), Schirmer 1904 (Tchaikovsky) and Schott (Kuhlau).
+- **Pickups** (`\partial` in the source, at tick 0 in the MIDI) are in 1612, 1614, 653, 655 and 691. The manifest's first-bar offset covers them, as for the six in round 2.
+- **Repeats:**
+  - the Schumann sources unfold theirs for the MIDI;
+  - every other source with repeats plays each half once, as the Gymnopédie did.
+  - Following your rule there (no half-length pieces), the proposed files have their repeats written out, exactly as each source has them.
+
+**The proposed files, prepared** (in `pm-candidates\prepared\`):
+
+| File                 | Change (`source.changes`)                                                                     | Result                  |
+| -------------------- | --------------------------------------------------------------------------------------------- | ----------------------- |
+| 77 Minuet Anh. 116   | repeats written out: 1–16 twice, 17–40 twice                                                  | 80 bars, 115 s          |
+| 1612 Minuet Anh. 120 | repeats written out, both halves twice                                                        | 56 bars + pickup, 126 s |
+| 1770 Mozart K. 2     | first half written out twice, as the source repeats it; tempo ♩ = 104 (no mark in the source) | 32 bars, 55 s           |
+| 202 La Candeur       | repeats written out with the first and second endings                                         | 38 bars, 60 s           |
+| 1614 March Anh. 127  | repeats written out, both halves twice                                                        | 56 bars + pickup, 140 s |
+| 203 Arabesque        | both repeats written out with their endings                                                   | 55 bars, 43 s           |
+| 214 Innocence        | both repeats written out, the first with its endings                                          | 32 bars, 51 s           |
+| 232 Kuhlau           | exposition written out twice, as the source repeats it                                        | 111 bars, 221 s         |
+| 647 Melody           | tempo ♩ = 92, from the source's "pas vite" (the typesetter's ♩ = 60 replaced)                 | 24 bars, 63 s           |
+
+- **How:** the round-4 script (`rearrange`), driven by the bar counts read from each `.ly`.
+- **Checked:**
+  - every part of each file equals its source bars note for note;
+  - no note crosses a cut;
+  - no source note is left out;
+  - the app reads the bar counts above, the hands at 87–90 %, and every file passes the playability check.
+- **Found and handled:** in 1612 and 1614 each half ends with a spacer rest (`s4`) that LilyPond plays as a silent beat. That puts the second half a beat off the bar lines in the downloads. The written-out files leave the spacer out, so every bar line falls where the score has it. The spacer held no notes.
+- **For your ear:** the two tempos set by us (K. 2 at ♩ = 104, the Melody at ♩ = 92). The rest keep the typesetters' tempos.
+
+### PDMX (B): capped at about an hour
+
+- **The dataset:** "PDMX: A Large-Scale Public Domain MusicXML Dataset" (Zenodo record 15571083, CC BY 4.0). It has 254,077 MuseScore scores.
+- **What I used:**
+  - its metadata file, its subset lists, its metadata records and its MIDI renderings, all in the scratch folder outside `pm-candidates`;
+  - only the `no_license_conflict` subset (222,856 scores: 189,714 with the Public Domain Mark, 33,142 CC0), piano only.
+- **How I judged each hit:**
+  - its MuseScore record: the uploader, the licence, whether the uploader marked it as their own work, and a "transcription" tag;
+  - its MIDI: whether a left hand is there at all.
+- **The MusicXML** of the three proposed scores went into `C:\Users\Matt\Music\pm-candidates\pdmx\`, each with its metadata record. The 2.3 GB of archives were deleted after.
+
+| Searched for                                                                                      | What PDMX has                                                                                                                                                                                                                 | Usable?                                                                  |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Türk                                                                                              | 1 score: "Das Rondo im Kleinen"                                                                                                                                                                                               | **yes**                                                                  |
+| Gurlitt                                                                                           | 5 scores                                                                                                                                                                                                                      | **yes**, 2 proposed, 3 in the reserve                                    |
+| Bartók, For Children                                                                              | about 40 scores, all from the **January 1945 revision** (published 1946), as the composer field says                                                                                                                          | **no:** fails rule 1 (published after 1931)                              |
+| Bartók, other                                                                                     | Mikrokosmos (Sz. 107, published 1940)                                                                                                                                                                                         | **no:** same rule                                                        |
+| Carolan's Concerto                                                                                | 29 scores, every one a bare melody line (no left hand), mostly bulk copies from shared "Misc tunes" accounts                                                                                                                  | **no piano setting**                                                     |
+| Sí Bheag Sí Mhór                                                                                  | 34 scores: melody lines only, plus one with a modern performer's name                                                                                                                                                         | **no piano setting**                                                     |
+| Londonderry Air                                                                                   | 57 scores. The few piano settings are uploads not marked as the uploader's own work, so their arranger is unknown; the best known is tagged "transcription". The one the uploader did mark as their own (CC0) is melody only. | **no:** no setting that's clearly public domain or CC0 as an arrangement |
+| Easy folk settings (Greensleeves, Skye Boat Song, Scarborough Fair, The Water is Wide and others) | 291 scores, 27 with a left hand, 6 of them CC0 and the uploader's own: a Skye Boat Song (965 notes, not beginner), four parts of one "The Water is Wide", and a carol                                                         | **no beginner piano setting**                                            |
+
+- **So the Celtic pieces stay ours,** in the follow-up item. Our own arrangement of a traditional tune is the clean route.
+
+**The three proposed PDMX scores:**
+
+| Piece                                                                      | MuseScore URL                                      | Licence | Arranger / typesetter                                                                                     | Arrangement status                                                             | Checks (on PDMX's own MIDI)       | Level         |
+| -------------------------------------------------------------------------- | -------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------- | ------------- |
+| Türk: Das Rondo im Kleinen (Handstücke für angehende Klavierspieler, 1792) | https://musescore.com/user/13620466/scores/3971066 | CC0 1.0 | no arranger: Türk's own piece, typeset by the account of Musikschule Tastenläufer (credited in the score) | clear: a public domain original, and the typesetter waives any rights with CC0 | 40 bars, 44 s; hands 80 %; passes | beginner      |
+| Gurlitt: Op. 82, a piece from the set                                      | https://musescore.com/user/24795991/scores/5996532 | CC0 1.0 | no arranger: Gurlitt's own, typeset by user "odikrause"                                                   | clear, as above                                                                | 32 bars, 33 s; hands 80 %; passes | beginner      |
+| Gurlitt: Träumerei                                                         | https://musescore.com/user/15479/scores/26659      | CC0 1.0 | no arranger: Gurlitt's own, typeset by user "Eric"                                                        | clear, as above                                                                | 44 bars, 65 s; hands 90 %; passes | late beginner |
+
+- **In the reserve:**
+
+  | Piece                                           | Typeset by      | Notes                  |
+  | ----------------------------------------------- | --------------- | ---------------------- |
+  | Gurlitt: "Nordische Klänge" (3882866)           | Tastenläufer    | CC0                    |
+  | Gurlitt: a second piece from Op. 82 (3971246)   | Tastenläufer    | CC0                    |
+  | A 16-bar Sonatina credited to Gurlitt (5056911) | a music academy | CC0, no composer field |
+
+- **Still to do for these:**
+  - **the Gurlitt opus numbers:** neither score says which piece of Op. 82 it is, or which opus the Träumerei comes from. I'd find them in an IMSLP edition for `source.edition`, or record "Gurlitt, from Op. 82" as the score has it.
+  - **the MIDI:** made from the MusicXML with MuseScore 4 in step 5.4, and recorded in `source`. PDMX's own MIDI was used only for the screening.
+  - **the credit:** the dataset is CC BY 4.0, so `CREDITS.md` names PDMX alongside each score's MuseScore URL, even though the scores themselves are CC0.
+
+### The list again (C)
+
+**Shipped in milestone 12: 44 pieces.** The 29 from round 5 that stay here, with your two additions, plus 15 beginner and late-beginner pieces.
+
+| #   | Piece                                                   | File                           | Licence         | Level              | Genre            |
+| --- | ------------------------------------------------------- | ------------------------------ | --------------- | ------------------ | ---------------- |
+| 1   | Bach: Minuet in G, BWV Anh. 116                         | M 77 (prepared)                | PD              | beginner           | baroque          |
+| 2   | Bach: Minuet in A minor, BWV Anh. 120                   | M 1612 (prepared)              | PD              | beginner           | baroque          |
+| 3   | Mozart: Minuet in F, K. 2                               | M 1770 (prepared)              | PD              | beginner           | classical        |
+| 4   | Schumann: Melody, Op. 68 No. 1                          | M 647 (prepared)               | CC BY-SA 2.5    | beginner           | romantic         |
+| 5   | Schumann: Soldiers' March, Op. 68 No. 2                 | M 650                          | CC BY-SA 2.5    | beginner           | romantic         |
+| 6   | Burgmüller: La Candeur, Op. 100 No. 1                   | M 202 (prepared)               | PD              | beginner           | romantic         |
+| 7   | Türk: Das Rondo im Kleinen                              | PDMX 3971066                   | CC0             | beginner           | classical        |
+| 8   | Gurlitt: from Op. 82                                    | PDMX 5996532                   | CC0             | beginner           | romantic         |
+| 9   | Bach: March in E♭, BWV Anh. 127                         | M 1614 (prepared)              | PD              | late beginner      | baroque          |
+| 10  | Burgmüller: Arabesque, Op. 100 No. 2                    | M 203 (prepared)               | PD              | late beginner      | romantic         |
+| 11  | Burgmüller: Innocence, Op. 100 No. 5                    | M 214 (prepared)               | PD              | late beginner      | romantic         |
+| 12  | Schumann: The Wild Horseman, Op. 68 No. 8               | M 655                          | CC BY-SA 2.5    | late beginner      | romantic         |
+| 13  | Tchaikovsky: March of the Wooden Soldiers, Op. 39 No. 5 | M 1806                         | PD              | late beginner      | romantic         |
+| 14  | Kuhlau: Sonatina Op. 20 No. 1, 1st mvt                  | M 232 (prepared)               | PD              | late beginner      | classical        |
+| 15  | Gurlitt: Träumerei                                      | PDMX 26659                     | CC0             | late beginner      | romantic         |
+| 16  | Bach (Petzold): Minuet in G, BWV Anh. 114               | T, to make                     | CC0             | early intermediate | baroque          |
+| 17  | Clementi: Sonatina Op. 36 No. 1, 1st mvt                | M 804                          | PD              | early intermediate | classical        |
+| 18  | Schumann: The Happy Farmer                              | P `scn68_10`                   | CC BY-SA 3.0 DE | early intermediate | romantic         |
+| 19  | Chopin: Prelude in E minor                              | P `chpn-p4`                    | CC BY-SA 3.0 DE | early intermediate | romantic         |
+| 20  | Tchaikovsky: Old French Song                            | M 2080                         | PD              | early intermediate | romantic         |
+| 21  | Swedish dance No. 9                                     | M 831                          | CC BY 2.5       | early intermediate | folk, swedish    |
+| 22  | Swedish dance No. 1                                     | M 815                          | CC BY 2.5       | early intermediate | folk, swedish    |
+| 23  | Bach: Prelude in C, BWV 846                             | M 5 (prepared)                 | PD              | intermediate       | baroque          |
+| 24  | Bach: Invention No. 8, BWV 779                          | M 61                           | PD              | intermediate       | baroque          |
+| 25  | Pachelbel: Canon in D, our arrangement                  | T, to make                     | CC0             | intermediate       | baroque          |
+| 26  | Mozart: Sonata K. 545, 1st mvt                          | P `mz_545_1`                   | CC BY-SA 3.0 DE | intermediate       | classical        |
+| 27  | Beethoven: Für Elise                                    | P `elise`                      | CC BY-SA 3.0 DE | intermediate       | classical        |
+| 28  | Beethoven: Moonlight Sonata, 1st mvt                    | P `mond_1` (prepared)          | CC BY-SA 3.0 DE | intermediate       | classical        |
+| 29  | Schumann: Träumerei                                     | P `scn15_7`                    | CC BY-SA 3.0 DE | intermediate       | romantic         |
+| 30  | Chopin: Mazurka Op. 7 No. 1                             | P `chpn_op7_1`                 | CC BY-SA 3.0 DE | intermediate       | romantic, polish |
+| 31  | Schubert: Moment musical No. 3                          | P `schumm-3`                   | CC BY-SA 3.0 DE | intermediate       | romantic         |
+| 32  | Mendelssohn: Venetian Boat Song, Op. 30 No. 6           | M 1741 (prepared)              | PD              | intermediate       | romantic         |
+| 33  | Satie: Gymnopédie No. 1                                 | M 37 (prepared)                | PD              | intermediate       | impressionist    |
+| 34  | Mozart: Rondo alla Turca                                | P `mz_331_3`                   | CC BY-SA 3.0 DE | late intermediate  | classical        |
+| 35  | Beethoven: Pathétique, 2nd mvt                          | P `pathetique_2` (prepared)    | CC BY-SA 3.0 DE | late intermediate  | classical        |
+| 36  | Chopin: Nocturne Op. 9 No. 2                            | M 1590                         | CC BY-SA 3.0    | late intermediate  | romantic         |
+| 37  | Joplin: The Entertainer                                 | M 263                          | PD              | late intermediate  | ragtime          |
+| 38  | Joplin: Solace                                          | M 482                          | PD              | late intermediate  | ragtime          |
+| 39  | Chopin: Fantaisie-Impromptu                             | P `chpn_op66`                  | CC BY-SA 3.0 DE | advanced           | romantic         |
+| 40  | Liszt: Liebestraum No. 3                                | P `liz_liebestraum` (prepared) | CC BY-SA 3.0 DE | advanced           | romantic         |
+| 41  | Debussy: Clair de lune                                  | P `deb_clai` (prepared)        | CC BY-SA 3.0 DE | advanced           | impressionist    |
+| 42  | Debussy: Golliwogg's Cakewalk                           | P `debussy_cc_6`               | CC BY-SA 3.0 DE | advanced           | impressionist    |
+| 43  | Joplin: Maple Leaf Rag                                  | M 23                           | PD              | advanced           | ragtime          |
+| 44  | Albéniz: Rumores de la Caleta                           | M 898 (prepared)               | PD              | advanced           | folk, spanish    |
+
+- **Counts by level (44):**
+
+  | Level              | Pieces |
+  | ------------------ | ------ |
+  | beginner           | 8      |
+  | late beginner      | 7      |
+  | early intermediate | 7      |
+  | intermediate       | 11     |
+  | late intermediate  | 5      |
+  | advanced           | 6      |
+
+- **By genre:**
+
+  | Genre         | Pieces |
+  | ------------- | ------ |
+  | baroque       | 7      |
+  | classical     | 9      |
+  | romantic      | 19     |
+  | impressionist | 3      |
+  | ragtime       | 3      |
+  | folk          | 3      |
+
+- **By licence:**
+
+  | Licence                         | Pieces |
+  | ------------------------------- | ------ |
+  | PD                              | 19     |
+  | CC BY-SA 3.0 DE (piano-midi.de) | 14     |
+  | CC BY-SA 2.5 (Mutopia)          | 3      |
+  | CC BY-SA 3.0 (the Nocturne)     | 1      |
+  | CC BY 2.5 (the Swedish dances)  | 2      |
+  | CC0 (PDMX)                      | 3      |
+  | CC0 (ours: Minuet, Canon)       | 2      |
+
+- **By composer,** among the 15 beginner pieces:
+
+  | Composer    | Pieces |
+  | ----------- | ------ |
+  | Bach        | 3      |
+  | Schumann    | 3      |
+  | Burgmüller  | 3      |
+  | Gurlitt     | 2      |
+  | Mozart      | 1      |
+  | Türk        | 1      |
+  | Tchaikovsky | 1      |
+  | Kuhlau      | 1      |
+
+- **Still to make here:** the Minuet and the Canon.
+- **After the follow-up item, "Starter library: our own arrangements":** 49 pieces. It adds Gershwin's Prelude No. 2 (late intermediate, jazz), Bartók's Romanian Folk Dances Nos. 1–3 (intermediate, folk, hungarian) and three Celtic pieces (early intermediate to intermediate, folk, celtic). Jazz and Celtic arrive only then.
+- **The reserve:**
+
+  | Group                     | Pieces                                                                                                                                                                                                    |
+  | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | from round 5              | Musette, Minuet in G minor, Prelude in C minor, Tambourin, Of Foreign Lands and Peoples, Inquiétude, Raindrop (prepared), Troldhaugen (prepared), Elite Syncopations (prepared), the other Swedish dances |
+  | from this round (Mutopia) | 1014, 1016, 651, 653, 675, 691, 215, 218, 2032                                                                                                                                                            |
+  | from this round (PDMX)    | the three Gurlitt scores above                                                                                                                                                                            |
+
+### Checks
+
+- **No sound:**
+  - the unit checks ran as a throwaway Vitest file;
+  - the highway shots were a throwaway Playwright file, run headless with every song paused and stepped bar by bar.
+  - Both are deleted, with copies kept outside the repo.
+- **On the branch:** docs only (the spec, the plan, the roadmap and this report).
+- **CI:** recorded after the push.
+
+### Questions
+
+1. **The list of 44:** approve, or swap pieces with the reserve.
+2. **The two tempos set by us:** Mozart's K. 2 at ♩ = 104 and Schumann's Melody at ♩ = 92, by ear.
+3. **The Gurlitt opus numbers:** look them up in an IMSLP edition, or record "from Op. 82" and "Träumerei" as the scores have them?
+4. **PDMX's licence:** credit the dataset (CC BY 4.0) in `CREDITS.md` next to each score's CC0, as proposed?

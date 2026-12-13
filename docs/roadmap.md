@@ -80,17 +80,18 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 10.5 | **Hand detection and split**                 | Per-note right/left hand assignment from the MIDI (voice detection with confidence and reasons, note-level split for two-handed voices, overrides); replaces milestone 10's `handOf(note)` and feeds the hand cages. Source brief: `docs/milestones/m10-5-hand-detection-brief.md`                          | ✅ done |
 | 10.6 | **Note colour set editor** _(spec first)_    | Settings → Appearance → Note colours: edit the built-in note colour sets in place (reset per colour and per set), save, rename, duplicate and delete custom sets, live preview; looks carry the custom set they use                                                                                         | ✅ done |
 | 11   | **Performance on weak hardware**             | Benchmark mode first (Phase 0), then wasted work, the renderer, quality levels with an automatic governor, timing under load, CI guard; a PR per phase. Brief: `docs/milestones/m11-performance.md`. Close-out: `docs/reports/feat-m11-phase5-ci.md`, "Milestone 11 close-out"                              | ✅ done |
-| 12   | **Starter library**                          | About 30 well-known piano pieces that anyone may use and redistribute (public domain compositions, freely licensed MIDI), early intermediate to advanced. Spec: `docs/milestones/m12.md`                                                                                                                    | started |
+| 12   | **Starter library**                          | About 40–45 well-known piano pieces that anyone may use and redistribute (public domain compositions, freely licensed MIDI), beginner to advanced. Spec: `docs/milestones/m12.md`                                                                                                                           | started |
 
 ### Planned, in order _(numbered when each starts)_
 
 1. ✅ **Saved-look fix:** `fix(m9.1)`, #58 ("Saved look lost on reload within milliseconds of saving", below).
-2. **Tablet and touch layouts:** narrow and portrait layouts, pinch zoom on the Review page, two-pass sample loading.
-3. **Offline:** a service worker (brief decision 33).
-4. **MIDI input.**
-5. **Practice analysis page.**
-6. **MIDI out and pedal/foot-switch mapping.**
-7. **Device validation:** last.
+2. **Starter library: our own arrangements:** Gershwin, Bartók, three Celtic pieces (split from milestone 12).
+3. **Tablet and touch layouts:** narrow and portrait layouts, pinch zoom on the Review page, two-pass sample loading.
+4. **Offline:** a service worker (brief decision 33).
+5. **MIDI input.**
+6. **Practice analysis page.**
+7. **MIDI out and pedal/foot-switch mapping.**
+8. **Device validation:** last.
 
 Details for each are under "Planned work" below.
 
@@ -470,6 +471,16 @@ Phase 1b made 2 bevel segments (300 triangles) the rounded head at every level; 
 
 A `fix(m9.1)` PR: saved looks moved to the database in milestone 9.1, whose work introduced the race (rule 3). "Saved look lost on reload within milliseconds of saving", under Standalone items above.
 
+### Starter library: our own arrangements _(split from milestone 12, 2026-12-13)_
+
+- **What:** the starter library's pieces that have no free MIDI anywhere, made by us and released as CC0:
+  - Gershwin, Prelude No. 2, typeset from the 1927 first edition;
+  - Bartók, Romanian Folk Dances Nos. 1–3, as one file, typeset from the 1918 Universal Edition (No. 2's notes may come from Mutopia 2162, which is public domain);
+  - three Celtic pieces: Carolan's Concerto, the Londonderry Air and Sí Bheag Sí Mhór.
+- **Why split:** milestone 12 ships the ready files and the two files of our own that it needs now (Minuet and Canon replace today's bundled songs, and the tests move to them).
+- **Celtic settings:** PDMX had no usable piano setting of the three tunes (milestone 12 report, round 6). Its Carolan entries are melody lines only, and its Londonderry Air piano settings are uploads of unknown arrangements. So these are our own arrangements, or 19th-century public domain settings typeset.
+- **Same rules as milestone 12:** the spec's rules 1–6, the candidate checks, the playability test, and Matt listening.
+
 ### Tablet and touch layouts
 
 - Layouts for narrow and portrait screens that keep the HUD columns and the overview strip out of the protected zone (brief decision 131).
@@ -500,6 +511,7 @@ The section of that name at the end of this file.
 ## Other ideas (unscheduled)
 
 - **Uploads from LilyPond get the title "control track"** _(found in milestone 12, round 2)_: LilyPond names its MIDI's conductor track "control track", and `guessSongMetadata` takes a conductor track's name as the title. 21 of the 36 Mutopia candidate files came out as "control track" (bundled songs set their title in the manifest, so it doesn't block milestone 12). Fix: treat "control track" as a generic name (`isGeneric`), so the file name is used.
+- **Track names in UTF-16 import as garbled titles** _(found in milestone 12, round 6)_: Mutopia's Mozart Minuet K. 2 names its tracks in UTF-16 with a byte-order mark, so `guessSongMetadata` shows "þÿ M e n u e t t N ° 2…" as the title. Uploads hit it; bundled songs set their title in the manifest. Fix: decode text events that start with a UTF-16 byte-order mark as UTF-16.
 - **Detection gives extra tracks their channel's hand** _(found in milestone 12, round 5)_:
   - **What happens:** detection picks one voice for the right hand and one for the left. Every other voice takes its channel's default hand (`initialRoles` → `rolesFromChannels`).
   - **Where it went wrong:** piano-midi.de puts every track on channel 0, so in its 3- and 4-track files every extra track goes right. The Pathétique's "Accompaniment left" went right, and the right hand got chords over four octaves wide. Uploads hit the same.

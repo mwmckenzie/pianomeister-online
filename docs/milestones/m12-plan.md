@@ -231,7 +231,7 @@ That's about a day, mostly re-measuring, and it falls out of question A anyway.
      Your verdict decides question 2.
 2. **Testing (me, no sound): checks 2, 3, 4 and 6 for every Mutopia file.** A script outside the repo runs the app's own import, bar map and hand detection on each file in `pm-candidates`. The highway check is a screenshot per file through the app, muted. Results go into the review table.
 3. **piano-midi.de**, once question C is answered: the same checks, plus tracks per hand.
-4. **Our own files**, in this order: Minuet, Canon (rounds with you), Bartók 1 and 3, Gershwin, Celtic.
+4. **Our own files in this milestone:** Minuet, then Canon (rounds with you). Bartók Nos. 1–3 (one file), Gershwin and the Celtic pieces moved to the planned item "Starter library: our own arrangements" (round 6).
 5. **Code, after you approve the list** (one round each, tests first):
    1. **the `source` fields and the first-bar offset** (I):
       - the manifest's `source` object, the song details row, the CREDITS test, a brief decision;
@@ -243,8 +243,11 @@ That's about a day, mostly re-measuring, and it falls out of question A anyway.
       - a roadmap line for replacing them later.
    4. **the songs:**
       - `public/songs/` (Invention 1 removed), the manifest, tags, `CREDITS.md`;
-      - the six tempos set in their files (section 10);
-      - the cost check.
+      - the prepared files from `pm-candidates\prepared` where they exist (tempos, written-out repeats, hand and timing fixes), each change in `source.changes`;
+      - the PDMX scores made into MIDI from their MusicXML with MuseScore, recorded in `source`;
+      - the difficulty tags with `beginner` and `late beginner` (spec rule 5);
+      - **the playability test:** a pure function in `core/hands` (per hand: no more than 5 notes sounding, no chord wider than 16 semitones; the rules of round 5) with its own unit tests, and a test that runs it over every song in the manifest, in `npm run check`;
+      - the cost check, with about 45 songs.
    5. **the e2e tests, pixel cases, contact sheets and benchmark** move to the new Canon and Minuet, and to Invention No. 8 in the benchmark's light segment and crossfade (B).
 6. **Full validation on the final commit:** baselines measured once (counters, pixel cases, contact sheets, the benchmark).
 
@@ -351,3 +354,14 @@ The marks are as typeset in each `.ly` (from the edition). The values are my pro
 
 - **The proposed list of 32 is in the report,** round 5, with the reserve. It moves here once approved.
 - **Step 5.4 (the songs) uses the prepared files** from `pm-candidates\prepared` where they exist.
+
+## 12. Round 6 (2026-12-13): your answers; beginner pieces; PDMX
+
+- **Round 5's answers:**
+  - the list, plus Moment musical No. 3 and the Venetian Boat Song from the reserve;
+  - Gershwin, Bartók and the Celtic pieces split off (roadmap: "Starter library: our own arrangements"), Bartók as one file there;
+  - the Pathétique and Liebestraum splits confirmed;
+  - the Gymnopédie settled with no edition comparison;
+  - the playability check as a unit test in this milestone (section 8, step 5.4).
+- **Beginner levels:** spec rule 5 gains `beginner` and `late beginner` (the spec's "Changes after the start").
+- **Candidates checked:** 21 from Mutopia and 6 from PDMX. The results are in the report, round 6. The proposed list (about 44 pieces) moves here once you approve it.
