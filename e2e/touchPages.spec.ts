@@ -460,7 +460,7 @@ async function openHome(page: Page): Promise<void> {
   await expect(page.getByTestId('greeting')).toBeVisible()
 }
 
-/** Round 7: Home offers the installed app on a phone in a browser tab, once (decision 140). */
+/** Rounds 7 and 8: Home offers the installed app on a phone or tablet in a tab, once (decision 140). */
 test.describe('installing, on a phone in a tab', () => {
   test.use({ viewport: { width: 360, height: 640 } })
 
@@ -471,7 +471,8 @@ test.describe('installing, on a phone in a tab', () => {
     await offerInstall(page)
     await openHome(page)
     const card = page.getByTestId('install-card')
-    await expect(card).toContainText('Install PianoMeister for full screen')
+    await expect(card).toContainText('Install the app')
+    await expect(card).toContainText('Full screen, no address bar')
     await page.getByTestId('install-now').tap()
     await expect
       .poll(() => page.evaluate(() => (window as { prompted?: boolean }).prompted))
@@ -526,7 +527,7 @@ test.describe('installing, on an iPhone', () => {
   test('@touch @welcome Safari: Home says how (Share → Add to Home Screen)', async ({ page }) => {
     await seeded(page)
     await openHome(page)
-    await expect(page.getByTestId('install-ios')).toContainText('Add to Home Screen')
+    await expect(page.getByTestId('install-ios')).toHaveText('Tap Share, then Add to Home Screen.')
   })
 
   test('@touch @welcome installed (a home-screen app): no card', async ({ page }) => {
@@ -539,11 +540,55 @@ test.describe('installing, on an iPhone', () => {
   })
 })
 
-test('@touch @welcome never on the desktop', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await seeded(page)
-  await offerInstall(page)
-  await page.getByTestId('menu-home').click()
-  await expect(page.getByTestId('greeting')).toBeVisible()
-  await expect(page.getByTestId('install-card')).toHaveCount(0)
+/** Round 8: tablets in a tab get it too, either way round; the desktop never does. */
+for (const viewport of [
+  { width: 800, height: 1280 },
+  { width: 1280, height: 800 },
+] as const) {
+  test.describe(`installing, on an Android tablet ${viewport.width}×${viewport.height}`, () => {
+    test.use({ viewport })
+
+    test("@touch @welcome Chrome's prompt on a tablet: the card, and Install", async ({ page }) => {
+      await seeded(page)
+      await offerInstall(page)
+      await page.getByTestId('menu-home').tap()
+      await expect(page.getByTestId('install-card')).toContainText('Full screen, no address bar')
+      await page.getByTestId('install-now').tap()
+      await expect
+        .poll(() => page.evaluate(() => (window as { prompted?: boolean }).prompted))
+        .toBe(true)
+    })
+  })
+}
+
+test.describe('installing, on an iPad', () => {
+  // iPadOS Safari says it's a Mac; its touch screen gives it away.
+  test.use({
+    viewport: { width: 820, height: 1180 },
+    userAgent:
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+  })
+
+  test('@touch @welcome Safari on an iPad: Home says how', async ({ page }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 }),
+    )
+    await seeded(page)
+    await page.getByTestId('menu-home').tap()
+    await expect(page.getByTestId('install-ios')).toHaveText('Tap Share, then Add to Home Screen.')
+  })
+})
+
+test.describe('installing, on the desktop', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false })
+
+  test('@touch @welcome never on the desktop, even when Chrome offers its prompt', async ({
+    page,
+  }) => {
+    await seeded(page)
+    await offerInstall(page)
+    await page.getByTestId('menu-home').click()
+    await expect(page.getByTestId('greeting')).toBeVisible()
+    await expect(page.getByTestId('install-card')).toHaveCount(0)
+  })
 })

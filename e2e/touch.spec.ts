@@ -130,6 +130,24 @@ const fadedBand = (page: Page): Record<string, Locator> => ({
 })
 
 /**
+ * Decision 139's third exception holds: the transport and the faded tools in the top band (to
+ * y 76), and the HUD clear of the zone, in this meter at this look-ahead.
+ */
+async function holdsTopBand(page: Page, meter: '3/4' | '4/4', lookAhead: number): Promise<void> {
+  if (meter === '4/4') await openCanon(page, lookAhead)
+  else await openPlayer(page, lookAhead)
+  for (const [name, bottom] of Object.entries(await bottoms(bandTargets(page)))) {
+    expect(bottom, name).toBeLessThanOrEqual(PHONE_LANDSCAPE_TOP_BAND)
+  }
+  expect(await crossing(page, hudTargets(page))).toEqual([])
+  await fadeTools(page)
+  for (const [name, bottom] of Object.entries(await bottoms(fadedBand(page)))) {
+    expect(bottom, name).toBeLessThanOrEqual(PHONE_LANDSCAPE_TOP_BAND)
+  }
+  expect(await crossing(page, fadedTargets(page))).toEqual([])
+}
+
+/**
  * Every test at the smallest and the largest phone of each orientation in the installed range
  * (brief decision 140, round 7: standalone, after the system bars), the same assertions at each.
  */
@@ -264,23 +282,7 @@ for (const viewport of LANDSCAPE) {
         test(`@touch landscape, ${meter}, look-ahead ${lookAhead}: the transport and the faded tools in the top band`, async ({
           page,
         }) => {
-          // Round 7: sideways under about 705 wide, in 4/4 at a look-ahead of 8 beats or less,
-          // bar:beat's corner crosses the zone's edge (14 px at 640 wide). A fix waits for Matt.
-          test.fixme(
-            viewport.width < 705 && meter === '4/4' && lookAhead <= 8,
-            'bar:beat crosses the zone sideways under 705 wide in 4/4: a fix waits for Matt',
-          )
-          if (meter === '4/4') await openCanon(page, lookAhead)
-          else await openPlayer(page, lookAhead)
-          for (const [name, bottom] of Object.entries(await bottoms(bandTargets(page)))) {
-            expect(bottom, name).toBeLessThanOrEqual(PHONE_LANDSCAPE_TOP_BAND)
-          }
-          expect(await crossing(page, hudTargets(page))).toEqual([])
-          await fadeTools(page)
-          for (const [name, bottom] of Object.entries(await bottoms(fadedBand(page)))) {
-            expect(bottom, name).toBeLessThanOrEqual(PHONE_LANDSCAPE_TOP_BAND)
-          }
-          expect(await crossing(page, fadedTargets(page))).toEqual([])
+          await holdsTopBand(page, meter, lookAhead)
         })
       }
     }
@@ -392,3 +394,25 @@ test('@touch a desktop window keeps the icon columns and docks its panels', asyn
   // Docked beside: the stage narrows.
   expect((await boxOf(page.getByTestId('stage'))).right).toBeLessThan(before.right)
 })
+
+/**
+ * Round 8: the narrow sideways phones, where bar:beat is 32 px (under 720 wide) or just back to 40
+ * (720): the top band holds at the shortest and longest look-ahead, in 3/4 and 4/4.
+ */
+for (const viewport of [
+  { width: 700, height: 340 },
+  { width: 720, height: 360 },
+] as const) {
+  test.describe(`narrow landscape ${viewport.width} × ${viewport.height}`, () => {
+    test.use({ viewport })
+    for (const meter of ['3/4', '4/4'] as const) {
+      for (const lookAhead of [2, 32]) {
+        test(`@touch landscape, ${meter}, look-ahead ${lookAhead}: the top band holds`, async ({
+          page,
+        }) => {
+          await holdsTopBand(page, meter, lookAhead)
+        })
+      }
+    }
+  })
+}

@@ -420,3 +420,30 @@ for (const [label, userAgent] of [
     })
   })
 }
+
+/** Round 8: the install card on a tablet, both ways (Chrome's prompt). */
+for (const viewport of [
+  { width: 800, height: 1280 },
+  { width: 1280, height: 800 },
+] as const) {
+  test.describe(`install card, tablet ${viewport.width}×${viewport.height}`, () => {
+    test.use({ viewport, deviceScaleFactor: 1 })
+
+    test(`@visual touch: the tablet's install card, ${viewport.width}×${viewport.height}`, async ({
+      page,
+    }) => {
+      await openMoment(page)
+      await page.evaluate(() =>
+        window.dispatchEvent(
+          Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+            prompt: () => Promise.resolve(),
+            userChoice: Promise.resolve({ outcome: 'dismissed' }),
+          }),
+        ),
+      )
+      await page.getByTestId('menu-home').tap()
+      await expect(page.getByTestId('install-card')).toBeVisible()
+      await shoot(page, `r8-install-tablet-${viewport.width}x${viewport.height}`)
+    })
+  })
+}
