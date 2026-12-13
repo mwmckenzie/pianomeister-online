@@ -280,11 +280,18 @@ function drawOverlay(): void {
     ctx.fillStyle = `rgb(${colors.secondary})`
     const handleTop = frame.detail ? top - 2 : top
     const handleHeight = bottom - top + (frame.detail ? 4 : 0)
+    const grip = touchGrip()
     for (const x of [x0, x1]) {
       if (x < left - 3 || x > right + 3) continue
       ctx.beginPath()
       ctx.roundRect(x - 3, handleTop, 6, handleHeight, 3)
       ctx.fill()
+      // On touch (milestone 13, board phone-loop-editor): a large grip at the handle's middle.
+      if (grip > 0) {
+        ctx.beginPath()
+        ctx.roundRect(x - 14, (top + bottom) / 2 - grip / 2, 28, grip, 10)
+        ctx.fill()
+      }
     }
     // Bar tags: always in the editor, while dragging in the strip.
     const tagY = frame.tagY ?? (draftLoop.value !== null ? frame.numbersY - 12 : null)
@@ -402,6 +409,13 @@ function boundaryBar(x: number, end: 'start' | 'end'): number {
   return end === 'start' ? (past ? bar + 1 : bar) : past ? bar : bar - 1
 }
 
+/** The touch target from the layout's token: 0 on the desktop, 44 on a phone (milestone 13). */
+function touchGrip(): number {
+  const element = box.value
+  if (element === null || element === undefined) return 0
+  return Number.parseFloat(getComputedStyle(element).getPropertyValue('--target-min')) || 0
+}
+
 function handleTargets(): HitTarget[] {
   const loop = props.loop
   if (loop === null) return []
@@ -410,9 +424,11 @@ function handleTargets(): HitTarget[] {
   const b = props.layout.bars.find((b) => b.bar === loop.endBar)
   const y = props.frame.notesTop
   const height = props.frame.notesBottom - y
+  // On touch the handles take a full target's width.
+  const width = Math.max(6, touchGrip())
   return [
-    { kind: 'loopStart', x: s.x(a?.startTick ?? 0) - 3, y, width: 6, height },
-    { kind: 'loopEnd', x: s.x(b?.endTick ?? 0) - 3, y, width: 6, height },
+    { kind: 'loopStart', x: s.x(a?.startTick ?? 0) - width / 2, y, width, height },
+    { kind: 'loopEnd', x: s.x(b?.endTick ?? 0) - width / 2, y, width, height },
   ]
 }
 

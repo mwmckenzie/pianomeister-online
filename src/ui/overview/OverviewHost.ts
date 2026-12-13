@@ -23,6 +23,8 @@ export interface OverviewHost {
   setLoop(range: LoopRange): void
   /** Seeks to the bar (the loop-bounds rule applies) and plays. */
   playFrom(bar: number): void
+  /** Pauses, if playing (the editor's Play from bar N is Pause while playing, milestone 13). */
+  pause(): void
   /** Loads a bookmark of the loaded song in the player (a normal load). */
   loadBookmark(id: string): void
   saveSelection(range: LoopRange): Promise<void>

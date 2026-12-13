@@ -43,6 +43,7 @@ import { useUiStateStore } from '../stores/uiStateStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useStatsStore } from '../stores/statsStore'
 import { useToastStore } from '../stores/toastStore'
+import { useFormFactor } from '../layout/useFormFactor'
 
 /**
  * The loop editor (`#/editor`, brief decisions 106–107, QGOverviewB): the loaded song as a
@@ -165,6 +166,28 @@ async function changeRange(id: string, range: LoopRange): Promise<void> {
   )
 }
 
+/*
+ * A phone (milestone 13, board phone-loop-editor): the roll at full width; under it the bookmark's
+ * line with Right hand and Left hand, then From and To with − + steppers, Play from bar N and Load
+ * in player. Play from bar N is Pause while playing, on every screen (it was Space only).
+ */
+const form = useFormFactor()
+const phone = computed(() => form.value === 'phone-portrait' || form.value === 'phone-landscape')
+function playOrPause(): void {
+  if (host === undefined) return
+  if (host.playing.value) host.pause()
+  else host.playFrom(startBar.value)
+}
+/** A stepper: the field's bar one earlier or later, as typing it would. */
+function stepField(end: 'start' | 'end', by: -1 | 1): void {
+  const b = selected.value
+  const range = selectedRange.value
+  if (b === null || range === null) return
+  const now = end === 'start' ? range.startBar : range.endBar
+  const next = resizeRange(range, end, now + by, firstBar.value, lastBar.value)
+  if (next.startBar !== range.startBar || next.endBar !== range.endBar) void changeRange(b.id, next)
+}
+
 function commitField(end: 'start' | 'end', event: Event): void {
   const b = selected.value
   const range = selectedRange.value
@@ -257,7 +280,7 @@ onMounted(() => {
         label="Zoom"
         data-testid="editor-zoom"
       />
-      <div class="hands" role="group" aria-label="Show hands">
+      <div v-if="!phone" class="hands" role="group" aria-label="Show hands">
         <label
           ><ToggleField v-model="hands.right" label="Right hand" data-testid="editor-right" />Right
           hand</label
@@ -268,7 +291,7 @@ onMounted(() => {
         >
       </div>
       <button
-        v-if="!overview.follow.value && !overview.whole.value"
+        v-if="!phone && !overview.follow.value && !overview.whole.value"
         type="button"
         class="chip"
         data-testid="editor-follow"
@@ -278,13 +301,14 @@ onMounted(() => {
       </button>
       <span class="spacer" />
       <button
+        v-if="!phone"
         type="button"
         class="outline"
-        :title="`Play from bar ${startBar}`"
+        :title="host.playing.value ? 'Pause' : `Play from bar ${startBar}`"
         data-testid="editor-play-from"
-        @click="host.playFrom(startBar)"
+        @click="playOrPause"
       >
-        Play from bar {{ startBar }}
+        {{ host.playing.value ? 'Pause' : `Play from bar ${startBar}` }}
       </button>
     </header>
     <div class="close">
@@ -344,6 +368,7 @@ onMounted(() => {
         </div>
       </div>
       <OverviewMinimap
+        v-if="!phone"
         :notes="host.song.value.notes"
         :layout="layout"
         :view="overview.view.value"
@@ -363,9 +388,30 @@ onMounted(() => {
         <p class="summary" data-testid="editor-summary">
           {{ bookmarkSummary(selected.config, lastBar, { alwaysHands: true }) }}
         </p>
+        <div v-if="phone" class="phone-hands" role="group" aria-label="Show hands">
+          <button
+            type="button"
+            class="hand"
+            :aria-pressed="hands.right"
+            data-testid="editor-right"
+            @click="hands.right = !hands.right"
+          >
+            Right hand
+          </button>
+          <button
+            type="button"
+            class="hand"
+            :aria-pressed="hands.left"
+            data-testid="editor-left"
+            @click="hands.left = !hands.left"
+          >
+            Left hand
+          </button>
+        </div>
         <div class="fields">
           <label
-            >From bar<input
+            >{{ phone ? 'From' : 'From bar'
+            }}<input
               :value="selectedRange.startBar"
               type="number"
               :min="firstBar"
@@ -374,9 +420,31 @@ onMounted(() => {
               data-testid="editor-from"
               @change="commitField('start', $event)"
               @keydown.enter="($event.target as HTMLInputElement).blur()"
-          /></label>
+            />
+            <template v-if="phone">
+              <button
+                type="button"
+                class="step"
+                aria-label="From bar earlier"
+                data-testid="editor-from-down"
+                @click.prevent="stepField('start', -1)"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                class="step"
+                aria-label="From bar later"
+                data-testid="editor-from-up"
+                @click.prevent="stepField('start', 1)"
+              >
+                +
+              </button>
+            </template></label
+          >
           <label
-            >To bar<input
+            >{{ phone ? 'To' : 'To bar'
+            }}<input
               :value="selectedRange.endBar"
               type="number"
               :min="firstBar"
@@ -385,7 +453,28 @@ onMounted(() => {
               data-testid="editor-to"
               @change="commitField('end', $event)"
               @keydown.enter="($event.target as HTMLInputElement).blur()"
-          /></label>
+            />
+            <template v-if="phone">
+              <button
+                type="button"
+                class="step"
+                aria-label="To bar earlier"
+                data-testid="editor-to-down"
+                @click.prevent="stepField('end', -1)"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                class="step"
+                aria-label="To bar later"
+                data-testid="editor-to-up"
+                @click.prevent="stepField('end', 1)"
+              >
+                +
+              </button>
+            </template></label
+          >
         </div>
         <p v-if="sameAs" class="same" data-testid="editor-same">Same settings as “{{ sameAs }}”</p>
         <p class="help">
@@ -394,10 +483,20 @@ onMounted(() => {
         </p>
         <StatsTriple :items="statItems" class="stats" />
         <div class="actions">
+          <button
+            v-if="phone"
+            type="button"
+            class="outline"
+            data-testid="editor-play-from"
+            @click="playOrPause"
+          >
+            {{ host.playing.value ? 'Pause' : `Play from ${startBar}` }}
+          </button>
           <button type="button" class="primary" data-testid="editor-load" @click="loadInPlayer">
             Load in player
           </button>
           <button
+            v-if="!phone"
             type="button"
             class="outline"
             data-testid="editor-manager"
@@ -420,7 +519,16 @@ onMounted(() => {
           Drag across the notes to select bars, or pick a bookmark below the notes to edit its
           range.
         </p>
-        <div v-if="actionRange" class="actions">
+        <div v-if="actionRange || phone" class="actions">
+          <button
+            v-if="phone"
+            type="button"
+            class="outline"
+            data-testid="editor-play-from"
+            @click="playOrPause"
+          >
+            {{ host.playing.value ? 'Pause' : `Play from ${startBar}` }}
+          </button>
           <button
             v-if="selection"
             type="button"
@@ -431,11 +539,12 @@ onMounted(() => {
             Loop these bars
           </button>
           <button
+            v-if="actionRange"
             type="button"
             :class="selection ? 'outline' : 'primary'"
             :title="`Save as bookmark (${settings.shortcutLabel('saveBookmark')})`"
             data-testid="editor-save"
-            @click="host.saveSelection(actionRange)"
+            @click="actionRange && host.saveSelection(actionRange)"
           >
             Save as bookmark
           </button>
@@ -711,5 +820,180 @@ button:focus-visible {
   height: 40px;
   border-radius: 11px;
   font-size: var(--text-md);
+}
+
+/*
+ * Milestone 13, a phone (board phone-loop-editor): the header on one row (title, zoom, ×), the
+ * roll and the lanes at full width, and the panel as a band along the bottom.
+ */
+:root[data-form^='phone'] .editor {
+  --panel-height: 112px;
+}
+
+:root[data-form='phone-portrait'] .editor {
+  --panel-height: 264px;
+}
+
+/* Upright: the title and × on the first row, the zoom choices across the second. */
+:root[data-form='phone-portrait'] .head {
+  right: 16px;
+}
+
+:root[data-form='phone-portrait'] .title {
+  max-width: calc(100% - 60px);
+}
+
+:root[data-form='phone-portrait'] .head :deep(.segmented) {
+  flex: 1 0 100%;
+}
+
+:root[data-form='phone-portrait'] .head :deep(.segment) {
+  flex: 1;
+  padding: 0 6px;
+}
+
+:root[data-form^='phone'] .head {
+  top: 8px;
+  right: calc(16px + 44px + 12px);
+  left: 16px;
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+:root[data-form^='phone'] .close {
+  top: 8px;
+  right: 16px;
+}
+
+:root[data-form^='phone'] .title {
+  font-size: var(--text-lg);
+}
+
+:root[data-form^='phone'] .work {
+  top: 60px;
+  right: 0;
+  bottom: var(--panel-height);
+  left: 0;
+  grid-template-rows: minmax(80px, 1fr) 56px;
+}
+
+:root[data-form='phone-portrait'] .work {
+  top: 104px;
+}
+
+:root[data-form^='phone'] .panel {
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  width: auto;
+  height: var(--panel-height);
+  grid-template-areas:
+    'title summary hands'
+    'fields fields actions';
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  box-shadow: inset 0 1px 0 var(--divider);
+}
+
+:root[data-form='phone-portrait'] .panel {
+  grid-template-areas:
+    'title hands'
+    'summary summary'
+    'fields fields'
+    'actions actions';
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:root[data-form^='phone'] .panel-title {
+  grid-area: title;
+}
+
+:root[data-form^='phone'] .summary {
+  grid-area: summary;
+  overflow: hidden;
+  margin: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-form^='phone'] .phone-hands {
+  display: flex;
+  grid-area: hands;
+  gap: 8px;
+}
+
+:root[data-form^='phone'] .fields {
+  display: flex;
+  grid-area: fields;
+  gap: 16px;
+}
+
+:root[data-form^='phone'] .fields label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+
+:root[data-form^='phone'] .fields input {
+  width: 56px;
+  min-height: var(--target-min);
+}
+
+:root[data-form^='phone'] .actions {
+  display: flex;
+  flex-direction: row;
+  grid-area: actions;
+  gap: 8px;
+}
+
+:root[data-form='phone-portrait'] .actions > * {
+  flex: 1;
+}
+
+:root[data-form='phone-portrait'] .fields {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+:root[data-form^='phone'] .actions button {
+  min-height: var(--target-min);
+}
+
+:root[data-form^='phone'] .help,
+:root[data-form^='phone'] .stats,
+:root[data-form^='phone'] .same {
+  display: none;
+}
+
+.hand,
+.step {
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: 0 14px;
+  border: 1px solid var(--border-field);
+  border-radius: var(--radius-md);
+  background: var(--field);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.step {
+  padding: 0;
+  font-size: var(--text-lg);
+}
+
+.hand[aria-pressed='true'] {
+  background: rgb(var(--primary-rgb) / 18%);
+  color: var(--text-1);
 }
 </style>

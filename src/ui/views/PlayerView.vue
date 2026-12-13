@@ -1264,6 +1264,9 @@ provide(overviewHostKey, {
     seekBar(bar)
     if (!playing.value) togglePlay()
   },
+  pause: () => {
+    if (playing.value) togglePlay()
+  },
   loadBookmark,
   saveSelection,
   backToPlayer: () => void router.push({ name: 'player' }),
