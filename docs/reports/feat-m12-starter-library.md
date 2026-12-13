@@ -918,3 +918,95 @@ Not in the table: 35 and 39 (to make), and the other two Clementi movements (`so
    - MuseScore can play them, but they'd show as quick extra notes on the highway at early intermediate level;
    - leave them out of the MIDI as now, or play them?
 3. **The Minuet by ear,** from the `.mid` in `pm-candidates\ours`. The Canon comes next, in rounds with you.
+
+## Round 8 (2026-12-13): listening mode's bar lines; the Minuet's ornaments; the Canon, round 1
+
+### Your answers (round 7)
+
+- **Code round 1 approved:** `5e338ce` and `b116762` are pushed to #60.
+- **The listening-mode limitation:** estimate the fix (bar lines from the player's bar map, which covers meter overrides too; the Review hands check likewise). Fix it here if it's an hour or two, as its own commit with a test.
+- **The Minuet:** play the ornaments, written out the standard way and recorded in `source.changes`; re-check hands and playability.
+- **Then the Canon's first round.**
+
+### Listening mode and the Review hands check (`bea10c5`, local, for your review)
+
+- **Size:** small, about an hour and a half, so fixed here.
+- **Listening mode:**
+  - each song in a playlist already has the bar map the player uses (with its override, or its first-bar offset);
+  - `buildTimeline` now takes each song's meter segments from that map (a new `BarMap.meterSegments()`), instead of the file's time signatures;
+  - for a song with a pickup, the grid is laid back from its bar 1 in whole bars, so the pickup sits in the song's own bar 0 and never in a bar of its own;
+  - it never reaches back past the previous song's last meter change.
+  - Without a bar map, the old behaviour stays.
+- **The Review hands check:**
+  - the worker request carries the song's meter (`SongMeter`: its override and offset, from the library entry);
+  - `reviewSongHands` builds the cages' bar map from it, so the likely-wrong-hand check groups bars as the player shows them.
+- **Tests:**
+  - `timeline.spec.ts` (3): a pickup's bar 1 and the next bar line fall where the offset puts them, with no line at the song's start; an override's meter is followed; with no bar map, a bar starts at the song as before;
+  - `reviewSongHands.spec.ts` (3, new): the planner gets the file meter by default, the offset, or the override over the offset.
+- **Brief decision 138** is corrected to match, and the roadmap item is removed.
+- **Checks:**
+  - `npm run check` passes: 1,347 unit tests in 193 files; lint 0 errors (the same 4 older warnings);
+  - `npm run test:e2e:affected`: 180 passed (chromium, now with @playlists).
+
+### The Minuet's ornaments
+
+- **Written out the standard way,** on the beat:
+  - the mordents in bars 3, 5, 11 and 13 as C–B–C, two 32nds then the rest of the note;
+  - the grace note before bar 8's A as an eighth B, resolving to the A;
+  - bar 30's short trill from the upper note: C–B–C–B in 32nds, then B.
+- **`source.changes`:** "Ornaments written out: the mordents in bars 3, 5, 11 and 13 as a quick three-note figure on the beat; the grace note before bar 8's A as an eighth on the beat; a short trill on the upper note in bar 30."
+- **Checked against Mutopia #75:** every difference is one of those ornaments; every other note matches as before.
+- **The app's checks:** 64 bars, 91 s, hands 87 % (282 right, 150 left), and it passes the playability check.
+- **The files** in `C:\Users\Matt\Music\pm-candidates\ours\` (`minuet-in-g.mid`, `.pdf`, `.musicxml`) are replaced; they're ready for your ear.
+
+### The Canon, round 1
+
+**The frame:** the same as today's file, so the tests and the benchmark stay comparable.
+
+- **The values:** the original's quarter notes are our half notes, so one cycle of the ground (D A B F♯ G D G A) takes 4 bars of 4/4 at ♩ = 100.
+- **The length:** 25 cycles (100 bars) plus a 2-bar ending gives 102 bars, about 245 s. Today's file is 102 bars, 247 s.
+- **The right hand enters at bar 5,** as in today's file.
+
+**The source of the notes:**
+
+- **Pachelbel's own lines** (violin I, and the canon voices one cycle behind it), read from Mutopia #2047, "Canon per 3 Violini e Basso" (CC BY 4.0, typeset from an IMSLP source).
+- **It's in** `pm-candidates\canon-reference\`. Pachelbel's notes are public domain, so our arrangement is ours (CC0). The typeset file is only the reference, and it's credited in `source.edition`.
+
+**The plan, cycle by cycle** (the original's 28 cycles, less 3):
+
+| Our bars | Original cycles | Right hand                                                                              | Left hand                                      | Dynamic |
+| -------- | --------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------- | ------- |
+| 1–4      | 1               | rests: the ground alone                                                                 | root and fifth held, half notes                | p       |
+| 5–8      | 2               | violin I in half notes                                                                  | the same                                       | p       |
+| 9–12     | 3               | **the canon:** violin II (cycle 2's line) over violin I, in thirds and sixths           | root, then fifth, in quarters                  | mp      |
+| 13–20    | 4–5             | violin I in quarters                                                                    | quarters, then broken eighths within an octave | mp → mf |
+| 21–28    | 6–7             | violin I in eighths (the original's 16ths)                                              | broken eighths                                 | mf      |
+| 29–36    | 8–9             | violin I's leaps; held notes of the canon voice added where the hand allows             | broken eighths                                 | mf      |
+| —        | 10–11           | **left out:** 32nd-note runs (our 16ths at ♩ = 100), beyond intermediate                |                                                |         |
+| 37–44    | 12–13           | the detached eighths (our quarters with rests), with the canon's echo in a second voice | quarters                                       | mp      |
+| 45–60    | 14–17           | 16th runs and repeated notes (our eighths)                                              | quarters, to keep the texture clear            | f       |
+| 61–64    | 18              | 16ths in pairs                                                                          | broken eighths                                 | f       |
+| —        | 19              | **left out:** the busiest mix of 16ths and 32nds                                        |                                                |         |
+| 65–84    | 20–24           | the lyrical, dotted variations, with the canon voice in thirds where it fits            | half and quarter chords                        | mp → mf |
+| 85–100   | 25–28           | the closing variations, building to chords and octaves                                  | octave bass                                    | f       |
+| 101–102  | ending          | a D major chord, held                                                                   | D octave                                       |         |
+
+**The draft of cycles 1–6** (bars 1–24, 58 s) is in `C:\Users\Matt\Music\pm-candidates\ours\`: `canon-in-d-round1.mid`, `.pdf` and `.musicxml`.
+
+- **Made by** a generator script outside the repo, as for the Minuet; MuseScore 4 renders the MIDI and the PDF.
+- **The app's checks:** 24 bars of 4/4 at ♩ = 100, D2–B5, hands 90 % (88 right, 128 left), and it passes the playability check.
+- **The PDF** shows the layout above: the ground alone in held fifths; violin I from bar 5; the canon in thirds from bar 9; then single lines over a left hand that moves from quarters to eighths.
+
+### Checks
+
+- **Docs:** only this report changes in this round's docs commit.
+- **The code:** `bea10c5` is local and waits for your review.
+- **No sound:** the candidate checks ran as a throwaway spec, deleted again; the PDFs were read as images.
+
+### Questions
+
+1. **`bea10c5`** (listening mode and the Review hands check): approve to push?
+2. **The Minuet with its ornaments,** by ear.
+3. **The Canon, round 1:**
+   - the plan: which cycles to leave out (10, 11 and 19 as proposed), and where the canon voice is added;
+   - the draft of cycles 1–6, by ear: the left hand's patterns, the dynamics, and the thirds of the canon in bars 9–12.
