@@ -120,6 +120,7 @@ The rules (also at the top of `docs/roadmap.md`, with the history):
 3. **Fixes after a merge** are `fix(mN)` PRs, where N is the milestone whose work introduced the bug, where known; otherwise the current milestone.
 4. **Small fixes found together go out together:** one PR, with each fix's milestone named in its description (rule 3 still decides the numbers), not one PR per fix.
 5. **The roadmap's history table is updated once per milestone, by that milestone's own branch:** it adds rows for everything merged since the last update. Fix PRs don't touch `docs/roadmap.md`.
+6. **Before asking for a merge, update the PR's title and description to cover the whole milestone,** not only its first round: the squash commit takes them.
 
 ## Working rules
 
