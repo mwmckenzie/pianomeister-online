@@ -730,6 +730,21 @@ The spec (scope item 2 and item 4) and brief decision 141 now say so. The tablet
   - `SampleQueue`: the limit read as each slot frees. Lowered, the loads in flight finish; raised, `poke` starts more.
   - `decodeLimit`: both limits.
 
+### CI on the pushed commits
+
+**`c1002e8` (round 3, part 1): the three swap tests failed on CI.** They passed locally, at CPU 8× too.
+
+- **What happened:**
+  - on CI's 4-core runners (headless, software WebGL, two workers), the second pass at the playing limit of 2 hadn't finished 30 s after its files were released;
+  - in the listening test the second song didn't start within 20 s of the swap.
+- **Why this PC passed:** 20 cores give a playing limit of 5. Emulating 4 cores at 8× still passed here, so the software WebGL on 4 shared cores makes the difference.
+- **The fix (`a5b13b7`):** the tests no longer depend on how fast loading is.
+  - Each test lets all but the last file in while stopped (in listening, while paused), at the idle limit.
+  - Then it releases the last file mid-song, inside the loop, or in the crossfade.
+  - What they check is unchanged: no note started twice, and playing on across the swap.
+- **CI on `a5b13b7`:** every job passes, with no flaky tests.
+- **What it says about the product:** on a weak device the second pass while a song plays may take a long time at 2 at a time. The Tab S4 run measures it, both the full piano's time and the frames, and decides whether the playing limit stays.
+
 ### Still to do in round 3
 
 - **The Tab S4:** the bench (`standard`, `samples`) and the measuring page, against the targets, once Matt connects it.
