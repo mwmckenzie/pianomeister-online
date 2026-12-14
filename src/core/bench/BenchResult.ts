@@ -2,6 +2,7 @@ import type { BenchCell, BenchSuite } from './BenchCell'
 import type { GovernorChange } from '../quality/governor'
 import type { ProbeMeasure } from '../quality/ProbeMeasure'
 import type { QualityLevel } from '../settings/QualityLevel'
+import type { ProbeEvent } from '../probe/ProbeEvent'
 import type { GpuClass } from './classifyGpu'
 
 export const BENCH_SCHEMA = 'pianomeister-bench'
@@ -28,6 +29,46 @@ export interface CostStats {
   readonly mean: number
   readonly median: number
   readonly p95: number
+}
+
+/**
+ * What the task probe saw in a cell (milestone 15), from its setup to its end: `at` is ms from
+ * the measured window's start, negative before it (the song's setup and the warm-up).
+ */
+export interface CellProbe {
+  /** Worker messages (ticks of 8 ms or more) and spans of 4 ms or more, in order. */
+  readonly events: readonly ProbeEvent[]
+  /** Every worker message, per worker and type, inside the window and before it. */
+  readonly messages: readonly ProbeMessages[]
+  /** Events the probe couldn't keep (its limit). */
+  readonly overflow: number
+}
+
+export interface ProbeMessages {
+  readonly worker: string
+  readonly type: string
+  /** Before the window (setup and warm-up) or in it. */
+  readonly when: 'before' | 'window'
+  readonly count: number
+  readonly totalMs: number
+  readonly longestMs: number
+  /** The longest one's start, ms from the window's start. */
+  readonly longestAt: number
+}
+
+/**
+ * A long animation frame before the window opened (milestone 15): the setup's and the warm-up's,
+ * which LongTasks leaves out. `endsInWindow`: it ran on past the window's start, so the notes
+ * it held up count in the window while it doesn't.
+ */
+export interface EarlyFrame {
+  /** ms from the window's start (negative). */
+  readonly at: number
+  readonly ms: number
+  readonly blockingMs: number
+  readonly endsInWindow: boolean
+  /** Its longest scripts: invoker, function and file, and ms. */
+  readonly scripts: readonly { readonly name: string; readonly ms: number }[]
 }
 
 export interface LongTasks {
@@ -167,6 +208,10 @@ export interface CellResult {
     /** Not done within the cell's limit (SECOND_PASS_LIMIT_SEC): `ms` is how long it was given. */
     readonly unfinished?: boolean
   }
+  /** The task probe (milestone 15): worker messages and spans, setup to end. */
+  readonly probe?: CellProbe
+  /** Long frames before the window opened, at most 20 (milestone 15). */
+  readonly beforeWindow?: readonly EarlyFrame[]
 }
 
 /** One `auto` cell: the level Auto drew at, its changes, and the budget it was judged against. */
