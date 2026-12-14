@@ -14,8 +14,8 @@ interface TwoPassOptions<B> {
   readonly first: SmplrPreset
   /** Fetches and decodes one sample. */
   readonly load: (sample: string) => Promise<B>
-  /** How many second-pass samples load at once (decodeLimit); the first pass loads all at once. */
-  readonly limit: number
+  /** How many second-pass samples load at once, read as each slot frees (decodeLimit); the first pass loads all at once. */
+  readonly limit: () => number
   /** Makes every instrument from the first pass's buffers; resolves once they're all ready. */
   readonly instruments: (
     preset: SmplrPreset,
@@ -72,6 +72,11 @@ export class TwoPassPiano<B> {
     this.range = { low, high }
   }
 
+  /** The limit may have changed (a song started or stopped): the queue reads it again. */
+  limitChanged(): void {
+    this.queue.poke()
+  }
+
   /** No new loads start, and no swap happens. */
   stop(): void {
     this.queue.stop()
@@ -99,8 +104,11 @@ export class TwoPassPiano<B> {
     let loaded = 0
     this.report(0, names.length)
     try {
-      const result = await this.queue.run(names, names.length, rank, () =>
-        this.report(++loaded, names.length),
+      const result = await this.queue.run(
+        names,
+        () => names.length,
+        rank,
+        () => this.report(++loaded, names.length),
       )
       if (this.queue.isStopped) {
         resolveFirst()

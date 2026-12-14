@@ -63,6 +63,7 @@ try {
         run,
         throttle,
         ...row,
+        playable: Math.max(row.song, row['samples-first']),
         firstAfterSong: row['samples-first'] - row.song,
         fullAfterSong: row['samples-full'] - row.song,
       }),

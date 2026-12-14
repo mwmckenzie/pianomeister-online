@@ -60,6 +60,22 @@ export class PlaybackSession {
     })
     this.ready = this.output.ready
     this.full = this.output.full
+    // Start-up marks for the benchmark (milestone 11, 14), when each pass is in. pm-samples keeps
+    // meaning the full piano, so earlier runs still compare.
+    const mark = (name: string) => {
+      if (performance.getEntriesByName(name).length === 0) performance.mark(name)
+    }
+    this.ready.then(
+      () => mark('pm-samples-first'),
+      () => {},
+    )
+    void this.full.then((full) => {
+      if (!full) return
+      mark('pm-samples-full')
+      mark('pm-samples')
+    })
+    // The second pass loads fewer samples at once while a song plays (milestone 14).
+    this.bus.on('stateChange', ({ state }) => this.output.setPlaying(state === 'playing'))
     this.scheduler = new AudioScheduler({
       transport: this.transport,
       bus: this.bus,

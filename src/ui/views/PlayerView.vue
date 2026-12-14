@@ -490,14 +490,10 @@ function attachSession(): PlaybackSession {
   void playback.full.then((full) => {
     if (!full || unmounted) return
     samplesFull.value = true
-    markOnce('pm-samples-full')
-    // Today's mark keeps meaning the full piano, so earlier bench runs still compare.
-    markOnce('pm-samples')
   })
   playback.ready.then(
     () => {
       samplesReady.value = true
-      markOnce('pm-samples-first')
       if (waitingToPlay.value && !unmounted && !listening.active) {
         waitingToPlay.value = false
         void playback.play()

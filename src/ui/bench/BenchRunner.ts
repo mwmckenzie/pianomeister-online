@@ -290,12 +290,17 @@ async function measure(
     recorder.start()
     const measuredFrom = performance.now()
     // The samples suite's probe (milestone 14): the second pass again, measured while it loads.
+    // Its worst case: started paused, so a full batch at the idle limit is in flight when Play
+    // is pressed and the limit drops.
     const secondPass: { done: { ms: number; full: boolean } | null } = { done: null }
     const reloading = cell.probe === SECOND_PASS_PROBE
     if (reloading) {
+      transport.pause()
       void session.output.reloadSecondPass().then((full) => {
         secondPass.done = { ms: Math.round(performance.now() - measuredFrom), full }
       })
+      await wait(0.05, signal)
+      await session.play()
     }
     /** Measures `share` of the cell: its seconds, or its frames on software WebGL. */
     const measured = async (share: number) => {

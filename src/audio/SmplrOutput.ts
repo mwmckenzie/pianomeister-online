@@ -87,6 +87,8 @@ export class SmplrOutput implements AudioOutput {
   readonly full: Promise<boolean>
   private readonly piano: TwoPassPiano<AudioBuffer>
   private releaseSecondPass = () => {}
+  /** A song playing: the second pass loads fewer at once (decodeLimit). */
+  private playing = false
   /** `countStarts` (tests): every note's stopId once started, and how many started again. */
   private readonly started: Set<string | number> | null
   private doubled = 0
@@ -148,7 +150,7 @@ export class SmplrOutput implements AudioOutput {
         options.softLowPass ?? true,
       ),
       load: (sample) => this.fetchSample(options.baseUrl, sample, format),
-      limit: decodeLimit(navigator.hardwareConcurrency),
+      limit: () => decodeLimit(navigator.hardwareConcurrency, this.playing),
       instruments: (preset, buffers) => this.makeInstruments(preset, buffers),
       stayOnFirst: options.stayOnFirst ?? false,
       secondPassAfter: new Promise<void>((resolve) => (this.releaseSecondPass = resolve)),
@@ -161,6 +163,13 @@ export class SmplrOutput implements AudioOutput {
   /** Where the loading is: the first pass, the first pass playing, or the full piano. */
   get stage(): SampleStage {
     return this.piano.stage
+  }
+
+  /** A song started or stopped: the second pass's limit follows (decodeLimit). */
+  setPlaying(playing: boolean): void {
+    if (playing === this.playing) return
+    this.playing = playing
+    this.piano.limitChanged()
   }
 
   /** Lets the second pass start: a song is open (or the page won't open one). */

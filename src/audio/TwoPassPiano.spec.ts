@@ -57,7 +57,7 @@ function setUp(
     full,
     first,
     load,
-    limit: 3,
+    limit: () => 3,
     instruments: (preset, buffers) => {
       for (let i = 0; i < 48; i++) pianos.push(new FakePiano(preset, buffers))
       return Promise.resolve(pianos)
