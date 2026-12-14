@@ -7,8 +7,6 @@ import type { ScheduledNote } from '@/core/transport/ScheduledNote'
 
 import type { AudioOutput } from './AudioOutput'
 import { decodeLimit } from './decodeLimit'
-import { DEFAULT_FIRST_PASS } from './FIRST_PASS_CANDIDATES'
-import type { FirstPassCandidate } from './FirstPassCandidate'
 import { firstPassPreset } from './firstPassPreset'
 import type { OutputGains } from './OutputGains'
 import type { PianoInstrument } from './PianoInstrument'
@@ -83,7 +81,7 @@ interface Pending {
 export class SmplrOutput implements AudioOutput {
   /** The first pass is ready: every key plays (milestone 14). */
   readonly ready: Promise<void>
-  /** True once the full piano plays; false if it never will (a failed file, `stayOnFirst`). */
+  /** True once the full piano plays; false if it never will (a file failed twice). */
   readonly full: Promise<boolean>
   private readonly piano: TwoPassPiano<AudioBuffer>
   private releaseSecondPass = () => {}
@@ -118,12 +116,6 @@ export class SmplrOutput implements AudioOutput {
     options: {
       readonly baseUrl: string
       readonly onProgress?: (progress: SampleProgress) => void
-      /** The first pass's samples (listening checks: `?firstpass=`). */
-      readonly firstPass?: FirstPassCandidate
-      /** Velocities up to 40 through a 1 kHz low-pass on the first pass (default on). */
-      readonly softLowPass?: boolean
-      /** Never load the second pass (`?samples=first`). */
-      readonly stayOnFirst?: boolean
       /** Records each note's start, so tests can tell that none starts twice. */
       readonly countStarts?: boolean
     },
@@ -144,15 +136,10 @@ export class SmplrOutput implements AudioOutput {
     const format = sampleFormat(full.samples.formats)
     this.piano = new TwoPassPiano<AudioBuffer>({
       full,
-      first: firstPassPreset(
-        full,
-        options.firstPass ?? DEFAULT_FIRST_PASS,
-        options.softLowPass ?? true,
-      ),
+      first: firstPassPreset(full),
       load: (sample) => this.fetchSample(options.baseUrl, sample, format),
       limit: () => decodeLimit(navigator.hardwareConcurrency, this.playing),
       instruments: (preset, buffers) => this.makeInstruments(preset, buffers),
-      stayOnFirst: options.stayOnFirst ?? false,
       secondPassAfter: new Promise<void>((resolve) => (this.releaseSecondPass = resolve)),
       onProgress: options.onProgress,
     })

@@ -8,7 +8,7 @@ import { selfHostedPianoPreset } from './selfHostedPianoPreset'
 import { TwoPassPiano } from './TwoPassPiano'
 
 const full = selfHostedPianoPreset('')
-const first = firstPassPreset(full, 'mf3', true)
+const first = firstPassPreset(full)
 const FIRST = new Set(presetSamples(first))
 const ALL = presetSamples(full)
 
@@ -30,9 +30,7 @@ class FakePiano {
 const settle = () => new Promise<void>((r) => setTimeout(r, 0))
 
 /** The passes over loads that finish when the test says (or at once, `instant`). */
-function setUp(
-  options: { instant?: boolean; stayOnFirst?: boolean; fails?: string; after?: Promise<void> } = {},
-) {
+function setUp(options: { instant?: boolean; fails?: string; after?: Promise<void> } = {}) {
   const started: string[] = []
   const live = { count: 0, most: 0 }
   const pending: (() => void)[] = []
@@ -62,7 +60,6 @@ function setUp(
       for (let i = 0; i < 48; i++) pianos.push(new FakePiano(preset, buffers))
       return Promise.resolve(pianos)
     },
-    stayOnFirst: options.stayOnFirst,
     secondPassAfter: options.after,
     onProgress: (p) => progress.push(p),
   })
@@ -158,15 +155,6 @@ describe('TwoPassPiano (milestone 14)', () => {
     })
     start()
     expect(await t.passes.full).toBe(true)
-    t.error.mockRestore()
-  })
-
-  it('?samples=first: the second pass never loads', async () => {
-    const t = setUp({ instant: true, stayOnFirst: true })
-    await t.passes.firstPass
-    expect(await t.passes.full).toBe(false)
-    expect(t.started).toHaveLength(FIRST.size)
-    expect(t.passes.stage).toBe('basic')
     t.error.mockRestore()
   })
 

@@ -1,7 +1,5 @@
 import type { SmplrGroup, SmplrPreset } from 'smplr'
 
-import { FIRST_PASS_CANDIDATES } from './FIRST_PASS_CANDIDATES'
-import type { FirstPassCandidate } from './FirstPassCandidate'
 import { spreadRegions } from './spreadRegions'
 
 /** The lowest and highest keys of a piano (A0, C8). */
@@ -10,6 +8,12 @@ const HIGHEST = 108
 /** Today's softest group (smplr's piano): velocities up to 40 through a 1 kHz low-pass. */
 const SOFT_TOP = 40
 const SOFT_CUTOFF_HZ = 1000
+/**
+ * The first pass, chosen in milestone 14 (round 1's table, Matt's listening check): the Mf group
+ * (with MF), the group of velocities 85–100, one sample about every 3 semitones.
+ */
+const FIRST_PASS_VELOCITY = 85
+const FIRST_PASS_STEP = 3
 
 type Sample = { readonly pitch: number; readonly sample: string }
 
@@ -35,31 +39,17 @@ function every(samples: readonly Sample[], step: number): Sample[] {
 }
 
 /**
- * The first pass's preset (milestone 14): a subset of the full piano's samples, each stretched
- * over its neighbours, so every key plays at every velocity. One group per layer, the layers
- * splitting the velocities between them; with `softLowPass`, velocities up to 40 also get today's
- * 1 kHz low-pass (the same files, darker). Everything else (defaults, sample locations) is the
- * full preset's.
+ * The first pass's preset (milestone 14, brief decision 141): 29 of the full piano's samples, the
+ * Mf group's every 3 semitones, each stretched over its neighbours (2 semitones at most), so every
+ * key plays at every velocity. Velocities up to 40 also get today's 1 kHz low-pass (the same
+ * files, darker). Everything else (defaults, sample locations) is the full preset's.
  */
-export function firstPassPreset(
-  full: SmplrPreset,
-  candidate: FirstPassCandidate,
-  softLowPass: boolean,
-): SmplrPreset {
-  const layers = FIRST_PASS_CANDIDATES[candidate]
-  const groups: SmplrGroup[] = []
-  layers.forEach((layer, i) => {
-    const all = layerOf(full, layer.velocity)
-    const regions = spreadRegions(layer.step === null ? all : every(all, layer.step))
-    const low = i === 0 ? 1 : layer.velocity
-    const high = i === layers.length - 1 ? 127 : (layers[i + 1]?.velocity ?? 128) - 1
-    if (softLowPass && low <= SOFT_TOP) {
-      groups.push({ velRange: [low, SOFT_TOP], lpfCutoffHz: SOFT_CUTOFF_HZ, regions })
-      if (high > SOFT_TOP) groups.push({ velRange: [SOFT_TOP + 1, high], regions })
-    } else {
-      groups.push({ velRange: [low, high], regions })
-    }
-  })
+export function firstPassPreset(full: SmplrPreset): SmplrPreset {
+  const regions = spreadRegions(every(layerOf(full, FIRST_PASS_VELOCITY), FIRST_PASS_STEP))
+  const groups: SmplrGroup[] = [
+    { velRange: [1, SOFT_TOP], lpfCutoffHz: SOFT_CUTOFF_HZ, regions },
+    { velRange: [SOFT_TOP + 1, 127], regions },
+  ]
   return { ...full, groups }
 }
 

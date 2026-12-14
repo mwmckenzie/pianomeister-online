@@ -232,18 +232,19 @@ test('@playlists listening waits for the first pass; the full piano takes over d
   expect(errors).toEqual([])
 })
 
-test('@player ?samples=first stays on the first pass: "Basic piano", no second pass requested', async ({
+test('@player the first pass is 29 files: "Basic piano" and Play once they are in, the rest held', async ({
   page,
 }) => {
-  const requests: string[] = []
-  page.on('request', (r) => {
-    if (r.url().includes('/samples/')) requests.push(r.url())
-  })
-  await page.goto('./#/?samples=first')
+  const samples = await holdSamples(page, 0)
+  await page.goto('./#/?stats=1')
+  await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
+  // Only the first pass is asked for while it loads: the second waits for it.
+  await expect.poll(() => samples.held(), { timeout: 30_000 }).toBe(FIRST_PASS_FILES)
+  await samples.allow(FIRST_PASS_FILES)
   await expect(status(page)).toHaveText('Basic piano', { timeout: 30_000 })
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page.getByTestId('transport-state')).toHaveText('playing')
   await expect.poll(() => barOf(page)).toBeGreaterThanOrEqual(2)
-  expect(requests).toHaveLength(FIRST_PASS_FILES)
   await expect(status(page)).toHaveText('Basic piano')
+  await samples.release()
 })

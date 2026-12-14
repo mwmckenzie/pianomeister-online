@@ -26,8 +26,6 @@ interface TwoPassOptions<B> {
    * absent, it starts once the first pass is in.
    */
   readonly secondPassAfter?: Promise<void>
-  /** `?samples=first`: never load the second pass (listening checks). */
-  readonly stayOnFirst?: boolean
   readonly onProgress?: (progress: SampleProgress) => void
 }
 
@@ -40,7 +38,7 @@ interface TwoPassOptions<B> {
  */
 export class TwoPassPiano<B> {
   readonly firstPass: Promise<void>
-  /** True once the full piano plays; false if it never will (a failure, `stayOnFirst`, stopped). */
+  /** True once the full piano plays; false if it never will (a failure, stopped). */
   readonly full: Promise<boolean>
   private stageNow: SampleStage = 'loading'
   private range: { readonly low: number; readonly high: number } | null = null
@@ -98,7 +96,7 @@ export class TwoPassPiano<B> {
   }
 
   private async run(resolveFirst: () => void, rejectFirst: (e: unknown) => void): Promise<boolean> {
-    const { first, stayOnFirst = false } = this.options
+    const { first } = this.options
     const names = presetSamples(first)
     const rank = sampleRank(this.options.full, () => this.range)
     let loaded = 0
@@ -127,7 +125,7 @@ export class TwoPassPiano<B> {
     }
     this.stageNow = 'basic'
     resolveFirst()
-    if (stayOnFirst || this.queue.isStopped) {
+    if (this.queue.isStopped) {
       this.report(0, 0)
       return false
     }

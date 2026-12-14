@@ -5,25 +5,17 @@ import { sampleOptions } from './sampleOptions'
 
 const at = (hash: string, search = '') => sampleOptions({ hash, search })
 
-describe('sampleOptions (milestone 14: the listening check)', () => {
-  it('defaults: the default first pass, soft low-pass on, the second pass loads', () => {
-    expect(at('#/')).toEqual({ softLowPass: true, stayOnFirst: false, countStarts: false })
+describe('sampleOptions (milestone 14)', () => {
+  it('by default, note starts are not counted', () => {
+    expect(at('#/')).toEqual({ countStarts: false })
   })
 
-  it("reads the hash route's query, and the query before the hash", () => {
-    expect(at('#/?samples=first&firstpass=pp-mf6&softlpf=off')).toEqual({
-      firstPass: 'pp-mf6',
-      softLowPass: false,
-      stayOnFirst: true,
-      countStarts: false,
-    })
-    expect(at('#/', '?firstpass=mp3&stats=1')).toMatchObject({
-      firstPass: 'mp3',
-      countStarts: true,
-    })
+  it("stats=1, in the hash route's query or the query before the hash", () => {
+    expect(at('#/?stats=1')).toEqual({ countStarts: true })
+    expect(at('#/', '?stats=1')).toEqual({ countStarts: true })
   })
 
-  it('an unknown candidate is ignored', () => {
-    expect(at('#/?firstpass=nope')).not.toHaveProperty('firstPass')
+  it('the listening flags are gone: they change nothing', () => {
+    expect(at('#/?samples=first&firstpass=pp-mf6&softlpf=off')).toEqual({ countStarts: false })
   })
 })
