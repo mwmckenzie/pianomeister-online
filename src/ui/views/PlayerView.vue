@@ -1735,6 +1735,11 @@ onMounted(() => {
         seek: (seconds: number) => session?.transport.seekToSeconds(seconds),
       },
       pianomeisterEngineStats: stats,
+      // The piano's loading (milestone 14): its stage, and notes started (none twice).
+      pianomeisterSamples: {
+        stage: () => session?.output.stage ?? null,
+        starts: () => session?.output.starts ?? null,
+      },
       // How often this view rendered: the HUD keeps it to its changes (milestone 11 Phase 1c).
       pianomeisterPlayerRenders: () => playerRenders,
       pianomeisterRenderInfo: renderInfo,
