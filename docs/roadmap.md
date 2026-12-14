@@ -511,6 +511,7 @@ The section of that name at the end of this file.
 
 ## Other ideas (unscheduled)
 
+- **Piano memory** _(milestone 14, round 1)_: the decoded piano holds 535 MB of audio (226 stereo samples, 1,461 s, at 48 kHz; 492 MB at 44.1 kHz), a large share of a 4 GB tablet's memory. Shrinking it changes the piano (shorter tails, a lower sample rate, mono for some notes), so it needs a listening check of its own. Measured in `docs/reports/feat-m14-two-pass-samples.md`, round 1.
 - **Touch polish** _(milestone 13, round 6)_: what the touch audit left open, each small:
   - the custom-setup hint ("Doesn't match a bookmark …") is only in a hover title (finding 6);
   - the timeline's bar numbers are 10 px (finding 9);
