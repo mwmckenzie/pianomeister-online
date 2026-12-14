@@ -1,0 +1,45 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Sample loading measurement</title>
+    <style>
+      body {
+        font: 14px system-ui;
+        margin: 16px;
+        background: #111;
+        color: #ddd;
+      }
+      pre {
+        white-space: pre-wrap;
+        font-size: 12px;
+      }
+      button {
+        font-size: 18px;
+        padding: 8px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Sample loading (silent: nothing reaches the speakers)</h1>
+    <p>
+      <label>Label <input id="label" value="desktop" /></label>
+    </p>
+    <p>
+      <button id="run">Run</button>
+      <button id="tablet">Run on a tablet (one phase per page load)</button>
+      <button id="reset">Clear a stopped run</button>
+    </p>
+    <p>
+      <label
+        ><input type="checkbox" id="skip" /> Skip decoding the full set all at once (memory; ticked
+        when the device reports 4 GB or less)</label
+      >
+    </p>
+    <p id="state"></p>
+    <canvas id="c" width="300" height="40"></canvas>
+    <pre id="out"></pre>
+    <script type="module" src="measure.js"></script>
+  </body>
+</html>

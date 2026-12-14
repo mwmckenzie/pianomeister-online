@@ -23,7 +23,8 @@ export type BenchSegment =
  * playing at Auto, the governor watched (milestone 11 Phase 3b).
  */
 /** `seam`: the playlist seam at each level, ahead of it and across it, twice (milestone 11 Phase 4). */
-export type BenchSuite = 'smoke' | 'standard' | 'full' | 'clock' | 'auto' | 'seam'
+/** `samples`: frame times with and without the piano's second pass loading (milestone 14). */
+export type BenchSuite = 'smoke' | 'standard' | 'full' | 'clock' | 'auto' | 'seam' | 'samples'
 
 /** One thing to measure: a look at a quality level over a piece of music. */
 export interface BenchCell {

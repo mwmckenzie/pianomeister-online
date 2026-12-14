@@ -14,6 +14,7 @@ import {
 } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 
+import type { SampleProgress } from '@/audio/SampleProgress'
 import type { CommandId } from '@/core/commands/CommandId'
 import { panelsOver, PHONE_LANDSCAPE_TOP_BAND } from '@/core/layout/formFactorOf'
 import { zoneBelow } from '@/core/zone/zoneBelow'
@@ -149,13 +150,16 @@ let listener: ListeningController | null = null
 
 const entry = shallowRef<LibraryEntry | null>(null)
 const loaded = shallowRef<LoadedSong | null>(null)
+/** The first pass of piano samples is in: every key plays (milestone 14). */
 const samplesReady = ref(false)
+/** The full piano is in (the bench waits for it). */
+const samplesFull = ref(false)
 /**
  * Play pressed before the samples are ready: playback starts by itself once they are, from where
  * the playhead is (milestone 11 Phase 1c). Play again, Esc, a seek or another song cancel it.
  */
 const waitingToPlay = ref(false)
-const sampleProgress = ref({ loaded: 0, total: 0 })
+const sampleProgress = ref<SampleProgress>({ stage: 'loading', loaded: 0, total: 0 })
 const error = ref('')
 
 const pickerOpen = ref(false)
@@ -370,7 +374,9 @@ const playLabel = computed(() => {
   return hudState.value === 'playing' ? 'Pause' : 'Play'
 })
 const sampleStatus = computed(() => {
-  if (samplesReady.value) return 'loaded'
+  if (samplesFull.value) return 'loaded'
+  // The second pass loading (or the first pass kept): quiet until the full piano takes over.
+  if (samplesReady.value) return 'Basic piano'
   const { loaded: done, total } = sampleProgress.value
   return total > 0 ? `loading ${done}/${total}` : 'loading…'
 })
@@ -480,13 +486,14 @@ function attachSession(): PlaybackSession {
   }
   if (loop.value !== null) loopDraft.value = loop.value
   applyPractice()
-  stopProgress = playback.onSampleProgress(
-    (done, total) => (sampleProgress.value = { loaded: done, total }),
-  )
+  stopProgress = playback.onSampleProgress((progress) => (sampleProgress.value = progress))
+  void playback.full.then((full) => {
+    if (!full || unmounted) return
+    samplesFull.value = true
+  })
   playback.ready.then(
     () => {
       samplesReady.value = true
-      markOnce('pm-samples')
       if (waitingToPlay.value && !unmounted && !listening.active) {
         waitingToPlay.value = false
         void playback.play()
@@ -1595,7 +1602,8 @@ function releaseBench(): void {
 }
 
 const benchHost: BenchHost = {
-  ready: samplesReady,
+  // The full piano: frame times free of the second pass, and comparable with earlier runs.
+  ready: samplesFull,
   engine: () => engine,
   session: () => session,
   begin: beginBench,
@@ -1723,6 +1731,11 @@ onMounted(() => {
         seek: (seconds: number) => session?.transport.seekToSeconds(seconds),
       },
       pianomeisterEngineStats: stats,
+      // The piano's loading (milestone 14): its stage, and notes started (none twice).
+      pianomeisterSamples: {
+        stage: () => session?.output.stage ?? null,
+        starts: () => session?.output.starts ?? null,
+      },
       // How often this view rendered: the HUD keeps it to its changes (milestone 11 Phase 1c).
       pianomeisterPlayerRenders: () => playerRenders,
       pianomeisterRenderInfo: renderInfo,
@@ -2273,9 +2286,12 @@ ${customHint}`
               >Waiting for piano samples ·
             </span>
             <span v-else-if="!samplesReady">Piano samples </span>
-            <span :class="{ 'visually-hidden': samplesReady }" data-testid="sample-status">{{
-              sampleStatus
-            }}</span>
+            <span
+              :class="{ 'visually-hidden': samplesFull }"
+              :data-stage="sampleProgress.stage"
+              data-testid="sample-status"
+              >{{ sampleStatus }}</span
+            >
             <span class="visually-hidden" data-testid="transport-state">{{ hudState }}</span>
             <span v-if="error" class="visually-hidden" data-testid="player-error">{{ error }}</span>
           </p>

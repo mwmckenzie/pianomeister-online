@@ -48,6 +48,7 @@ function setUp(
   lookB: string | null = null,
   stages: readonly Stage[] = [],
   ahead = false,
+  samplesPending = false,
 ) {
   const clock = { now: 0 }
   const overlay = vi.fn<(s: unknown) => void>()
@@ -70,9 +71,14 @@ function setUp(
     ),
     crossfade: vi.fn<() => void>(),
   }
+  let samplesIn = () => {}
+  const samples = samplesPending
+    ? new Promise<void>((resolve) => (samplesIn = resolve))
+    : Promise.resolve()
   const session = {
     transport,
     output,
+    ready: samples,
     context: { currentTime: 0 },
     setMuted: () => {},
     play: () => {
@@ -192,6 +198,7 @@ function setUp(
     runIdle,
     idleOnce,
     showTimeline,
+    samplesIn: () => samplesIn(),
   }
 }
 
@@ -314,6 +321,19 @@ describe('ListeningController builds the seam ahead (milestone 11 Phase 4)', () 
 
 // Song a ends at 60.5 s (its release): the prepare window starts 12 s before that.
 const SEEK_BAR_29 = 29 // 56 s: 4.5 s before the end
+
+describe('ListeningController and the piano loading (milestone 14)', () => {
+  it('a playlist started while the piano loads plays once its first pass is in', async () => {
+    const t = setUp(2, null, [], false, true)
+    const started = t.listener.start(t.playlist, 0)
+    await settle()
+    await settle()
+    expect(t.transport.state).toBe('stopped')
+    t.samplesIn()
+    await started
+    expect(t.transport.state).toBe('playing')
+  })
+})
 
 describe('ListeningController seeking', () => {
   it('a seek into the prepare window loads the next song first, then lands with it placed', async () => {

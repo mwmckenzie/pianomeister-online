@@ -60,8 +60,13 @@ test('@bench a run gives a file, notices a hidden tab and leaves everything as i
       frames: { frames: number }
     }[]
     device: { gpu: string | null }
+    startUp: { samplesLoaded: number; samplesFirst: number; samplesFull: number }
   }
   expect(run.schema).toBe('pianomeister-bench')
+  // Milestone 14: the first pass before the full piano; samplesLoaded is the full piano.
+  expect(run.startUp.samplesFirst).toBeGreaterThan(0)
+  expect(run.startUp.samplesFull).toBeGreaterThanOrEqual(run.startUp.samplesFirst)
+  expect(run.startUp.samplesLoaded).toBe(run.startUp.samplesFull)
   expect(run.cells.map((c) => c.cell.segment)).toEqual(['normal', 'dense', 'idle'])
   for (const cell of run.cells) expect(cell.renderer.drawCalls).toBeGreaterThan(5)
 

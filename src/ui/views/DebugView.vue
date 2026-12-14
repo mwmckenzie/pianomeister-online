@@ -44,7 +44,10 @@ const hasBarZero = ref(false)
 const pedalList = ref<string[]>([])
 
 const samplesReady = ref(false)
-const sampleProgress = ref({ loaded: 0, total: 0 })
+const sampleProgress = ref<{ readonly loaded: number; readonly total: number }>({
+  loaded: 0,
+  total: 0,
+})
 const audioState = ref('suspended')
 
 const overrideEnabled = ref(false)
@@ -249,10 +252,10 @@ const onGesture = () => void unlockAudio()
 
 onMounted(() => {
   session = sharedSession()
+  // No song here to wait for: the rest of the piano may load at once (milestone 14).
+  session.output.startSecondPass()
   audioState.value = session.context.state
-  unsubscribe.push(
-    session.onSampleProgress((done, total) => (sampleProgress.value = { loaded: done, total })),
-  )
+  unsubscribe.push(session.onSampleProgress((progress) => (sampleProgress.value = progress)))
   session.ready.then(
     () => (samplesReady.value = true),
     (e: unknown) => (error.value = `Samples failed to load: ${String(e)}`),

@@ -157,6 +157,16 @@ export interface CellResult {
   readonly auto?: AutoCell
   /** The `controls` cell's actions, each timed (milestone 11 Phase 4). */
   readonly controls?: readonly ControlTiming[]
+  /**
+   * The `samples` suite's probe cells (milestone 14): how long the second pass took, ms, and
+   * whether the full piano came back; the cell measures at least that long.
+   */
+  readonly secondPass?: {
+    readonly ms: number
+    readonly full: boolean
+    /** Not done within the cell's limit (SECOND_PASS_LIMIT_SEC): `ms` is how long it was given. */
+    readonly unfinished?: boolean
+  }
 }
 
 /** One `auto` cell: the level Auto drew at, its changes, and the budget it was judged against. */
@@ -229,6 +239,12 @@ export interface BenchRun {
     readonly samplesLoaded: number | null
     /** The first frame with a song (milestone 11 Phase 3); absent in older runs. */
     readonly firstFrame?: number | null
+    /**
+     * The piano's first pass and full set ready (milestone 14); absent in older runs.
+     * `samplesLoaded` is the full set too, as before.
+     */
+    readonly samplesFirst?: number | null
+    readonly samplesFull?: number | null
   }
   readonly flags: readonly string[]
   readonly cells: readonly CellResult[]
