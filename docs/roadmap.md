@@ -86,12 +86,13 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 11   | **Performance on weak hardware**             | Benchmark mode first (Phase 0), then wasted work, the renderer, quality levels with an automatic governor, timing under load, CI guard; a PR per phase. Brief: `docs/milestones/m11-performance.md`. Close-out: `docs/reports/feat-m11-phase5-ci.md`, "Milestone 11 close-out"                              | ✅ done |
 | 12   | **Starter library**                          | About 40–45 well-known piano pieces that anyone may use and redistribute (public domain compositions, freely licensed MIDI), beginner to advanced. Spec: `docs/milestones/m12.md`                                                                                                                           | ✅ done |
 | 13   | **Mobile and touch**                         | Every page laid out for phones and tablets (portrait and landscape) and every control usable by touch; phone first. Spec: `docs/milestones/m13.md`                                                                                                                                                          | ✅ done |
+| 14   | **Two-pass sample loading**                  | A small first set of piano samples, enough to play every key, so a song can be played within seconds on weak hardware; the full piano follows in the background and takes over without a click, gap or doubled note. Spec: `docs/milestones/m14.md`                                                         | started |
 
 ### Planned, in order _(numbered when each starts)_
 
 1. ✅ **Saved-look fix:** `fix(m9.1)`, #58 ("Saved look lost on reload within milliseconds of saving", below).
 2. ✅ **Mobile and touch:** milestone 13, #62 (spec `docs/milestones/m13.md`).
-3. **Two-pass sample loading.**
+3. **Two-pass sample loading:** milestone 14, started (spec `docs/milestones/m14.md`).
 4. **Offline:** a service worker (brief decision 33).
 5. **MIDI input.**
 6. **Practice analysis page.**
@@ -482,10 +483,11 @@ A `fix(m9.1)` PR: saved looks moved to the database in milestone 9.1, whose work
 - Touch pinch zoom on the Review page (drag pans and the buttons zoom since milestone 10.5).
 - The spec replaces these notes where they differ.
 
-### Two-pass sample loading _(next after milestone 13)_
+### Two-pass sample loading _(milestone 14, started 2026-12-14; spec `docs/milestones/m14.md`)_
 
 - **Raised in priority** _(Galaxy Tab S4, milestone 11 Phase 3, `test-results/bench/bench-tablet-2026-12-10-1938.json`)_: on the tablet the samples finished loading at **23.4 s**, the first frame came at 11.1 s and the song opened at 5.2 s (production build over USB port forwarding, so no network delay is counted). Load the middle octaves first so a tablet can play within seconds.
 - **Sample decoding is CPU-bound (1.0–1.3 s):** consider with two-pass loading. Locally all 177 files (14.9 MB) download in 0.15–0.2 s, then take 1.0–1.3 s more to decode (milestone 11 Phase 1c report, round 1), so a first pass of fewer samples would shorten decoding as well as download.
+- The spec replaces these notes where they differ.
 
 ### Offline
 
