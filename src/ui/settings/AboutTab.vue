@@ -1,6 +1,9 @@
 <script setup lang="ts">
 const emit = defineEmits<{ navigate: [] }>()
 const version = __APP_VERSION__
+/** The notices on GitHub: the repository is public, and the built site doesn't serve the file. */
+const NOTICES_URL =
+  'https://github.com/mwmckenzie/pianomeister-online/blob/main/THIRD_PARTY_NOTICES.md'
 </script>
 
 <template>
@@ -12,6 +15,7 @@ const version = __APP_VERSION__
       A piano practice visualizer: songs scroll down a note highway to a 3D keyboard, with bar-based
       practice tools. Everything stays in this browser; nothing is uploaded.
     </p>
+    <p class="text" data-testid="about-copyright">© 2026 Matthew McKenzie. All rights reserved.</p>
     <h3 class="section-caps">Credits</h3>
     <ul class="text">
       <li>Piano: Splendid Grand Piano samples (public domain), played with smplr (MIT).</li>
@@ -29,7 +33,17 @@ const version = __APP_VERSION__
       </RouterLink>
       measures how smoothly the player runs on this device.
     </p>
-    <p class="text">Full credits are in docs/CREDITS.md in the source repository.</p>
+    <p class="text">
+      The songs, the piano samples, the font and the software in the app keep their own licences:
+      <a
+        :href="NOTICES_URL"
+        class="link touch-hit"
+        target="_blank"
+        rel="noopener"
+        data-testid="about-notices"
+        >third-party notices</a
+      >.
+    </p>
   </section>
 </template>
 
