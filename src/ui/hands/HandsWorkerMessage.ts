@@ -30,6 +30,12 @@ export type HandsRequest =
 
 export type HandsResult = DetectedHands | CachedHands | HandReview | Uint8Array | RollingCages
 
+/** The worker's own time on a request, ms; with `measure`, the result's size (milestone 15). */
+interface ReplyTimes {
+  readonly workerMs?: number
+  readonly bytes?: number
+}
+
 export type HandsReply =
-  | { readonly id: number; readonly result: HandsResult }
-  | { readonly id: number; readonly error: string }
+  | ({ readonly id: number; readonly result: HandsResult } & ReplyTimes)
+  | ({ readonly id: number; readonly error: string } & ReplyTimes)

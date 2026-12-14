@@ -12,7 +12,7 @@ import type { LoadedSong } from './LoadedSong'
  * setting, a style or a loop costs nothing.
  */
 export class RollingCagePlanner {
-  private readonly worker = new HandsWorkerClient()
+  private readonly worker = new HandsWorkerClient('cages')
   private readonly plans = new WeakMap<LoadedSong, Map<string, Promise<RollingCages>>>()
 
   /** The song's plan, or with `region` a loop's (planned from its notes only). */

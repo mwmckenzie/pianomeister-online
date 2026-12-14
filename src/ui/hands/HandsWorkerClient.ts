@@ -5,6 +5,7 @@ import type { CachedHands } from '@/core/hands/CachedHands'
 import type { DetectedHands } from '@/core/hands/DetectedHands'
 import type { HandReview } from '@/core/hands/HandReview'
 import type { HandSettings } from '@/core/hands/HandSettings'
+import { probe } from '@/core/probe/probe'
 import type { SongMeter } from '@/core/timing/SongMeter'
 
 import type { HandsReply, HandsRequest, HandsResult } from './HandsWorkerMessage'
@@ -21,6 +22,9 @@ export class HandsWorkerClient {
   private failed = false
   private nextId = 1
   private readonly waiting = new Map<number, Waiting>()
+
+  /** `name`: which worker this is, in the task probe (milestone 15): `hands` or `cages`. */
+  constructor(private readonly name = 'hands') {}
 
   detect(bytes: Uint8Array, algorithm: string): Promise<DetectedHands> {
     return this.ask({ kind: 'detect', bytes, algorithm }) as Promise<DetectedHands>
@@ -57,7 +61,7 @@ export class HandsWorkerClient {
       }
       const id = this.nextId++
       this.waiting.set(id, job)
-      worker.postMessage({ id, ...request })
+      worker.postMessage({ id, measure: probe.enabled, ...request })
     })
   }
 
@@ -65,7 +69,7 @@ export class HandsWorkerClient {
     if (this.worker !== null || this.failed) return this.worker
     try {
       const worker = new Worker(new URL('./handsWorker.ts', import.meta.url), { type: 'module' })
-      worker.onmessage = (event: MessageEvent<HandsReply>) => this.settle(event.data)
+      worker.onmessage = (event: MessageEvent<HandsReply>) => this.receive(event.data)
       // The worker itself couldn't load or run: do its work here instead.
       worker.onerror = () => this.giveUp()
       this.worker = worker
@@ -73,6 +77,15 @@ export class HandsWorkerClient {
       this.failed = true
     }
     return this.worker
+  }
+
+  /** A reply, timed for the bench and ?stats=1 (milestone 15) with what it answers. */
+  private receive(reply: HandsReply): void {
+    const type = this.waiting.get(reply.id)?.request.kind ?? 'unknown'
+    probe.message(this.name, type, () => this.settle(reply), {
+      ...(reply.bytes === undefined ? {} : { bytes: reply.bytes }),
+      ...(reply.workerMs === undefined ? {} : { workerMs: reply.workerMs }),
+    })
   }
 
   private settle(reply: HandsReply): void {

@@ -9,6 +9,7 @@ import {
   Vector3,
 } from 'three'
 
+import { probe } from '@/core/probe/probe'
 import { mulberry32 } from '@/core/bench/mulberry32'
 import type { RollingCages } from '@/core/cages/rolling/RollingCages'
 import { drawnLevel } from '@/core/quality/drawnLevel'
@@ -651,10 +652,11 @@ export class Engine {
       plan === null
         ? null
         : {
-            right: rollingCageQuads(plan, 'right', beat),
-            left: rollingCageQuads(plan, 'left', beat),
+            // Spans for the task probe (milestone 15): this runs in the plan reply's task.
+            right: probe.span('cages: quads right', () => rollingCageQuads(plan, 'right', beat)),
+            left: probe.span('cages: quads left', () => rollingCageQuads(plan, 'left', beat)),
           }
-    this.showRolling(song)
+    probe.span('cages: show', () => this.showRolling(song))
   }
 
   /**
@@ -695,7 +697,8 @@ export class Engine {
     if (done !== undefined) return done
     const hands = this.rollingHands.get(plan) ?? {}
     this.rollingHands.set(plan, hands)
-    const quads = hands[hand] ?? rollingCageQuads(plan, hand, beat)
+    const quads =
+      hands[hand] ?? probe.span(`cages: prepare ${hand}`, () => rollingCageQuads(plan, hand, beat))
     hands[hand] = quads
     return quads
   }
