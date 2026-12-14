@@ -619,3 +619,119 @@ The line carries `data-stage`. Every existing e2e test that waits for "loaded" n
 - [ ] Decide: the early start (and its 0.05–0.2 s cost to the song).
 - [ ] Decide: all at once while stopped, the limit only while playing.
 - [ ] The bench: the `samples` suite in the list (`#/bench`), and `samplesFirst` and `samplesFull` in a run's file.
+
+## Round 3, part 1 — the early start and two decode limits (2026-12-14)
+
+Round 2's review decided both:
+
+1. **The first pass starts at app start.** The goal is time to playable.
+2. **Two decode limits:**
+   - while a song plays, a quarter of `hardwareConcurrency` (2–6);
+   - otherwise, one per core, up to 12.
+
+The spec (scope item 2 and item 4) and brief decision 141 now say so. The tablet run and the final first pass come later in this round: Matt connects the Tab S4, and the first pass follows his listening check. The address flags stay until he has chosen.
+
+### What changed
+
+- **`src/main.ts`:** makes the shared playback session right after mounting, so the first pass loads from the start. The second pass still waits for a song to open.
+- **`decodeLimit(cores, playing)`:**
+  - playing: 2–6, as before;
+  - otherwise: `min(cores, 12)`, at least 2.
+- **`SampleQueue`:** reads its limit each time a slot frees, and `poke()` starts more when the limit rises. When Play is pressed, the loads in flight finish, and the next ones start at the lower limit.
+- **`SmplrOutput.setPlaying`**, driven by the transport's `stateChange` in `PlaybackSession`.
+- **The marks move from the player to `PlaybackSession`:**
+  - `pm-samples-first` is when the first pass is actually in;
+  - `pm-samples-full` and `pm-samples` are the full set, as before.
+  - With the early start, the player attaches after the first pass is ready, so its own mark would only have shown the attach time.
+- **The bench's second-pass cells, now their worst case:**
+  1. the transport paused;
+  2. the reload started, so a full batch at the idle limit is in flight;
+  3. then Play pressed.
+
+### Desktop in the app
+
+**How:**
+
+- `scripts/sample-measure/app.mjs`: the production build, Chrome with the GPU, a fresh profile per run;
+- 5 interleaved rounds per variant;
+- ms from navigation, medians with ranges in brackets.
+
+**Definitions:**
+
+- **Playable:** the later of the song opening and the first pass ready.
+- **Late start:** round 2's code path, with today's two limits.
+- **Idle limit 8 and 20:** tried beside the 12 that ships.
+
+**Today** (round 1, old code), 3 runs per CPU rate:
+
+| CPU | Song opens  | Playable (the full piano in) | Full piano after the song |
+| --- | ----------- | ---------------------------- | ------------------------- |
+| 1×  | 930–959     | 2,291–2,531                  | 1.36–1.59 s               |
+| 4×  | 2,383–2,602 | 4,967–5,329                  | 2.39–2.95 s               |
+
+**Round 3's code:**
+
+| CPU, variant                           | Song opens          | **Piano playable from opening the page** | First pass, from the song opening | Full piano after the song |
+| -------------------------------------- | ------------------- | ---------------------------------------- | --------------------------------- | ------------------------- |
+| 1×, late start                         | 987 (650–1,057)     | 1,900 (1,588–2,010)                      | +0.94 s                           | 1.54 s (1.47–1.57)        |
+| **1×, early start, idle 12 (shipped)** | 962 (948–984)       | **962** (948–984)                        | −0.08 s (before it)               | **1.45 s** (1.39–1.48)    |
+| 1×, early start, idle 8                | 971 (952–1,039)     | 971                                      | −0.09 s                           | 1.51 s (1.45–1.63)        |
+| 1×, early start, idle 20               | 1,000 (974–1,040)   | 1,000                                    | −0.09 s                           | 1.40 s (1.35–1.45)        |
+| 4×, late start                         | 2,418 (1,797–2,548) | 3,755 (2,947–3,863)                      | +1.22 s                           | 4.63 s (3.75–4.94)        |
+| **4×, early start, idle 12 (shipped)** | 2,418 (2,164–3,441) | **2,418** (2,164–3,441)                  | −0.37 s (before it)               | **3.55 s** (3.47–4.57)    |
+| 4×, early start, idle 8                | 2,521 (2,060–3,442) | 2,521                                    | −0.34 s                           | 4.05 s (3.89–5.02)        |
+| 4×, early start, idle 20               | 2,313 (2,038–3,367) | 2,313                                    | −0.33 s                           | 3.46 s (3.11–4.12)        |
+
+**Reading it**
+
+- **Piano playable from opening the page, both ways:**
+
+  | CPU | Late start | Early start | Today     |
+  | --- | ---------- | ----------- | --------- |
+  | 1×  | 1.90 s     | **0.96 s**  | 2.3–2.5 s |
+  | 4×  | 3.76 s     | **2.42 s**  | 5.0–5.3 s |
+
+  With the early start the first pass is in before the song opens, so "playable" is simply the song opening.
+
+- **The song opening, early against late:** inside the noise in this set (962 against 987 at 1×, 2,418 at both at 4×). Round 2 measured 0.05–0.2 s.
+- **The full piano after the song:**
+  - **at 1×: met**, 1.45 s against today's 1.36–1.59 s;
+  - **at 4×: not met**, 3.55 s against 2.39–2.95 s.
+  - **Why at 4×:** right after the song opens, the first frame's build holds the main thread for about a second. With a limit, the loads in flight finish meanwhile, but no new ones start until it's done. Today's all-at-once had every decode running already.
+  - **What the idle limit changes:** 20 instead of 12 gains 0.1 s; 8 loses 0.5 s. The limit is no longer the main cost there.
+- **The idle limit:** 12 ships, as decided.
+
+### Frames while a song plays during the second pass (the bench's `samples` suite)
+
+**How:**
+
+- `npm run bench:render -- --suite=samples --gpu --muted [--throttle=4]`;
+- the dense stretch, Study, two rounds;
+- "with" is the worst case above: 12 in flight when Play is pressed, then 5 at a time on this PC.
+- **Files:** `test-results/bench/bench-m14-r3-samples-cpu1.json` and `-cpu4.json`.
+
+| CPU, level        | p95 without → with (ms) | Longest frame without → with | Dropped without → with | Second pass took |
+| ----------------- | ----------------------- | ---------------------------- | ---------------------- | ---------------- |
+| 1×, High          | 8.4 → 8.4               | 8.6 → 16.8                   | 0 → 0                  | 0.85–0.86 s      |
+| 1×, Lite (30 fps) | 33.4 → 33.4             | 33.5 → 33.5                  | 0 → 0                  | 0.69–0.77 s      |
+| 4×, High          | 8.4–16.7 → 16.8–25      | 24.8–49.9 → 41.7–58.3        | 0–0.2 % → 1.2–3.1 %    | 2.44–3.03 s      |
+| 4×, Lite          | 33.4 → 41.8             | 33.4–50.1 → 74.9–91.6        | 0–0.7 % → 3.5 %        | 1.97–2.59 s      |
+
+- **At 1× nothing changes.**
+- **At 4× the second pass costs frames while a song plays,** about as in round 2. So the idle batch in flight at Play adds little to what the playing limit (5 here) costs.
+- **The tablet's playing limit is 2.** Its bench run decides whether that's low enough.
+
+### Checks
+
+- `npm run check`: passes. 1,635 unit tests; 0 lint errors, 17 warnings, the same as before.
+- `npm run build`: passes.
+- `npm run test:e2e:affected` (chromium): **201 of 201 passed.** Round 2's one-off flake (`touch.spec.ts:410`) didn't come back.
+- **New unit tests:**
+  - `SampleQueue`: the limit read as each slot frees. Lowered, the loads in flight finish; raised, `poke` starts more.
+  - `decodeLimit`: both limits.
+
+### Still to do in round 3
+
+- **The Tab S4:** the bench (`standard`, `samples`) and the measuring page, against the targets, once Matt connects it.
+- **The first pass from Matt's listening check:** the candidate, and the soft low-pass on or off. The flags stay until then.
+- **Close-out:** the roadmap history row, and the PR's title and description (rule 6). I ask before the merge.
