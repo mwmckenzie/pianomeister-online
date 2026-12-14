@@ -2,6 +2,7 @@
   "name": "pianomeister-online",
   "version": "0.0.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -30,6 +31,8 @@
     "bench:hands": "node scripts/bench-hands.mjs",
     "songs:manifest": "node scripts/build-song-manifest.mjs",
     "songs:manifest:check": "node scripts/build-song-manifest.mjs --check",
+    "notices": "node scripts/third-party-notices.mjs",
+    "notices:check": "node scripts/third-party-notices.mjs --check",
     "test:perf": "npm run build-only && playwright test --project=perf"
   },
   "dependencies": {

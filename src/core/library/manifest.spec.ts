@@ -107,6 +107,18 @@ describe('bundled song manifest', () => {
     expect(missing).toEqual([])
   })
 
+  it('lists every song in THIRD_PARTY_NOTICES.md too (scripts/third-party-notices.mjs)', () => {
+    const notices = readFileSync(
+      new URL('../../../THIRD_PARTY_NOTICES.md', import.meta.url),
+      'utf8',
+    )
+    const lines = new Set(notices.split(/\r?\n/))
+    const missing = manifest.songs
+      .filter((s) => s.source !== undefined && !lines.has(creditsLine({ ...s, source: s.source })))
+      .map((s) => `${s.fileName}: run node scripts/third-party-notices.mjs`)
+    expect(missing).toEqual([])
+  })
+
   it('names the real files in BUNDLED_REPLACEMENTS: the old Minuet, ours and Invention 1', async () => {
     const id = async (bytes: Uint8Array) => (await importMidi(bytes, { fileName: 'x.mid' })).id
     const minuet = manifest.songs.find((s) => s.fileName === 'minuet-in-g.mid')
