@@ -91,6 +91,10 @@ test('@player the first pass plays as "Basic piano"; the full piano takes over m
   await expect(status(page)).toBeVisible()
   // The second pass has started, and is held.
   await expect.poll(samples.held).toBeGreaterThan(0)
+  // All but the last file while stopped (the idle limit); the last one mid-song, so the swap
+  // lands at a known moment, however long the rest takes to load on a slow runner.
+  await samples.allow(ALL_FILES - 1)
+  await expect.poll(samples.held, { timeout: 60_000 }).toBe(1)
 
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page.getByTestId('transport-state')).toHaveText('playing')
@@ -127,6 +131,10 @@ test('@player @loop the full piano takes over inside a one-bar loop; it keeps wr
   await page.getByTestId('loop-set').click()
   await expect(page.getByTestId('loop-value')).toHaveText('bar 2')
   await page.keyboard.press('Escape')
+  // All but the last file while stopped (the idle limit); the last one inside the loop, so the swap
+  // lands at a known moment, however long the rest takes to load on a slow runner.
+  await samples.allow(ALL_FILES - 1)
+  await expect.poll(samples.held, { timeout: 60_000 }).toBe(1)
 
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page.getByTestId('transport-state')).toHaveText('playing')
@@ -193,14 +201,19 @@ test('@playlists listening waits for the first pass; the full piano takes over d
   await expect(page.getByTestId('transport-state')).toHaveText('playing', { timeout: 30_000 })
   expect(await stage()).toBe('basic')
 
-  // Every file of the second pass but one, then close to the seam; the last file once both
-  // songs sound, so the swap lands inside the crossfade.
+  // Paused, every file of the second pass but one (the idle limit), then close to the seam and
+  // playing; the last file once both songs sound, so the swap lands inside the crossfade.
+  await page.keyboard.press('Space')
+  await expect(page.getByTestId('transport-state')).toHaveText('paused')
   await samples.allow(ALL_FILES - 1)
+  await expect.poll(samples.held, { timeout: 60_000 }).toBe(1)
   await expect
     .poll(() => page.evaluate(() => listening().state()?.parts[0]?.endSec ?? 0))
     .toBeGreaterThan(0)
   const end = await page.evaluate(() => listening().state()?.parts[0]?.endSec ?? 0)
   await page.evaluate((s) => listening().seek(s - 12), end)
+  await page.keyboard.press('Space')
+  await expect(page.getByTestId('transport-state')).toHaveText('playing')
   await expect.poll(() => page.evaluate(() => listening().state()?.parts.length ?? 0)).toBe(2)
   const seam = await page.evaluate(() => listening().state()?.parts[1]?.startSec ?? 0)
   await expect
