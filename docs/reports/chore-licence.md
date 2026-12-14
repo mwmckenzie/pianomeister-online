@@ -1,6 +1,6 @@
 # Licence: all rights reserved — report
 
-Branch `chore/licence`, from `main` once #63 (milestone 14) has merged. Docs and metadata, plus two lines in the About tab. Not a milestone, so the roadmap isn't touched.
+Branch `chore/licence`, rebased onto `main` after #63 (milestone 14) merged as 408e058. Docs and metadata, plus two lines in the About tab. Not a milestone, so the roadmap isn't touched.
 
 ## Round 1 (2026-12-14)
 
@@ -37,7 +37,7 @@ Branch `chore/licence`, from `main` once #63 (milestone 14) has merged. Docs and
 
 ### Findings
 
-- **`@tonejs/midi` isn't shipped.** It's been test-only since milestone 11 Phase 1c, when the app got its own MIDI reader. So it isn't in the notices. `docs/CREDITS.md` still credits it for parsing MIDI files: that's out of date, but harmless, and left alone here.
+- **`@tonejs/midi` isn't shipped.** It's been test-only since milestone 11 Phase 1c, when the app got its own MIDI reader. So it isn't in the notices. `docs/CREDITS.md` credited it for parsing MIDI files; its line now says the tests use it and the app doesn't ship it (Matt's review).
 - **smplr's package declares MIT but publishes no licence file.** The notices say so and link to its repository. Copying the text in from the web would be hand-writing it.
 - **Canon in D (easy)** names Mutopia #2047 (CC BY 4.0) as its edition, and that credit is in its line. It was released as CC0 in milestone 12 and stays so, as asked. If the arrangement counts as derived from the typesetting rather than from Pachelbel's score, CC BY 4.0 would still ask for that credit. The line gives it.
 
@@ -57,3 +57,22 @@ Branch `chore/licence`, from `main` once #63 (milestone 14) has merged. Docs and
   - the package table: 20 packages, Dexie Apache-2.0, the rest MIT.
 - Settings → About: the copyright line, and the notices link once this is on `main`.
 - `package.json`: `"license": "UNLICENSED"`, `"private": true`.
+
+## Round 2 (2026-12-14): approved; the CREDITS line, the rebase
+
+- **Approved as built.** smplr's link and Canon in D (easy)'s credit stay as they are.
+- **`docs/CREDITS.md`:** the `@tonejs/midi` section now says the tests use it (fixtures and a reference parser), and that the app has read MIDI with its own parser since milestone 11 Phase 1c, so it isn't shipped.
+- **Rebased onto `main`** after #63 merged (408e058). The branch hadn't been pushed before.
+- **Checks on the rebased branch:**
+  - `npm run notices:check`: up to date, since milestone 14 added no package or song;
+  - `npm run check`: pass, 1,627 unit tests, 0 errors, 17 warnings.
+
+**Milestone 14's close-out, confirmed on `main`:**
+
+- **The squash commit 408e058 has the same tree as #63's last commit (6fb3a90).** Matt's merge title, "playable in seconds, full piano in the background", is a shorter wording of the PR's.
+- **On `main`:**
+  - the listening flags are gone (`sampleOptions` reads only `stats=1`; its spec checks that the old flags change nothing);
+  - the `reloadSecondPass` memory check is in the milestone 14 report;
+  - "Study's dense-passage stall" is planned item 4, "Piano memory" planned item 5;
+  - the history row reads 14, 2026-12-14, #63;
+  - #63's description covers the whole milestone.
