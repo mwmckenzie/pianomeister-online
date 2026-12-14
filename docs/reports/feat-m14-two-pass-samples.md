@@ -745,6 +745,46 @@ The spec (scope item 2 and item 4) and brief decision 141 now say so. The tablet
 - **CI on `a5b13b7`:** every job passes, with no flaky tests.
 - **What it says about the product:** on a weak device the second pass while a song plays may take a long time at 2 at a time. The Tab S4 run measures it, both the full piano's time and the frames, and decides whether the playing limit stays.
 
+### The second pass while a song plays: the worst case (added for the tablet run)
+
+**The risk** (from CI, raised in the review): with 2 decodes at a time and a busy main thread, the second pass may take most of a session while a song plays, and a weak device stays on the basic piano.
+
+**The bench's `samples` suite now has three cells per level and round:**
+
+| Cell                        | What it measures                                                                                                                                     |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Without                     | The dense stretch, no second pass                                                                                                                    |
+| `second pass loading`       | Started paused, then Play pressed with a batch at the idle limit in flight                                                                           |
+| `second pass while playing` | **The worst case:** reloaded while the song plays, so it loads at the playing limit throughout, as when a song plays from the moment the piano opens |
+
+- **Both probe cells** measure frames until the second pass is done, for 90 s at most.
+- **If it isn't done by then,** the cell records `secondPass.unfinished: true` with the time it was given. The bench then waits, outside the measurement, for it to finish, so the next cell doesn't load it.
+- **The suite has 12 cells now** (two rounds of High and Lite).
+
+**On this PC** (`test-results/bench/bench-m14-r3b-samples-cpu4.json`, `-floor.json`):
+
+| Setup, level                     | Without: p95 / dropped          | After Play: p95 / dropped / took | While playing: p95 / dropped / took |
+| -------------------------------- | ------------------------------- | -------------------------------- | ----------------------------------- |
+| GPU, CPU 4×, High                | 8.5–16.7 ms / 0.4–0.9 %         | 25 ms / 1.5–8.0 % / 2.6–3.4 s    | 16.7–25 ms / 0.2–6.0 % / 2.5–3.0 s  |
+| GPU, CPU 4×, Lite                | 33.4 ms / 0 %                   | 42 ms / 0.7–1.4 % / 1.8–2.9 s    | 42 ms / 0–0.7 % / 1.8–2.6 s         |
+| The Floor (no GPU, CPU 4×), High | 383–1,008 ms (every frame late) | 367–383 ms / 45.7–45.9 s         | 375–383 ms / **45.8–46.1 s**        |
+| The Floor, Lite                  | 183–233 ms                      | 200–217 ms / 27.2–28.9 s         | 192 ms / **28.4–28.6 s**            |
+
+**Reading it**
+
+- **The second pass's speed follows the frame rate.** Each finished decode is handed back to the main thread between frames, and with 2 at a time only about two can finish per frame.
+  - At the Floor's 200–400 ms frames that's 28–46 s.
+  - With the GPU at 4×, 2–3 s.
+- **It finished in every cell; nothing stayed on the basic piano.** But at the Floor it takes the length of a short piece.
+- **The Tab S4 decides,** with these cells:
+  - the full piano's time while playing from the start;
+  - its frames meanwhile.
+- **If the tablet takes more than about 30 s while playing,** I propose one of these before building it:
+  - **(a) an adaptive limit,** rising while frames stay on time and falling when they don't;
+  - **(b) decoding mostly in natural pauses:** stopped, at a loop's wrap, between playlist songs.
+
+**For the tablet run:** run the bench with `?suite=samples` (`#/bench`, What to run: "Piano second pass"), and the `standard` suite for the targets. Also run the measuring page (`CLAUDE.md`).
+
 ### Still to do in round 3
 
 - **The Tab S4:** the bench (`standard`, `samples`) and the measuring page, against the targets, once Matt connects it.

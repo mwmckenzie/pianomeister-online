@@ -8,7 +8,7 @@ import {
 import { cellKey } from '@/core/bench/cellKey'
 import { densestSecond } from '@/core/bench/densestSecond'
 import { BLOCK_EVERY_MS, blockMs, CLOCK_PROBES, INAUDIBLE_LEVEL } from '@/core/bench/CLOCK_PROBES'
-import { SECOND_PASS_PROBE } from '@/core/bench/SECOND_PASS_PROBE'
+import { reloadsSecondPass, SECOND_PASS_PROBES } from '@/core/bench/SECOND_PASS_PROBE'
 import { measuredSec, SEGMENT_SEC, WARM_UP_SEC } from '@/core/bench/SEGMENTS'
 import { channelHandOf } from '@/core/hands/channelHandOf'
 import { DEFAULT_HAND_ASSIGNMENT } from '@/core/hands/HandAssignment'
@@ -45,8 +45,10 @@ const EXTRA_SEC = 15
 const SOFTWARE_FRAMES = 10
 /** …and gives up here (a window the browser has stopped drawing). */
 const SOFTWARE_LIMIT_SEC = 120
-/** The samples suite's probe cells wait this long at most for the second pass. */
-const SECOND_PASS_LIMIT_SEC = 60
+/** The samples suite's probe cells measure this long at most while the second pass loads. */
+const SECOND_PASS_LIMIT_SEC = 90
+/** Then, outside the measurement, this long at most for it to finish before the next cell. */
+const SECOND_PASS_SETTLE_SEC = 180
 
 export interface BenchOptions {
   readonly suite: BenchSuite
@@ -292,15 +294,20 @@ async function measure(
     // The samples suite's probe (milestone 14): the second pass again, measured while it loads.
     // Its worst case: started paused, so a full batch at the idle limit is in flight when Play
     // is pressed and the limit drops.
+    // "While playing" is the worst case: it loads at the playing limit throughout.
     const secondPass: { done: { ms: number; full: boolean } | null } = { done: null }
-    const reloading = cell.probe === SECOND_PASS_PROBE
+    const reloading = reloadsSecondPass(cell.probe)
+    const afterPlay = cell.probe === SECOND_PASS_PROBES.afterPlay
+    let reload: Promise<void> = Promise.resolve()
     if (reloading) {
-      transport.pause()
-      void session.output.reloadSecondPass().then((full) => {
+      if (afterPlay) transport.pause()
+      reload = session.output.reloadSecondPass().then((full) => {
         secondPass.done = { ms: Math.round(performance.now() - measuredFrom), full }
       })
-      await wait(0.05, signal)
-      await session.play()
+      if (afterPlay) {
+        await wait(0.05, signal)
+        await session.play()
+      }
     }
     /** Measures `share` of the cell: its seconds, or its frames on software WebGL. */
     const measured = async (share: number) => {
@@ -331,7 +338,7 @@ async function measure(
         await wait(0.5, signal)
       }
     }
-    // The second pass still loading: measured until it's done (a minute at most).
+    // The second pass still loading: measured until it's done (SECOND_PASS_LIMIT_SEC at most).
     const loadUntil = performance.now() + SECOND_PASS_LIMIT_SEC * 1000
     while (reloading && secondPass.done === null && performance.now() < loadUntil) {
       await wait(0.25, signal)
@@ -339,8 +346,21 @@ async function measure(
     // The cell in a trace of the run (`bench:render --trace-run`): its measured time only.
     performance.measure(`pm-cell ${cellKey(cell)} r${cell.round}`, { start: measuredFrom })
     const result = recorder.stop()
+    const unfinishedMs = Math.round(performance.now() - measuredFrom)
+    if (reloading && secondPass.done === null) {
+      // Not done: let it finish outside the measurement, so the next cell doesn't load it.
+      transport.pause()
+      await Promise.race([reload, wait(SECOND_PASS_SETTLE_SEC, signal)])
+    }
     if (result === null || hidden || size() !== before) return null
-    const second = secondPass.done === null ? {} : { secondPass: secondPass.done }
+    const second = !reloading
+      ? {}
+      : {
+          secondPass:
+            secondPass.done !== null && secondPass.done.ms <= unfinishedMs
+              ? secondPass.done
+              : { ms: unfinishedMs, full: false, unfinished: true },
+        }
     if (cell.quality !== 'auto') return { cell, ...result, ...second }
     const { current, changes } = host.quality()
     const frameRate = cellSettings(cell).render.frameRate

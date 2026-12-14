@@ -5,7 +5,7 @@ import type { QualityLevel } from '../settings/QualityLevel'
 import { QUALITY_LEVEL_ORDER } from '../settings/QUALITY_LEVELS'
 import type { BenchCell, BenchSegment, BenchSuite } from './BenchCell'
 import { CLOCK_CELL_SEC, CLOCK_PROBES } from './CLOCK_PROBES'
-import { SECOND_PASS_PROBE } from './SECOND_PASS_PROBE'
+import { SECOND_PASS_PROBES } from './SECOND_PASS_PROBE'
 import { cellSec } from './SEGMENTS'
 
 const QUALITIES = QUALITY_LEVEL_ORDER
@@ -146,8 +146,9 @@ function autoSuite(): BenchCell[] {
 }
 
 /**
- * The piano's second pass (milestone 14): the dense stretch at High and Lite, each without and
- * then with the second pass loading again under it, in two rounds.
+ * The piano's second pass (milestone 14): the dense stretch at High and Lite, each without it,
+ * then with it loading again after Play, then loading again while playing throughout (the worst
+ * case), in two rounds.
  */
 function samples(): BenchCell[] {
   const cells: BenchCell[] = []
@@ -155,7 +156,8 @@ function samples(): BenchCell[] {
     for (const quality of ['high', 'lite'] as const) {
       cells.push(
         cell(STUDY, quality, 'dense', round),
-        cell(STUDY, quality, 'dense', round, SECOND_PASS_PROBE),
+        cell(STUDY, quality, 'dense', round, SECOND_PASS_PROBES.afterPlay),
+        cell(STUDY, quality, 'dense', round, SECOND_PASS_PROBES.whilePlaying),
       )
     }
   }

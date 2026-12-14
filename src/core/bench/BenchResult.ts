@@ -161,7 +161,12 @@ export interface CellResult {
    * The `samples` suite's probe cells (milestone 14): how long the second pass took, ms, and
    * whether the full piano came back; the cell measures at least that long.
    */
-  readonly secondPass?: { readonly ms: number; readonly full: boolean }
+  readonly secondPass?: {
+    readonly ms: number
+    readonly full: boolean
+    /** Not done within the cell's limit (SECOND_PASS_LIMIT_SEC): `ms` is how long it was given. */
+    readonly unfinished?: boolean
+  }
 }
 
 /** One `auto` cell: the level Auto drew at, its changes, and the budget it was judged against. */
