@@ -841,3 +841,56 @@ The tab died part-way through the measuring page: most likely out of memory. The
 - **Checked on the desktop, muted:**
   - In tablet mode, I killed the page during "decode all, 1 at a time". On the next load the phase was recorded as crashed, and the run went on to the end.
   - Run in one page, every phase's time matched round 1's: all at once 0.36 s, 4 at a time 0.95 s, 1 at a time 3.0 s.
+
+### The Tab S4 on the measuring page (2026-12-14)
+
+**The run:**
+
+- Tablet mode, one phase per page load, over Wi-Fi from the PC. Saved as `test-results/sample-measure/tab-s4-2026-12-14T18-32-47-806Z.json`. It was labelled "desktop" on the page by mistake and relabelled on the PC.
+- The tablet: Android 10, Chrome 158, 8 cores, Device Memory 4 GB, 48 kHz, ogg.
+- Every phase finished, none crashed. "Decode all, all at once" was skipped for memory.
+- `performance.memory` stayed at 9.5 MB throughout: Chrome on Android rounds it, so it tells nothing here.
+- Frames are a small canvas animating with the main thread otherwise idle, not the renderer.
+
+| Phase                                                         | Tab S4                                                                         | Desktop, round 1 (1×)   |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------- |
+| Today's load, start to all 48 ready (2 runs)                  | 3.37–4.03 s                                                                    | 0.59–0.60 s             |
+| – downloads finished (Wi-Fi)                                  | 1.11–1.28 s                                                                    | 0.10–0.11 s (localhost) |
+| – the other 47 instruments                                    | 102–105 ms                                                                     | 19–22 ms                |
+| – frames                                                      | p95 50 ms, 9–11 over 34 ms, longest task 104–111 ms                            | —                       |
+| Download only, all at once (19.0 MB, Wi-Fi)                   | 0.93 s                                                                         | 0.17–0.18 s             |
+| Decode only, all at once                                      | skipped (memory)                                                               | 0.37 s                  |
+| Decode only, 4 at a time                                      | 3.02 s, frames on time                                                         | 0.89 s                  |
+| Decode only, 2 at a time                                      | 5.05 s, frames on time                                                         | 1.46–1.75 s             |
+| Decode only, 1 at a time                                      | 11.1 s (42 ms/file median, 646 ms max)                                         | 3.0–3.3 s               |
+| The 48 instruments, from decoded buffers                      | 0.20 s (183 ms of it in one go)                                                | 10–13 ms                |
+| **First pass, the proposal (29 files, Mf every 3 semitones)** | download 0.20 s, decode all at once 0.38 s, 2 at a time 0.76 s; frames on time | 0.08–0.13 s all at once |
+| **Second pass (197 files), all at once**                      | 1.93 s, frames on time (longest 33 ms)                                         | —                       |
+| **Second pass, 2 at a time** (the playing limit on 8 cores)   | 4.85 s, frames on time                                                         | —                       |
+| Second pass, 1 at a time                                      | 9.12 s, frames on time                                                         | —                       |
+
+The other candidates, as download / decode all at once / decode 2 at a time:
+
+| Candidate                 | Files | Times                |
+| ------------------------- | ----- | -------------------- |
+| Mf every 4 semitones      | 22    | 0.19 / 0.26 / 0.86 s |
+| Mf every 6 semitones      | 16    | 0.15 / 0.20 / 0.45 s |
+| Mp every 3 semitones      | 29    | 0.16 / 0.33 / 0.70 s |
+| Mf every sample           | 62    | 0.34 / 0.67 / 1.45 s |
+| Mp every sample           | 62    | 0.34 / 0.65 / 1.34 s |
+| PP + Mf every 4 semitones | 43    | 0.27 / 0.46 / 0.94 s |
+| PP + Mf every 6 semitones | 31    | 0.19 / 0.34 / 0.77 s |
+
+**What it says about the 23.4 s:**
+
+- **Loading alone takes about 4 s on the tablet.** On December 10, the app took 18.2 s from opening the song to the samples being ready. So about 14 s of that was the load competing with the rest of start-up (the first frame at 11.1 s), not the load itself. This is the round 1 conclusion, now measured on the tablet.
+- **Decoding is about 3.4 times the desktop's speed** at every limit. Chrome on the tablet decodes in parallel too: 4 at a time takes 3.0 s, against 11.1 s one at a time.
+- **The 48 instruments take 0.2 s.** That isn't the cost.
+- **Download over Wi-Fi is about 1 s for the full set**, and 0.2 s for the first pass.
+
+**Against the tablet targets** (the targets are measured with the bench in the app; these are the page's parts):
+
+- **First pass within 3 s of the song opening:** on the page, the first pass takes 0.6 s (download 0.2 s, decode 0.4 s). The app starts it at app start, so it runs alongside start-up; the bench's `pm-samples-first` gives the real number.
+- **Full set no later than today's 23.4 s:** the whole load takes 4 s on the page. In the app, the second pass runs after the first pass, at idle 8 (one per core) or playing 2, so 2–5 s of decoding plus contention.
+- **The second pass while playing** (the 30 s question): on an idle page it takes 4.85 s at 2 at a time, with every frame on time. In the app, finished decodes need the main thread between frames. The Floor showed the pace following the frame rate (about 2 decodes per frame). At the tablet's frame rate, 197 files would need about 100 frames, which is well under 30 s. The bench's `whilePlaying` cells measure it for real.
+- **Next:** the bench on 4173. `standard` first, then download and reload; then `samples` on its own.
