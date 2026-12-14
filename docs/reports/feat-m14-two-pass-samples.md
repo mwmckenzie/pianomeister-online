@@ -336,3 +336,286 @@ The scratchpad can be cleared by a reboot. If it's gone, I'll write the page aga
 - [ ] Starting the first pass at app start, if round 2 shows it costs the song nothing.
 - [ ] The tablet run (steps above), whenever the tablet is at hand.
 - [ ] Decision 141's wording.
+
+## Round 2 — build (2026-12-14)
+
+Built as approved in round 1's review: the two passes, the swap in place, the gating, the status line, the bench marks and a bench suite, the address flags for the listening check, the tests, and the measuring page moved into the repo.
+
+### Summary
+
+- **Playable sooner:** the first pass is ready about 1.7 s from navigation at CPU 1×, against 2.3–2.5 s for the full piano before. At 4× it's 3.5 s, against 5.0–5.3 s.
+- **Desktop target, first pass within 0.5 s of the song opening: not met with the late start the rule keeps.** The first pass is ready 0.9 s after the song (0.7–1.0 s). The first frame's shader build holds up the main thread exactly then, and the first pass can't finish until it's done.
+  - **Started at app start instead, it's ready 30 ms after the song.**
+  - **But the song then opens later:** about 0.07 s at 1× (inside the noise) and 0.04–0.19 s at 4×.
+  - The rule says late start unless the song isn't delayed, so the late start ships. Both are measured below, for you to decide.
+- **Desktop target, full set no slower than today:**
+  - **At CPU 1×: about equal.** 1.76 s after the song (median, 1.42–2.29 s), against today's 1.36–1.59 s.
+  - **At CPU 4×: twice as slow.** 5.3 s against 2.4–2.95 s.
+  - **The cause is the decode limit** (5 at a time on this PC). All at once, the full set is back to 1.23 s and 2.8 s.
+  - **Proposed:** the limit only while a song plays, all at once otherwise (as today).
+- **Frames while the second pass loads (the bench):** no change at CPU 1×. At 4×:
+  - High: p95 from 8–17 ms to 17–25 ms, dropped frames up to 3.6 %;
+  - Lite: p95 from 33.5 ms to 42–50 ms.
+  - The tablet (its limit is 2) is round 3's measurement.
+- **No note started twice** across the swap, mid-song, mid-loop and mid-crossfade (e2e, counted per note).
+- **The Tab S4 isn't measured yet.** The page is in the repo now, for whenever it's connected.
+
+### What changed
+
+**New in `src/audio/`**
+
+| File                                                        | What it does                                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TwoPassPiano.ts`                                           | The two passes. The first pass all at once, then every instrument made from it. The second pass a few at a time, after a song opens. The swap re-points every instrument once the last buffer is in. A failure keeps the first pass on. Also the bench's `reloadSecondPass`. |
+| `SampleQueue.ts`                                            | Loads with a limit. The lowest rank goes next, read at each pick, and each file is retried once.                                                                                                                                                                             |
+| `firstPassPreset.ts`                                        | The first-pass preset from the full one: one group per layer, the soft low-pass split. Also `presetSamples`, and `keepSamples` (re-spreads the samples over a file that failed).                                                                                             |
+| `spreadRegions.ts`                                          | Key ranges as smplr spreads them; a test checks it against smplr's own.                                                                                                                                                                                                      |
+| `FIRST_PASS_CANDIDATES.ts`, `FirstPassCandidate.ts`         | Round 1's table.                                                                                                                                                                                                                                                             |
+| `sampleRank.ts`                                             | The song's keys first, from the middle out.                                                                                                                                                                                                                                  |
+| `decodeLimit.ts`                                            | A quarter of the cores, 2–6.                                                                                                                                                                                                                                                 |
+| `sampleFormat.ts`                                           | Smplr's choice of format.                                                                                                                                                                                                                                                    |
+| `selfHostedPianoPreset.ts`                                  | Moved out of `SmplrOutput`.                                                                                                                                                                                                                                                  |
+| `PianoInstrument.ts`, `SampleStage.ts`, `SampleProgress.ts` | Types.                                                                                                                                                                                                                                                                       |
+
+**Changed**
+
+- **`SmplrOutput.ts`:**
+  - fetches and decodes the samples itself (smplr's loader is gone from it);
+  - makes the 48 instruments from buffers, each with a `repoint` (smplr's `loadInstrument` with the buffers given);
+  - `ready` is now the first pass;
+  - new: `full`, `stage`, `setRange`, `startSecondPass`, `reloadSecondPass`, and `starts` (each note's start counted, with `?stats=1` only).
+- **`PlaybackSession.ts`:**
+  - `ready` is the first pass, `full` the full set;
+  - `load` and `loadTimeline` give the song's key range and let the second pass start;
+  - the address flags come in through `sampleOptions.ts` (new).
+- **`ListeningController.ts`:** `playFresh` waits for `session.ready` before playing.
+- **`PlayerView.vue`:**
+  - `samplesReady` means the first pass, and gates Play and the wait-to-play;
+  - `samplesFull` gates the bench;
+  - marks `pm-samples-first`, `pm-samples-full` and `pm-samples` (still the full set);
+  - the status line;
+  - a `pianomeisterSamples` hook (`?stats=1`).
+- **`DebugView.vue`:** the progress shape; it starts the second pass itself, having no song to wait for.
+
+**The bench**
+
+- `BenchCell.ts`, `buildSuite.ts`, `SECOND_PASS_PROBE.ts`: the `samples` suite.
+- `BenchResult.ts`: `startUp.samplesFirst` and `startUp.samplesFull`, and a cell's `secondPass` (how long it took, and whether the full piano came back).
+- `BenchRunner.ts`: records them, and reloads the second pass in the probe cells.
+- `BenchView.vue` lists the suite; `bench-render.mjs` names it in its help.
+
+**Measuring tools:** `scripts/sample-measure/`
+
+- the page, `index.html` and `measure.js`, as in round 1;
+- `server.mjs`, which saves results to `test-results/sample-measure/`;
+- `candidates.mjs`, which builds the candidate list;
+- `run.mjs`, the desktop runner;
+- `app.mjs`, the production app's marks.
+
+`CLAUDE.md` gains a line on running them on a device.
+
+**Docs:** brief decision 141, as drafted.
+
+**The status line, in today's style** (the same quiet line under the transport):
+
+| Stage                                       | Text                                     |
+| ------------------------------------------- | ---------------------------------------- |
+| First pass loading                          | "Piano samples loading 12/29"            |
+| Second pass loading, or the first pass kept | "Basic piano"                            |
+| Full set                                    | Hidden; the test id still reads "loaded" |
+
+The line carries `data-stage`. Every existing e2e test that waits for "loaded" now waits for the full piano, as before.
+
+### Decisions I made that weren't in the instructions
+
+- **The second pass starts once a song is open,** not as soon as the first pass is in.
+  - Listening attaches its session before resolving the playlist's first song, so otherwise the rest of the piano would load while it reads that song.
+  - In the player the song is already open, so nothing changes there. The debug view starts it at once.
+- **The bench needs the full set.** If the full set never comes (`?samples=first`, or a file that fails twice), the bench stays on "Loading the piano…".
+- **Two-layer candidates split at velocity 85:** PP plays 1–84, Mf 85–127.
+- **The soft notes' low-pass is on by default** (velocities 1–40 at 1 kHz, as today's softest group). `?softlpf=off` turns it off. Matt decides.
+- **A first-pass file that fails twice:** the first pass plays without it, its neighbours spread over its keys. If none loads, the samples fail as before ("Samples failed to load").
+- **Each note's start is counted only with `?stats=1`,** so a long listening session doesn't grow a set.
+- **The measuring page's candidates are built in plain JS** (`candidates.mjs`): node can't import the app's TypeScript. Its spec holds the app's file counts to round 1's table.
+
+### Desktop in the app, against the targets
+
+**How:** `scripts/sample-measure/app.mjs`.
+
+- The production build, Chrome with the GPU, a fresh profile per run.
+- Interleaved A/B runs, in ms from navigation, medians with ranges in brackets.
+- One early-start run at 1× stalled at 9 s before the song and is left out.
+
+**Today** (round 1, old code), 3 runs per CPU rate:
+
+| CPU | Song opens  | Full set ready | Full set after the song |
+| --- | ----------- | -------------- | ----------------------- |
+| 1×  | 930–959     | 2,291–2,531    | 1.36–1.59 s             |
+| 4×  | 2,383–2,602 | 4,967–5,329    | 2.39–2.95 s             |
+
+**Round 2's code:**
+
+| Variant, CPU                                             | Runs | Song opens          | First pass ready | First pass after the song | Full set after the song |
+| -------------------------------------------------------- | ---- | ------------------- | ---------------- | ------------------------- | ----------------------- |
+| **Shipped: late start, limit 5**, 1×                     | 15   | 848 (593–1,029)     | 1,728            | **0.89 s** (0.71–1.05)    | **1.76 s** (1.42–2.29)  |
+| **Shipped: late start, limit 5**, 4×                     | 15   | 2,298 (1,986–2,519) | 3,549            | **1.22 s** (1.13–1.42)    | **5.31 s** (4.87–5.95)  |
+| Early start (app start), 1×                              | 9    | 922 (713–1,025)     | 947              | 0.03 s (0.02–0.04)        | 1.75 s (1.46–1.81)      |
+| Early start, 4×                                          | 10   | 2,486 (2,275–3,581) | 2,698            | 0.15 s (0.09–0.22)        | 5.05 s (4.68–5.54)      |
+| Early start, instruments made after the song is read, 1× | 5    | 925 (827–993)       | 967              | 0.04 s                    | 1.70 s                  |
+| Early start, instruments after the song, 4×              | 5    | 2,338 (2,229–2,379) | 2,551            | 0.22 s                    | 4.80 s                  |
+| Late start, all at once, 1×                              | 5    | 668 (611–961)       | 1,480            | 0.81 s                    | **1.23 s** (1.15–1.40)  |
+| Late start, all at once, 4×                              | 5    | 2,124 (1,834–2,256) | 3,317            | 1.19 s                    | **2.81 s** (2.70–3.04)  |
+
+**Reading it**
+
+- **Early vs late start:** measured as round 1's review asked (both reported).
+  - **The song opens later with the early start,** run beside the late start in the same rounds:
+    - 1×: by 0.05–0.07 s (inside the 0.6–1.0 s spread);
+    - 4×: by 0.04–0.19 s, depending on the set.
+  - **What it buys:** the piano playable at 0.95 s instead of 1.73 s at 1×, and at 2.6–2.7 s instead of 3.55 s at 4×.
+  - **The gentlest version:** decode early, but make the instruments only once the song is read. It cut the 4× delay to about 0.1 s.
+  - **Not shipped,** because of the rule. It's a few lines (start the shared session from `main.ts` after mounting, and hold the instruments until a song loads), ready if you want it.
+- **Why the late start can't make 0.5 s on the desktop:**
+  - the player builds its first frame right after the song opens: 0.85–0.9 s of main-thread work, mostly shader compiles;
+  - the first pass's decodes finish meanwhile, but resolving them and making the instruments waits behind that.
+  - Shortening the first frame is out of this milestone's scope (the spec's "not in scope"). It is the same 11.1 s item on the tablet.
+- **The decode limit:**
+  - limited, each file waits for the main thread to start the next, so a busy main thread starves the queue;
+  - all at once, the decodes run on regardless.
+  - **Proposal:** the limit while a song plays (that's when frames matter), all at once while it doesn't, which is how start-up always is. Not built, as the limit was approved as it stands.
+
+**The targets on the desktop**
+
+| Target                                               | Shipped                                                            | Met?                                                                                       |
+| ---------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| First pass under 0.5 s                               | 0.89 s at 1×, 1.22 s at 4×                                         | **No.** The early start meets it, at 0.03 s and 0.15 s.                                    |
+| Full set no slower than today                        | 1.76 s at 1× (today 1.36–1.59 s), 5.31 s at 4× (today 2.39–2.95 s) | **About equal at 1×, no at 4×.** All at once while stopped meets it, at 1.23 s and 2.81 s. |
+| No frame-time regression while the second pass loads | See the bench below                                                | **Yes at 1×; no at 4×.** The tablet decides.                                               |
+
+### Frames while the second pass loads (the bench's `samples` suite)
+
+**How:**
+
+- `npm run bench:render -- --suite=samples --gpu --muted [--throttle=4]`;
+- the dense stretch, Study, two rounds per level;
+- "with" reloads the second pass (back to the first pass, then all 197 files again) while the cell plays;
+- Chrome muted.
+- **Files:** `test-results/bench/bench-m14-samples-cpu1.json`, `-cpu4.json`, `-cpu4-8cores.json`.
+
+| CPU, level        | p95 without → with (ms) | p99 without → with  | Dropped without → with | Second pass took |
+| ----------------- | ----------------------- | ------------------- | ---------------------- | ---------------- |
+| 1×, High          | 8.4 → 8.4–8.5           | 8.5–16.7 → 8.5–16.7 | 0 → 0                  | 0.81–0.85 s      |
+| 1×, Lite (30 fps) | 33.4 → 33.4–33.5        | 33.5 → 33.5–33.6    | 0 → 0                  | 0.60–0.71 s      |
+| 4×, High          | 16.6–16.7 → 25          | 16.7–24.9 → 33.4    | 0–0.4 % → 3.1–3.6 %    | 2.96–3.04 s      |
+| 4×, Lite          | 33.5 → 41.7–49.9        | 33.5–50 → 50–67     | 0–0.7 % → 1.4–3.6 %    | 2.56–2.79 s      |
+
+- **At 4× the second pass costs frames while a song plays.** Five decodes at a time on a slow main thread is too many.
+- **The tablet's limit is 2** (8 cores). This PC can't stand in for that: limited to 8 cores, Chrome still reports 20, so the 8-core run kept the limit at 5.
+- **Round 3's tablet bench measures it.**
+  - If the tablet loses frames too, the limit while playing drops: 2 for every device, or 1.
+  - Together with the proposal above, the second pass would then decode all at once while stopped and one or two at a time while playing.
+
+### Matt's listening check
+
+**Setup:** `npm run build`, then `npm run preview`. Open each address in Chrome, then reload it; the flags are read when the piano loads.
+
+- **Each address stays on the first pass,** shown as "Basic piano", so the same song can be played on each.
+- **The full piano, for reference:** the first address, played after the status line has gone.
+- **The song:** the one last opened. Pick it once in the picker, then reload each address.
+- `&softlpf=off` drops the soft notes' low-pass; the default has it on.
+
+| Candidate                                 | Low-pass on                                                                   | Low-pass off                                                                              |
+| ----------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Full piano (reference)                    | `http://localhost:4173/pianomeister-online/#/`                                | —                                                                                         |
+| **mf3** (proposed): Mf, every 3 semitones | `http://localhost:4173/pianomeister-online/#/?samples=first`                  | `http://localhost:4173/pianomeister-online/#/?samples=first&softlpf=off`                  |
+| mf4: Mf, every 4                          | `http://localhost:4173/pianomeister-online/#/?samples=first&firstpass=mf4`    | `http://localhost:4173/pianomeister-online/#/?samples=first&firstpass=mf4&softlpf=off`    |
+| mf6: Mf, every 6                          | `http://localhost:4173/pianomeister-online/#/?samples=first&firstpass=mf6`    | `http://localhost:4173/pianomeister-online/#/?samples=first&firstpass=mf6&softlpf=off`    |
+| mp3: Mp, every 3                          | `http://localhost:4173/pianomeister-online/#/?samples=first&firstpass=mp3`    | `http://localhost:4173/pianomeister-online/#/?samples=first&firstpass=mp3&softlpf=off`    |
+| mf-all: Mf, every sample (62)             | `http://localhost:4173/pianomeister-online/#/?samples=first&firstpass=mf-all` | `http://localhost:4173/pianomeister-online/#/?samples=first&firstpass=mf-all&softlpf=off` |
+| mp-all: Mp, every sample (62)             | `http://localhost:4173/pianomeister-online/#/?samples=first&firstpass=mp-all` | `http://localhost:4173/pianomeister-online/#/?samples=first&firstpass=mp-all&softlpf=off` |
+| pp-mf4: PP + Mf, every 4                  | `http://localhost:4173/pianomeister-online/#/?samples=first&firstpass=pp-mf4` | `http://localhost:4173/pianomeister-online/#/?samples=first&firstpass=pp-mf4&softlpf=off` |
+| pp-mf6: PP + Mf, every 6                  | `http://localhost:4173/pianomeister-online/#/?samples=first&firstpass=pp-mf6` | `http://localhost:4173/pianomeister-online/#/?samples=first&firstpass=pp-mf6&softlpf=off` |
+
+**To hear the swap itself:** `http://localhost:4173/pianomeister-online/#/?firstpass=mf3` with "Disable cache" on in DevTools → Network, and the throttling at "Fast 4G". The second pass then takes a few seconds while a song plays. No test ever plays sound; this is by ear only.
+
+### Tests (all silent)
+
+**Unit**
+
+- `TwoPassPiano.spec.ts`, 9 tests:
+  - the first pass all at once, and `firstPass` before any second-pass file;
+  - at most 3 at once with limit 3, and nothing decoded twice;
+  - the swap once, after the last buffer, every one of the 48 re-pointed in place (the same objects), so a stop captured before the swap still reaches its instrument;
+  - a second-pass file failing twice leaves the first pass on;
+  - a first-pass file failing: its neighbours cover its keys;
+  - the second pass waits for its start;
+  - `?samples=first`;
+  - stopped mid-second-pass, no swap;
+  - the bench's reload;
+  - the song's range ordering the second pass.
+- `SampleQueue.spec.ts`, 3 tests: the limit, rank read at each pick, retry once, stop.
+- `firstPassPreset.spec.ts`, 12 tests:
+  - every candidate's round 1 file count, every key at every velocity matched once, low-pass on and off;
+  - mf3 within 2 semitones;
+  - the soft split, two layers, and `keepSamples`.
+- `spreadRegions.spec.ts`: it matches smplr's own spread.
+- `sampleRank.spec.ts`, `decodeLimit.spec.ts`, `sampleOptions.spec.ts`.
+- `ListeningController.spec.ts`: a playlist started while the piano loads plays once the first pass is in.
+- `bench.spec.ts`: the samples suite.
+
+**E2e (`e2e/samples.spec.ts`, Playwright's Chrome muted):** the first 29 sample requests are let through and the rest held.
+
+1. **`@player`:**
+   - "Basic piano" is shown, with `data-stage` basic;
+   - Play works on the first pass;
+   - the full piano takes over two bars into the Minuet;
+   - it plays on, with notes still starting after the swap and none started twice.
+2. **`@player @loop`:**
+   - a one-bar loop, the swap released inside it;
+   - two more wraps, none started twice.
+3. **`@playlists`:**
+   - every sample held, then a playlist started: listening shows but doesn't play;
+   - the first pass let in: it plays by itself on the basic piano;
+   - all but one second-pass file let in, then a seek near the seam;
+   - the last file released once both songs sound, so the swap lands inside the crossfade;
+   - into the next song, still playing, none started twice.
+4. **`@player ?samples=first`:** "Basic piano", playing, exactly 29 sample requests.
+
+**Also:** `bench.spec.ts` checks `samplesFirst` > 0, `samplesFull` ≥ `samplesFirst`, and `samplesLoaded` = `samplesFull`. The new spec ran 3 times over: 12 of 12 passed.
+
+### Checks
+
+- `npm run check`: passes. 1,633 unit tests in 211 files; 0 lint errors, 17 warnings, the same as before.
+- `npm run build`: passes.
+- `npm run test:e2e:affected` (smoke plus `@player`, `@loop`, `@playlists`, `@bench`, `@stats`, `@touch` and the others the changed files map to; chromium): **200 of 201 passed.** The one failure:
+  - **The test:** `touch.spec.ts:410`, "narrow landscape 700 × 340, 4/4, look-ahead 32: the top band holds".
+  - **What failed:** the stop button was measured at y 229 instead of within 76. That case loads Canon at a desktop size and then shrinks the window back to the phone's, and 229 is where the desktop layout puts it.
+  - **On its own:** it passed, then 24 of 24 for the narrow landscape tests three times over.
+  - **Flakes:** a one-off, listed below; it would be fixed if it flakes again.
+- `e2e/samples.spec.ts`: 12 of 12 over three repeats.
+- The bench's `samples` suite at CPU 1×, 4×, and 4× limited to 8 cores, Chrome muted (above).
+
+**Flakes this round**
+
+| Test                                                               | Where              | Times |
+| ------------------------------------------------------------------ | ------------------ | ----- |
+| `touch.spec.ts:410` narrow landscape 700 × 340, 4/4, look-ahead 32 | local affected run | 1     |
+
+### Known issues and open questions
+
+- **Early start:** ship it? It meets the 0.5 s target and makes the piano playable about 0.8 s sooner. The song opens up to about 0.2 s later at 4× (the measurements above).
+- **The decode limit while stopped:** all at once (proposed), so the full-set target is met.
+- **The limit while playing at 4×** costs frames. The tablet bench decides whether it drops to 1 or 2 everywhere.
+- **The Tab S4 measurement:** whenever it's connected (`CLAUDE.md`, the sample measuring page).
+- **The bench and a full set that never comes** (`?samples=first`, or a file failing twice): it waits on "Loading the piano…". Fine for a benchmark, I think.
+- **The iPad (m4a)** is untested: the e2e runs on Chromium only.
+
+### Manual review checklist
+
+- [ ] Listening check: the addresses above, each candidate, low-pass on and off. Pick the first pass.
+- [ ] The swap by ear: the throttled address above, mid-song, in a loop, and in a playlist's crossfade.
+- [ ] The status line: "Piano samples loading 12/29", then "Basic piano", then nothing, in the player's usual spot.
+- [ ] A playlist started straight after opening the app plays from its first note.
+- [ ] Decide: the early start (and its 0.05–0.2 s cost to the song).
+- [ ] Decide: all at once while stopped, the limit only while playing.
+- [ ] The bench: the `samples` suite in the list (`#/bench`), and `samplesFirst` and `samplesFull` in a run's file.

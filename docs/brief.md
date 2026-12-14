@@ -340,6 +340,13 @@ The list skips the in-between numbers used until milestone 11 (7.5, 9.1, 10.5, 1
      - **Screen edges:** respect the safe areas (`viewport-fit=cover`, `env(safe-area-inset-*)`); heights follow the dynamic viewport; the iOS status bar is black-translucent over the app.
      - **Testing:** a single device (Matt's phone) is a spot-check, never the target.
 
+141. **Two-pass piano loading** (milestone 14; spec `docs/milestones/m14.md`, round 1 plan approved).
+     - **The first pass:** one velocity layer (the Mf group's samples), about every 3 semitones over the whole keyboard: 29 files. Once it is ready the piano plays, and everything that waits for the samples is released (the player's Play, listening, the debug view), except the bench.
+     - **The second pass:** loads the rest in the background once a song is open, the song's range first, a quarter of the device's cores at a time (2 to 6).
+     - **The swap:** once all are decoded, the 48 instruments are re-pointed at the full set in place. Notes already sounding finish on the first-pass samples, and new notes use the full set. A second-pass file that fails twice leaves the first pass on.
+     - **The status line:** "Piano samples loading", then "Basic piano", then nothing.
+     - **The bench** waits for the full set; its `samples` suite measures frame times with and without the second pass loading.
+
 ## Note color palette
 
 Pitch-class colors (from the Unity `MMMColorSchemes_PianoKeys` asset, `colorSecondary`). Each sharp is a darker shade of the natural below it.

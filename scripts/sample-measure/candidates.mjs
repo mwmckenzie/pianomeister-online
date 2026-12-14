@@ -1,5 +1,5 @@
 // The first-pass candidates (milestone 14) with their files and sizes, for the measuring page.
-// The same choices as the app's firstPassPreset (src/audio): candidates.spec.ts holds them equal.
+// The same choices as the app's firstPassPreset (src/audio); its spec holds the file counts.
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { pianoToPreset } from 'smplr'

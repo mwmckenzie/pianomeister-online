@@ -70,7 +70,7 @@ async function phase(name, fn) {
 
 /** Limits how many promises run at once. */
 async function pool(items, limit, fn) {
-  const results = new Array(items.length)
+  const results = Array.from({ length: items.length })
   let next = 0
   await Promise.all(
     Array.from({ length: Math.min(limit, items.length) }, async () => {
