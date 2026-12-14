@@ -30,7 +30,10 @@ http
       req.on('data', (c) => (body += c))
       req.on('end', () => {
         const label = (url.searchParams.get('label') ?? 'run').replace(/[^\w-]/g, '_')
-        const name = `${label}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
+        // A run sends its results after every phase, under one id: the file is overwritten,
+        // so a run the tablet cuts short still leaves everything up to its last phase.
+        const id = (url.searchParams.get('id') ?? new Date().toISOString()).replace(/[^\w-]/g, '-')
+        const name = `${label}-${id}.json`
         fs.mkdirSync(results, { recursive: true })
         fs.writeFileSync(path.join(results, name), body)
         console.log(`saved test-results/sample-measure/${name}`)

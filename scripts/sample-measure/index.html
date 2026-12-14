@@ -24,9 +24,20 @@
   <body>
     <h1>Sample loading (silent: nothing reaches the speakers)</h1>
     <p>
-      <label>Label <input id="label" value="desktop" /></label> <button id="run">Run</button>
-      <span id="state"></span>
+      <label>Label <input id="label" value="desktop" /></label>
     </p>
+    <p>
+      <button id="run">Run</button>
+      <button id="tablet">Run on a tablet (one phase per page load)</button>
+      <button id="reset">Clear a stopped run</button>
+    </p>
+    <p>
+      <label
+        ><input type="checkbox" id="skip" /> Skip decoding the full set all at once (memory; ticked
+        when the device reports 4 GB or less)</label
+      >
+    </p>
+    <p id="state"></p>
     <canvas id="c" width="300" height="40"></canvas>
     <pre id="out"></pre>
     <script type="module" src="measure.js"></script>

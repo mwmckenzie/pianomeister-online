@@ -818,3 +818,26 @@ USB debugging on the Tab S4 wouldn't authorise (it stayed on "Pending authentica
 
 - **The bench** mutes the player itself on every device: `PlayerView` sets the output's master gain to 0 for the whole run (`session.setMuted(true)`). The `--muted` flag only applies to the desktop runner. The only audible cells are the `clock` suite's second half, and that suite isn't part of this run (only `standard` and `samples`).
 - **The measuring page** never starts a note. Every instrument plays into a gain connected to nothing, and connecting anything to the speakers throws.
+
+### The measuring page ran out of memory on the Tab S4 (2026-12-14)
+
+The tab died part-way through the measuring page: most likely out of memory. The page kept one phase's decoded piano (about 535 MB) while the next phase decoded another, on a 4 GB tablet.
+
+**What changed** (`scripts/sample-measure/`):
+
+- **No phase keeps another's buffers.** Each phase fetches and decodes what it needs in an untimed setup, and drops every buffer and instrument when it ends. The page then waits 3 s for the garbage collector. Two phases used to borrow buffers from earlier ones:
+  - The 48 instruments' phase now decodes its own buffers, 4 at a time and untimed.
+  - The decoded size and each file's length now come from the "4 at a time" phase.
+- **Tablet mode** (the "Run on a tablet" button):
+  - **One phase per page load.** The page reloads itself between phases, so nothing outlives a phase. The results so far are kept in localStorage.
+  - **Results after every phase.** The page sends them to the PC each time, and the server keeps one file per run, overwritten each time.
+  - **A phase that kills the tab** is recorded as `crashed` on the next load, and the run moves on to the next phase.
+- **Decoding the full set all at once can be skipped.** It is the phase most likely to run out of memory. It's ticked by default when the device reports 4 GB or less, and a skipped phase is recorded as `skipped`, with the reason.
+- **Memory is recorded:**
+  - at the start, the Device Memory hint and `performance.memory`;
+  - for each phase, `performance.memory` before, after, and once settled;
+  - which phase the run reached.
+  - `performance.memory` covers the JS heap only. Decoded audio isn't in it, so it shows leaks of our own objects, not the piano's size.
+- **Checked on the desktop, muted:**
+  - In tablet mode, I killed the page during "decode all, 1 at a time". On the next load the phase was recorded as crashed, and the run went on to the end.
+  - Run in one page, every phase's time matched round 1's: all at once 0.36 s, 4 at a time 0.95 s, 1 at a time 3.0 s.
