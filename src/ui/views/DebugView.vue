@@ -252,6 +252,8 @@ const onGesture = () => void unlockAudio()
 
 onMounted(() => {
   session = sharedSession()
+  // No song here to wait for: the rest of the piano may load at once (milestone 14).
+  session.output.startSecondPass()
   audioState.value = session.context.state
   unsubscribe.push(session.onSampleProgress((progress) => (sampleProgress.value = progress)))
   session.ready.then(

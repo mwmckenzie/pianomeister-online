@@ -30,7 +30,9 @@ class FakePiano {
 const settle = () => new Promise<void>((r) => setTimeout(r, 0))
 
 /** The passes over loads that finish when the test says (or at once, `instant`). */
-function setUp(options: { instant?: boolean; stayOnFirst?: boolean; fails?: string } = {}) {
+function setUp(
+  options: { instant?: boolean; stayOnFirst?: boolean; fails?: string; after?: Promise<void> } = {},
+) {
   const started: string[] = []
   const live = { count: 0, most: 0 }
   const pending: (() => void)[] = []
@@ -61,6 +63,7 @@ function setUp(options: { instant?: boolean; stayOnFirst?: boolean; fails?: stri
       return Promise.resolve(pianos)
     },
     stayOnFirst: options.stayOnFirst,
+    secondPassAfter: options.after,
     onProgress: (p) => progress.push(p),
   })
   /** Finishes every load started so far, then lets the next ones start. */
@@ -139,6 +142,22 @@ describe('TwoPassPiano (milestone 14)', () => {
     expect(presetSamples(used)).toHaveLength(FIRST.size - 1)
     // It's tried again with the rest, and fails again: the first pass stays.
     expect(await t.passes.full).toBe(false)
+    t.error.mockRestore()
+  })
+
+  it('the second pass waits for its start (a song open)', async () => {
+    let start = () => {}
+    const t = setUp({ instant: true, after: new Promise<void>((r) => (start = r)) })
+    await t.passes.firstPass
+    for (let i = 0; i < 5; i++) await settle()
+    expect(t.started).toHaveLength(FIRST.size)
+    expect(t.progress[t.progress.length - 1]).toEqual({
+      stage: 'basic',
+      loaded: 0,
+      total: ALL.length - FIRST.size,
+    })
+    start()
+    expect(await t.passes.full).toBe(true)
     t.error.mockRestore()
   })
 

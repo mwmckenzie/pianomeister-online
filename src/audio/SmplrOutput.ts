@@ -86,6 +86,7 @@ export class SmplrOutput implements AudioOutput {
   /** True once the full piano plays; false if it never will (a failed file, `stayOnFirst`). */
   readonly full: Promise<boolean>
   private readonly piano: TwoPassPiano<AudioBuffer>
+  private releaseSecondPass = () => {}
   /** `countStarts` (tests): every note's stopId once started, and how many started again. */
   private readonly started: Set<string | number> | null
   private doubled = 0
@@ -150,6 +151,7 @@ export class SmplrOutput implements AudioOutput {
       limit: decodeLimit(navigator.hardwareConcurrency),
       instruments: (preset, buffers) => this.makeInstruments(preset, buffers),
       stayOnFirst: options.stayOnFirst ?? false,
+      secondPassAfter: new Promise<void>((resolve) => (this.releaseSecondPass = resolve)),
       onProgress: options.onProgress,
     })
     this.ready = this.piano.firstPass
@@ -159,6 +161,11 @@ export class SmplrOutput implements AudioOutput {
   /** Where the loading is: the first pass, the first pass playing, or the full piano. */
   get stage(): SampleStage {
     return this.piano.stage
+  }
+
+  /** Lets the second pass start: a song is open (or the page won't open one). */
+  startSecondPass(): void {
+    this.releaseSecondPass()
   }
 
   /** The song's key range: its samples load first. */

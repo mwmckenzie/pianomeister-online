@@ -153,6 +153,8 @@ export class PlaybackSession {
 
   /** The song's keys load first while samples are still loading (milestone 14). */
   private focusSamples(loaded: LoadedSong): void {
+    // The song is read: the rest of the piano may load now without holding it up.
+    this.output.startSecondPass()
     if (this.output.stage === 'full' || loaded.notes.length === 0) return
     let low = 127
     let high = 0

@@ -21,6 +21,11 @@ interface TwoPassOptions<B> {
     preset: SmplrPreset,
     buffers: ReadonlyMap<string, B>,
   ) => Promise<readonly PianoInstrument<B>[]>
+  /**
+   * The second pass waits for this (the song open, so it doesn't compete with reading it);
+   * absent, it starts once the first pass is in.
+   */
+  readonly secondPassAfter?: Promise<void>
   /** `?samples=first`: never load the second pass (listening checks). */
   readonly stayOnFirst?: boolean
   readonly onProgress?: (progress: SampleProgress) => void
@@ -118,6 +123,9 @@ export class TwoPassPiano<B> {
       this.report(0, 0)
       return false
     }
+    this.report(0, presetSamples(this.options.full).length - this.buffers.size)
+    await this.options.secondPassAfter
+    if (this.queue.isStopped) return false
     return this.loadSecondPass()
   }
 
