@@ -88,13 +88,14 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 12   | **Starter library**                          | About 40–45 well-known piano pieces that anyone may use and redistribute (public domain compositions, freely licensed MIDI), beginner to advanced. Spec: `docs/milestones/m12.md`                                                                                                                           | ✅ done |
 | 13   | **Mobile and touch**                         | Every page laid out for phones and tablets (portrait and landscape) and every control usable by touch; phone first. Spec: `docs/milestones/m13.md`                                                                                                                                                          | ✅ done |
 | 14   | **Two-pass sample loading**                  | A small first set of piano samples, enough to play every key, so a song can be played within seconds on weak hardware; the full piano follows in the background and takes over without a click, gap or doubled note. Spec: `docs/milestones/m14.md`                                                         | ✅ done |
+| 15   | **Study's dense-passage stall**              | On the Galaxy Tab S4, a dense passage with the Study look never blocks the main thread long enough to drop or delay notes (today one task of 0.7–1.2 s drops 10–50 notes). Spec: `docs/milestones/m15.md`                                                                                                   | started |
 
 ### Planned, in order _(numbered when each starts)_
 
 1. ✅ **Saved-look fix:** `fix(m9.1)`, #58 ("Saved look lost on reload within milliseconds of saving", below).
 2. ✅ **Mobile and touch:** milestone 13, #62 (spec `docs/milestones/m13.md`).
 3. ✅ **Two-pass sample loading:** milestone 14, #63 (spec `docs/milestones/m14.md`).
-4. **Study's dense-passage stall on the tablet:** a 0.7–1.2 s task drops notes (found in milestone 14).
+4. **Study's dense-passage stall:** milestone 15, started (spec `docs/milestones/m15.md`).
 5. **Piano memory:** the decoded piano's 535 MB, raised by milestone 14's tablet crash.
 6. **Offline:** a service worker (brief decision 33).
 7. **MIDI input.**
@@ -492,7 +493,7 @@ A `fix(m9.1)` PR: saved looks moved to the database in milestone 9.1, whose work
 - **Sample decoding is CPU-bound (1.0–1.3 s):** consider with two-pass loading. Locally all 177 files (14.9 MB) download in 0.15–0.2 s, then take 1.0–1.3 s more to decode (milestone 11 Phase 1c report, round 1), so a first pass of fewer samples would shorten decoding as well as download.
 - The spec replaces these notes where they differ.
 
-### Study's dense-passage stall on the tablet _(found in milestone 14, round 3; not its goal, rule 1)_
+### Study's dense-passage stall _(milestone 15, started 2026-12-14; spec `docs/milestones/m15.md`; found in milestone 14, round 3)_
 
 - **What happens:** on the Galaxy Tab S4, in every dense cell of the Study look, one task blocks the main thread for **0.7–1.2 s**, and **10–50 notes are dropped**. Chrome attributes it to `Worker.onmessage`: a message from one of the app's workers, the ticker (`src/audio/WorkerTicker.ts`) or the hands worker (`src/ui/hands/HandsWorkerClient.ts`). The bench doesn't say which.
 - **Evidence** _(`test-results/bench/bench-tablet-2026-12-14-1825.json`, standard, and `-1838.json`, samples; both over Wi-Fi)_:
