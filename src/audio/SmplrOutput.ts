@@ -1,37 +1,42 @@
-import { Instrument, pianoToPreset, SampleLoader, type Smplr, type SmplrPreset } from 'smplr'
+import { Instrument, type NoteEvent, type Smplr, type SmplrPreset } from 'smplr'
 
 import type { Hand } from '@/core/hands/Hand'
 import type { CrossfadeCurve } from '@/core/playlists/CrossfadeCurve'
 import { crossfadeGains } from '@/core/playlists/crossfadeGains'
+import type { ScheduledNote } from '@/core/transport/ScheduledNote'
 
 import type { AudioOutput } from './AudioOutput'
+import { decodeLimit } from './decodeLimit'
+import { DEFAULT_FIRST_PASS } from './FIRST_PASS_CANDIDATES'
+import type { FirstPassCandidate } from './FirstPassCandidate'
+import { firstPassPreset } from './firstPassPreset'
 import type { OutputGains } from './OutputGains'
+import type { PianoInstrument } from './PianoInstrument'
+import type { SampleProgress } from './SampleProgress'
 import { sampleFileName } from './sampleFileName'
-import type { ScheduledNote } from '@/core/transport/ScheduledNote'
+import { sampleFormat } from './sampleFormat'
+import type { SampleStage } from './SampleStage'
+import { selfHostedPianoPreset } from './selfHostedPianoPreset'
+import { TwoPassPiano } from './TwoPassPiano'
 
 type Route = `${Hand}-${'normal' | 'preRoll'}`
 /** A route on one of the two playlist decks (milestone 9.5: a crossfade fades one into the other). */
 type DeckRoute = `${Route}:${0 | 1}`
 
-/** Release time in seconds for a note's natural end (smplr's SplendidGrandPiano default). */
-const DECAY_SEC = 0.5
+/** A piano instrument from a preset and buffers already decoded; `repoint` swaps both in place. */
+const Piano = Instrument<
+  { readonly preset: SmplrPreset; readonly buffers: ReadonlyMap<string, AudioBuffer> },
+  PianoInstrument<AudioBuffer>
+>((_ctx, options, smplr) => ({
+  ready: smplr.loadInstrument(options.preset, { buffers: new Map(options.buffers) }),
+  extras: {
+    // smplr swaps the matcher and buffers together once this resolves; voices already
+    // sounding keep their own buffer, and stop by stopId still finds them.
+    repoint: (preset, buffers) => smplr.loadInstrument(preset, { buffers: new Map(buffers) }),
+  },
+}))
+type PianoVoice = Smplr & PianoInstrument<AudioBuffer>
 
-/**
- * smplr's Splendid Grand Piano preset, pointed at our self-hosted copy. Its `samples.map`
- * sends each sample name to the URL-safe file name the fetch script saved it under.
- */
-function selfHostedPianoPreset(baseUrl: string): SmplrPreset {
-  const preset = pianoToPreset({ baseUrl, decayTime: DECAY_SEC, detune: 0 })
-  const map: Record<string, string> = {}
-  for (const group of preset.groups) {
-    for (const region of group.regions) map[region.sample] = sampleFileName(region.sample)
-  }
-  return { ...preset, samples: { ...preset.samples, map } }
-}
-
-const SelfHostedPiano = Instrument<{ readonly baseUrl: string }>((_ctx, options, smplr) =>
-  smplr.loadInstrument(selfHostedPianoPreset(options.baseUrl)),
-)
 const ROUTES: readonly Route[] = ['right-normal', 'left-normal', 'right-preRoll', 'left-preRoll']
 const DECK_ROUTES: readonly DeckRoute[] = ROUTES.flatMap((r) => [`${r}:0`, `${r}:1`] as const)
 const routeOf = (deckRoute: DeckRoute) => deckRoute.slice(0, -2) as Route
@@ -50,7 +55,7 @@ const GAIN_SMOOTHING_SEC = 0.015
 
 interface Generation {
   readonly buses: Record<DeckRoute, GainNode>
-  readonly pianos: Record<DeckRoute, Smplr>
+  readonly pianos: Record<DeckRoute, PianoVoice>
 }
 
 interface Pending {
@@ -63,8 +68,9 @@ interface Pending {
 /**
  * Web Audio output: the self-hosted Splendid Grand Piano via smplr, plus a synthesized
  * metronome. smplr has no per-note destination, so each route (hand × normal/pre-roll) is
- * its own instrument; all instruments share one SampleLoader, so samples are fetched and
- * decoded once.
+ * its own instrument. The samples load in two passes (milestone 14, TwoPassPiano): every
+ * instrument is made from the first pass's buffers, then re-pointed at the full piano in place;
+ * each sample is fetched and decoded once, and shared by every instrument.
  *
  *   piano (route, deck, generation) → generation bus → deck gain (crossfade)
  *     → route gain (1 or pre-roll level) → hand gain → master → destination;
@@ -75,7 +81,14 @@ interface Pending {
  * other's come up.
  */
 export class SmplrOutput implements AudioOutput {
+  /** The first pass is ready: every key plays (milestone 14). */
   readonly ready: Promise<void>
+  /** True once the full piano plays; false if it never will (a failed file, `stayOnFirst`). */
+  readonly full: Promise<boolean>
+  private readonly piano: TwoPassPiano<AudioBuffer>
+  /** `countStarts` (tests): every note's stopId once started, and how many started again. */
+  private readonly started: Set<string | number> | null
+  private doubled = 0
   private readonly master: GainNode
   private readonly handGains: Record<Hand, GainNode>
   private readonly routeGains: Record<Route, GainNode>
@@ -101,7 +114,15 @@ export class SmplrOutput implements AudioOutput {
     private readonly context: AudioContext,
     options: {
       readonly baseUrl: string
-      readonly onProgress?: (loaded: number, total: number) => void
+      readonly onProgress?: (progress: SampleProgress) => void
+      /** The first pass's samples (listening checks: `?firstpass=`). */
+      readonly firstPass?: FirstPassCandidate
+      /** Velocities up to 40 through a 1 kHz low-pass on the first pass (default on). */
+      readonly softLowPass?: boolean
+      /** Never load the second pass (`?samples=first`). */
+      readonly stayOnFirst?: boolean
+      /** Records each note's start, so tests can tell that none starts twice. */
+      readonly countStarts?: boolean
     },
   ) {
     this.master = this.gain(context.destination)
@@ -115,7 +136,44 @@ export class SmplrOutput implements AudioOutput {
     this.deckGains = {} as Record<DeckRoute, GainNode>
     for (const dr of DECK_ROUTES) this.deckGains[dr] = this.gain(this.routeGains[routeOf(dr)])
     this.metronomeGain = this.gain(this.master)
-    this.ready = this.load(options.baseUrl, options.onProgress)
+    this.started = options.countStarts === true ? new Set() : null
+    const full = selfHostedPianoPreset(options.baseUrl)
+    const format = sampleFormat(full.samples.formats)
+    this.piano = new TwoPassPiano<AudioBuffer>({
+      full,
+      first: firstPassPreset(
+        full,
+        options.firstPass ?? DEFAULT_FIRST_PASS,
+        options.softLowPass ?? true,
+      ),
+      load: (sample) => this.fetchSample(options.baseUrl, sample, format),
+      limit: decodeLimit(navigator.hardwareConcurrency),
+      instruments: (preset, buffers) => this.makeInstruments(preset, buffers),
+      stayOnFirst: options.stayOnFirst ?? false,
+      onProgress: options.onProgress,
+    })
+    this.ready = this.piano.firstPass
+    this.full = this.piano.full
+  }
+
+  /** Where the loading is: the first pass, the first pass playing, or the full piano. */
+  get stage(): SampleStage {
+    return this.piano.stage
+  }
+
+  /** The song's key range: its samples load first. */
+  setRange(low: number, high: number): void {
+    this.piano.setRange(low, high)
+  }
+
+  /** The bench (milestone 14): back to the first pass, then the second pass loaded again. */
+  reloadSecondPass(): Promise<boolean> {
+    return this.piano.reloadSecondPass()
+  }
+
+  /** `countStarts`: notes started, and how many of them started a second time. */
+  get starts(): { readonly started: number; readonly doubled: number } {
+    return { started: this.started?.size ?? 0, doubled: this.doubled }
   }
 
   playNote(note: ScheduledNote): void {
@@ -263,6 +321,7 @@ export class SmplrOutput implements AudioOutput {
 
   dispose(): void {
     this.disposed = true
+    this.piano.stop()
     this.cancelPending(-Infinity)
     for (const generation of this.generations) {
       for (const route of DECK_ROUTES) {
@@ -274,46 +333,43 @@ export class SmplrOutput implements AudioOutput {
     this.master.disconnect()
   }
 
-  private async load(
-    baseUrl: string,
-    onProgress?: (loaded: number, total: number) => void,
-  ): Promise<void> {
-    const loader = SampleLoader(this.context)
-    const make = (route: DeckRoute, bus: GainNode, report: boolean): Smplr =>
-      SelfHostedPiano(this.context, {
-        baseUrl,
-        loader,
-        destination: bus,
-        onLoadProgress: report ? (p) => onProgress?.(p.loaded, p.total) : undefined,
-      })
+  private async fetchSample(baseUrl: string, sample: string, format: string): Promise<AudioBuffer> {
+    const response = await fetch(`${baseUrl}/${sampleFileName(sample)}.${format}`)
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    return this.context.decodeAudioData(await response.arrayBuffer())
+  }
 
-    const buses = (gen: number): Record<DeckRoute, GainNode> => {
-      const out = {} as Record<DeckRoute, GainNode>
-      for (const route of DECK_ROUTES)
-        out[route] = this.gain(this.deckGains[route], gen === 0 ? 1 : 0)
-      return out
-    }
-
-    // The loader has no in-flight dedupe: load once, then every other instrument hits its cache.
-    const firstBuses = buses(0)
-    const first = make('right-normal:0', firstBuses['right-normal:0'], true)
-    await first.ready
+  /** Every route's instrument in each generation, from the first pass's buffers. */
+  private async makeInstruments(
+    preset: SmplrPreset,
+    buffers: ReadonlyMap<string, AudioBuffer>,
+  ): Promise<readonly PianoVoice[]> {
+    const onStart =
+      this.started === null
+        ? undefined
+        : (event: NoteEvent) => {
+            if (typeof event !== 'object' || event.stopId === undefined) return
+            if (this.started?.has(event.stopId) === true) this.doubled++
+            else this.started?.add(event.stopId)
+          }
     const generations: Generation[] = []
     for (let gen = 0; gen < GENERATIONS; gen++) {
-      const genBuses = gen === 0 ? firstBuses : buses(gen)
-      const pianos = {} as Record<DeckRoute, Smplr>
+      const buses = {} as Record<DeckRoute, GainNode>
+      const pianos = {} as Record<DeckRoute, PianoVoice>
       for (const route of DECK_ROUTES) {
-        pianos[route] =
-          gen === 0 && route === 'right-normal:0' ? first : make(route, genBuses[route], false)
+        buses[route] = this.gain(this.deckGains[route], gen === 0 ? 1 : 0)
+        pianos[route] = Piano(this.context, { preset, buffers, destination: buses[route], onStart })
       }
-      generations.push({ buses: genBuses, pianos })
+      generations.push({ buses, pianos })
     }
-    await Promise.all(generations.flatMap((g) => DECK_ROUTES.map((r) => g.pianos[r].ready)))
+    const all = generations.flatMap((g) => DECK_ROUTES.map((r) => g.pianos[r]))
+    await Promise.all(all.map((p) => p.ready))
     if (this.disposed) {
-      for (const g of generations) for (const r of DECK_ROUTES) g.pianos[r].dispose()
-      return
+      for (const p of all) p.dispose()
+      return []
     }
     this.generations = generations
+    return all
   }
 
   private gain(destination: AudioNode, value = 1): GainNode {

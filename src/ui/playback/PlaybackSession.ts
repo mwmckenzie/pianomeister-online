@@ -2,6 +2,7 @@ import { AudioContextClock } from '@/audio/AudioContextClock'
 import { AudioScheduler } from '@/audio/AudioScheduler'
 import type { AudioSettings } from '@/audio/AudioSettings'
 import { LatencyCompensatedClock } from '@/audio/LatencyCompensatedClock'
+import type { SampleProgress } from '@/audio/SampleProgress'
 import { SmplrOutput } from '@/audio/SmplrOutput'
 import { WorkerTicker } from '@/audio/WorkerTicker'
 import { EventBus } from '@/core/events/EventBus'
@@ -19,6 +20,7 @@ import { Transport } from '@/core/transport/Transport'
 import type { TransportEvents } from '@/core/transport/TransportEvents'
 
 import type { LoadedSong } from './LoadedSong'
+import { sampleOptions } from './sampleOptions'
 
 const SAMPLES_URL = `${import.meta.env.BASE_URL}samples/splendid-grand-piano`
 
@@ -31,15 +33,18 @@ export class PlaybackSession {
   readonly bus = new EventBus<TransportEvents>()
   readonly transport: Transport
   readonly output: SmplrOutput
+  /** The first pass of piano samples is ready: playing may start (milestone 14). */
   readonly ready: Promise<void>
+  /** True once the full piano plays; false if it never will. */
+  readonly full: Promise<boolean>
   private readonly scheduler: AudioScheduler
   private readonly visualClock: LatencyCompensatedClock
   /** Called after every scheduler step (~25 ms, hidden tabs too): listening is driven by it. */
   onTick: (() => void) | null = null
   private loaded: LoadedSong | null = null
   private loadedKey: string | null = null
-  private progress = { loaded: 0, total: 0 }
-  private readonly progressListeners = new Set<(loaded: number, total: number) => void>()
+  private progress: SampleProgress = { stage: 'loading', loaded: 0, total: 0 }
+  private readonly progressListeners = new Set<(progress: SampleProgress) => void>()
 
   constructor() {
     const clock = new AudioContextClock(this.context)
@@ -47,12 +52,14 @@ export class PlaybackSession {
     this.transport = new Transport({ clock, bus: this.bus })
     this.output = new SmplrOutput(this.context, {
       baseUrl: SAMPLES_URL,
-      onProgress: (loaded, total) => {
-        this.progress = { loaded, total }
-        for (const listener of this.progressListeners) listener(loaded, total)
+      ...sampleOptions(),
+      onProgress: (progress) => {
+        this.progress = progress
+        for (const listener of this.progressListeners) listener(progress)
       },
     })
     this.ready = this.output.ready
+    this.full = this.output.full
     this.scheduler = new AudioScheduler({
       transport: this.transport,
       bus: this.bus,
@@ -74,9 +81,9 @@ export class PlaybackSession {
   }
 
   /** Sample loading progress; the listener is called now and on every update. Returns an unsubscribe. */
-  onSampleProgress(listener: (loaded: number, total: number) => void): () => void {
+  onSampleProgress(listener: (progress: SampleProgress) => void): () => void {
     this.progressListeners.add(listener)
-    listener(this.progress.loaded, this.progress.total)
+    listener(this.progress)
     return () => this.progressListeners.delete(listener)
   }
 
@@ -114,6 +121,7 @@ export class PlaybackSession {
   ): LoadedSong {
     const loaded = PlaybackSession.prepare(song, options)
     this.loaded = loaded
+    this.focusSamples(loaded)
     this.loadedKey = options.key ?? null
     this.transport.setSong({
       notes: loaded.notes,
@@ -131,6 +139,7 @@ export class PlaybackSession {
    */
   loadTimeline(loaded: LoadedSong, endTick: number, positionSec: number, swap: boolean): void {
     this.loaded = loaded
+    this.focusSamples(loaded)
     this.loadedKey = null
     const song = {
       notes: loaded.notes,
@@ -140,6 +149,18 @@ export class PlaybackSession {
     }
     if (swap) this.transport.replaceSong(song, positionSec)
     else this.transport.setSong(song)
+  }
+
+  /** The song's keys load first while samples are still loading (milestone 14). */
+  private focusSamples(loaded: LoadedSong): void {
+    if (this.output.stage === 'full' || loaded.notes.length === 0) return
+    let low = 127
+    let high = 0
+    for (const n of loaded.notes) {
+      if (n.midi < low) low = n.midi
+      if (n.midi > high) high = n.midi
+    }
+    this.output.setRange(low, high)
   }
 
   /** Listening's quick mute (session only; the volume settings stay as they are). */

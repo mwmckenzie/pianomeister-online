@@ -522,7 +522,12 @@ export class ListeningController {
     const { session } = this.host
     session.transport.setTempoPercent(this.tempoPercent)
     this.host.update({ finished: false })
-    if (play) await session.play()
+    if (!play) return
+    // A playlist started while the piano loads waits for its first pass (milestone 14), or the
+    // notes due meanwhile would be dropped and the song start silently.
+    await session.ready
+    if (generation !== this.generation) return
+    await session.play()
   }
 
   private async prepare(entryIndex: number): Promise<Prepared | null> {
