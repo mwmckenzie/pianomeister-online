@@ -84,6 +84,32 @@ test('@hands Review hands closes to the Library on its song', async ({ page }) =
   expect(errors).toEqual([])
 })
 
+test('@settings About: the copyright above the credits, and the third-party notices in a new tab', async ({
+  page,
+}) => {
+  await openPlayer(page)
+  await page.keyboard.press(',')
+  await page.getByRole('tab', { name: 'About' }).click()
+  await expect(page.getByTestId('about-copyright')).toHaveText(
+    '© 2026 Matthew McKenzie. All rights reserved.',
+  )
+  const notices = page.getByTestId('about-notices')
+  await expect(notices).toHaveAttribute(
+    'href',
+    'https://github.com/mwmckenzie/pianomeister-online/blob/main/THIRD_PARTY_NOTICES.md',
+  )
+  await expect(notices).toHaveAttribute('target', '_blank')
+  // Above the credits: the copyright comes first in the tab.
+  const above = await page.evaluate(() => {
+    const copyright = document.querySelector('[data-testid="about-copyright"]')
+    const credits = [...document.querySelectorAll('h3')].find((h) => h.textContent === 'Credits')
+    return copyright !== null && credits !== undefined
+      ? Boolean(copyright.compareDocumentPosition(credits) & Node.DOCUMENT_POSITION_FOLLOWING)
+      : false
+  })
+  expect(above).toBe(true)
+})
+
 test('@bench the benchmark is a full page: × and Esc back to About', async ({ page }) => {
   const errors = watchErrors(page)
   await openPlayer(page)

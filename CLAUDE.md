@@ -24,6 +24,7 @@ Browser-based piano practice visualizer: MIDI songs scroll down a perspective no
 - `npm run perf:first-frame` — time to the first frame with a song, cold and warm, at CPU 4× (Chrome with the GPU, a production build). Not part of `check`.
 - `npm run bench:render` — the benchmark (`#/bench`) in a browser of its own, on a production build; options and other devices in `docs/performance.md`. Not part of `check`.
 - `npm run songs:manifest` — regenerate `public/songs/manifest.json` after adding/changing bundled songs (then fill in title/composer/tags)
+- `npm run notices` — regenerate `THIRD_PARTY_NOTICES.md` (the songs from the manifest, and every package the production build ships, with its licence text) after a bundled song or a dependency changes; `npm run notices:check` tells whether it's out of date. Not part of `check` (it builds); a unit test checks its song lines.
 
 ## Testing
 
