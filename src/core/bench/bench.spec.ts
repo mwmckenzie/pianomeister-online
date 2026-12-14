@@ -224,6 +224,20 @@ describe('suites', () => {
     expect(suiteSec(cells) / 60).toBeLessThan(5)
   })
 
+  it('the samples suite: dense at High and Lite, without then with the second pass, two rounds (milestone 14)', () => {
+    const cells = buildSuite('samples', 'high')
+    expect(cells.map((c) => [c.quality, c.probe, c.round])).toEqual(
+      [1, 2].flatMap((r) =>
+        ['high', 'lite'].flatMap((q) => [
+          [q, null, r],
+          [q, 'second pass loading', r],
+        ]),
+      ),
+    )
+    expect(cells.every((c) => c.segment === 'dense' && c.look === 'builtin:study')).toBe(true)
+    expect(new Set(cells.map((c) => `${cellKey(c)} r${c.round}`)).size).toBe(8)
+  })
+
   it('a cell filter keeps the cells it names, in the suite order', () => {
     const standard = buildSuite('standard', 'high')
     const picked = filterCells(

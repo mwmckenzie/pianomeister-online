@@ -1,5 +1,5 @@
 // npm run bench:render -- [options]: the benchmark in a browser of its own, on a production build.
-//   --suite=smoke|standard|full|clock|auto|seam   (smoke)   --label=<name>   --notes=<text>
+//   --suite=smoke|standard|full|clock|auto|seam|samples   (smoke)   --label=<name>   --notes=<text>
 //   --cells=<filter> only the suite's cells it names, e.g. "classic minimal dense r1, lite crossfade":
 //                    each entry's words are a cell's look, level, segment, round (r2) or probe
 //   --quality=ultra|high|balanced|lite|minimal (smoke's level; lite)
