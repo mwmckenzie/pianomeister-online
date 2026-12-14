@@ -19,7 +19,7 @@ Sample playback uses [smplr](https://github.com/danigb/smplr) by danigb, **MIT L
 
 ## @tonejs/midi
 
-MIDI file parsing uses [@tonejs/midi](https://github.com/Tonejs/Midi), **MIT License**.
+The tests use [@tonejs/midi](https://github.com/Tonejs/Midi), **MIT License**, to write MIDI fixtures and as a reference parser. Since milestone 11 Phase 1c the app reads MIDI files with its own parser, so `@tonejs/midi` isn't shipped in the app.
 
 ## Inter Tight (font)
 
