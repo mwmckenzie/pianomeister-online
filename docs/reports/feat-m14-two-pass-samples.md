@@ -795,3 +795,26 @@ The spec (scope item 2 and item 4) and brief decision 141 now say so. The tablet
 - **The Tab S4:** the bench (`standard`, `samples`) and the measuring page, against the targets, once Matt connects it.
 - **The first pass from Matt's listening check:** the candidate, and the soft low-pass on or off. The flags stay until then.
 - **Close-out:** the roadmap history row, and the PR's title and description (rule 6). I ask before the merge.
+
+### The Tab S4 run goes over Wi-Fi, not USB (2026-12-14)
+
+USB debugging on the Tab S4 wouldn't authorise (it stayed on "Pending authentication"), so the tablet loads the app and the measuring page from the PC over the local Wi-Fi.
+
+**How it's served**
+
+- The production build of 82bde48, `npm run preview -- --host --port 4173`, and `node scripts/sample-measure/server.mjs 4180`. Both listen on every interface. The PC is at 192.168.2.30.
+- The bench is at `http://192.168.2.30:4173/pianomeister-online/#/bench`, and the measuring page at `http://192.168.2.30:4180/`.
+- **The app needs a secure context**, and `http://` from a LAN address isn't one. Without it, `crypto.subtle` is missing (song hashing when a song is opened), and so are `crypto.randomUUID` (new ids), the AudioWorklet (smplr's reverb), the clipboard and persistent storage. On the tablet, `chrome://flags/#unsafely-treat-insecure-origin-as-secure` lists `http://192.168.2.30:4173,http://192.168.2.30:4180`. The measuring page itself needs none of these; it's listed so both pages run the same way.
+- **The firewall:** inbound rules already allow `C:\Program Files\nodejs\node.exe`, so Windows didn't prompt. The Wi-Fi network is set to Public on this PC, and node is allowed there as well as on Private networks.
+
+**What it changes in the numbers**
+
+- **Downloads include the Wi-Fi.** Download times, and every time that includes them (first pass, full piano, playable from opening the page), aren't comparable with the desktop's localhost numbers, or with the December 10 tablet run, which was served over USB.
+- **Decode times and frames compare as before.** Decode-only phases on the measuring page start from bytes already in memory.
+- **The bench's second-pass cells pay one network round trip per file.** Each cell fetches the 197 files again. The preview server sends `Cache-Control: no-cache` with an ETag, so each file is revalidated over Wi-Fi and comes back as a 304 with no body, then decodes from the browser's cache. On localhost that round trip is close to nothing; on Wi-Fi it is a few milliseconds per file, spread over the limit's slots.
+- **A slow network can stretch the second pass while playing.** Each file has to download before it decodes, so where the second pass is slow I'll check each file's resource timing (download against decode) before blaming decoding.
+
+**Silent on the tablet**
+
+- **The bench** mutes the player itself on every device: `PlayerView` sets the output's master gain to 0 for the whole run (`session.setMuted(true)`). The `--muted` flag only applies to the desktop runner. The only audible cells are the `clock` suite's second half, and that suite isn't part of this run (only `standard` and `samples`).
+- **The measuring page** never starts a note. Every instrument plays into a gain connected to nothing, and connecting anything to the speakers throws.
