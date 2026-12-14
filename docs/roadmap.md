@@ -62,6 +62,7 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 12                 | 2026-12-13 | #60                               | Starter library: 45 songs, beginner to advanced, with sources and licences (the squash commit kept round 1's title by mistake)                                                                                                                    |
 | 12, fix            | 2026-12-13 | #61                               | The every-song cage tests run one test per song: the deploy runner timed them out                                                                                                                                                                 |
 | 13                 | 2026-12-13 | #62                               | Mobile and touch: most modern phones (360–430 × 550–800 upright, 640–930 × 320–430 sideways) and tablets, every control usable by touch; phone HUD with drawers, panels over the player, pages in one column, the touch sweep and audit on demand |
+| 14                 | 2026-12-14 | #63                               | Two-pass sample loading: 29 first-pass files play every key while the other 197 load, then the piano swaps to them in place; on the Galaxy Tab S4 playable at 3.9 s and the full piano at 12.7 s (was 23.4 s)                                     |
 
 ## Milestone plan
 
@@ -86,18 +87,20 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 11   | **Performance on weak hardware**             | Benchmark mode first (Phase 0), then wasted work, the renderer, quality levels with an automatic governor, timing under load, CI guard; a PR per phase. Brief: `docs/milestones/m11-performance.md`. Close-out: `docs/reports/feat-m11-phase5-ci.md`, "Milestone 11 close-out"                              | ✅ done |
 | 12   | **Starter library**                          | About 40–45 well-known piano pieces that anyone may use and redistribute (public domain compositions, freely licensed MIDI), beginner to advanced. Spec: `docs/milestones/m12.md`                                                                                                                           | ✅ done |
 | 13   | **Mobile and touch**                         | Every page laid out for phones and tablets (portrait and landscape) and every control usable by touch; phone first. Spec: `docs/milestones/m13.md`                                                                                                                                                          | ✅ done |
-| 14   | **Two-pass sample loading**                  | A small first set of piano samples, enough to play every key, so a song can be played within seconds on weak hardware; the full piano follows in the background and takes over without a click, gap or doubled note. Spec: `docs/milestones/m14.md`                                                         | started |
+| 14   | **Two-pass sample loading**                  | A small first set of piano samples, enough to play every key, so a song can be played within seconds on weak hardware; the full piano follows in the background and takes over without a click, gap or doubled note. Spec: `docs/milestones/m14.md`                                                         | ✅ done |
 
 ### Planned, in order _(numbered when each starts)_
 
 1. ✅ **Saved-look fix:** `fix(m9.1)`, #58 ("Saved look lost on reload within milliseconds of saving", below).
 2. ✅ **Mobile and touch:** milestone 13, #62 (spec `docs/milestones/m13.md`).
-3. **Two-pass sample loading:** milestone 14, started (spec `docs/milestones/m14.md`).
-4. **Offline:** a service worker (brief decision 33).
-5. **MIDI input.**
-6. **Practice analysis page.**
-7. **MIDI out and pedal/foot-switch mapping.**
-8. **Device validation:** last.
+3. ✅ **Two-pass sample loading:** milestone 14, #63 (spec `docs/milestones/m14.md`).
+4. **Study's dense-passage stall on the tablet:** a 0.7–1.2 s task drops notes (found in milestone 14).
+5. **Piano memory:** the decoded piano's 535 MB, raised by milestone 14's tablet crash.
+6. **Offline:** a service worker (brief decision 33).
+7. **MIDI input.**
+8. **Practice analysis page.**
+9. **MIDI out and pedal/foot-switch mapping.**
+10. **Device validation:** last.
 
 Details for each are under "Planned work" below.
 
@@ -483,11 +486,38 @@ A `fix(m9.1)` PR: saved looks moved to the database in milestone 9.1, whose work
 - Touch pinch zoom on the Review page (drag pans and the buttons zoom since milestone 10.5).
 - The spec replaces these notes where they differ.
 
-### Two-pass sample loading _(milestone 14, started 2026-12-14; spec `docs/milestones/m14.md`)_
+### Two-pass sample loading ✅ _(milestone 14, #63; spec `docs/milestones/m14.md`, report `docs/reports/feat-m14-two-pass-samples.md`)_
 
 - **Raised in priority** _(Galaxy Tab S4, milestone 11 Phase 3, `test-results/bench/bench-tablet-2026-12-10-1938.json`)_: on the tablet the samples finished loading at **23.4 s**, the first frame came at 11.1 s and the song opened at 5.2 s (production build over USB port forwarding, so no network delay is counted). Load the middle octaves first so a tablet can play within seconds.
 - **Sample decoding is CPU-bound (1.0–1.3 s):** consider with two-pass loading. Locally all 177 files (14.9 MB) download in 0.15–0.2 s, then take 1.0–1.3 s more to decode (milestone 11 Phase 1c report, round 1), so a first pass of fewer samples would shorten decoding as well as download.
 - The spec replaces these notes where they differ.
+
+### Study's dense-passage stall on the tablet _(found in milestone 14, round 3; not its goal, rule 1)_
+
+- **What happens:** on the Galaxy Tab S4, in every dense cell of the Study look, one task blocks the main thread for **0.7–1.2 s**, and **10–50 notes are dropped**. Chrome attributes it to `Worker.onmessage`: a message from one of the app's workers, the ticker (`src/audio/WorkerTicker.ts`) or the hands worker (`src/ui/hands/HandsWorkerClient.ts`). The bench doesn't say which.
+- **Evidence** _(`test-results/bench/bench-tablet-2026-12-14-1825.json`, standard, and `-1838.json`, samples; both over Wi-Fi)_:
+  - **Standard:** in 9 of the 10 dense Study cells (both rounds, all five quality levels), the longest task is 832–1,133 ms. 20–50 notes are dropped in each, and up to 10 are late. The tenth cell (Minimal, round 1) dropped 50 notes with no long task recorded in its window.
+  - **Samples:** in all 12 dense Study cells (High and Lite, with and without the second pass loading), the longest task is 691–1,058 ms. Up to 30 notes are dropped in each, and up to 10 are late. So it doesn't come from the second pass.
+  - **The other looks' dense cells** (Classic, Inferno, Crystal) have no long task over 136 ms, and drop no notes.
+  - **Over the budget:** no main-thread task over 50 ms during playback, and no note dropped (decision 137).
+- **10 December's tablet run** (`bench-tablet-2026-12-10-1938.json`, before milestone 14) **doesn't show it in this form.** `Worker.onmessage` tasks appear in most cells, every look's, but the longest is 392 ms. In dense Study they are 64–381 ms, and no note is late (the dropped-notes count didn't exist yet). Something since then, or the full piano now in memory during the cells, made it longer. The spec's first step is finding which.
+- **Spec first.**
+
+### Piano memory _(raised by milestone 14, round 3)_
+
+- **The decoded piano holds 535 MB** of audio (226 stereo samples, 1,461 s, at 48 kHz; 492 MB at 44.1 kHz), a large share of a 4 GB tablet's memory.
+- **Evidence** _(milestone 14, round 3, the Galaxy Tab S4)_:
+  - The measuring page crashed the tab ("Aw, Snap!") while it held more than one decoded piano. It finished once it freed each phase's buffers and ran one phase per page load.
+  - The bench's `samples` suite crashed the tab too, on its first try. It finished after the other Chrome tabs were closed. Each of its cells decodes the 197 second-pass files again. The old ones are freed (checked on the desktop: the live AudioBuffer count falls to the first pass's 29, plus a few still sounding), but they wait for the garbage collector while the new ones decode.
+  - In everyday use the app decodes the piano once, but a 4 GB tablet with other tabs open has little room left.
+- **Options:**
+  - a lower sample rate, decoding into a 22.05 or 32 kHz context;
+  - mono for the softest layers;
+  - shorter release tails;
+  - fewer velocity layers;
+  - decoding the second pass on demand, only the layers and range a song uses.
+  - Each changes the piano, so each needs a listening check of its own.
+- **Spec first.** Measured in `docs/reports/feat-m14-two-pass-samples.md`, rounds 1 and 3.
 
 ### Offline
 
@@ -511,7 +541,6 @@ The section of that name at the end of this file.
 
 ## Other ideas (unscheduled)
 
-- **Piano memory** _(milestone 14, round 1)_: the decoded piano holds 535 MB of audio (226 stereo samples, 1,461 s, at 48 kHz; 492 MB at 44.1 kHz), a large share of a 4 GB tablet's memory. Shrinking it changes the piano (shorter tails, a lower sample rate, mono for some notes), so it needs a listening check of its own. Measured in `docs/reports/feat-m14-two-pass-samples.md`, round 1.
 - **Touch polish** _(milestone 13, round 6)_: what the touch audit left open, each small:
   - the custom-setup hint ("Doesn't match a bookmark …") is only in a hover title (finding 6);
   - the timeline's bar numbers are 10 px (finding 9);

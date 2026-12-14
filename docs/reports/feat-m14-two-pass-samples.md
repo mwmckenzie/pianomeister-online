@@ -894,3 +894,118 @@ The other candidates, as download / decode all at once / decode 2 at a time:
 - **Full set no later than today's 23.4 s:** the whole load takes 4 s on the page. In the app, the second pass runs after the first pass, at idle 8 (one per core) or playing 2, so 2–5 s of decoding plus contention.
 - **The second pass while playing** (the 30 s question): on an idle page it takes 4.85 s at 2 at a time, with every frame on time. In the app, finished decodes need the main thread between frames. The Floor showed the pace following the frame rate (about 2 decodes per frame). At the tablet's frame rate, 197 files would need about 100 frames, which is well under 30 s. The bench's `whilePlaying` cells measure it for real.
 - **Next:** the bench on 4173. `standard` first, then download and reload; then `samples` on its own.
+
+## Round 3, close-out — the Tab S4 bench, the first pass, the roadmap (2026-12-14)
+
+### The Tab S4 bench, against the targets
+
+**The runs:**
+
+- The production build of 994a73b, served over Wi-Fi from the PC. The tablet: Galaxy Tab S4, Adreno 540, 8 cores, 4 GB.
+- `test-results/bench/bench-tablet-2026-12-14-1825.json` is the standard suite, from a cold first load.
+- `test-results/bench/bench-tablet-2026-12-14-1838.json` is the samples suite, run on its own after a reload: its files were revalidated from the browser's cache.
+- Because of the Wi-Fi, download times aren't counted the same way as on 10 December, which was over USB (localhost). Decode, frames and the second pass compare as before.
+
+**Start-up** (s from opening the page):
+
+| Mark                                               | 10 December (before) | Standard               | Samples                |
+| -------------------------------------------------- | -------------------- | ---------------------- | ---------------------- |
+| Song opened                                        | 5.2                  | 3.94                   | 2.12                   |
+| First frame                                        | 11.1                 | 5.05                   | 2.76                   |
+| First pass ready                                   | —                    | 3.89 (before the song) | 1.92 (before the song) |
+| **Playable** (the song open and the first pass in) | **23.4**             | **3.94**               | **2.12**               |
+| Full piano                                         | 23.4                 | 12.67                  | 6.05                   |
+
+**The second pass, in the samples suite:** every run finished with the full piano.
+
+|                                                     | Round 1 | Round 2 |
+| --------------------------------------------------- | ------- | ------- |
+| Paused, then Play ("second pass loading"), High     | 10.1 s  | 8.8 s   |
+| Paused, then Play, Lite                             | 10.3 s  | 10.7 s  |
+| **While playing throughout (the worst case), High** | 11.3 s  | 8.9 s   |
+| **While playing throughout, Lite**                  | 8.9 s   | 11.0 s  |
+
+**Frames in the samples suite** (dense Study):
+
+| Cell                      | p95, rounds 1 / 2 | Dropped, rounds 1 / 2 |
+| ------------------------- | ----------------- | --------------------- |
+| High, no second pass      | 82.7 / 66.3 ms    | 98.9 / 94.8 %         |
+| High, second pass loading | 82.8 / 66.2 ms    | 97.2 / 97.5 %         |
+| High, while playing       | 66.3 / 66.3 ms    | 97.6 / 97.5 %         |
+| Lite, no second pass      | 33.2 / 33.2 ms    | 0.8 / 0.8 %           |
+| Lite, second pass loading | 49.8 / 49.7 ms    | 3.9 / 2.9 %           |
+| Lite, while playing       | 33.2 / 49.7 ms    | 1.2 / 2.5 %           |
+
+At High the tablet already runs well below 30 fps, so the second pass changes nothing there.
+
+**Against the targets:**
+
+| Target                                                                                     | Measured                                                                                      |                 |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- | --------------- |
+| Tablet: first pass within 3 s of the song opening                                          | ready 0.05–0.2 s before the song opens                                                        | met             |
+| Tablet: full piano no later than 23.4 s                                                    | 12.67 s (standard), 6.05 s (samples)                                                          | met             |
+| Desktop: first pass under 0.5 s; playable sooner; full piano at most about 1 s later at 4× | round 3, part 1 (as amended)                                                                  | met             |
+| No frame-time regression while the second pass loads                                       | High unchanged. **Lite: p95 33 → 50 ms, 1–4 % dropped, for the 9–11 s the second pass takes** | not met at Lite |
+
+- **The 30 s question:** the second pass while playing takes 8.9–11.3 s, well under 30 s. So no adaptive limit and no loading in pauses. The playing limit stays at 2 (Matt's decision in this review), with the Lite cost above.
+
+### The crash, and the second pass's buffers
+
+- **The samples suite crashed the tab** ("Aw, Snap!") on its first try. It finished after Matt closed his other Chrome tabs and reloaded. The measuring page had crashed the same way before its fix (above). It looks like memory pressure on a 4 GB tablet.
+- **Checked on the desktop: `reloadSecondPass` lets go of every old buffer.**
+  - **How:** the bench's samples suite ran in headless, muted Chrome. Every 2 s, the script counted the live AudioBuffers with CDP's `Runtime.queryObjects`, which runs a full GC first, so only buffers something still holds count. The script is in `C:\Users\Matt\AppData\Local\Temp\claude\s\946440224533\scratchpad\buffers-held.mjs`.
+  - **What it showed:** 226 with the full piano. Then, after each of the 8 reloads, 34–56 (the first pass's 29, plus notes still sounding and files in flight), climbing back to 226. It never went above 226.
+  - **From the code:**
+    - the second-pass entries are deleted from the buffer map;
+    - every instrument is re-pointed at the first pass before anything decodes;
+    - smplr keeps no cache of buffers handed to it;
+    - the queue's own map dies with its run.
+  - **So no fix is needed.** The tablet's peak is garbage waiting to be collected while the next 197 decode, and it is bench-only: the app decodes the piano once.
+- **Raised on the roadmap:** "Piano memory" moves from the ideas into the planned list, with this crash as evidence.
+
+### Found along the way: Study's dense-passage stall (not this milestone, rule 1)
+
+- **What happens:** in every dense Study cell on the tablet, one `Worker.onmessage` task blocks the main thread for 0.7–1.2 s, and 10–50 notes are dropped.
+- **Where it shows:** in both files, with and without the second pass. The other looks' dense cells don't show it.
+- **10 December's file doesn't show it in this form:** its `Worker.onmessage` tasks peak at 392 ms, and in dense Study at 64–381 ms.
+- **On the roadmap:** the next planned item after milestone 14, with the evidence.
+
+### The first pass, final: Mf every 3 semitones, with the soft notes' low-pass
+
+Matt's listening check chose the proposal: `mf3`, with velocities up to 40 through the 1 kHz low-pass. The listening flags are gone.
+
+- **Removed:**
+  - `?samples=first`, `?firstpass=` and `?softlpf=off`;
+  - the candidate table (`FIRST_PASS_CANDIDATES.ts`, `FirstPassCandidate.ts`);
+  - the stay-on-first path in `TwoPassPiano` and `SmplrOutput`.
+- **`firstPassPreset(full)`** now builds the one first pass:
+  - 29 files, 2 semitones of stretch at most;
+  - velocities 1–40 through the 1 kHz low-pass, 41–127 open.
+- **`?stats=1` stays:** it is the e2e tests' hook, counting note starts.
+- **The measuring page keeps its own list of candidates** (`scripts/sample-measure/candidates.mjs`), for measuring again.
+- **Tests:**
+  - The `?samples=first` e2e test became "the first pass is 29 files". With every sample held, the page asks for exactly 29. Once they're in, it says "Basic piano" and plays.
+  - The unit tests for the other candidates and for the stay-on-first path are gone.
+  - `sampleOptions`' spec checks that the old flags change nothing.
+- **Brief decision 141** now names the soft low-pass.
+
+### Roadmap
+
+- **History:** milestone 14 (#63, 2026-12-14). The date is today's, as the merge is expected today.
+- **The plan:** milestone 14 is done.
+- **The planned list:**
+  1. Study's dense-passage stall (new);
+  2. Piano memory (raised);
+  3. then Offline, MIDI input and the rest, as before.
+
+### Checks
+
+- **`npm run check`:** pass. 1,626 unit tests (9 fewer: the other candidates' and the stay-on-first path's), 0 errors, 17 warnings (as before).
+- **`npm run test:e2e:affected`:** 200 of 201 passed. The one failure was the rewritten first-pass test: it opened `./`, which lands on Home, so there was no Play button. It now opens `./#/?stats=1`, as the file's other tests do. The whole of `samples.spec.ts` with `--repeat-each=3`: 12 passed.
+
+### Manual review checklist
+
+- Play a song from a cold load: "Piano samples loading", then "Basic piano" with the piano playing, then the status gone once the full piano is in.
+- Soft passages before the swap sound dark (the low-pass), as in your listening check.
+- The old flags (`?samples=first`, `?firstpass=`, `?softlpf=off`) no longer change anything.
+- The roadmap's order: the Study stall, then Piano memory, then Offline.
