@@ -787,6 +787,11 @@ The spec (scope item 2 and item 4) and brief decision 141 now say so. The tablet
 
 ### Still to do in round 3
 
+- **If the Tab S4's second pass while playing takes over about 30 s:** first find out why finished decodes are tied to frames, before (a) or (b). Propose before building.
+  - **Already true:** the queue starts the next file in the callback that finishes one.
+  - **The suspect:** each file takes three main-thread hops (the fetch's response, its bytes, the decode's result), each waiting for a free moment between frames.
+  - **The candidate fix:** fetch ahead and limit only the decodes, so a freed slot decodes bytes already in memory. Measure it at the Floor first.
+
 - **The Tab S4:** the bench (`standard`, `samples`) and the measuring page, against the targets, once Matt connects it.
 - **The first pass from Matt's listening check:** the candidate, and the soft low-pass on or off. The flags stay until then.
 - **Close-out:** the roadmap history row, and the PR's title and description (rule 6). I ask before the merge.
