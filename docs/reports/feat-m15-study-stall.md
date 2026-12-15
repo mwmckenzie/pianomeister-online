@@ -335,3 +335,54 @@ As before, over Wi-Fi:
 - [ ] The Minimal cell's explanation.
 - [ ] The proposed fix: the quads and the cage layer's arrays built in the worker, built once, and the bench's gap closed.
 - [ ] The tablet run: the standard and samples suites, with the other tabs closed.
+
+## Round 3: the close-out (2026-12-15)
+
+### The tablet run of round 2
+
+Matt ran it on the Tab S4 over Wi-Fi, on 008182c (`test-results/bench/bench-tablet-2026-12-15-0658.json`): the standard suite only.
+
+- **0 dropped and 0 late notes in all 105 cells.**
+- **Dense Study's longest task:** 66–94 ms, from about 1,100 ms. The Lite and Minimal cells had none over 50 ms.
+- **The remaining 50–118 ms frames** carry little or no app script time: 5–8 ms of `FrameRequestCallback · loop`, and no worker message or probe span inside them. They show up equally in the Classic, Inferno and Crystal dense cells (0–118 ms). That's the device's frame overhead, not ours.
+- **The cache:** the worker built 3 times in 105 cells, once per song: Canon in 1,272 ms, the long demo in 5,661 ms, the Invention in 364 ms.
+- **The time until cages appear:** 5.9 s in the first, uncached dense cell (Ultra r1). In the cached cells it's 206–330 ms after the song is set, mostly the song's own setup.
+- **The place step:** 1–13 ms in every cell; the uncached cell's was 13.3 ms.
+- **The first frame drawing the cages** (`firstFrameMs`):
+  - 5.1 ms where the cages arrived on their own, during play (Ultra r1, uncached);
+  - 22–355 ms in the cached cells. There the cages are placed while the song is still being set up, so that frame is the new song's first frame too, before the window opens. It isn't the cages' cost.
+- **The samples suite crashed the tab three times in a row** (4 GB of device memory), so it has no run. This is recorded as a known device limit (brief decision 137). "Piano memory" stays on the roadmap.
+
+### Decisions (Matt's)
+
+- **The Tab S4 is no longer a performance target,** only a "loads and plays" floor. Decision 137 is revised to say so: the budget counts app-attributed tasks. CLAUDE.md's budget line now says the same.
+- **Milestone 15's targets are met** as "no app-attributed task over 50 ms and 0 dropped notes".
+- **No batching:** the place step is 1–13 ms on the tablet.
+- **Device validation** moves to a current mid-range phone. It's a line in the roadmap's entry, with a final "loads and plays" check on the Tab S4.
+
+### What changed this round
+
+- `docs/brief.md`: decision 137.
+- `CLAUDE.md`: the playback budget line.
+- `docs/roadmap.md`:
+  - history rows for #64 (the licence, standalone) and #65 (milestone 15);
+  - milestone 15 done in the plan, the planned list and its section;
+  - the Device validation line.
+- This report.
+- The PR's title and description, for the squash merge.
+- The LAN preview server is stopped.
+
+### Against the targets (final)
+
+| Target                                         | Result                                                                                      |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Dense Study, no app-attributed task over 50 ms | met: the longest frames (66–94 ms) carry 5–8 ms of app script, the same as the other looks' |
+| Dense Study, 0 dropped notes                   | met: 0 dropped and 0 late in all 105 standard cells                                         |
+| The other looks no worse                       | met: their dense cells 0–118 ms, 0 dropped, as before                                       |
+| Desktop unchanged or better                    | met: no long task in dense cells at CPU 6×; the counters are unchanged                      |
+
+### Manual review checklist (round 3)
+
+- [ ] Decision 137's revision and the Tab S4's last numbers.
+- [ ] The roadmap: the history rows, milestone 15 done, the Device validation line.
+- [ ] The PR's title and description, before the squash merge.
