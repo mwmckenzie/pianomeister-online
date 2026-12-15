@@ -440,3 +440,19 @@ It also added five requirements. Each is marked **(added 1–5)** below.
   3. The Welcome card and About's line appear, playback goes on, and Reload switches.
 - [ ] **The phone (round 3):** the installed app in airplane mode.
 - [ ] **The Welcome card and About's line** against the mockups.
+
+## Round 3: device checks and close-out (2026-12-15, in progress)
+
+Served on the LAN from a scratch server (not in the repo): build A is `a9dd9c3`, build B is the same commit as version `0.0.0-update-check` with one changed song (33 files differ). Every request is logged with the device's address, so the server side of each check is confirmed from the log.
+
+### Desktop Chrome, offline (by hand: passed)
+
+- **Matt:** after one online visit with the full piano, DevTools → Network → Offline: the root ✓, `#/library` with 45 songs ✓, a bundled song with the full piano ✓, an upload played ✓, every settings tab ✓, About "Ready offline" ✓.
+- **The log:** the online visit fetched all 173 non-sample files (the 170 precached, `sw.js`, the manifest, the root) and all 226 `.ogg` samples. After it, no page, chunk, song or sample was requested. The only later requests were Chrome's own: `sw.js` update checks on navigation (5) and the installability check's three icons (9), which DevTools' Offline doesn't cover.
+
+### Samples downloaded twice on a first visit (left for now; Matt, round 3)
+
+- **What:** on each first visit the log shows more sample requests than samples: 330 and 409 for 226 files.
+- **Why:** the page starts loading the piano before the worker controls it, so those fetches skip the worker. The worker's catch-up (`fill-samples`) then fetches each sample the cache misses.
+- **Why it's cheap on the real site:** the catch-up calls `fetch(new Request(url))` with no options, so it uses the default cache mode. Only the precache install uses `cache: 'reload'` (`src/sw/serviceWorker.ts`). GitHub Pages sends samples with `Cache-Control: max-age=600` and an ETag, checked with `curl -I` on the deployed site. So a repeat within 10 minutes comes from Chrome's disk cache, and a later one is a 304. The LAN server sends `no-cache` and no ETag, so there the repeats were real downloads.
+- **Follow-up:** a roadmap line (Other ideas) to check it on the deployed site after the merge: in the Network panel, the repeats should show "(disk cache)".

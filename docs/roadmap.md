@@ -603,6 +603,8 @@ The section of that name at the end of this file.
   - **Why:** on alternating fresh builds, the branch's time to the song was 20 ms earlier to 310 ms later than main's cold, and 90–260 ms later warm. Within that day's noise, but warm was slower every time. The time after the song was the same, so it isn't drawing.
   - **When:** measure it again with the tablet runs (`perf:first-frame`, main against the branch, alternating).
   - **Evidence:** `docs/reports/feat-m11-phase3b-auto.md`, round 3 (cold start).
+- **First-visit sample repeats on the deployed site** _(milestone 16, round 3; check once after its merge)_: on a first visit the worker's catch-up fetches again the samples the page loaded before the worker took it. It uses the default cache mode, so on GitHub Pages (`max-age=600`, an ETag) the repeats should come from the HTTP cache. Check on the deployed site with a fresh profile: in DevTools → Network, the repeated sample requests should show "(disk cache)". If they go to the network, start the piano only once the worker controls the page, or have the worker take the page sooner.
+  - **Evidence:** `docs/reports/feat-m16-offline.md`, round 3.
 - _(add new ideas here; they get scheduled when a milestone is planned)_
 
 ## Device validation (Galaxy Tab S4, plus a Weak/Mainstream laptop if available) _(last on the roadmap; decided 2026-12-10, widened at milestone 11's close-out)_
