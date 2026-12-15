@@ -441,7 +441,7 @@ It also added five requirements. Each is marked **(added 1–5)** below.
 - [ ] **The phone (round 3):** the installed app in airplane mode.
 - [ ] **The Welcome card and About's line** against the mockups.
 
-## Round 3: device checks and close-out (2026-12-15, in progress)
+## Round 3: device checks and close-out (2026-12-15)
 
 Served on the LAN from a scratch server (not in the repo): build A is `a9dd9c3`, build B is the same commit as version `0.0.0-update-check` with one changed song (33 files differ). Every request is logged with the device's address, so the server side of each check is confirmed from the log.
 
@@ -455,4 +455,45 @@ Served on the LAN from a scratch server (not in the repo): build A is `a9dd9c3`,
 - **What:** on each first visit the log shows more sample requests than samples: 330 and 409 for 226 files.
 - **Why:** the page starts loading the piano before the worker controls it, so those fetches skip the worker. The worker's catch-up (`fill-samples`) then fetches each sample the cache misses.
 - **Why it's cheap on the real site:** the catch-up calls `fetch(new Request(url))` with no options, so it uses the default cache mode. Only the precache install uses `cache: 'reload'` (`src/sw/serviceWorker.ts`). GitHub Pages sends samples with `Cache-Control: max-age=600` and an ETag, checked with `curl -I` on the deployed site. So a repeat within 10 minutes comes from Chrome's disk cache, and a later one is a 304. The LAN server sends `no-cache` and no ETag, so there the repeats were real downloads.
-- **Follow-up:** a roadmap line (Other ideas) to check it on the deployed site after the merge: in the Network panel, the repeats should show "(disk cache)".
+- **Follow-up:** a roadmap line (Other ideas, "Milestone 16 on the deployed site") to check it after the merge: in the Network panel, the repeats should show "(disk cache)".
+
+### The installed app on the phone (moved to the deployed site, after the merge)
+
+- **What happened:** with the Chrome flag "Insecure origins treated as secure" set for `http://192.168.2.30:4173`, the phone loaded the app and its worker. The log shows `sw.js`, the manifest and all 226 samples, with no errors. But Chrome offered only a shortcut, not Install.
+- **Why:** the app is installable. On `localhost`, Chromium reports no installability or manifest errors, and the worker controls the page. Chrome won't install from an http origin that is only treated as secure by the flag.
+- **Decided (Matt):** no USB forwarding. Part b runs on the phone against `https://mwmckenzie.github.io/pianomeister-online/` after the deploy: install, one online visit until About says Ready offline, then airplane mode, a cold start and the same checks. Anything that fails there becomes a `fix(m16)` PR. It's on the roadmap under Other ideas, "Milestone 16 on the deployed site".
+
+### The update while practising, by hand (passed)
+
+- **Served:** build B was switched in while a song played in desktop Chrome on build A.
+- **The install:** Chrome found B at its next check, 4 s after the switch. The install fetched exactly the 32 files that differ between the builds, plus `sw.js`, and no samples. All were 200s; the file lists were compared.
+- **Matt:**
+  - the song kept playing ✓;
+  - Settings → About showed the update line ✓;
+  - Reload switched to version `0.0.0-update-check` ✓.
+- **Welcome's card, not shown on the first try; not reproduced:**
+  - **The repeat:** I served build A again as a new update and Matt clicked Update in DevTools. He then opened Home from the left rail before Reload, and the card showed ✓.
+  - **In Chromium:** the card shows after an update from Home in the left rail and from `#/welcome`, at 1280, 1600 and 1920 wide.
+  - **Why it isn't a bug in the card:** Welcome and About read the same flag (`offlineStore.updateReady`), and About showed the line.
+  - **Likely cause:** Welcome was opened after Reload, or before the install had finished.
+
+### Against "Done when" (at the merge)
+
+| Item                                                                                                                                   | Status                                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **Desktop Chrome offline:** the root and deep links, the library, a bundled song and an upload with the full piano, every settings tab | **met:** the e2e test, and by hand (above); the log shows no app request while offline                     |
+| **The installed app on your phone, in airplane mode**                                                                                  | **on the deployed site after the merge** (Matt's decision); any failure there is a `fix(m16)` PR           |
+| **An update while practising:** not interrupted, the line appears, Reload switches, old caches gone                                    | **met:** the e2e test (old caches gone, samples kept), and by hand (above): only the changed files fetched |
+| **The offline e2e test** (production build, online once, offline, reload, plays; no sound)                                             | **met:** 4 tests, silent samples, Chrome muted                                                             |
+| **`npm run check`; notices if a dependency is added**                                                                                  | passes; no dependency added                                                                                |
+
+### Checks
+
+- **CI on `a9dd9c3`:** `check`, `counters` and `bench` passed, and the e2e shards passed 350 tests, none flaky. The app-menu hover test passed too.
+- **This round** changes only docs. `npm run check` passes: 1,670 unit tests (224 files), 0 errors, 17 warnings (as in round 2).
+
+### Manual review checklist (after the deploy)
+
+- [ ] **The phone, b:** install from `https://mwmckenzie.github.io/pianomeister-online/`, wait until About says Ready offline, then airplane mode with Wi-Fi off, swipe the app away, cold start, and check the root, the library, a bundled song and an upload with the full piano, every settings tab, and About.
+- [ ] **The double download:** in a fresh desktop profile on the deployed site, DevTools → Network: the repeated sample requests show "(disk cache)".
+- [ ] **Remove the Chrome flag on the phone:** `chrome://flags` → "Insecure origins treated as secure": clear the address and set it back to Default.
