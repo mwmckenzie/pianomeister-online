@@ -26,6 +26,7 @@ import type { SettingKey } from '@/core/settings/SettingKey'
 import { importMidi } from '@/core/song/importMidi'
 import type { Song } from '@/core/song/Song'
 
+import type { PlaybackSession } from '../playback/PlaybackSession'
 import longDemoUrl from '../../../test-fixtures/midi/long-demo.mid?url'
 import type { BenchHost } from './BenchHost'
 import { CellRecorder } from './CellRecorder'
@@ -154,8 +155,12 @@ export async function runBench(host: BenchHost, options: BenchOptions): Promise<
       notes: options.notes,
       app: { version: __APP_VERSION__, commit: __APP_COMMIT__, dev: import.meta.env.DEV },
       device,
-      startUp: startUp(),
-      flags: [...flags],
+      startUp: startUp(session),
+      flags: [
+        ...flags,
+        // Milestone 14's sample timings mean the network only without these (milestone 16).
+        ...(session.output.sources.cache > 0 ? ['samples from the offline cache'] : []),
+      ],
       cells,
       ...(autoProbe ? { auto: autoProbe } : {}),
     }
@@ -482,7 +487,7 @@ async function visible(signal: AbortSignal): Promise<void> {
   while (document.hidden) await wait(0.25, signal)
 }
 
-function startUp(): BenchRun['startUp'] {
+function startUp(session: PlaybackSession): BenchRun['startUp'] {
   const at = (name: string) => {
     const entry = performance.getEntriesByName(name)[0]
     return entry === undefined ? null : Math.round(entry.startTime)
@@ -494,5 +499,12 @@ function startUp(): BenchRun['startUp'] {
     samplesFirst: at('pm-samples-first'),
     samplesFull: at('pm-samples-full'),
     firstFrame: at('pm-first-frame'),
+    samplesFrom: { ...session.output.sources },
+    serviceWorker:
+      new URLSearchParams(location.search).get('sw') === 'off'
+        ? 'bypassed'
+        : navigator.serviceWorker?.controller
+          ? 'serving'
+          : 'none',
   }
 }

@@ -48,6 +48,8 @@ try {
     const context = await chromium.launchPersistentContext(
       mkdtempSync(join(tmpdir(), 'pm-first-frame-')),
       {
+        // A warm start is the HTTP cache, not a service worker's (milestone 16).
+        serviceWorkers: 'block',
         ...(quiet ? QUIET_LAUNCH : {}),
         channel: 'chrome',
         headless: false,

@@ -35,7 +35,11 @@ function kindOf(path) {
 async function session(name) {
   const type = { chromium, webkit }[name]
   const browser = await type.launch()
-  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+  // The network as the app uses it: no service worker in between (milestone 16).
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 720 },
+    serviceWorkers: 'block',
+  })
   const page = await context.newPage()
   const requests = []
   page.on('requestfinished', async (request) => {

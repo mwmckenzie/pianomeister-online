@@ -17,6 +17,8 @@
 //                    output at about -90 dB (scripts/quietAudio.mjs): the muted path runs the audio
 //                    clock slow after silence, so driftMs and the clock fields mean nothing there
 //   --trace          a 10 s Chrome trace of Canon playing (unminified build), summed up
+//   --sw             let the service worker run (milestone 16): samples then come from its cache
+//                    after the first cell; by default it's blocked, so a run measures the network
 //   --trace-run      the whole suite traced (unminified build; use a short one, e.g. --suite=seam),
 //                    with each long task on the main thread listed, and each long frame's make-up
 // Results are written to test-results/bench/. They compare commits on one machine.
@@ -129,7 +131,11 @@ const browser = await chromium.launch({
 })
 let failed = false
 try {
-  const context = await browser.newContext({ viewport: { width, height } })
+  const context = await browser.newContext({
+    viewport: { width, height },
+    // Milestone 16: the service worker only with --sw; a baseline measures the network.
+    serviceWorkers: flag('sw') ? 'allow' : 'block',
+  })
   // As the first visit, without Home opening over it.
   await context.addInitScript(() => {
     if (location.protocol === 'about:') return
