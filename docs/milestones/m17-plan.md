@@ -1,5 +1,18 @@
 # Milestone 17, round 1: the plan
 
+**Approved by Matt on 2026-12-15 (A to G), with these conditions.** Where the text below differs, these apply, and the spec has them:
+
+- **C:** the border's colour is a look setting; cyan with the dark inner line is the default on every built-in look.
+- **D:** an "Include takes" checkbox in the export, on by default. Takes are stored **packed and lossless**, not as the number columns of section 3: varint time deltas, pitch and velocity as bytes, pedal changes only; about 30 KB for a dense 5 minutes. Only the raw input and the context are stored; matching results are a cache.
+- **F:** You play shows only once a MIDI device is picked, in every placement.
+- **Timing:** `getOutputTimestamp()` already includes the output latency; the code says so at that line.
+- The two optional effects are mocked up first in round 3.
+- **Design notes on the mockups:**
+  1. The test panel lights keys in the border's colour, not the app's blue.
+  2. You play gets a hand icon. The app's icon set has none, so round 2's report proposes two drawn in its style.
+  3. The phone's active You play row matches Loop's "on" state exactly. Both already have the same fill; Loop's icon and value are in the secondary colour, where the mockup's were primary.
+  4. On desktop the "right hand" label fades with the other controls, and isn't shown for None.
+
 For the spec in `m17.md`. Mockups are in `docs/design/m17/`. No app code has changed: the mockups were built in a throwaway copy.
 
 ## Decisions for Matt

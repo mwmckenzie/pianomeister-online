@@ -1,6 +1,6 @@
 # Milestone 17: MIDI input
 
-## Round 1: the plan (2026-12-15)
+## Round 1: the plan (2026-12-15, approved)
 
 **Done:** the plan, `docs/milestones/m17-plan.md`, with mockups in `docs/design/m17/` and answers to the plan questions. No app code has changed.
 

@@ -93,6 +93,7 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 14   | **Two-pass sample loading**                  | A small first set of piano samples, enough to play every key, so a song can be played within seconds on weak hardware; the full piano follows in the background and takes over without a click, gap or doubled note. Spec: `docs/milestones/m14.md`                                                         | ✅ done |
 | 15   | **Study's dense-passage stall**              | On the Galaxy Tab S4, a dense passage with the Study look never blocks the main thread long enough to drop or delay notes (was one task of 0.7–1.2 s dropping 10–50 notes). Spec: `docs/milestones/m15.md`                                                                                                  | ✅ done |
 | 16   | **Offline**                                  | After one visit online the app works with no connection: it opens, lists the library and plays any bundled song or upload with the full piano, in a tab and as the installed app. Spec: `docs/milestones/m16.md`                                                                                            | ✅ done |
+| 17   | **MIDI input**                               | A MIDI keyboard picked once; pressed keys light with a border, the hand you play is muted in the song, and everything you play is recorded silently as a take. Spec: `docs/milestones/m17.md`                                                                                                               | started |
 
 ### Planned, in order _(numbered when each starts)_
 
@@ -101,7 +102,7 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 3. ✅ **Two-pass sample loading:** milestone 14, #63 (spec `docs/milestones/m14.md`).
 4. ✅ **Study's dense-passage stall:** milestone 15, #65 (spec `docs/milestones/m15.md`).
 5. ✅ **Offline:** milestone 16, #66 (spec `docs/milestones/m16.md`).
-6. **MIDI input.**
+6. **MIDI input:** milestone 17, started (spec `docs/milestones/m17.md`).
 7. **Practice analysis page.**
 8. **MIDI out and pedal/foot-switch mapping.**
 9. **Device validation:** last; Piano memory is under it now (deferred 2026-12-15: only if a current phone runs out of memory).
@@ -525,9 +526,11 @@ A MIDI keyboard as input: notes from the player on the same event bus as playbac
 
 Spec first.
 
+- **Take retention, with a storage budget setting** _(from milestone 17, round 1)_: recent takes stay full. Older ones are thinned to a lighter form (times to 5 ms, the pedal as on/off), then to per-bar summaries. Pinned takes, and the best take per song each week, are always kept in full.
+
 ### MIDI out and pedal/foot-switch mapping
 
-MIDI out (WEBMIDI.js, per-hand routing), and MIDI pedals and foot switches as command bindings on the Shortcuts tab (brief decision 88: `Binding` is a tagged union so a `{ kind: 'midi', … }` binding can be added).
+MIDI out (through milestone 17's adapter, per-hand routing), and MIDI pedals and foot switches as command bindings on the Shortcuts tab (brief decision 88: `Binding` is a tagged union so a `{ kind: 'midi', … }` binding can be added).
 
 ### Device validation _(last)_
 
@@ -606,11 +609,11 @@ The section of that name at the end of this file.
   - **Why:** on alternating fresh builds, the branch's time to the song was 20 ms earlier to 310 ms later than main's cold, and 90–260 ms later warm. Within that day's noise, but warm was slower every time. The time after the song was the same, so it isn't drawing.
   - **When:** measure it again with the tablet runs (`perf:first-frame`, main against the branch, alternating).
   - **Evidence:** `docs/reports/feat-m11-phase3b-auto.md`, round 3 (cold start).
-- **Milestone 16 on the deployed site** _(follow-up; a failure is a `fix(m16)` PR)_: one check left, on the next deploy.
+- **Milestone 16 on the deployed site** _(follow-up; a failure is a `fix(m16)` PR)_: ✅ closed.
   - **Done after the merge (2026-12-15):**
     - the installed app on an Android phone, offline after a cold start: passed;
     - the first-visit sample download, measured on the live site: 19.0 MiB, no sample twice.
-  - **Open: Welcome's "Update ready" card.** While a new version waits, before Reload, Home should show the card (About's line too), and Reload should switch. Check it with the installed app or a tab open from before that deploy. In round 3 it was missed once and not reproduced; Welcome and About read the same flag.
+    - Welcome's "Update ready" card, confirmed after a manual deploy (2026-12-15).
   - **Evidence:** `docs/reports/feat-m16-offline.md`, round 3 and "After the deploy".
 - _(add new ideas here; they get scheduled when a milestone is planned)_
 

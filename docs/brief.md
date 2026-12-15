@@ -42,7 +42,7 @@ A browser-based piano practice visualizer: MIDI songs scroll down a perspective 
 | Timing         | Own transport/scheduler on the Web Audio clock, 600 ms queued ahead (decision 137). Audio clock is master; visuals read song position each frame, loop wraps included. Tempo % scales song-time advance.                   |
 | Bars           | Bar map built from the file's time-signature + tempo events (default 4/4 if none), unless the song has a per-song meter override, which replaces the file's time signatures. All seek/loop/pre-roll math is in bars/beats. |
 | Sound          | `smplr` sampled grand, samples self-hosted in the repo; fewer velocity layers on mobile                                                                                                                                    |
-| MIDI out       | Web MIDI via WEBMIDI.js, feature-detected (absent on iPad/Safari)                                                                                                                                                          |
+| MIDI in, out   | Web MIDI through our own adapter (`src/io/midi/`, decision 142), feature-detected (absent on iPad/Safari)                                                                                                                  |
 | Storage        | IndexedDB via Dexie (uploads, profiles, bookmarks, play log); schema versioned from day one                                                                                                                                |
 | Song identity  | Content hash of the MIDI file — stats and bookmarks survive renames and re-uploads                                                                                                                                         |
 | Stats          | Store a raw play log; compute stats from it rather than maintaining counters                                                                                                                                               |
@@ -57,10 +57,11 @@ src/
   audio/     sampler output, MIDI out, output routing (per-hand mute/solo)
   engine/    Three.js scene: highway, notes, keyboard, camera; reads transport time
   data/      Dexie database, repositories (songs, profiles, bookmarks, play log)
+  io/        devices: the Web MIDI adapter
   ui/        Vue components + Pinia stores (library, player HUD, settings, stats)
 ```
 
-The transport emits note-on/note-off events on a small event bus; audio, MIDI out, and the visual key highlights all subscribe. Future MIDI input becomes one more participant on that bus.
+The transport emits note-on/note-off events on a small event bus; audio, MIDI out, and the visual key highlights all subscribe. The player's MIDI input is on the same bus, as events of its own (decision 142).
 
 ### Core data model (sketch)
 
@@ -265,7 +266,7 @@ The list skips the in-between numbers used until milestone 11 (7.5, 9.1, 10.5, 1
      12. Hit line, always visible.
      13. Keyboard (keys, light, spill, press depth), with its key labels: they move with a pressed key. At Lite a soft halo around each pressed key, under the labels (decision 136).
      14. Particles and effects.
-     15. Note names (overlay pass): drawn over the finished frame, after the screen effects (16), so the vignette never dims them.
+     15. The overlay pass: drawn over the finished frame, after the screen effects (16), so bloom never washes it out and the vignette never dims it. First the **lit border** of keys pressed on the MIDI keyboard (milestone 17), which follows the key's press depth; a depth-only pass of the keys before it keeps black keys in front. Then the note names.
      16. Screen effects (bloom composite, vignette).
          Outside the order: the debug look-ahead guides (`?guides=1`). The cages' stencil note masks are a technique, not a layer: they keep a cage's fill off the notes over it.
 
@@ -357,6 +358,14 @@ The list skips the in-between numbers used until milestone 11 (7.5, 9.1, 10.5, 1
      - **The swap:** once all are decoded, the 48 instruments are re-pointed at the full set in place. Notes already sounding finish on the first-pass samples, and new notes use the full set. A second-pass file that fails twice leaves the first pass on.
      - **The status line:** "Piano samples loading", then "Basic piano", then nothing.
      - **The bench** waits for the full set; its `samples` suite measures frame times with and without the second pass loading.
+
+142. **MIDI input** (milestone 17; spec `docs/milestones/m17.md`, plan `docs/milestones/m17-plan.md`, round 1 approved).
+     - **A quiet listener:** the app records what the player plays and shows no judgement while they play. No Wait mode, no live score, and nothing from the player on the highway.
+     - **The adapter:** our own thin layer over Web MIDI, not WEBMIDI.js. Access is asked for only on the player's action, and never with `sysex`.
+     - **Timing:** a message's timestamp is mapped through `getOutputTimestamp()`, which already includes the output latency: it is never subtracted again.
+     - **Pressed keys:** a lit border over whatever the key shows, its colour a look setting (cyan `#38E8FF` by default), drawn in the overlay pass (decision 132).
+     - **You play** (right, left, both, none) mutes those hands in the song, apart from the player's own mute and solo. It shows only once a MIDI device is picked.
+     - **Takes:** the raw input and its context, packed and lossless, one per play record. Everything else, matching included, is computed from them. They're in the backup from format 1.8, unless "Include takes" is off.
 
 ## Note color palette
 

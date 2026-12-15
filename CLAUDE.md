@@ -75,7 +75,7 @@ The rule (details in `docs/performance.md`):
 
 ## Stack
 
-Vite, Vue 3 (`<script setup>` + Composition API), TypeScript (strict), Pinia, Vue Router (hash history), Three.js, Vitest, Playwright. Later milestones add `@tonejs/midi`, `smplr`, WEBMIDI.js, Dexie. Do not add other dependencies without asking.
+Vite, Vue 3 (`<script setup>` + Composition API), TypeScript (strict), Pinia, Vue Router (hash history), Three.js, Vitest, Playwright. Later milestones add `@tonejs/midi`, `smplr`, Dexie. Web MIDI goes through our own adapter (`src/io/midi/`, brief decision 142), not a library. Do not add other dependencies without asking.
 
 ## Architecture rules
 
@@ -85,6 +85,7 @@ src/
   audio/    sampler output, MIDI out, per-hand routing
   engine/   Three.js scene: highway, notes, keyboard, effects
   data/     Dexie database + repositories
+  io/       devices: the Web MIDI adapter
   ui/       Vue components, views, Pinia stores, router
 ```
 
