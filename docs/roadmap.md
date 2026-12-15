@@ -611,6 +611,13 @@ Everything that needs a real device, done together at the end. The Tab S4 (Adren
 
 - **Validate on a current mid-range phone instead of the Tab S4** (decided at milestone 15's close-out, 2026-12-15). The Tab S4 is no longer a performance target, only a "loads and plays" floor (brief decision 137); its 4 GB can't run the bench's `samples` suite. The tablet items below are measured on the phone instead, except a final "loads and plays" check on the Tab S4.
 
+- **Offline on an iPhone** _(milestone 16; only if an iPhone becomes available)_: what couldn't be checked without one, by hand on the installed app (Add to Home Screen):
+  - eviction under storage pressure, and whether persistent storage is granted;
+  - the `.m4a` samples decoding from the worker's cache (Chrome with Safari's user agent took the path, `e2e/offline.spec.ts`, but on Chrome's decoder);
+  - a cold start in airplane mode from the home screen;
+  - when a backgrounded app really closes, so a waiting update starts without Reload;
+  - the 7-day storage limit not applying to the home-screen app (WebKit bug 232302 reported a case where it did).
+
 - **Piano memory** _(raised by milestone 14, round 3; deferred here 2026-12-15, when the Tab S4 was retired as a target: done only if a current phone runs out of memory)_:
 
   - **The decoded piano holds 535 MB** of audio (226 stereo samples, 1,461 s, at 48 kHz; 492 MB at 44.1 kHz), a large share of a 4 GB tablet's memory.

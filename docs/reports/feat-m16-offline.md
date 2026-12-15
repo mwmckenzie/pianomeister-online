@@ -252,3 +252,191 @@ This is why the spec's rule of precaching the whole build matters: a screen not 
 - [ ] The bench's cache reporting and `?sw=off`.
 - [ ] The answers to the five questions.
 - [ ] The roadmap: milestone 16 started; Piano memory under Device validation.
+
+## Round 2: the build (2026-12-15)
+
+Round 1 was approved with three decisions:
+
+- the hand-written worker, with no new dependency;
+- the update line in both places;
+- the device check is Matt's Android phone, with the iOS unknowns recorded as gaps.
+
+It also added five requirements. Each is marked **(added 1–5)** below.
+
+### What changed
+
+**The worker** (`src/sw/serviceWorker.ts`; its own `tsconfig.sw.json`, with the WebWorker types and none of the DOM's):
+
+- **Precache:**
+  - **What's in it:** every file of the build plus the bundled songs, 170 files. Only the samples and `sw.js` itself are left out.
+  - **Each file's content hash** (SHA-256, 16 hex digits) is written into `sw.js` by the build.
+  - **On install:**
+    - a file whose hash an older precache already holds is copied from it;
+    - every other file is fetched with `cache: 'reload'` and checked against its hash.
+  - **If a hash doesn't match, the install fails (added 1),** and the browser tries it again at the next start. A CDN still serving the last deploy's copy can never put two builds into one precache.
+  - **All or nothing (added 2):**
+    - the index is written last, so a cache without it is half-filled;
+    - any failure deletes the new cache;
+    - an install that finds a half-filled cache of its own name (cut off earlier) deletes it and starts again;
+    - the new worker waits only once its cache is complete.
+- **Navigations** in the scope are served the precached `index.html`, whatever the hash or query, so deep links work.
+- **Samples:**
+  - cache-first in `pm-samples-splendid-v1`, only what the browser asks for;
+  - **only a complete 200 is kept (added 3).** An error or a 206 is passed on and not kept; a body cut off mid-download fails while it's read; a length different from `Content-Length` isn't kept. A sample that wasn't kept is fetched from the network next time;
+  - samples fetched before the first worker took the page are added once the full piano has loaded: the page sends their list, and the worker fills in what's missing from the browser's HTTP cache.
+- **On activation:**
+  - every other build's precache is deleted, and every sample cache of another sample set;
+  - the first worker claims the page that registered it (the same build). An update activates only on Reload, or once every window has closed.
+- **`?sw=off`:** a page opened with it has every request passed straight through (the bench's network runs).
+- **Size:** `sw.js` is 19 KB, 6.7 KB gzipped (the list is most of it).
+
+**The build** (`build/serviceWorkerPlugin.ts`, in `vite.config.ts`):
+
+- After the production build is written, it hashes the files and bundles the worker into `sw.js`. The worker's id is the hash of the list, so `sw.js` changes exactly when a file does.
+- **The dev server** answers `sw.js` with a worker that removes itself:
+  - it deletes the app's caches, unregisters, and reloads each window from the dev server;
+  - checked: a preview's worker on the same port was gone after one dev load, with no caches left and the page no longer controlled;
+  - the page also unregisters anything left, with one console line when it finds something.
+  - Without this, a preview's worker kept serving its production build to the dev server, so the dev code never ran; I found it checking the spec's rule.
+
+**The page** (`src/ui/stores/offlineStore.ts`, `src/ui/offline/`; registered from `main.ts` in production only):
+
+- **Update detection:** it registers the worker and follows a new version's install. On an update it raises `updateReady`; a failed install is counted.
+- **Update checks:** at each navigation (the browser's own), and when an installed app comes back into view, at most once an hour (an installed app is rarely navigated).
+- **Reload:** the waiting worker takes over, then the page reloads once, only on the tap.
+- **Once the full piano has loaded:**
+  - the missing samples are filled in;
+  - persistent storage is requested (spec item 7), as well as on the first upload.
+- **Ready offline (added 4)** means:
+  - this build's precache complete (the shell and the songs);
+  - every one of this browser's 226 samples in the sample cache.
+
+  Otherwise About says what's missing, for example "Not ready offline: 26 of 226 piano samples still to download".
+
+**The UI, as approved in round 1:**
+
+- **Welcome:** `UpdateCard` heads the right column while an update waits ("Update ready", one line, Reload), built like the install card.
+- **Settings → About:** "A new version is ready." with Reload, then the offline line ("Ready offline · 23.8 MB stored", or what's missing).
+- **The Library's storage line** adds the offline copy's share where Chrome gives it: "… 25 MB used, 23.8 MB of it kept offline".
+- **Neither is on the player.**
+
+  ![Welcome with an update waiting](feat-m16-offline/round2/update-welcome.png)
+  ![About with an update waiting](feat-m16-offline/round2/update-about.png)
+
+  These were taken from the update test, in the state it checks. The test serves silent stand-in samples, hence 9.5 MB stored instead of ~24 MB.
+
+  **Against the mockups:** the same placement, words and button. The Welcome card's line is in the install card's smaller text size (`--text-sm`), where the mockup had `--text-md`. On the phone it falls after Start practising, as mocked.
+
+**The bench:**
+
+- **Per sample:** the piano counts whether each came from the worker's cache (a header the worker sets on what it keeps) or the network.
+- **In each run:**
+  - `startUp.samplesFrom` and `startUp.serviceWorker` (`serving`, `bypassed` or `none`);
+  - a "samples from the offline cache" flag when any came from it;
+  - a samples-suite cell's own `samplesFrom`.
+- **On the desktop:** `bench:render` blocks the worker unless `--sw`.
+- **Elsewhere:** the first-frame, clock-pause, sample-measure and inventory scripts block it too.
+- **On a device:** `?sw=off`.
+- `docs/performance.md` says how.
+
+**Tests and tools:**
+
+- **Playwright** blocks service workers for every project (`serviceWorkers: 'block'`). The offline tests allow them, on a server of their own (`e2e/offlineServer.ts`, port 4190). That server switches builds mid-test, logs every request, can serve a stale file, a 500 or a cut-off body, and serves silent samples.
+- **The `@offline` tag** is in the e2e-affected map and CLAUDE.md.
+
+**Docs:**
+
+- **Brief decision 33:** offline as built.
+- **CLAUDE.md:** no service worker in tests; how to clear one by hand.
+- **The roadmap's Device validation entry:** "Offline on an iPhone", the five gaps from question 3, if an iPhone becomes available.
+
+### The tests
+
+**Unit** (`src/core/offline/`, 13 tests, plus 3 for the storage line):
+
+- the content hash (a known SHA-256, and one byte changed);
+- the install plan (copy against fetch);
+- which caches are deleted;
+- each request's route;
+- what makes a sample complete;
+- the Ready offline text.
+
+**E2e** (`e2e/offline.spec.ts`, `@offline`, 4 tests, about 15 s together):
+
+1. **After one visit online:**
+   - **Online first:** it opens, takes an upload, and reaches Ready offline.
+   - **Then offline,** each a fresh page load:
+     - the library, by deep link, lists all 45 bundled songs and the upload;
+     - the upload plays with the full piano;
+     - the root opens the bundled song, which plays with all 226 samples from the cache (`samplesFrom.network` 0);
+     - every settings tab opens, their chunks never loaded online;
+     - About says Ready offline.
+2. **An update while a song plays (added 5).** A second build differs in its version string (so `index.html` and the chunks differ) and in one changed song, with its id in the manifest.
+   - **The CDN still serves the old song:** the install fails, no update is offered, and only the running build's precache is left.
+   - **Once it catches up:** the update installs and waits. The song is still playing on the same page (a marker set before the deploy survives), from the old build.
+   - **What it fetched:**
+     - the changed files only: `index.html`, the changed chunks, the changed song and the songs' manifest;
+     - no unchanged file;
+     - no sample.
+   - **The line:** Welcome's card and About's line both appear.
+   - **Reload:**
+     - the page reloads into the new build, with About showing its version;
+     - the old precache is gone;
+     - the sample cache holds the same 226 entries, and no sample was fetched.
+3. **A sample that fails** (HTTP 500) **and one cut off mid-body:**
+   - with the worker serving the page, 224 of 226 are cached and those two aren't;
+   - with the faults gone, the next load caches them: Ready offline.
+4. **Safari's format:** Chrome with Safari's user agent caches 226 `.m4a` files and no `.ogg`.
+
+**Shown to fail with the protection broken** (each broken, built, run, restored):
+
+- **With the hash check skipped:** the update test fails (`failedInstalls` stays 0: a stale file got in).
+- **With a 500 kept:** the sample test fails (1 missing instead of 2).
+- **With the "keep only whole" check disabled,** the cut-off case still passed: Chrome fails the read of a body shorter than its `Content-Length` before that check runs. So the check is a second line, and the e2e test shows the first.
+
+### Against "Done when"
+
+| Item                                                                                                                                   | Status                                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **Desktop Chrome offline:** the root and deep links, the library, a bundled song and an upload with the full piano, every settings tab | **met in the e2e test** (`context.setOffline(true)`, fresh loads). By hand with DevTools offline: for you to try in round 3 |
+| **The installed app on your phone, in airplane mode**                                                                                  | round 3                                                                                                                     |
+| **An update while practising:** not interrupted, the line appears, Reload switches, old caches gone                                    | **met in the e2e test**, with a second build served locally. By hand: round 3                                               |
+| **The offline e2e test** (production build, online once, offline, reload, plays; no sound)                                             | **met:** 4 tests, silent samples, Chrome muted                                                                              |
+| **`npm run check`; notices if a dependency is added**                                                                                  | passes (below); no dependency added, so the notices are unchanged                                                           |
+
+### Checks
+
+- **`npm run check`:** passes. 1,670 unit tests, 16 of them new; 0 errors, 17 warnings (as on `main`; the 4 new ones in `offline.spec.ts` fixed).
+- **`npm run test:e2e:affected`** (`@smoke @player @bench @library @bookmarks @stats @settings @colours @welcome @offline`): 223 of 224 passed on the final run, chromium and polish.
+  - **The first run had 131 failures,** all one bug of mine: with service workers blocked, Playwright's `register()` resolves to `undefined` rather than throwing, and the store read `.waiting` on it. Guarded; the failures all passed on the rerun.
+  - **The one left:** `@player the app menu: icons name themselves on hover`, a hover's opacity read mid-transition under load. It passed 5 of 5 on its own and touches nothing this branch changed. Named here as a flake.
+- **The offline tests on their own:** 4 passed (14.5 s).
+- **No sound:** silent samples throughout, and Chrome muted.
+
+### Decisions not in the instructions
+
+- **The dev server's kill-switch worker,** after the check above found the page-side cleanup alone couldn't work.
+- **Update checks when an installed app comes back into view,** at most hourly. Without them, an app left open on a phone would never see a deploy.
+- **Samples fetched before the first worker took the page are filled in from the browser's HTTP cache** once the full piano has loaded. They were asked for, so this isn't fetching what the browser didn't request.
+- **The offline copy's share in the Library's storage line** comes from Chrome's `usageDetails.caches`; other browsers show the total only.
+- **The bench counts samples by a response header the worker sets,** not by resource timing: exact, and the same in every browser.
+
+### Known issues and open questions
+
+- **Other tabs of the old version** (rare): Reload in one tab activates the new worker, which deletes the old precache. Another tab still on the old version would then fail to load a lazy chunk it hasn't used yet; reloading it fixes it.
+- **A half-filled cache from a cut-off install** is deleted at the next install's start. The e2e tests cover the failure path, not a browser killed mid-install.
+- **Not checkable here, recorded as gaps:** the iOS items from question 3, now under Device validation in the roadmap.
+
+### Manual review checklist (round 2)
+
+- [ ] **Offline on the desktop:**
+  1. `npm run build && npm run preview`, open `http://localhost:4173/pianomeister-online/`.
+  2. Let the full piano load; About says Ready offline.
+  3. DevTools → Network → Offline; reload.
+  4. Check the root, `#/library` and a song, each with the full piano, and every settings tab.
+- [ ] **An update while playing:**
+  1. Play a song.
+  2. Change something, `npm run build` again, and wait (or reload once in another tab).
+  3. The Welcome card and About's line appear, playback goes on, and Reload switches.
+- [ ] **The phone (round 3):** the installed app in airplane mode.
+- [ ] **The Welcome card and About's line** against the mockups.
