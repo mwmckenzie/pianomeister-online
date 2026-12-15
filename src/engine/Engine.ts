@@ -635,6 +635,8 @@ export class Engine {
     readonly order: { readonly pedal: number; readonly cages: number; readonly notes: number }
     readonly style: 'byBar' | 'rolling' | 'none'
     readonly rollingLoop: { readonly startTick: number; readonly endTick: number } | null
+    /** How far in their fade-in the hand cages are, 0–1 (milestone 15): 1 when not fading. */
+    readonly appear: number
   } | null {
     const song = this.song
     if (song === null) return null
@@ -647,6 +649,7 @@ export class Engine {
       left: info(song.handCages.left),
       style: song.cageStyles.shown,
       rollingLoop: song.cageStyles.loop,
+      appear: song.handCages.right.appear,
       order: {
         pedal: song.pedals.mesh.renderOrder,
         cages: song.handCages.right.mesh.renderOrder,

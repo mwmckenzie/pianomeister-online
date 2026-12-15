@@ -342,6 +342,11 @@ export class CageLayer {
   }
 
   /** How far in its fade-in the layer is, 0–1 (milestone 15: Rolling's cages arriving). */
+  get appear(): number {
+    const value: unknown = this.mesh.material.uniforms.uAppear?.value
+    return typeof value === 'number' ? value : 1
+  }
+
   setAppear(amount: number): void {
     const u = this.mesh.material.uniforms.uAppear
     if (u) u.value = amount
