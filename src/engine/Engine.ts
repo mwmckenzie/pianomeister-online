@@ -781,6 +781,13 @@ export class Engine {
   /** Advances Rolling's fade in (milestone 15), from the frame that first draws the cages. */
   private stepCageFade(song: SongParts, now: number): void {
     if (this.cageFadeFrom === null) return
+    // A pinned clock or capture mode began during a fade (tests, captures): its frames don't
+    // advance time, so a fade would never end there; it's over at once (fix found in milestone 16).
+    if (this.fixedAnimationTime !== null || this.capturing || this.frozen) {
+      this.cageFadeFrom = null
+      this.setCageAppear(song, 1)
+      return
+    }
     if (this.cageFadeFrom < 0) this.cageFadeFrom = now
     const t = Math.min(1, (now - this.cageFadeFrom) / CAGE_FADE_MS)
     // Ease out: most of it early, settling in.
