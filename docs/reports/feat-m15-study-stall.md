@@ -158,6 +158,176 @@ As in milestone 14, over Wi-Fi.
 - **The double plan also re-runs the plan's continuations for loops,** which a loop change triggers during playback. The fix covers it.
 - **Blueprint draws rolling cages too.** The bench doesn't run it, but the fix is the same for it.
 
+### The tablet's baseline (2026-12-15, round 1's build)
+
+Matt ran it on the Tab S4 over Wi-Fi with the other tabs closed, on 2b0a6c5:
+
+- `test-results/bench/bench-tablet-2026-12-15-0607.json`: the standard suite;
+- `test-results/bench/bench-tablet-2026-12-15-0613.json`: the samples suite.
+
+**The cage plan in the worker** (`workerMs` on the `cages` message):
+
+| Study cells (standard)              | Plan in the worker | Reply, from the window's start | Main thread after it (quads ×2 + show ×2) | Longest task | Dropped / late |
+| ----------------------------------- | ------------------ | ------------------------------ | ----------------------------------------- | ------------ | -------------- |
+| dense (long demo), 10 cells         | 4,156–4,837 ms     | +2,648 to +3,318 ms            | 810–1,058 ms                              | 841–1,119 ms | 20–40 / 0–10   |
+| normal (Canon), 10                  | 806–1,193 ms       | −706 to −331 ms                | 77–141 ms                                 | 0–105 ms     | 0 / 0          |
+| light (Invention), 5                | 212–333 ms         | −1,341 to −1,150 ms            | 7–33 ms                                   | 0–75 ms      | 0 / 0          |
+| loop, pause/resume, idle, crossfade | 205–1,002 ms       | all before the window          | 40–144 ms                                 | 0–98 ms      | 0 / 0          |
+
+- **The stall's parts on the tablet:**
+  - each "cages: quads" span is 55–136 ms for the right hand and 311–454 ms for the left;
+  - each "cages: show" is 30–38 ms;
+  - all of it twice, as on the desktop.
+- **The light passages are clean only because they plan in time:** their plans land 0.3–1.3 s before the window, in the warm-up. Their main-thread cost (77–141 ms for Canon) is over 50 ms too; it just isn't measured.
+- **The other looks' dense cells are clean:** 30 cells of Classic, Inferno and Crystal, longest task 0–114 ms, 0 dropped.
+- **The samples suite** (the second pass of samples loading during the plan):
+  - the worker takes 4,350–7,225 ms, longer because the decoding competes for the CPU;
+  - 11 of 12 dense Study cells got a reply in the window;
+  - one reply came after its window ended: 0 dropped.
+  - One cell asked twice: a reply at −481 ms (8,102 ms in the worker) was for the previous cell's song object, dropped unused, and the same plan was computed again. Round 2's cache removes that.
+
+**The Minimal-type case on the tablet:**
+
+- **Not the cages:** no cage stall started before a window. The worker needs 4.2–4.8 s, longer than the setup and warm-up, so the reply always lands inside.
+- **Other straddling frames:** frames that began before the window and ended in it appeared in 14 cells. All were 50–114 ms (standard) and up to 214 ms (samples, Study Lite dense r1). They were the bench's own start-of-cell timer (120 ms in the 214 ms one) and the first frames, not a worker. They are counted from round 2 on.
+- **A second gap, found in the samples file** (Study Lite dense r1, the plain cell):
+  - the reply came at +4,365 ms, so its ~1 s stall ran past the window's end (5,379 ms);
+  - the window recorded a longest task of only 88 ms, but 30 dropped notes;
+  - `stop()` ran just after the stall, before the browser had delivered its long-frame entry. Round 2 flushes the entries at `stop()`.
+
+## Round 2: the fix (2026-12-15)
+
+Approved as proposed in round 1, with four additions: the fix covers any look that shows cages; the plan is cached by song and hands; the cages fade in when they arrive; and the placing is measured, batched if over 50 ms.
+
+### What changed
+
+**The cages worker builds everything** (new `RollingCageBuilder`, request `cageBuild`):
+
+- In the worker:
+  - the song's plan, plus a loop's own plan spliced in;
+  - both hands' quads (`rollingCageQuads`, unchanged);
+  - the quads packed into the cage layer's own instance buffer (`packCageQuads`, layout `CAGE_PACKING`: 23 floats an instance), plus a Float64 copy of each instance's ticks for culling.
+- The reply transfers the four arrays (`postMessage` with `transfer`), so nothing is cloned. Only the pedal holds are cloned, a few hundred small objects.
+- The worker keeps the last 4 song plans, so a loop on a song already planned plans only the loop.
+- **The main thread only places** (`Engine.setRollingCages(build)`):
+  - wraps the arrays in a geometry (`CageLayer.setPacked`; By bar's quads are packed once per song the same way);
+  - finds the culling spans from the ticks (`NoteSpans` now takes packed ticks);
+  - sizes the window buffers, and sets the pedal's tails.
+- **The playlist's timeline** uses the same builds: `placePackedCages` copies each song's instances onto the timeline (ticks moved, deck set).
+- **Any look:** the fix is in the rolling cages' path, which every look showing Rolling cages takes; nothing is specific to Study. Blueprint and custom looks with cages get it too.
+- **Removed:**
+  - the main thread's `prepareRolling` and `prepareRollingHand`;
+  - `spliceLoopPlan`'s call in the player (it runs in the worker);
+  - the `cages` request, now `cageBuild`.
+
+**Planned and built once:**
+
+- **The cache** (`RollingCagePlanner`) holds up to 8 builds, oldest out first. A build is about 0.9 MB for the long demo. Its key is the song's file (`Song.id`, the SHA-256 of its bytes), each note's hand, the meter override, the planner settings and the loop.
+  - Not in the key: the look, the quality, the position, the loaded-song object. A cell, a look change or a seek on the same song and hands never plans again.
+  - A new hand assignment, another file or other planner settings plan again.
+  - A failed build isn't kept.
+- **The watch** compares one joined string, so it runs only when one of its values changes. The array it returned before was new each time, so every settings write planned and placed again.
+- **The engine** ignores a build it has already placed.
+
+**While the plan computes, and when it arrives:**
+
+- **Meanwhile, the highway shows no hand cages at all,** as today. Everything else draws: notes, keyboard, pedal cage, lines, effects. Rolling never shows By bar's cages in the meantime (milestone 11.5's rule: never a visible swap of styles).
+- **Decision: a 250 ms fade-in** (ease-out) when the cages arrive where none were. It's a uniform (`uAppear`) on the hand cage layers, shared by their glow twins, so it costs nothing per frame.
+- **When the fade is skipped:**
+  - in reduced motion, on a pinned animation clock (tests, captures) and on frozen frames: the cages appear at once;
+  - when a new build replaces cages already shown (a loop, other planner settings): no fade.
+- **The time until cages appear** is now the worker's build time. The tablet run reports it per cell (`cages.placedAfterMs`, from the song being set).
+
+**The bench:**
+
+- A long frame that began before the window and ran into it now counts in the window's long tasks, its whole length. `longTasks.straddling` says how many did.
+- The long-frame entries still pending are flushed at `stop()` (`takeRecords`). This is the second gap, from the samples file.
+- `longTasks.longest` names the longest frame's cause:
+  - its 3 longest scripts;
+  - the worker messages inside it (worker, type, the handler's and the worker's time);
+  - its 5 longest probe spans.
+- `cages` per cell:
+  - `placedAfterMs`: from the song being set to the cages placed;
+  - `placeMs`: the placing itself;
+  - `firstFrameMs`: the CPU time of the first frame that draws them, when their window buffers are filled and uploaded.
+
+### Placing on the main thread: measured, no batching needed
+
+The standard suite's dense cells on the desktop at CPU 6× (`test-results/bench/bench-m15-r2-6x-a.json`). Round 1's comparisons put the tablet at about desktop 3×, so 6× is the harsher case.
+
+| Cell                   | Longest task    | Dropped / late | Placing | First frame with them | Placed after the song was set | Built in the worker                 |
+| ---------------------- | --------------- | -------------- | ------- | --------------------- | ----------------------------- | ----------------------------------- |
+| Study Ultra dense r1   | none over 50 ms | 0 / 0          | 26.6 ms | 14.1 ms               | 2,098 ms                      | 1,145 ms (once, 880 KB transferred) |
+| Study High dense r1    | none            | 0 / 0          | 14.0 ms | 25.7 ms               | 309 ms (cached)               | —                                   |
+| Study Minimal dense r1 | none            | 0 / 0          | 15.6 ms | 14.7 ms               | 304 ms (cached)               | —                                   |
+| Study High dense r2    | none            | 0 / 0          | 23.8 ms | 15.4 ms               | 444 ms (cached)               | —                                   |
+| Classic High dense r1  | none            | 0 / 0          | —       | —                     | —                             | —                                   |
+
+- Round 1 at the same settings: a 1,496 ms task, 70 dropped (Study High r1).
+- **The cached cells** place right after the song is set. Most of those 300–440 ms is setting the song itself at 6×.
+- **Placing and its first frame stay under 30 ms** at 6×, under the 50 ms limit with room to spare, so I haven't batched them. If the tablet's `placeMs` or `firstFrameMs` comes out over 50 ms, round 3 batches them.
+
+### Decisions not in the instructions
+
+- **The fade:** 250 ms, ease-out, skipped as above.
+- **The cache's size:** 8 builds in the player (about 7 MB at most for dense songs), 4 song plans in the worker.
+- **The cache key uses the file hash, not the song's library id,** so the same file in two places shares a plan.
+- **Straddling frames count their whole length** in the window's long tasks, not only their part inside it: the notes they held up are counted there. That changes `longestMs` against older runs only in cells that had one.
+
+### Checks
+
+- **`npm run check`:** pass. 1,654 unit tests (18 new), 0 errors, 17 warnings (as on `main`). The new tests:
+  - packing: every attribute where the layer reads it, the open and closed ends, the stable sort, the unrounded ticks;
+  - the timeline's placement;
+  - the builder: the same arrays as the engine built before, the loop spliced with the song planned once, the plan cache's key;
+  - the planner's cache: by file and hands, not by object; a loop under the song's plan key; the oldest dropped; a failure not kept;
+  - culling from packed ticks against culling from the notes;
+  - the longest task's attribution.
+- **`npm run test:e2e:affected`** (`@smoke @bench @player @looks @cages @hands @library @stats @loop @playlists @touch`): 276 passed (chromium and polish). The bench's test now checks, per cell:
+  - the cages placed;
+  - the straddling count;
+  - at most 2 builds over 3 cells (two songs): built once per song.
+- **The new fade test** (`@cages Rolling: its cages fade in when the plan arrives`) samples every frame of a fresh load:
+  - some frame part of the way in, the last fully shown;
+  - passed 3 of 3 with `--repeat-each=3`;
+  - **shown to fail** with the fade disabled (`Expected: true, Received: false`), then restored.
+- **The counters project:** passed. Instances per position are unchanged, so the packed build draws exactly what the main thread drew.
+- **Viewed:** Minuet with Rolling, screenshots during the fade and after: the cages come in faint, then fully drawn.
+- **No sound:** the desktop bench ran with `--muted`, and Playwright's Chrome is muted.
+
+### Against the targets
+
+| Target                                                         | Round 2                                                                                                                                            |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dense Study cells on the Tab S4: no task over 50 ms, 0 dropped | met on the desktop at CPU 6×; the tablet run is next                                                                                               |
+| The other looks no worse                                       | Classic High dense at 6×: no long task, 0 dropped. Their path changed only in packing By bar's quads once per song instead of at each style switch |
+| Desktop unchanged or better                                    | the main thread no longer builds quads; the counters (instances per position) are unchanged, see the checks                                        |
+
+### The tablet run (for Matt)
+
+As before, over Wi-Fi:
+
+- **The build:** this branch's head, at `http://192.168.2.30:4173/pianomeister-online/#/bench`.
+- **The suites:** `standard`, then `samples`. Close the other tabs, and download each before the next.
+- **What to look at per dense Study cell:**
+  - `longTasks.longestMs` and `longest` (what it was);
+  - `audio.dropped`;
+  - `cages.placeMs` and `cages.firstFrameMs` (batching if over 50 ms);
+  - `cages.placedAfterMs` (the time until cages appear: about 4.5 s expected in the first dense cell, near 0 afterwards from the cache).
+
+### Known issues and open questions
+
+- **Only a song's first showing waits for its plan:** about 4.5 s on the tablet for the long demo, cages-less in the meantime. A faster `touchCuts` would shorten that (not in this milestone).
+- **The bench measures the cold plan only in its first dense Study cell:** the cache serves the others. That's what a player sees, but cold-plan cells are now one per song per run.
+
+### Manual review checklist (round 2)
+
+- [ ] Study with the long demo: no cages for a few seconds, then they fade in over a quarter-second.
+- [ ] A loop on it, and changing the planner settings: the cages change without a fade, and without a hitch.
+- [ ] Changing look or quality, or seeking: the cages stay, with no new plan.
+- [ ] A playlist with Rolling cages through a crossfade: the next song's cages are there at the seam.
+- [ ] The tablet run against the targets.
+
 ### Manual review checklist
 
 - [ ] The cause and its evidence: the trace's functions, the probe's spans, the double build.
