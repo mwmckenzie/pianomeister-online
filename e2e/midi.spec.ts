@@ -20,7 +20,10 @@ async function pickPiano(page: Page): Promise<void> {
 const key = (page: Page, midi: number) =>
   page.getByTestId('midi-test-panel').locator(`[data-midi="${midi}"]`)
 
-/** Cyan pixels over the keyboard: the lit border's colour, which no default note has. */
+/**
+ * Pixels near the lit border's cyan over the keyboard; none without a pressed key. Near, not equal:
+ * at a low render scale (software WebGL) the thin line never reaches its full colour.
+ */
 async function borderPixels(page: Page): Promise<number> {
   const png = await page.locator('canvas').first().screenshot()
   return page.evaluate(
@@ -35,7 +38,7 @@ async function borderPixels(page: Page): Promise<number> {
       let count = 0
       for (let i = 0; i < px.length; i += 4) {
         const [r = 0, g = 0, b = 0] = [px[i], px[i + 1], px[i + 2]]
-        if (Math.abs(r - 0x38) < 12 && Math.abs(g - 0xe8) < 12 && Math.abs(b - 0xff) < 12) count++
+        if (Math.abs(r - 0x38) < 60 && Math.abs(g - 0xe8) < 60 && Math.abs(b - 0xff) < 60) count++
       }
       return count
     },

@@ -128,3 +128,23 @@ The first CPU 4× run on the branch was slower (p95 16.5 and 16.6 ms in two of t
 - [ ] The phone row's colour: green like Loop, or blue like the rest.
 - [ ] The MIDI tab's wording, above all the sound question.
 - [ ] Optional, before round 4: plug the Kawai into a computer and open Settings → MIDI. It would show early whether the device's name and pedal come through.
+
+### After the first CI run
+
+Three e2e tests failed on CI at `edc1c36`, each on its retry too:
+
+- **Two new `@midi` tests** looked for the border's exact cyan. On software WebGL the app draws at a lower resolution, where the thin line blends with what's beside it and never reaches that colour. The border was there (checked in a screenshot); the test now accepts near-cyan pixels, with none allowed while no key is pressed. 9 of 9 in CI mode.
+- **"Rolling: its cages fade in when the plan arrives"** (milestone 15) needs at least one frame part of the way through a 250 ms fade. At CPU 8× on software WebGL there is usually exactly one:
+
+| In-between frames, 24 runs each | None (fails) | One | Two |
+| ------------------------------- | ------------ | --- | --- |
+| Main, first comparison          | 0            | 22  | 2   |
+| Branch, as first pushed         | 2            | 19  | 3   |
+| Main, second comparison         | 1            | 20  | 3   |
+| Branch, after the change below  | 1            | 23  | 0   |
+
+So the test is marginal on main too, and these counts are too small to prove the branch made it worse.
+
+**Changed anyway:** the border's shaders and its depth clear cost something for players without a MIDI keyboard. They are now built and drawn only once a keyboard connects. The border looks the same: against the mockup, 2 of 3 million pixels differ by up to 25 of 255.
+
+The benchmark above was run before this change, which only removes work when no keyboard is connected.

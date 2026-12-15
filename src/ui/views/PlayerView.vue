@@ -491,6 +491,7 @@ function attachSession(): PlaybackSession {
     inputOn()
     inputOff()
   }
+  if (midi.connected) engine?.enableInput()
   for (const key of midi.held) engine?.setInputKey(key, true)
   playback.echo.setOn(settingsStore.settings.midi.echo)
   midi.attach(playback.bus)
@@ -1663,6 +1664,12 @@ function renderStatus(): RenderStatus | null {
 }
 
 watch(() => [practice.current, practice.loopJump], applyPractice)
+watch(
+  () => midi.connected,
+  (connected) => {
+    if (connected) engine?.enableInput()
+  },
+)
 watch(
   () => settingsStore.settings.midi.echo,
   (on) => {

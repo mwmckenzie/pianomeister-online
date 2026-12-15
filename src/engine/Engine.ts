@@ -292,7 +292,7 @@ export class Engine {
       this.seam.lines.mesh,
       this.seam.band,
     )
-    this.labelScene.add(this.seam.label, this.keyboard.inputBorders.group)
+    this.labelScene.add(this.seam.label)
     this.effects.setKeyTops(this.keyboard.keyBodies)
     this.effects.recolor(this.noteColors)
     // Key labels fit their key by the names' widths, which change once the font has loaded.
@@ -312,6 +312,7 @@ export class Engine {
       this.labelScene,
     )
     this.pipeline.onChange = () => this.invalidate()
+    this.pipeline.overlayDepth = () => this.keyboard.inputBorders.any
     this.applySettings(this.settings)
     // Size changes in device pixels (window resize, browser zoom); where the browser can't
     // observe the device-pixel box, the CSS box. A device-pixel-ratio change alone has its own
@@ -1284,8 +1285,20 @@ export class Engine {
     this.invalidate()
   }
 
-  /** A key on the player's MIDI keyboard (milestone 17): its border lights and it goes down. */
+  /**
+   * A MIDI keyboard is connected (milestone 17): the lit borders' programs are built now, so the
+   * first press doesn't wait for them, and never for a player without one.
+   */
+  enableInput(): void {
+    const { group } = this.keyboard.inputBorders
+    if (group.parent !== null) return
+    this.labelScene.add(group)
+    this.compileAhead()
+  }
+
+  /** A key on the player's MIDI keyboard: its border lights and it goes down. */
   setInputKey(midi: number, down: boolean): void {
+    this.enableInput()
     if (this.keyboard.setInput(midi, down)) this.invalidate()
   }
 
