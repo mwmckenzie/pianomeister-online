@@ -82,6 +82,44 @@ export interface LongTasks {
    * a frame of the page's tasks from one of its rendering step, without a trace.
    */
   readonly frames?: readonly LongFrame[]
+  /**
+   * Of `count`, frames that began before the window and ran on into it (milestone 15): counted
+   * since round 2, their whole length, as the notes they held up count in the window.
+   */
+  readonly straddling?: number
+  /** The longest frame and what ran in it, from the task probe (milestone 15). */
+  readonly longest?: TaskAttribution
+}
+
+/**
+ * A long frame and its cause (milestone 15): its longest scripts (the browser's attribution)
+ * and the worker messages and spans the task probe timed inside it.
+ */
+export interface TaskAttribution {
+  /** ms from the window's start; negative: began before it. */
+  readonly at: number
+  readonly ms: number
+  readonly scripts: readonly { readonly name: string; readonly ms: number }[]
+  /** Worker messages in it: which worker, what they answer, the handler's and worker's time. */
+  readonly messages: readonly {
+    readonly worker: string
+    readonly type: string
+    readonly ms: number
+    readonly workerMs?: number
+  }[]
+  /** Spans of 1 ms or more in it, longest first, at most 5. */
+  readonly spans: readonly { readonly name: string; readonly ms: number }[]
+}
+
+/**
+ * Rolling cages in a cell (milestone 15), ms: from the song being set to its cages placed, the
+ * placing itself, and the CPU time of the first frame drawing them (its buffers filled and
+ * uploaded). Null: not placed by the cell's end (or another style).
+ */
+export interface CageTiming {
+  readonly placedAfterMs: number | null
+  readonly placeMs: number | null
+  readonly firstFrameMs: number | null
 }
 
 /** One long animation frame, in ms. Absent where the browser doesn't say (`longtask` only). */
@@ -212,6 +250,8 @@ export interface CellResult {
   readonly probe?: CellProbe
   /** Long frames before the window opened, at most 20 (milestone 15). */
   readonly beforeWindow?: readonly EarlyFrame[]
+  /** Rolling cages' timing (milestone 15, round 2). */
+  readonly cages?: CageTiming
 }
 
 /** One `auto` cell: the level Auto drew at, its changes, and the budget it was judged against. */

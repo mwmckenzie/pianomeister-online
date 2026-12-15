@@ -63,6 +63,8 @@ test('@bench a run gives a file, notices a hidden tab and leaves everything as i
         events: { name: string }[]
       }
       beforeWindow: unknown[]
+      cages?: { placedAfterMs: number | null }
+      longTasks: { straddling?: number } | null
     }[]
     device: { gpu: string | null }
     startUp: { samplesLoaded: number; samplesFirst: number; samplesFull: number }
@@ -75,13 +77,19 @@ test('@bench a run gives a file, notices a hidden tab and leaves everything as i
   expect(run.cells.map((c) => c.cell.segment)).toEqual(['normal', 'dense', 'idle'])
   for (const cell of run.cells) expect(cell.renderer.drawCalls).toBeGreaterThan(5)
   // Milestone 15: the task probe in every cell, the scheduler's ticks counted; Study's rolling
-  // cages are planned once the song is shown, and their quads timed when the plan arrives.
+  // cages placed in every cell, and built once per song (two songs here: Canon, the long demo),
+  // whichever cell loads it again: the builds are kept by the song's file and hands.
   for (const cell of run.cells) {
     expect(cell.probe.messages.some((m) => m.worker === 'ticker' && m.count > 0)).toBe(true)
     expect(Array.isArray(cell.beforeWindow)).toBe(true)
+    expect(cell.cages?.placedAfterMs).toEqual(expect.any(Number))
+    expect(cell.longTasks?.straddling ?? 0).toEqual(expect.any(Number))
   }
-  const spans = run.cells.flatMap((c) => c.probe.events.map((e) => e.name))
-  expect(spans).toContain('cages: quads right')
+  const builds = run.cells
+    .flatMap((c) => c.probe.messages)
+    .filter((m) => m.worker === 'cages' && m.type === 'cageBuild')
+    .reduce((sum, m) => sum + m.count, 0)
+  expect(builds).toBeLessThanOrEqual(2)
 
   // Against itself: every cell shared, nothing changed.
   await page.getByTestId('bench-file').setInputFiles(path)
