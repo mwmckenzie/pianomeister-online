@@ -495,5 +495,29 @@ Served on the LAN from a scratch server (not in the repo): build A is `a9dd9c3`,
 ### Manual review checklist (after the deploy)
 
 - [ ] **The phone, b:** install from `https://mwmckenzie.github.io/pianomeister-online/`, wait until About says Ready offline, then airplane mode with Wi-Fi off, swipe the app away, cold start, and check the root, the library, a bundled song and an upload with the full piano, every settings tab, and About.
-- [ ] **The double download:** in a fresh desktop profile on the deployed site, DevTools → Network: the repeated sample requests show "(disk cache)".
+- [x] **The double download** (measured instead, "After the deploy" below): in a fresh desktop profile on the deployed site, DevTools → Network: the repeated sample requests show "(disk cache)".
 - [ ] **Remove the Chrome flag on the phone:** `chrome://flags` → "Insecure origins treated as secure": clear the address and set it back to Default.
+
+## After the deploy (2026-12-15)
+
+### The first-visit sample download, measured on the live site: no double download
+
+- **Why measured:** Matt's DevTools check was inconclusive, because the page's Network panel doesn't show the worker's own fetches.
+- **The run:**
+  - **Where:** `https://mwmckenzie.github.io/pianomeister-online/` at the merge commit `7ad5c5c`, live build `2fbf3f6f30b5232d`.
+  - **The browser:** a fresh, muted headless Chromium profile with service workers allowed.
+  - **The record:** CDP Network on the page, and on the service worker. The worker was auto-attached over a DevTools socket and paused at start until its Network was on, so none of its fetches were missed.
+  - **When:** loaded until About's condition held (Ready offline after 9.2 s), plus 5 s for any catch-up still in flight.
+  - **Script and data:** kept outside the repo.
+- **The requests** (452 sample requests for 226 samples, all 200, none failed):
+
+  | From                                                          | Requests | Over the network | From the HTTP cache |
+  | ------------------------------------------------------------- | -------- | ---------------- | ------------------- |
+  | The page, before the worker controlled it                     | 41       | 41               | 0                   |
+  | The page, through the worker                                  | 185      | 0 (the worker's) | —                   |
+  | The worker, for those 185                                     | 185      | 185              | 0                   |
+  | The worker's catch-up, for the 41 the page fetched on its own | 41       | 0                | 41 (all 41)         |
+
+- **Over the network:** each of the 226 samples once and none twice. **19,945,169 bytes (19.0 MiB)**: 4.2 MB from the page, 15.7 MB from the worker.
+- **The repeats:** the 41 catch-up fetches are exactly the samples the page loaded before the worker took it, and all 41 came from the HTTP cache with no bytes on the network. Round 3's reading holds: the default cache mode and GitHub Pages' `max-age=600` with an ETag make the repeat free.
+- **Verdict:** about 19 MB, so no `fix(m16)` PR. The double-download part of the roadmap's "Milestone 16 on the deployed site" is answered and can be dropped when the roadmap is next updated (this PR leaves the roadmap alone). The phone check is still to do.
