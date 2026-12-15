@@ -513,7 +513,7 @@ _As raised:_
 
 ### Offline _(milestone 16, done 2026-12-15, #66; spec `docs/milestones/m16.md`, report `docs/reports/feat-m16-offline.md`)_
 
-- **Done:** a hand-written service worker. The build and the songs are precached per build, each file hash-checked, all or nothing. Samples are cached as fetched, only whole. An update waits for Reload, offered on Welcome and in About. Checked offline in desktop Chrome by hand and in the e2e tests. The installed app on a phone is checked on the deployed site after the merge (Other ideas, "Milestone 16 on the deployed site").
+- **Done:** a hand-written service worker. The build and the songs are precached per build, each file hash-checked, all or nothing. Samples are cached as fetched, only whole. An update waits for Reload, offered on Welcome and in About. Checked offline in desktop Chrome by hand and in the e2e tests. The installed app on an Android phone passed offline on the deployed site after the merge. The Welcome card is left to check on the next deploy (Other ideas, "Milestone 16 on the deployed site").
 
 _As planned:_ a service worker so the app and its songs work without a connection (brief decision 33: until then, persistent storage and the web app manifest).
 
@@ -606,10 +606,12 @@ The section of that name at the end of this file.
   - **Why:** on alternating fresh builds, the branch's time to the song was 20 ms earlier to 310 ms later than main's cold, and 90–260 ms later warm. Within that day's noise, but warm was slower every time. The time after the song was the same, so it isn't drawing.
   - **When:** measure it again with the tablet runs (`perf:first-frame`, main against the branch, alternating).
   - **Evidence:** `docs/reports/feat-m11-phase3b-auto.md`, round 3 (cold start).
-- **Milestone 16 on the deployed site** _(check once after its merge, at `https://mwmckenzie.github.io/pianomeister-online/`; a failure is a `fix(m16)` PR)_:
-  - **The installed app on an Android phone:** install it, make one online visit until About says Ready offline, then turn on airplane mode with Wi-Fi off. Swipe the app away, cold start it, and check the root, the library, a bundled song and an upload with the full piano, every settings tab, and About. Round 3 couldn't install over the LAN: Chrome offers only a shortcut for an http origin treated as secure by a flag.
-  - **First-visit sample repeats:** on a first visit the worker's catch-up fetches again the samples the page loaded before the worker took it. It uses the default cache mode, so on GitHub Pages (`max-age=600`, an ETag) the repeats should come from the HTTP cache. Check with a fresh desktop profile: in DevTools → Network, the repeated sample requests should show "(disk cache)". If they go to the network, start the piano only once the worker controls the page, or have the worker take the page sooner.
-  - **Evidence:** `docs/reports/feat-m16-offline.md`, round 3.
+- **Milestone 16 on the deployed site** _(follow-up; a failure is a `fix(m16)` PR)_: one check left, on the next deploy.
+  - **Done after the merge (2026-12-15):**
+    - the installed app on an Android phone, offline after a cold start: passed;
+    - the first-visit sample download, measured on the live site: 19.0 MiB, no sample twice.
+  - **Open: Welcome's "Update ready" card.** While a new version waits, before Reload, Home should show the card (About's line too), and Reload should switch. Check it with the installed app or a tab open from before that deploy. In round 3 it was missed once and not reproduced; Welcome and About read the same flag.
+  - **Evidence:** `docs/reports/feat-m16-offline.md`, round 3 and "After the deploy".
 - _(add new ideas here; they get scheduled when a milestone is planned)_
 
 ## Device validation (Galaxy Tab S4, plus a Weak/Mainstream laptop if available) _(last on the roadmap; decided 2026-12-10, widened at milestone 11's close-out)_
