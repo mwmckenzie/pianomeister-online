@@ -32,6 +32,12 @@ const AREA_MAP = [
   ['src/core/song', ['@player', '@hands']],
   ['src/core/timing', ['@player', '@loop']],
   ['src/audio', ['@player']],
+  ['src/io/midi', ['@midi']],
+  ['src/core/input', ['@midi']],
+  ['src/core/play', ['@midi']],
+  ['src/ui/stores/midiStore', ['@midi']],
+  ['src/ui/settings/Midi', ['@midi', '@settings']],
+  ['src/engine/InputBorders', ['@midi']],
   ['src/engine', ['@player', '@looks', '@bench']],
   ['src/data', ['@library', '@bookmarks', '@stats']],
   // Offline (milestone 16): the worker, its build step, the page's side, the update line.

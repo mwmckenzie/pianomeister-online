@@ -21,6 +21,7 @@ import AboutTab from './AboutTab.vue'
 import AppearanceTab from './AppearanceTab.vue'
 import AudioTab from './AudioTab.vue'
 import LibraryDataTab from './LibraryDataTab.vue'
+import MidiTab from './MidiTab.vue'
 import PracticeTab from './PracticeTab.vue'
 import ProfilesTab from './ProfilesTab.vue'
 import ShortcutsTab from './ShortcutsTab.vue'
@@ -28,8 +29,7 @@ import { useResetWithUndo } from './useResetWithUndo'
 
 /**
  * Settings (decision 50): everything that isn't on the playfield, on a full page that replaces
- * the playfield (milestone 11 Phase 1d, design rule 1). Tabs with nothing to show yet (General,
- * MIDI) are left out until they have content.
+ * the playfield (milestone 11 Phase 1d, design rule 1).
  */
 const emit = defineEmits<{ openPlayfield: [] }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -88,6 +88,7 @@ const HINTS: Record<string, string> = {
   practice: 'Tempo steps, pre-roll, practice tempo',
   audio: 'Volume, sound, metronome',
   appearance: 'Colours, motion, player controls',
+  midi: 'Your keyboard: device, test, sound',
   shortcuts: 'When a keyboard is connected',
   profiles: 'Profiles on this device, their colours',
   library: 'Hand detection, backup, storage',
@@ -231,6 +232,7 @@ const changed = computed(() =>
         <ColourSetEditor v-if="colourSet !== null" v-model="colourSet" @back="colourSet = null" />
         <AppearanceTab v-else @edit-colours="colourSet = $event" />
       </template>
+      <template #midi><MidiTab /></template>
       <template #shortcuts><ShortcutsTab /></template>
       <template #profiles><ProfilesTab /></template>
       <template #library><LibraryDataTab /></template>

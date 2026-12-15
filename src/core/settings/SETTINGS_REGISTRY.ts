@@ -1,4 +1,5 @@
 import { AUTO_HINT } from './AUTO_HINT'
+import { MIDI_CHANNELS } from './MidiChannel'
 import { QUALITY_LEVEL_TEXT } from './QUALITY_LEVEL_TEXT'
 import { SPLIT_ALGORITHMS } from '../hands/SPLIT_ALGORITHMS'
 import type { NoteFill } from './NoteFill'
@@ -1269,6 +1270,11 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       group: 'Keys',
       visible: (s) => s.effects.keyCone,
     },
+    // The player's own keys (milestone 17): the same cyan on every built-in look.
+    'effects.inputBorder': {
+      ...color('Keys you press (MIDI)', '#38E8FF', effects),
+      group: 'Keys',
+    },
 
     // Render quality (decision 48)
     // Quality levels (milestone 11 Phase 3, brief decision 136): Auto on a desktop (3b); Lite on
@@ -1470,6 +1476,37 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
         label: name,
       })),
       control: 'select',
+    },
+
+    // MIDI input (milestone 17)
+    'midi.echo': bool("Play my notes through the app's piano", false, tab('midi', 'midiSound')),
+    'midi.octaveShift': {
+      kind: 'choice',
+      label: 'Octave shift',
+      default: '0',
+      home: tab('midi', 'midiNotes'),
+      options: [
+        { value: '-2', label: '−2' },
+        { value: '-1', label: '−1' },
+        { value: '0', label: '0' },
+        { value: '1', label: '+1' },
+        { value: '2', label: '+2' },
+      ],
+    },
+    'midi.minVelocity': {
+      ...num('Ignore notes softer than', 8, tab('midi', 'midiNotes'), [1, 40, 1], 'none', 0),
+      ...whole,
+    },
+    'midi.channel': {
+      kind: 'choice',
+      label: 'Channel',
+      default: 'all',
+      home: tab('midi', 'midiNotes'),
+      control: 'select',
+      options: MIDI_CHANNELS.map((value) => ({
+        value,
+        label: value === 'all' ? 'All' : `Channel ${value}`,
+      })),
     },
 
     // Practice (decisions 2, 10, 61)

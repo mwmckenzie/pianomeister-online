@@ -86,6 +86,7 @@ import { overviewHostKey } from '../overview/overviewHostKey'
 import { useSaveSelection } from '../overview/useSaveSelection'
 import { useBookmarkStore } from '../stores/bookmarkStore'
 import { useLibraryStore } from '../stores/libraryStore'
+import { useMidiStore } from '../stores/midiStore'
 import { usePracticeStore } from '../stores/practiceStore'
 import { loopWindowFor } from '@/core/transport/loopWindowFor'
 import { useProfileStore } from '../stores/profileStore'
@@ -118,6 +119,7 @@ const library = useLibraryStore()
 const toasts = useToastStore()
 const ui = useUiStateStore()
 const practice = usePracticeStore()
+const midi = useMidiStore()
 const bookmarks = useBookmarkStore()
 const profiles = useProfileStore()
 const listening = useListeningStore()
@@ -144,6 +146,7 @@ let unmounted = false
 /** The stored bar to start at, read with the start entry. */
 let stoppedBar: number | null = null
 let stopBarWatch: (() => void) | null = null
+let stopInput: (() => void) | null = null
 /** Listening mode (milestone 9.5): plays a playlist through the same session and engine. */
 let listener: ListeningController | null = null
 
@@ -478,6 +481,20 @@ function attachSession(): PlaybackSession {
     engine?.invalidate()
     wakeHud()
   })
+  // The player's MIDI keyboard (milestone 17): its keys on the 3D keyboard, and the remembered
+  // device opened again.
+  const inputOn = playback.bus.on('inputNoteOn', ({ midi: key }) => engine?.setInputKey(key, true))
+  const inputOff = playback.bus.on('inputNoteOff', ({ midi: key }) =>
+    engine?.setInputKey(key, false),
+  )
+  stopInput = () => {
+    inputOn()
+    inputOff()
+  }
+  for (const key of midi.held) engine?.setInputKey(key, true)
+  playback.echo.setOn(settingsStore.settings.midi.echo)
+  midi.attach(playback.bus)
+  void midi.resume()
   playback.onTick = () => {
     if (!listening.active) return
     listener?.advance()
@@ -1646,6 +1663,10 @@ function renderStatus(): RenderStatus | null {
 }
 
 watch(() => [practice.current, practice.loopJump], applyPractice)
+watch(
+  () => settingsStore.settings.midi.echo,
+  (on) => session?.echo.setOn(on),
+)
 watch(reducedMotion, (reduced) => engine?.setReducedMotion(reduced))
 // What the HUD shows besides the transport's own changes (attachSession).
 watch(() => [loaded.value, listening.active, settingsStore.settings], wakeHud)
@@ -1867,6 +1888,7 @@ onBeforeUnmount(() => {
   if (session?.transport.state === 'playing') session.transport.pause()
   else rememberBar()
   stopBarWatch?.()
+  stopInput?.()
   if (session !== null) session.onTick = null
   engine = null
   session = null

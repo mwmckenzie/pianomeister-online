@@ -59,6 +59,14 @@ export const SETTINGS_LAYOUT = {
       ],
     },
     {
+      id: 'midi',
+      title: 'MIDI',
+      sections: [
+        { id: 'midiSound', title: 'Sound' },
+        { id: 'midiNotes', title: 'Keys and notes' },
+      ],
+    },
+    {
       id: 'library',
       title: 'Library & data',
       sections: [{ id: 'handDetection', title: 'Hand detection' }],

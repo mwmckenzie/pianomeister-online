@@ -7,6 +7,8 @@ import { useOfflineStore } from '../stores/offlineStore'
 
 const emit = defineEmits<{ navigate: [] }>()
 const version = __APP_VERSION__
+/** The commit built (milestone 17): tells which build a device is running; "+" is uncommitted work. */
+const commit = __APP_COMMIT__
 /** Milestone 16: a new version waiting, and whether the app is ready offline. */
 const offline = useOfflineStore()
 const offlineLine = computed(() => {
@@ -23,7 +25,10 @@ const NOTICES_URL =
 <template>
   <section class="about" aria-label="About">
     <p class="name">
-      PianoMeister Online <span class="version">version {{ version }}</span>
+      PianoMeister Online
+      <span class="version" data-testid="about-version"
+        >version {{ version }}<template v-if="commit"> · {{ commit }}</template></span
+      >
     </p>
     <p v-if="offline.updateReady" class="text update" data-testid="about-update">
       A new version is ready.

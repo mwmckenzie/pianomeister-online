@@ -3,6 +3,7 @@ import type { CrossfadeCurve } from '../playlists/CrossfadeCurve'
 import type { HandAudio } from '../practice/HandAudio'
 import type { PreRollMode } from '../transport/PreRollMode'
 import type { LineColor } from './LineColor'
+import type { MidiChannel } from './MidiChannel'
 import type { NoteFill } from './NoteFill'
 import type { NoteColourSetId } from './NoteColourSetId'
 import type { QualityChoice } from './QualityChoice'
@@ -360,6 +361,8 @@ export interface PlayerSettings {
     readonly keyCone: boolean
     readonly keyConeStrength: number
     readonly keyConeSpread: number
+    /** The lit border of keys pressed on the MIDI keyboard (milestone 17). */
+    readonly inputBorder: string
   }
   readonly render: {
     /** Render at the device pixel ratio; otherwise at `scale` × CSS pixels. */
@@ -406,6 +409,16 @@ export interface PlayerSettings {
     readonly crossfade: number
     /** How the two songs' gains move through it. */
     readonly crossfadeCurve: CrossfadeCurve
+  }
+  /** The player's MIDI keyboard (milestone 17): this device's, never a profile's or a look's. */
+  readonly midi: {
+    /** Their notes through the app's piano, for keyboards without sound. */
+    readonly echo: boolean
+    readonly octaveShift: '-2' | '-1' | '0' | '1' | '2'
+    /** Presses softer than this are ignored. */
+    readonly minVelocity: number
+    /** 'all', or one channel, '1'–'16'. */
+    readonly channel: MidiChannel
   }
   readonly practice: {
     /** Whole percent per tempo step (slider and keys), 1–10. */
