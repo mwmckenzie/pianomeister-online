@@ -109,6 +109,12 @@ export default defineConfig({
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
 
+    /*
+     * No service worker in tests (milestone 16): a stale one serving another build is the risk.
+     * The offline tests (e2e/offline.spec.ts) allow it for themselves.
+     */
+    serviceWorkers: 'block',
+
     /* Only on CI systems run the tests headless */
     headless: !!process.env.CI,
   },

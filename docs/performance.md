@@ -86,4 +86,6 @@ $pc = "http://192.168.1.10:4173"   # the PC's address
 
 **Android:** USB debugging on, plug in, open `chrome://inspect/#devices` on the PC → Port forwarding → `4173` to `localhost:4173` → Enable. On the device open `http://localhost:4173/pianomeister-online/#/bench`.
 
+**The service worker** (milestone 16): on a device the app's worker registers (the LAN address counts as secure), and after the first visit the samples come from its cache, so milestone 14's sample timings would measure the cache. For network timings open the bench as `…/pianomeister-online/?sw=off#/bench`: the worker passes that page's requests through. Every run records `startUp.samplesFrom` (samples from the cache and from the network) and `startUp.serviceWorker` (`serving`, `bypassed` or `none`), and is flagged "samples from the offline cache" when any came from it; a samples-suite cell records its own `samplesFrom`. On the PC, `bench:render` blocks the worker unless given `--sw`.
+
 **Battery drain (Windows laptop):** `scripts/measure-power.ps1`, with nothing else open.

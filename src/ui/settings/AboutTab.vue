@@ -1,6 +1,20 @@
 <script setup lang="ts">
+import { computed, onMounted } from 'vue'
+
+import AppButton from '../components/AppButton.vue'
+import { formatBytes } from '../format/formatBytes'
+import { useOfflineStore } from '../stores/offlineStore'
+
 const emit = defineEmits<{ navigate: [] }>()
 const version = __APP_VERSION__
+/** Milestone 16: a new version waiting, and whether the app is ready offline. */
+const offline = useOfflineStore()
+const offlineLine = computed(() => {
+  if (offline.bypassed) return 'Offline copy bypassed for this page (?sw=off).'
+  const stored = offline.storedBytes === null ? '' : ` · ${formatBytes(offline.storedBytes)} stored`
+  return offline.described.text + (offline.described.ready ? stored : '')
+})
+onMounted(() => void offline.refresh())
 /** The notices on GitHub: the repository is public, and the built site doesn't serve the file. */
 const NOTICES_URL =
   'https://github.com/mwmckenzie/pianomeister-online/blob/main/THIRD_PARTY_NOTICES.md'
@@ -11,6 +25,11 @@ const NOTICES_URL =
     <p class="name">
       PianoMeister Online <span class="version">version {{ version }}</span>
     </p>
+    <p v-if="offline.updateReady" class="text update" data-testid="about-update">
+      A new version is ready.
+      <AppButton data-testid="about-reload" @click="offline.reload()">Reload</AppButton>
+    </p>
+    <p class="text" data-testid="about-offline">{{ offlineLine }}</p>
     <p class="text">
       A piano practice visualizer: songs scroll down a note highway to a 3D keyboard, with bar-based
       practice tools. Everything stays in this browser; nothing is uploaded.
@@ -66,6 +85,12 @@ const NOTICES_URL =
 .text {
   color: var(--text-2);
   line-height: 1.5;
+}
+
+.update {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 ul {

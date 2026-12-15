@@ -152,6 +152,8 @@ export class CellRecorder {
   private clock: ClockSample[] = []
   private clockTimer = 0
   private droppedAtStart = 0
+  /** The piano's sample counts at attach(), by where they came from (milestone 16). */
+  private sourcesAtStart = { cache: 0, network: 0 }
   private controls: {
     readonly timing: Omit<ControlTiming, 'firstNoteMs'>
     /** Notes handed over before the call; the next one on is the first new note. */
@@ -173,6 +175,7 @@ export class CellRecorder {
     const session = this.host.session()
     if (engine === null || session === null) return
     engine.onFrame = (now, cpuMs) => this.frame(now, cpuMs)
+    this.sourcesAtStart = { ...session.output.sources }
     this.host.setHudListener((ms) => {
       if (this.recording) this.hud.push(ms)
     })
@@ -281,6 +284,11 @@ export class CellRecorder {
     const audio = this.audioStats(seconds, session.context.currentTime, session.transport.position)
     const taken = probe.take()
     const cages = this.host.engine()?.rollingTiming() ?? null
+    const sources = session.output.sources
+    const samplesFrom = {
+      cache: sources.cache - this.sourcesAtStart.cache,
+      network: sources.network - this.sourcesAtStart.network,
+    }
     const result = {
       seconds,
       frames: frameStats(this.intervals, this.refreshMs),
@@ -311,6 +319,7 @@ export class CellRecorder {
         .sort((a, b) => a.startTime - b.startTime)
         .map((e) => earlyFrame(e, this.began.at)),
       ...(cages === null ? {} : { cages }),
+      ...(samplesFrom.cache + samplesFrom.network > 0 ? { samplesFrom } : {}),
       ...(this.keepTrace ? { clockTrace: this.clock } : {}),
       ...(this.controls.length > 0 ? { controls: this.controlTimings() } : {}),
     }

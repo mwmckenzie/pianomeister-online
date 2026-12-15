@@ -250,6 +250,11 @@ export interface CellResult {
   readonly probe?: CellProbe
   /** Long frames before the window opened, at most 20 (milestone 15). */
   readonly beforeWindow?: readonly EarlyFrame[]
+  /**
+   * Samples the cell fetched (the samples suite loads the second pass again), by where they
+   * came from (milestone 16); absent when it fetched none.
+   */
+  readonly samplesFrom?: { readonly cache: number; readonly network: number }
   /** Rolling cages' timing (milestone 15, round 2). */
   readonly cages?: CageTiming
 }
@@ -330,6 +335,16 @@ export interface BenchRun {
      */
     readonly samplesFirst?: number | null
     readonly samplesFull?: number | null
+    /**
+     * Where the piano's samples came from (milestone 16): the service worker's cache or the
+     * network, counted from the page's start to the run's end; absent in older runs.
+     */
+    readonly samplesFrom?: { readonly cache: number; readonly network: number }
+    /**
+     * The service worker (milestone 16): serving the page, bypassed (`?sw=off`), or none (not
+     * registered, blocked, or a first visit before it took over).
+     */
+    readonly serviceWorker?: 'serving' | 'bypassed' | 'none'
   }
   readonly flags: readonly string[]
   readonly cells: readonly CellResult[]

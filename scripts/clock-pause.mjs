@@ -46,7 +46,10 @@ function rates(readings) {
 
 try {
   for (let run = 1; run <= runs; run++) {
-    const context = await browser.newContext({ viewport: { width: 1600, height: 900 } })
+    const context = await browser.newContext({
+      viewport: { width: 1600, height: 900 },
+      serviceWorkers: 'block',
+    })
     await context.addInitScript(() => {
       if (localStorage.getItem('pianomeister.settings') !== null) return
       const settings = { appearance: { homeOnNewSession: false, hideControls: false } }

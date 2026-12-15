@@ -4,4 +4,6 @@ export interface StorageStatus {
   /** Bytes. */
   readonly usage: number | null
   readonly quota: number | null
+  /** Of `usage`, the service worker's caches (milestone 16): the offline copy. Chrome only. */
+  readonly cached: number | null
 }

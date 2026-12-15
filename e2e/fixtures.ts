@@ -44,6 +44,8 @@ function silentWav(): Buffer {
   return wav
 }
 const SILENT = silentWav()
+/** The same stand-in for the offline tests' own server (milestone 16). */
+export const SILENT_WAV = SILENT
 
 /**
  * `PW_CPU_THROTTLE=<rate>` slows every page's main thread (DevTools' CPU throttle), to reproduce

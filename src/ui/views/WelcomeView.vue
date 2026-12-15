@@ -20,6 +20,7 @@ import { useFormFactor } from '../layout/useFormFactor'
 import ProfileChip from '../welcome/ProfileChip.vue'
 import ResumeCard from '../welcome/ResumeCard.vue'
 import InstallCard from '../welcome/InstallCard.vue'
+import UpdateCard from '../welcome/UpdateCard.vue'
 import SuggestionChips from '../welcome/SuggestionChips.vue'
 import WeekCard from '../welcome/WeekCard.vue'
 
@@ -110,6 +111,7 @@ const phone = computed(() => oneColumn(form.value))
       <ResumeCard ref="resumeCard" />
     </div>
     <div class="cards">
+      <UpdateCard class="update" />
       <InstallCard v-if="!phone" class="install" />
       <WeekCard />
       <CalendarCard v-if="!phone" />
@@ -191,7 +193,8 @@ const phone = computed(() => oneColumn(form.value))
 }
 
 /* On a tablet the install card heads the right column, as wide as its cards (round 8). */
-.cards > .install {
+.cards > .install,
+.cards > .update {
   width: 300px;
 }
 
