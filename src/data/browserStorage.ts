@@ -21,16 +21,20 @@ export const browserStorage = {
     let persisted: boolean | null = null
     let usage: number | null = null
     let quota: number | null = null
+    let cached: number | null = null
     try {
       if (storage?.persisted !== undefined) persisted = await storage.persisted()
       if (storage?.estimate !== undefined) {
         const estimate = await storage.estimate()
         usage = estimate.usage ?? null
         quota = estimate.quota ?? null
+        // Chrome breaks the usage down; caches is the service worker's offline copy.
+        const details = (estimate as { usageDetails?: { caches?: number } }).usageDetails
+        cached = details?.caches ?? null
       }
     } catch {
       // Unavailable (e.g. some private modes): report unknown.
     }
-    return { persisted, usage, quota }
+    return { persisted, usage, quota, cached }
   },
 }

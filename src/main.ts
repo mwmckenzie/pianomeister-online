@@ -10,6 +10,8 @@ import App from './ui/App.vue'
 import { sampleOptions } from './ui/playback/sampleOptions'
 import { sharedSession } from './ui/playback/sharedSession'
 import { router } from './ui/router/router'
+import { clearDevWorkers } from './ui/offline/clearDevWorkers'
+import { useOfflineStore } from './ui/stores/offlineStore'
 import { watchInstallPrompt } from './ui/welcome/installPrompt'
 
 // ?stats=1 (milestone 15): the task probe on from the start, read with pianomeisterProbe.take().
@@ -31,4 +33,30 @@ app.mount('#app')
 // The piano's first pass from the start (milestone 14, brief decision 141): it is ready right
 // after the song opens, which costs the song itself 0.05–0.2 s but makes it playable sooner.
 // The second pass waits for a song to open.
-sharedSession()
+const session = sharedSession()
+
+// Offline (milestone 16): the service worker in the production build only; the dev server
+// removes any a preview left behind. Once the full piano is in, its samples are kept.
+const offline = useOfflineStore()
+offline.setSamples(session.output.sampleUrls)
+if (import.meta.env.PROD) void offline.start(import.meta.env.BASE_URL)
+else void clearDevWorkers()
+void session.full.then((full) => {
+  if (full) void offline.pianoLoaded(session.output.sampleUrls)
+})
+if (sampleOptions().countStarts) {
+  // ?stats=1: the offline state for tests.
+  Object.assign(window, {
+    pianomeisterOffline: {
+      state: () => ({
+        updateReady: offline.updateReady,
+        failedInstalls: offline.failedInstalls,
+        status: offline.status,
+        ready: offline.described.ready,
+        sources: { ...session.output.sources },
+      }),
+      refresh: () => offline.refresh(),
+      checkForUpdate: () => offline.checkForUpdate(),
+    },
+  })
+}

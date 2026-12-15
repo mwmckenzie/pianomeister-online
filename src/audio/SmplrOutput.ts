@@ -3,11 +3,12 @@ import { Instrument, type NoteEvent, type Smplr, type SmplrPreset } from 'smplr'
 import type { Hand } from '@/core/hands/Hand'
 import type { CrossfadeCurve } from '@/core/playlists/CrossfadeCurve'
 import { crossfadeGains } from '@/core/playlists/crossfadeGains'
+import { OFFLINE_CACHES } from '@/core/offline/OFFLINE_CACHES'
 import type { ScheduledNote } from '@/core/transport/ScheduledNote'
 
 import type { AudioOutput } from './AudioOutput'
 import { decodeLimit } from './decodeLimit'
-import { firstPassPreset } from './firstPassPreset'
+import { firstPassPreset, presetSamples } from './firstPassPreset'
 import type { OutputGains } from './OutputGains'
 import type { PianoInstrument } from './PianoInstrument'
 import type { SampleProgress } from './SampleProgress'
@@ -83,6 +84,10 @@ export class SmplrOutput implements AudioOutput {
   readonly ready: Promise<void>
   /** True once the full piano plays; false if it never will (a file failed twice). */
   readonly full: Promise<boolean>
+  /** Every sample of the full piano, in this browser's format (milestone 16: Ready offline). */
+  readonly sampleUrls: readonly string[]
+  /** Samples fetched so far: from the service worker's cache or the network (the bench). */
+  readonly sources = { cache: 0, network: 0 }
   private readonly piano: TwoPassPiano<AudioBuffer>
   private releaseSecondPass = () => {}
   /** A song playing: the second pass loads fewer at once (decodeLimit). */
@@ -134,6 +139,9 @@ export class SmplrOutput implements AudioOutput {
     this.started = options.countStarts === true ? new Set() : null
     const full = selfHostedPianoPreset(options.baseUrl)
     const format = sampleFormat(full.samples.formats)
+    this.sampleUrls = presetSamples(full).map(
+      (sample) => `${options.baseUrl}/${sampleFileName(sample)}.${format}`,
+    )
     this.piano = new TwoPassPiano<AudioBuffer>({
       full,
       first: firstPassPreset(full),
@@ -339,6 +347,9 @@ export class SmplrOutput implements AudioOutput {
   private async fetchSample(baseUrl: string, sample: string, format: string): Promise<AudioBuffer> {
     const response = await fetch(`${baseUrl}/${sampleFileName(sample)}.${format}`)
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    // Marked by the service worker on what it kept (milestone 16): the bench says which.
+    if (response.headers.get(OFFLINE_CACHES.cachedHeader) === null) this.sources.network++
+    else this.sources.cache++
     return this.context.decodeAudioData(await response.arrayBuffer())
   }
 
