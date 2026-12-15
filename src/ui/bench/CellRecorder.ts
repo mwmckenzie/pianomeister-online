@@ -4,11 +4,16 @@ import type {
   CellResult,
   ClockSample,
   ControlTiming,
+  EarlyFrame,
   LongFrame,
   LongTasks,
 } from '@/core/bench/BenchResult'
 import { costStats, frameStats, percentile } from '@/core/bench/stats'
 import { summarizeClock } from '@/core/bench/summarizeClock'
+import { summarizeProbe } from '@/core/bench/summarizeProbe'
+import { attributeTask } from '@/core/bench/attributeTask'
+import type { ProbeEvent } from '@/core/probe/ProbeEvent'
+import { probe } from '@/core/probe/probe'
 
 import type { BenchHost } from './BenchHost'
 
@@ -46,6 +51,29 @@ function longFrame(e: LoafEntry): LongFrame {
     blockingMs: ms(e.blockingDuration ?? 0),
   }
 }
+
+/** A script's name as the long-task summary gives it: invoker, function, file. */
+function scriptName(script: LoafScript): string {
+  const file = script.sourceURL?.split('/').pop()?.split('?')[0] ?? ''
+  return [script.invoker, script.sourceFunctionName, file].filter((s) => s).join(' · ')
+}
+
+/** A long frame before the window (milestone 15), from the window's start `from`. */
+function earlyFrame(e: LoafEntry, from: number): EarlyFrame {
+  return {
+    at: Number((e.startTime - from).toFixed(1)),
+    ms: Number(e.duration.toFixed(1)),
+    blockingMs: Number((e.blockingDuration ?? 0).toFixed(1)),
+    endsInWindow: e.startTime + e.duration > from,
+    scripts: [...(e.scripts ?? [])]
+      .sort((a, b) => b.duration - a.duration)
+      .slice(0, 3)
+      .map((s) => ({ name: scriptName(s), ms: Math.round(s.duration) })),
+  }
+}
+
+/** Long frames kept from before the window: enough for a setup and a warm-up. */
+const EARLY_KEPT = 20
 
 function markLongFrame(e: LoafEntry): void {
   const from = (at: number | undefined) =>
@@ -110,6 +138,10 @@ export class CellRecorder {
   private calls: number[] = []
   private notes: { readonly time: number; readonly now: number }[] = []
   private long: LoafEntry[] = []
+  /** Long frames before start(): the song's setup and the warm-up (milestone 15). */
+  private early: LoafEntry[] = []
+  /** Whether the task probe was on before attach() (?stats=1), so detach() leaves it so. */
+  private probeWasOn = false
   private observer: PerformanceObserver | null = null
   private sampler = 0
   private lastNow: number | null = null
@@ -152,14 +184,15 @@ export class CellRecorder {
         ? 'longtask'
         : null
     if (type !== null) {
-      this.observer = new PerformanceObserver((list) => {
-        if (!this.recording) return
-        const entries = list.getEntries() as LoafEntry[]
-        this.long.push(...entries)
-        entries.forEach(markLongFrame)
-      })
+      this.observer = new PerformanceObserver((list) =>
+        this.observe(list.getEntries() as LoafEntry[]),
+      )
       this.observer.observe({ type })
     }
+    // The task probe from the song's setup on (milestone 15): every worker message, timed.
+    this.probeWasOn = probe.enabled
+    probe.enable(true)
+    probe.take()
     this.sampler = window.setInterval(() => {
       const info = engine.renderInfo()
       if (this.recording && info !== null) this.calls.push(info.drawCalls)
@@ -230,6 +263,7 @@ export class CellRecorder {
     if (session !== null) session.output.onNote = null
     this.host.setHudListener(null)
     this.observer?.disconnect()
+    probe.enable(this.probeWasOn)
     window.clearInterval(this.sampler)
     window.clearInterval(this.clockTimer)
     this.recording = false
@@ -239,10 +273,14 @@ export class CellRecorder {
     const info = this.host.engine()?.renderInfo() ?? null
     const session = this.host.session()
     if (info === null || session === null) return null
+    // Frames that ended just now (a long one this call waited behind) aren't delivered yet.
+    if (this.observer !== null) this.observe(this.observer.takeRecords() as LoafEntry[])
     const seconds = (performance.now() - this.began.at) / 1000
     window.clearInterval(this.clockTimer)
     if (this.clock.length > 0) this.clock.push(readClock(session.context))
     const audio = this.audioStats(seconds, session.context.currentTime, session.transport.position)
+    const taken = probe.take()
+    const cages = this.host.engine()?.rollingTiming() ?? null
     const result = {
       seconds,
       frames: frameStats(this.intervals, this.refreshMs),
@@ -250,7 +288,7 @@ export class CellRecorder {
       cpu: costStats(this.cpu),
       hud: costStats(this.hud),
       gpuMs: info.gpuMs,
-      longTasks: this.longTasks(),
+      longTasks: this.longTasks(taken.events),
       motionErrorP95:
         this.motion.length === 0 ? null : Number(percentile(this.motion, 95).toFixed(2)),
       audio,
@@ -268,11 +306,31 @@ export class CellRecorder {
       heapStart: this.began.heap,
       heapEnd: heap(),
       intervals: this.intervals.map((i) => Number(i.toFixed(2))),
+      probe: summarizeProbe(taken.events, taken.overflow, this.began.at),
+      beforeWindow: [...this.early]
+        .sort((a, b) => a.startTime - b.startTime)
+        .map((e) => earlyFrame(e, this.began.at)),
+      ...(cages === null ? {} : { cages }),
       ...(this.keepTrace ? { clockTrace: this.clock } : {}),
       ...(this.controls.length > 0 ? { controls: this.controlTimings() } : {}),
     }
     this.detach()
     return result
+  }
+
+  private observe(entries: readonly LoafEntry[]): void {
+    // Frames that began before the window (the setup, the warm-up) are kept apart, also when
+    // their entry arrives after start(): such a stall can still drop notes in the window
+    // (milestone 15). One that runs on into the window counts in it too (round 2).
+    const before = this.recording ? entries.filter((e) => e.startTime < this.began.at) : entries
+    if (before.length > 0) {
+      this.early = [...this.early, ...before]
+        .sort((a, b) => b.duration - a.duration)
+        .slice(0, EARLY_KEPT)
+    }
+    if (!this.recording) return
+    this.long.push(...entries)
+    entries.forEach(markLongFrame)
   }
 
   private frame(now: number, cpuMs: number): void {
@@ -305,13 +363,18 @@ export class CellRecorder {
     })
   }
 
-  private longTasks(): LongTasks | null {
+  private longTasks(events: readonly ProbeEvent[]): LongTasks | null {
     if (this.observer === null) return null
-    const mine = this.long.filter((e) => e.startTime >= this.began.at)
+    // In the window, or begun before it and still running when it opened (milestone 15).
+    const from = this.began.at
+    const mine = this.long.filter((e) => e.startTime + e.duration > from)
+    const longest = mine.reduce<LoafEntry | null>(
+      (best, e) => (best === null || e.duration > best.duration ? e : best),
+      null,
+    )
     const scripts = new Map<string, number>()
     for (const script of mine.flatMap((e) => e.scripts ?? [])) {
-      const file = script.sourceURL?.split('/').pop()?.split('?')[0] ?? ''
-      const name = [script.invoker, script.sourceFunctionName, file].filter((s) => s).join(' · ')
+      const name = scriptName(script)
       scripts.set(name, (scripts.get(name) ?? 0) + script.duration)
     }
     return {
@@ -326,6 +389,23 @@ export class CellRecorder {
         .sort((a, b) => b.duration - a.duration)
         .slice(0, 3)
         .flatMap((e) => (e.renderStart === undefined ? [] : [longFrame(e)])),
+      straddling: mine.filter((e) => e.startTime < from).length,
+      ...(longest === null
+        ? {}
+        : {
+            longest: attributeTask(
+              {
+                start: longest.startTime,
+                ms: longest.duration,
+                scripts: [...(longest.scripts ?? [])]
+                  .sort((a, b) => b.duration - a.duration)
+                  .slice(0, 3)
+                  .map((x) => ({ name: scriptName(x), ms: Math.round(x.duration) })),
+              },
+              events,
+              from,
+            ),
+          }),
     }
   }
 

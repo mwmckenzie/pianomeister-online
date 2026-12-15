@@ -63,6 +63,8 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 12, fix            | 2026-12-13 | #61                               | The every-song cage tests run one test per song: the deploy runner timed them out                                                                                                                                                                 |
 | 13                 | 2026-12-13 | #62                               | Mobile and touch: most modern phones (360–430 × 550–800 upright, 640–930 × 320–430 sideways) and tablets, every control usable by touch; phone HUD with drawers, panels over the player, pages in one column, the touch sweep and audit on demand |
 | 14                 | 2026-12-14 | #63                               | Two-pass sample loading: 29 first-pass files play every key while the other 197 load, then the piano swaps to them in place; on the Galaxy Tab S4 playable at 3.9 s and the full piano at 12.7 s (was 23.4 s)                                     |
+| —                  | 2026-12-14 | #64                               | Licence: all rights reserved, with generated third-party notices (standalone)                                                                                                                                                                     |
+| 15                 | 2026-12-15 | #65                               | Study's dense-passage stall: rolling cages built and packed in the cages worker, cached by song and hands, placed once (1–13 ms); dense Study on the Galaxy Tab S4 from a 1.1 s task and 20–40 dropped notes to 66–94 ms and none                 |
 
 ## Milestone plan
 
@@ -88,13 +90,14 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 12   | **Starter library**                          | About 40–45 well-known piano pieces that anyone may use and redistribute (public domain compositions, freely licensed MIDI), beginner to advanced. Spec: `docs/milestones/m12.md`                                                                                                                           | ✅ done |
 | 13   | **Mobile and touch**                         | Every page laid out for phones and tablets (portrait and landscape) and every control usable by touch; phone first. Spec: `docs/milestones/m13.md`                                                                                                                                                          | ✅ done |
 | 14   | **Two-pass sample loading**                  | A small first set of piano samples, enough to play every key, so a song can be played within seconds on weak hardware; the full piano follows in the background and takes over without a click, gap or doubled note. Spec: `docs/milestones/m14.md`                                                         | ✅ done |
+| 15   | **Study's dense-passage stall**              | On the Galaxy Tab S4, a dense passage with the Study look never blocks the main thread long enough to drop or delay notes (was one task of 0.7–1.2 s dropping 10–50 notes). Spec: `docs/milestones/m15.md`                                                                                                  | ✅ done |
 
 ### Planned, in order _(numbered when each starts)_
 
 1. ✅ **Saved-look fix:** `fix(m9.1)`, #58 ("Saved look lost on reload within milliseconds of saving", below).
 2. ✅ **Mobile and touch:** milestone 13, #62 (spec `docs/milestones/m13.md`).
 3. ✅ **Two-pass sample loading:** milestone 14, #63 (spec `docs/milestones/m14.md`).
-4. **Study's dense-passage stall on the tablet:** a 0.7–1.2 s task drops notes (found in milestone 14).
+4. ✅ **Study's dense-passage stall:** milestone 15, #65 (spec `docs/milestones/m15.md`).
 5. **Piano memory:** the decoded piano's 535 MB, raised by milestone 14's tablet crash.
 6. **Offline:** a service worker (brief decision 33).
 7. **MIDI input.**
@@ -492,7 +495,11 @@ A `fix(m9.1)` PR: saved looks moved to the database in milestone 9.1, whose work
 - **Sample decoding is CPU-bound (1.0–1.3 s):** consider with two-pass loading. Locally all 177 files (14.9 MB) download in 0.15–0.2 s, then take 1.0–1.3 s more to decode (milestone 11 Phase 1c report, round 1), so a first pass of fewer samples would shorten decoding as well as download.
 - The spec replaces these notes where they differ.
 
-### Study's dense-passage stall on the tablet _(found in milestone 14, round 3; not its goal, rule 1)_
+### Study's dense-passage stall _(milestone 15, done 2026-12-15, #65; spec `docs/milestones/m15.md`; found in milestone 14, round 3)_
+
+- **Done:** the stall was the rolling cages' shapes, built twice on the main thread when the plan arrived. They are now built and packed in the cages worker, cached by song and hands, and placed once. On the Tab S4: 0 dropped notes in all 105 standard cells; dense Study's longest task 66–94 ms (report `docs/reports/feat-m15-study-stall.md`). The Tab S4 is no longer a performance target (brief decision 137).
+
+_As raised:_
 
 - **What happens:** on the Galaxy Tab S4, in every dense cell of the Study look, one task blocks the main thread for **0.7–1.2 s**, and **10–50 notes are dropped**. Chrome attributes it to `Worker.onmessage`: a message from one of the app's workers, the ticker (`src/audio/WorkerTicker.ts`) or the hands worker (`src/ui/hands/HandsWorkerClient.ts`). The bench doesn't say which.
 - **Evidence** _(`test-results/bench/bench-tablet-2026-12-14-1825.json`, standard, and `-1838.json`, samples; both over Wi-Fi)_:
@@ -617,6 +624,8 @@ The section of that name at the end of this file.
 ## Device validation (Galaxy Tab S4, plus a Weak/Mainstream laptop if available) _(last on the roadmap; decided 2026-12-10, widened at milestone 11's close-out)_
 
 Everything that needs a real device, done together at the end. The Tab S4 (Adreno 540, Android 10) is the floor of what we support, not a typical tablet. Until then, performance work is validated on the PC tiers only (strong, weak-cpu, the Floor).
+
+- **Validate on a current mid-range phone instead of the Tab S4** (decided at milestone 15's close-out, 2026-12-15). The Tab S4 is no longer a performance target, only a "loads and plays" floor (brief decision 137); its 4 GB can't run the bench's `samples` suite. The tablet items below are measured on the phone instead, except a final "loads and plays" check on the Tab S4.
 
 - **Weak and Mainstream on a laptop** (milestone 11's targets; never measured, round 2 of `docs/reports/feat-m11-phase5-ci.md`):
   - a Weak laptop (2015–2018, Intel HD 520 / 4000-class) and a Mainstream one (2019+, Iris / UHD 620, Apple M1), or the Iris Xe laptop from the Phase 0 plan on mains (Mainstream) and on battery (a Weak stand-in);

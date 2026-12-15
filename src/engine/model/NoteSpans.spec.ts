@@ -122,4 +122,34 @@ describe('NoteSpans', () => {
       }
     }
   })
+
+  it('finds the same ranges from packed ticks as from the notes (milestone 15: packed cages)', () => {
+    const random = mulberry32(15)
+    const notes = Array.from({ length: 300 }, (_, i) => {
+      const startTick = i * 37 + Math.floor(random() * 30)
+      return { startTick, endTick: startTick + 1 + Math.floor(random() * 2000) }
+    }).sort((a, b) => a.startTick - b.startTick)
+    // Four values an instance, as PackedCages keeps them: start, end, then two others.
+    const ticks = new Float64Array(notes.flatMap((n) => [n.startTick, n.endTick, -1, -1]))
+    for (const descending of [false, true]) {
+      const listed = new NoteSpans(descending ? [...notes].reverse() : notes, descending)
+      const packed = new NoteSpans(
+        {
+          ticks: descending
+            ? new Float64Array(
+                [...notes].reverse().flatMap((n) => [n.startTick, n.endTick, -1, -1]),
+              )
+            : ticks,
+          stride: 4,
+        },
+        descending,
+      )
+      for (let from = -500; from < 12_000; from += 333) {
+        const window = { from, to: from + 1500 }
+        expect(packed.range(window)).toEqual(listed.range(window))
+        expect(packed.bounds(window)).toEqual(listed.bounds(window))
+      }
+      expect(packed.largestRange(200, 1500)).toBe(listed.largestRange(200, 1500))
+    }
+  })
 })

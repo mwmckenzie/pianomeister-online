@@ -8,7 +8,7 @@ import {
   type ShaderMaterial,
 } from 'three'
 
-import { NoteSpans, type RangeBounds, type TickWindow } from '../model/NoteSpans'
+import { NoteSpans, type RangeBounds, type SpanSource, type TickWindow } from '../model/NoteSpans'
 
 type LayerMesh = Mesh<BufferGeometry, ShaderMaterial>
 
@@ -44,7 +44,7 @@ export class InstanceWindow {
 
   constructor(
     private full: InstancedBufferGeometry,
-    notes: readonly { readonly startTick: number; readonly endTick: number }[],
+    notes: SpanSource,
     descending: boolean,
     /** What shows the layer itself: the mesh, its glow twin, its mask. */
     private readonly meshes: LayerMesh[],
@@ -162,11 +162,7 @@ export class InstanceWindow {
    * New instances altogether (a cage layer's new regions, milestone 11.5): the song data and its
    * spans. The slots are kept and refilled; the engine presizes them again.
    */
-  reset(
-    full: InstancedBufferGeometry,
-    notes: readonly { readonly startTick: number; readonly endTick: number }[],
-    descending = false,
-  ): void {
+  reset(full: InstancedBufferGeometry, notes: SpanSource, descending = false): void {
     const old = this.full
     this.full = full
     this.spans = new NoteSpans(notes, descending)

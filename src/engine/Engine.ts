@@ -9,8 +9,8 @@ import {
   Vector3,
 } from 'three'
 
+import { probe } from '@/core/probe/probe'
 import { mulberry32 } from '@/core/bench/mulberry32'
-import type { RollingCages } from '@/core/cages/rolling/RollingCages'
 import { drawnLevel } from '@/core/quality/drawnLevel'
 import type { Hand } from '@/core/hands/Hand'
 import { EMPTY_COLOUR_SETS } from '@/core/color/EMPTY_COLOUR_SETS'
@@ -29,9 +29,12 @@ import type { BarMap } from '@/core/timing/BarMap'
 import { frameDue } from '@/core/timing/frameDue'
 import type { ProtectedZone } from '@/core/zone/ProtectedZone'
 import { CageLayer } from './cages/CageLayer'
-import { type CageQuad, cageQuads } from './model/cageQuads'
+import { cageQuads } from './model/cageQuads'
 import { handCageRegions } from './model/handCageRegions'
-import { rollingCageQuads } from './model/rollingCageQuads'
+import type { PackedCages } from './model/PackedCages'
+import { packCageQuads } from './model/packCageQuads'
+import { placePackedCages } from './model/placePackedCages'
+import type { RollingCageBuild } from './model/RollingCageBuild'
 import { createTimeUniforms } from './createTimeUniforms'
 import { NowLineEffects } from './effects/NowLineEffects'
 import { FakeGlow } from './notes/FakeGlow'
@@ -118,8 +121,10 @@ interface SongParts {
    * keeps By bar).
    */
   readonly cageStyles: {
-    readonly byBar: Readonly<Record<Hand, readonly CageQuad[]>>
-    rolling: Readonly<Record<Hand, readonly CageQuad[]>> | null
+    readonly byBar: Readonly<Record<Hand, PackedCages>>
+    rolling: Readonly<Record<Hand, PackedCages>> | null
+    /** The build placed (milestone 15): the same one again places nothing. */
+    placed: RollingCageBuild | null
     /** Where Rolling's hands let go of notes the pedal holds (by note id), with its plan. */
     letGo: LetGo
     /** The loop whose own plan Rolling's has inside it (tests: `?stats=1`), or null. */
@@ -167,6 +172,10 @@ let firstFrameMarked = false
 
 /** No note let go of: every tail drawn as held by its hand. */
 const NO_LET_GO: LetGo = () => undefined
+/** No cages: Rolling before its build arrives. */
+const NO_CAGES = packCageQuads([])
+/** Rolling's cages fade in over this when their build arrives (milestone 15). */
+const CAGE_FADE_MS = 250
 
 export class Engine {
   private pipeline: RenderPipeline | null = null
@@ -213,16 +222,22 @@ export class Engine {
   /** What the window buffers were last sized for (look-ahead and label reach), per song. */
   /** The materials compileAhead last compiled (materialSignature). */
   private compiledSignature = ''
-  /** Each rolling plan's cage quads (prepareRolling); a plan is per song and settings. */
-  private readonly rollingQuads = new WeakMap<
-    RollingCages,
-    Readonly<Record<Hand, readonly CageQuad[]>>
-  >()
-  /** One hand's quads made ahead (prepareRollingHand), until the plan has both. */
-  private readonly rollingHands = new WeakMap<
-    RollingCages,
-    Partial<Record<Hand, readonly CageQuad[]>>
-  >()
+  /**
+   * Rolling's cages fading in (milestone 15): the frame time they started at, -1 until the next
+   * frame (the first that draws them), null when none is.
+   */
+  private cageFadeFrom: number | null = null
+  /**
+   * When the song was set and its rolling cages were placed, how long placing took and the
+   * first frame that drew them (milestone 15: the bench, `?stats=1`).
+   */
+  private rollingTimes: {
+    setAt: number
+    placedAt: number | null
+    placeMs: number | null
+    firstFrameMs: number | null
+  } = { setAt: 0, placedAt: null, placeMs: null, firstFrameMs: null }
+  private timeCageFrame = false
   private reducedMotion = false
   private fixedAnimationTime: number | null = null
   /** Capture mode (test seam): frames come only from captureStep(), on a synthetic clock. */
@@ -340,6 +355,16 @@ export class Engine {
     built: SongBuild | null = null,
   ): void {
     const lastTick = this.lastTick
+    // A new song (not a timeline swapped mid-song): its rolling cages are timed afresh.
+    if (continuity === null) {
+      this.rollingTimes = {
+        setAt: performance.now(),
+        placedAt: null,
+        placeMs: null,
+        firstFrameMs: null,
+      }
+      this.cageFadeFrom = null
+    }
     const parts =
       built instanceof PendingSong && built.song === song
         ? built.finish()
@@ -531,10 +556,11 @@ export class Engine {
       pedals,
       cageStyles: {
         byBar: {
-          right: cageQuads(handCageRegions(song.handCages.right)),
-          left: cageQuads(handCageRegions(song.handCages.left)),
+          right: packCageQuads(cageQuads(handCageRegions(song.handCages.right))),
+          left: packCageQuads(cageQuads(handCageRegions(song.handCages.left))),
         },
         rolling: null,
+        placed: null,
         letGo: NO_LET_GO,
         loop: null,
         planned: song.rolling === true,
@@ -609,6 +635,8 @@ export class Engine {
     readonly order: { readonly pedal: number; readonly cages: number; readonly notes: number }
     readonly style: 'byBar' | 'rolling' | 'none'
     readonly rollingLoop: { readonly startTick: number; readonly endTick: number } | null
+    /** How far in their fade-in the hand cages are, 0–1 (milestone 15): 1 when not fading. */
+    readonly appear: number
   } | null {
     const song = this.song
     if (song === null) return null
@@ -621,6 +649,7 @@ export class Engine {
       left: info(song.handCages.left),
       style: song.cageStyles.shown,
       rollingLoop: song.cageStyles.loop,
+      appear: song.handCages.right.appear,
       order: {
         pedal: song.pedals.mesh.renderOrder,
         cages: song.handCages.right.mesh.renderOrder,
@@ -630,116 +659,94 @@ export class Engine {
   }
 
   /**
-   * A song's rolling hand cages (milestone 11.5), planned in the hands worker; drawn while the
-   * Cage style is Rolling. Null drops them (a new plan on its way).
+   * A song's rolling hand cages (milestone 11.5), built in the cages worker (milestone 15);
+   * drawn while the Cage style is Rolling. Null drops them (a new plan on its way). Only placed
+   * here: the arrays are wrapped as they came, and the same build again places nothing.
    */
-  setRollingCages(
-    plan: RollingCages | null,
-    loop: { readonly startTick: number; readonly endTick: number } | null = null,
-  ): void {
+  setRollingCages(build: RollingCageBuild | null): void {
     const song = this.song
-    if (song === null || !song.cageStyles.planned) return
-    song.cageStyles.loop = plan === null ? null : loop
-    const barMap = this.barMap
-    const beat = (tick: number) =>
-      barMap === null
-        ? song.ppq
-        : barMap.ticksPerBeat(Math.max(barMap.firstBar, barMap.tickToPosition(tick).bar))
-    const holds = new Map(plan?.pedalHolds.map((h) => [h.id, h.from]) ?? [])
-    song.cageStyles.letGo = (n) => holds.get(n.id)
-    song.cageStyles.rolling =
-      plan === null
-        ? null
-        : {
-            right: rollingCageQuads(plan, 'right', beat),
-            left: rollingCageQuads(plan, 'left', beat),
-          }
-    this.showRolling(song)
+    if (song === null || !song.cageStyles.planned || song.cageStyles.placed === build) return
+    probe.span('cages: place', () => {
+      const started = performance.now()
+      const appearing = song.cageStyles.rolling === null
+      song.cageStyles.placed = build
+      song.cageStyles.loop = build?.loop ?? null
+      const holds = new Map(build?.pedalHolds.map((h) => [h.id, h.from]) ?? [])
+      song.cageStyles.letGo = (n) => holds.get(n.id)
+      song.cageStyles.rolling = build?.cages ?? null
+      this.showRolling(song, appearing)
+      this.timePlacement(started)
+    })
   }
 
   /**
-   * A playlist timeline's rolling hand cages (milestone 11.5): each song's own plan, in song
+   * When the song was set and its rolling cages were placed, how long placing took and the CPU
+   * time of the first frame that drew them, ms (milestone 15: the bench). Null: not yet.
+   */
+  rollingTiming(): {
+    readonly placedAfterMs: number | null
+    readonly placeMs: number | null
+    readonly firstFrameMs: number | null
+  } {
+    const t = this.rollingTimes
+    const round = (v: number | null) => (v === null ? null : Number(v.toFixed(1)))
+    return {
+      placedAfterMs: t.placedAt === null ? null : round(t.placedAt - t.setAt),
+      placeMs: round(t.placeMs),
+      firstFrameMs: round(t.firstFrameMs),
+    }
+  }
+
+  private timePlacement(started: number): void {
+    const now = performance.now()
+    this.rollingTimes.placedAt ??= now
+    this.rollingTimes.placeMs ??= now - started
+    this.timeCageFrame = this.rollingTimes.firstFrameMs === null
+  }
+
+  /**
+   * A playlist timeline's rolling hand cages (milestone 11.5): each song's own build, in song
    * ticks, placed on the timeline as its notes are (its deck, its ticks, nothing new from the
    * middle of an overlap), so its cages fade with it through the crossfade band.
    */
-  /**
-   * A plan's cage quads, built once (milestone 11.5): a playlist's next song has them made when
-   * it's queued, so its seam only places them on the timeline.
-   */
-  prepareRolling(
-    plan: RollingCages,
-    beat: (songTick: number) => number,
-  ): Readonly<Record<Hand, readonly CageQuad[]>> {
-    let quads = this.rollingQuads.get(plan)
-    if (quads === undefined) {
-      quads = {
-        right: this.prepareRollingHand(plan, beat, 'right'),
-        left: this.prepareRollingHand(plan, beat, 'left'),
-      }
-      this.rollingQuads.set(plan, quads)
-      this.rollingHands.delete(plan)
-    }
-    return quads
-  }
-
-  /**
-   * One hand of prepareRolling (milestone 11 Phase 4): a playlist's next song has its hands made
-   * in separate steps between frames, so neither holds a frame up.
-   */
-  prepareRollingHand(
-    plan: RollingCages,
-    beat: (songTick: number) => number,
-    hand: Hand,
-  ): readonly CageQuad[] {
-    const done = this.rollingQuads.get(plan)?.[hand]
-    if (done !== undefined) return done
-    const hands = this.rollingHands.get(plan) ?? {}
-    this.rollingHands.set(plan, hands)
-    const quads = hands[hand] ?? rollingCageQuads(plan, hand, beat)
-    hands[hand] = quads
-    return quads
-  }
-
   setRollingTimeline(
     parts: readonly {
-      readonly plan: RollingCages
+      readonly build: RollingCageBuild
       readonly deck: number
       readonly toTick: (songTick: number) => number
       readonly starts: (songTick: number) => boolean
-      /** Ticks a beat at a song tick (the song's own bar map). */
-      readonly beat: (songTick: number) => number
     }[],
     /** A song built ahead (prepareSong, finished) instead of the one shown: Phase 4. */
     onto: SongBuild | null = null,
   ): boolean {
     const song = onto === null ? this.song : onto instanceof PendingSong ? onto.built : null
     if (song === null || !song.cageStyles.planned) return false
-    const quads: Record<Hand, CageQuad[]> = { right: [], left: [] }
+    const started = performance.now()
+    const placed = (hand: Hand) =>
+      placePackedCages(
+        parts.map((p) => ({
+          cages: p.build.cages[hand],
+          deck: p.deck,
+          toTick: p.toTick,
+          starts: p.starts,
+        })),
+      )
     // A song may come back later on the timeline: its notes are told apart by their ends.
     const holds = new Map<string, number>()
     for (const p of parts) {
-      for (const hand of ['right', 'left'] as const) {
-        for (const q of this.prepareRolling(p.plan, p.beat)[hand]) {
-          if (!p.starts(q.startTick)) continue
-          quads[hand].push({
-            ...q,
-            startTick: p.toTick(q.startTick),
-            endTick: p.toTick(q.endTick),
-            spanStart: p.toTick(q.spanStart),
-            spanEnd: p.toTick(q.spanEnd),
-            deck: p.deck,
-          })
-        }
-      }
-      for (const h of p.plan.pedalHolds) {
+      for (const h of p.build.pedalHolds) {
         if (p.starts(h.from)) holds.set(`${h.id}@${p.toTick(h.end)}`, p.toTick(h.from))
       }
     }
+    const appearing = song.cageStyles.rolling === null
+    song.cageStyles.placed = null
     song.cageStyles.loop = null
     song.cageStyles.letGo = (n) => holds.get(`${n.id}@${n.endTick}`)
-    song.cageStyles.rolling = quads
-    if (song === this.song) this.showRolling(song)
-    else {
+    song.cageStyles.rolling = { right: placed('right'), left: placed('left') }
+    if (song === this.song) {
+      this.showRolling(song, appearing)
+      this.timePlacement(started)
+    } else {
       // Not shown yet: its cage buffers are made now, not at its swap.
       song.cageStyles.shown = 'none'
       this.applyHandCages(song, this.settings)
@@ -748,11 +755,37 @@ export class Engine {
   }
 
   /** Swaps in new rolling cages if Rolling is showing (or waiting); the glow twins follow. */
-  private showRolling(song: SongParts): void {
+  private showRolling(song: SongParts, appearing = false): void {
     song.cageStyles.shown = 'none'
     this.applyHandCages(song, this.settings)
+    // Arriving where none were (the plan took seconds): a short fade in, not a pop (milestone
+    // 15). Never in reduced motion or on a pinned clock (tests, captures): there, at once.
+    const fade =
+      appearing &&
+      drawsRolling(song) &&
+      !this.reducedMotion &&
+      this.fixedAnimationTime === null &&
+      !this.capturing &&
+      !this.frozen
+    this.cageFadeFrom = fade ? -1 : null
+    this.setCageAppear(song, fade ? 0 : 1)
     this.syncGlow()
     this.invalidate()
+  }
+
+  private setCageAppear(song: SongParts, amount: number): void {
+    song.handCages.right.setAppear(amount)
+    song.handCages.left.setAppear(amount)
+  }
+
+  /** Advances Rolling's fade in (milestone 15), from the frame that first draws the cages. */
+  private stepCageFade(song: SongParts, now: number): void {
+    if (this.cageFadeFrom === null) return
+    if (this.cageFadeFrom < 0) this.cageFadeFrom = now
+    const t = Math.min(1, (now - this.cageFadeFrom) / CAGE_FADE_MS)
+    // Ease out: most of it early, settling in.
+    this.setCageAppear(song, 1 - (1 - t) ** 2)
+    if (t >= 1) this.cageFadeFrom = null
   }
 
   /**
@@ -778,8 +811,8 @@ export class Engine {
             ? styles.byBar[hand]
             : wanted === 'rolling'
               ? styles.rolling?.[hand]
-              : []
-        song.handCages[hand].setQuads(quads ?? [])
+              : undefined
+        song.handCages[hand].setPacked(quads ?? NO_CAGES)
       }
       // New instances: the cages' culling buffers are sized again (not while playing, as a rule:
       // a plan arriving while playing is the exception). Only theirs: nothing else changed.
@@ -1566,6 +1599,7 @@ export class Engine {
     if (song === null) return false
     const { effects, names } = this.settings
     if (this.keyboard.busy) return true
+    if (this.cageFadeFrom !== null) return true
     // With a pinned animation clock neither particles nor pulses move.
     if (this.fixedAnimationTime === null) {
       if (effects.enabled && this.effects.busy) return true
@@ -1667,9 +1701,15 @@ export class Engine {
     this.lastTick = tick
     // The chain can change after applySettings (FXAA/SMAA passes load asynchronously).
     if (pipeline.bloomActive !== this.glowSyncedFor) this.syncGlow()
+    if (song !== null) this.stepCageFade(song, now)
     pipeline.render()
     this.rendered++
     const cpuMs = performance.now() - started
+    if (this.timeCageFrame) {
+      // The first frame drawing new rolling cages: their window buffers are filled and uploaded.
+      this.timeCageFrame = false
+      this.rollingTimes.firstFrameMs = cpuMs
+    }
     this.record(this.frameMs, cpuMs)
     this.onFrame?.(now, cpuMs)
   }
@@ -1910,6 +1950,11 @@ function materialSignature(scenes: readonly Object3D[]): string {
     })
   }
   return `${count}:${hash}`
+}
+
+/** Whether a song's hand cages are Rolling's now (applyHandCages may have just changed them). */
+function drawsRolling(song: SongParts): boolean {
+  return song.cageStyles.shown === 'rolling'
 }
 
 /** Runs a build's steps to the end. */

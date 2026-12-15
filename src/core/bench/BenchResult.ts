@@ -2,6 +2,7 @@ import type { BenchCell, BenchSuite } from './BenchCell'
 import type { GovernorChange } from '../quality/governor'
 import type { ProbeMeasure } from '../quality/ProbeMeasure'
 import type { QualityLevel } from '../settings/QualityLevel'
+import type { ProbeEvent } from '../probe/ProbeEvent'
 import type { GpuClass } from './classifyGpu'
 
 export const BENCH_SCHEMA = 'pianomeister-bench'
@@ -30,6 +31,46 @@ export interface CostStats {
   readonly p95: number
 }
 
+/**
+ * What the task probe saw in a cell (milestone 15), from its setup to its end: `at` is ms from
+ * the measured window's start, negative before it (the song's setup and the warm-up).
+ */
+export interface CellProbe {
+  /** Worker messages (ticks of 8 ms or more) and spans of 4 ms or more, in order. */
+  readonly events: readonly ProbeEvent[]
+  /** Every worker message, per worker and type, inside the window and before it. */
+  readonly messages: readonly ProbeMessages[]
+  /** Events the probe couldn't keep (its limit). */
+  readonly overflow: number
+}
+
+export interface ProbeMessages {
+  readonly worker: string
+  readonly type: string
+  /** Before the window (setup and warm-up) or in it. */
+  readonly when: 'before' | 'window'
+  readonly count: number
+  readonly totalMs: number
+  readonly longestMs: number
+  /** The longest one's start, ms from the window's start. */
+  readonly longestAt: number
+}
+
+/**
+ * A long animation frame before the window opened (milestone 15): the setup's and the warm-up's,
+ * which LongTasks leaves out. `endsInWindow`: it ran on past the window's start, so the notes
+ * it held up count in the window while it doesn't.
+ */
+export interface EarlyFrame {
+  /** ms from the window's start (negative). */
+  readonly at: number
+  readonly ms: number
+  readonly blockingMs: number
+  readonly endsInWindow: boolean
+  /** Its longest scripts: invoker, function and file, and ms. */
+  readonly scripts: readonly { readonly name: string; readonly ms: number }[]
+}
+
 export interface LongTasks {
   readonly count: number
   readonly totalMs: number
@@ -41,6 +82,44 @@ export interface LongTasks {
    * a frame of the page's tasks from one of its rendering step, without a trace.
    */
   readonly frames?: readonly LongFrame[]
+  /**
+   * Of `count`, frames that began before the window and ran on into it (milestone 15): counted
+   * since round 2, their whole length, as the notes they held up count in the window.
+   */
+  readonly straddling?: number
+  /** The longest frame and what ran in it, from the task probe (milestone 15). */
+  readonly longest?: TaskAttribution
+}
+
+/**
+ * A long frame and its cause (milestone 15): its longest scripts (the browser's attribution)
+ * and the worker messages and spans the task probe timed inside it.
+ */
+export interface TaskAttribution {
+  /** ms from the window's start; negative: began before it. */
+  readonly at: number
+  readonly ms: number
+  readonly scripts: readonly { readonly name: string; readonly ms: number }[]
+  /** Worker messages in it: which worker, what they answer, the handler's and worker's time. */
+  readonly messages: readonly {
+    readonly worker: string
+    readonly type: string
+    readonly ms: number
+    readonly workerMs?: number
+  }[]
+  /** Spans of 1 ms or more in it, longest first, at most 5. */
+  readonly spans: readonly { readonly name: string; readonly ms: number }[]
+}
+
+/**
+ * Rolling cages in a cell (milestone 15), ms: from the song being set to its cages placed, the
+ * placing itself, and the CPU time of the first frame drawing them (its buffers filled and
+ * uploaded). Null: not placed by the cell's end (or another style).
+ */
+export interface CageTiming {
+  readonly placedAfterMs: number | null
+  readonly placeMs: number | null
+  readonly firstFrameMs: number | null
 }
 
 /** One long animation frame, in ms. Absent where the browser doesn't say (`longtask` only). */
@@ -167,6 +246,12 @@ export interface CellResult {
     /** Not done within the cell's limit (SECOND_PASS_LIMIT_SEC): `ms` is how long it was given. */
     readonly unfinished?: boolean
   }
+  /** The task probe (milestone 15): worker messages and spans, setup to end. */
+  readonly probe?: CellProbe
+  /** Long frames before the window opened, at most 20 (milestone 15). */
+  readonly beforeWindow?: readonly EarlyFrame[]
+  /** Rolling cages' timing (milestone 15, round 2). */
+  readonly cages?: CageTiming
 }
 
 /** One `auto` cell: the level Auto drew at, its changes, and the budget it was judged against. */

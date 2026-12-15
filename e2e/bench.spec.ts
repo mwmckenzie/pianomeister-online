@@ -58,6 +58,13 @@ test('@bench a run gives a file, notices a hidden tab and leaves everything as i
       cell: { segment: string }
       renderer: { drawCalls: number }
       frames: { frames: number }
+      probe: {
+        messages: { worker: string; type: string; count: number }[]
+        events: { name: string }[]
+      }
+      beforeWindow: unknown[]
+      cages?: { placedAfterMs: number | null }
+      longTasks: { straddling?: number } | null
     }[]
     device: { gpu: string | null }
     startUp: { samplesLoaded: number; samplesFirst: number; samplesFull: number }
@@ -69,6 +76,20 @@ test('@bench a run gives a file, notices a hidden tab and leaves everything as i
   expect(run.startUp.samplesLoaded).toBe(run.startUp.samplesFull)
   expect(run.cells.map((c) => c.cell.segment)).toEqual(['normal', 'dense', 'idle'])
   for (const cell of run.cells) expect(cell.renderer.drawCalls).toBeGreaterThan(5)
+  // Milestone 15: the task probe in every cell, the scheduler's ticks counted; Study's rolling
+  // cages placed in every cell, and built once per song (two songs here: Canon, the long demo),
+  // whichever cell loads it again: the builds are kept by the song's file and hands.
+  for (const cell of run.cells) {
+    expect(cell.probe.messages.some((m) => m.worker === 'ticker' && m.count > 0)).toBe(true)
+    expect(Array.isArray(cell.beforeWindow)).toBe(true)
+    expect(cell.cages?.placedAfterMs).toEqual(expect.any(Number))
+    expect(cell.longTasks?.straddling ?? 0).toEqual(expect.any(Number))
+  }
+  const builds = run.cells
+    .flatMap((c) => c.probe.messages)
+    .filter((m) => m.worker === 'cages' && m.type === 'cageBuild')
+    .reduce((sum, m) => sum + m.count, 0)
+  expect(builds).toBeLessThanOrEqual(2)
 
   // Against itself: every cell shared, nothing changed.
   await page.getByTestId('bench-file').setInputFiles(path)
@@ -126,5 +147,35 @@ test('@bench the perf overlay opens with its key and the page from About', async
   await page.getByTestId('about-bench').click()
   await expect(page.getByTestId('bench-page')).toBeVisible()
   await expect(page.getByTestId('settings-window')).toBeHidden()
+  expect(errors).toEqual([])
+})
+
+test('@bench ?stats=1 turns the task probe on: worker messages and the scheduler step, timed', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await page.goto('./#/?stats=1')
+  await expect(page.getByTestId('sample-status')).toHaveAttribute('data-stage', /basic|full/, {
+    timeout: 60_000,
+  })
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(page.getByTestId('transport-state')).toHaveText('playing')
+  const taken = () =>
+    page.evaluate(() => {
+      const probe = (
+        window as unknown as {
+          pianomeisterProbe: {
+            take: () => { events: { kind: string; name: string; type?: string }[] }
+          }
+        }
+      ).pianomeisterProbe
+      return probe.take().events.map((e) => `${e.kind} ${e.name} ${e.type ?? ''}`.trim())
+    })
+  await expect
+    .poll(async () => {
+      const events = await taken()
+      return events.includes('message ticker tick') && events.includes('span tick: schedule')
+    })
+    .toBe(true)
   expect(errors).toEqual([])
 })

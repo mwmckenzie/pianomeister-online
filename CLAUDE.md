@@ -68,7 +68,7 @@ The rule (details in `docs/performance.md`):
   | Weak       | 2015–2018 laptop, iPad 6th gen, Chromebook | steady 30 fps or better at Auto, p95 < 34 ms, < 1 % dropped   |
   | Floor      | no GPU (SwiftShader), CPU 4×               | steady 30 fps at Minimal at 1280×720, input-to-paint < 100 ms |
 
-  During playback: no main-thread task over 50 ms apart from GC, and no note dropped or late under a 500 ms stall (decision 137).
+  During playback: no app-attributed main-thread task over 50 ms apart from GC, and no note dropped or late under a 500 ms stall (decision 137; the Galaxy Tab S4 is a "loads and plays" floor, not a target).
 
 - **CI guards counts, not frame times:** the `counters` job checks triangles, instances and draw calls at fixed positions against `e2e/counters.json`, exactly. A change that moves them on purpose writes them again (`UPDATE_COUNTERS=1 npx playwright test --project=counters`) and commits the file. Frame times are judged only on real hardware; the CI benchmark is report only.
 

@@ -2,6 +2,7 @@ import type { EventBus } from '@/core/events/EventBus'
 import { handGains } from '@/core/practice/handGains'
 import type { Clock } from '@/core/transport/Clock'
 import type { TimelineChangeReason } from '@/core/transport/TimelineChangeReason'
+import { probe } from '@/core/probe/probe'
 import { planQueue } from '@/core/transport/planQueue'
 import type { Transport } from '@/core/transport/Transport'
 import type { TransportEvents } from '@/core/transport/TransportEvents'
@@ -110,8 +111,9 @@ export class AudioScheduler {
 
   /** One scheduler step: advance the transport (emitting note events), then schedule ahead. */
   tick(): void {
-    this.transport.update()
-    this.schedule()
+    // Spans for the task probe (milestone 15): off, each is one check.
+    probe.span('tick: transport', () => this.transport.update())
+    probe.span('tick: schedule', () => this.schedule())
   }
 
   private onTimelineChange(reason: TimelineChangeReason): void {

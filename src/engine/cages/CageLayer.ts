@@ -1,6 +1,8 @@
 import {
   BufferAttribute,
   InstancedBufferGeometry,
+  InstancedInterleavedBuffer,
+  InterleavedBufferAttribute,
   KeepStencilOp,
   Mesh,
   NotEqualStencilFunc,
@@ -11,9 +13,11 @@ import {
 
 import { GlowTwin } from '../GlowTwin'
 import { InstanceWindow } from '../notes/InstanceWindow'
-import { packInstances } from '../notes/packInstances'
 import { type CageQuad, cageQuads } from '../model/cageQuads'
 import type { CageRegion } from '../model/CageRegion'
+import { CAGE_PACKING } from '../model/CAGE_PACKING'
+import { packCageQuads } from '../model/packCageQuads'
+import type { PackedCages } from '../model/PackedCages'
 import { FILL_ID } from '../notes/noteStyle'
 import { NOTE_FILL_GLSL } from '../notes/NOTE_FILL_GLSL'
 import { NOTE_STENCIL } from '../notes/NoteMask'
@@ -127,6 +131,7 @@ uniform float uReached;
 uniform float uMoveOpacity;
 uniform float uShowMoves;
 uniform float uShowOverlaps;
+uniform float uAppear;
 varying float vX;
 varying float vWidth;
 varying float vCosL;
@@ -152,7 +157,8 @@ void main() {
   if ((ribbon && uShowMoves < 0.5) || (shared && uShowOverlaps < 0.5)) discard;
   // Rest bars at the "Carried bars" strength; the ending song fades through a playlist crossfade.
   float strength = mix(1.0, uCarried, vCarried) * bandStrength(vDeck, vTick);
-  float haze = hazeAlpha(vTick) * (1.0 - loopDim(vTick)) * strength;
+  // uAppear: Rolling's cages fade in when their plan arrives (milestone 15).
+  float haze = hazeAlpha(vTick) * (1.0 - loopDim(vTick)) * strength * uAppear;
   float along = (vTick - vStart) * uUnitsPerTick;
   float len = (vEnd - vStart) * uUnitsPerTick;
   float halfWidth = 0.5 * uBorderWidth * uBorderOn;
@@ -236,9 +242,9 @@ export class CageLayer {
     style: NoteStyleUniforms,
     options: { readonly y: number; readonly renderOrder: number },
   ) {
-    const quads = inOrder(cageQuads(regions))
+    const packed = packCageQuads(cageQuads(regions))
     this.mesh = new Mesh(
-      geometry(quads),
+      geometry(packed),
       new ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: FRAGMENT,
@@ -263,6 +269,7 @@ export class CageLayer {
           uMoveOpacity: { value: 0.5 },
           uShowMoves: { value: 1 },
           uShowOverlaps: { value: 1 },
+          uAppear: { value: 1 },
         },
         transparent: true,
         depthWrite: false,
@@ -281,7 +288,7 @@ export class CageLayer {
     this.twin = new GlowTwin(this.mesh, 'emitter')
     this.window = new InstanceWindow(
       this.mesh.geometry,
-      quads,
+      spansOf(packed),
       false,
       [this.mesh, this.twin.mesh],
       'static',
@@ -303,8 +310,15 @@ export class CageLayer {
    * takes them, and the engine presizes its buffers again.
    */
   setQuads(quads: readonly CageQuad[]): void {
-    const sorted = inOrder(quads)
-    this.window.reset(geometry(sorted), sorted)
+    this.setPacked(packCageQuads(quads))
+  }
+
+  /**
+   * Replaces the instances with packed ones (milestone 15: Rolling's arrive packed from the
+   * cages worker): wrapped in a geometry as they are, nothing built here.
+   */
+  setPacked(packed: PackedCages): void {
+    this.window.reset(geometry(packed), spansOf(packed))
   }
 
   /** Rolling cages' move ribbons and shared keys (milestone 11.5): uniforms, never a rebuild. */
@@ -325,6 +339,17 @@ export class CageLayer {
    */
   setStencil(on: boolean): void {
     this.mesh.material.stencilWrite = on
+  }
+
+  /** How far in its fade-in the layer is, 0–1 (milestone 15: Rolling's cages arriving). */
+  get appear(): number {
+    const value: unknown = this.mesh.material.uniforms.uAppear?.value
+    return typeof value === 'number' ? value : 1
+  }
+
+  setAppear(amount: number): void {
+    const u = this.mesh.material.uniforms.uAppear
+    if (u) u.value = amount
   }
 
   /** Strength of carried (rest) bars, 0–1: a uniform, so the setting never rebuilds. */
@@ -358,35 +383,25 @@ export class CageLayer {
   }
 }
 
-function geometry(quads: readonly CageQuad[]): InstancedBufferGeometry {
+/** A packed layer's instance buffer as a geometry: the array is wrapped, never copied. */
+function geometry(packed: PackedCages): InstancedBufferGeometry {
   const g = new InstancedBufferGeometry()
   g.setAttribute(
     'position',
     new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3),
   )
   g.setIndex([0, 1, 2, 0, 2, 3])
-  const values = (size: number, of: (q: CageQuad) => readonly number[]) =>
-    [Float32Array.from(quads.flatMap(of)), size] as const
-  // Packed into one array, so a window of them is one block to copy (milestone 11 culling).
-  packInstances(g, quads.length, {
-    aRect: values(4, (q) => [q.x0, q.x1, q.startTick, q.endTick]),
-    aRectEnd: values(2, (q) => [q.x0End, q.x1End]),
-    aInner: values(4, (q) => q.inner),
-    aEdges: values(4, (q) => [...gap(q.startGap, q.openStart), ...gap(q.endGap, q.openEnd)]),
-    aInset: values(4, (q) => q.inset ?? [0, 0, 0, 0]),
-    aSpan: values(2, (q) => [q.spanStart, q.spanEnd]),
-    aKind: values(3, (q) => [q.carried ? 1 : 0, q.deck, KIND[q.kind]]),
-  })
-  g.instanceCount = quads.length
+  // One array, so a window of them is one block to copy (milestone 11 culling).
+  const buffer = new InstancedInterleavedBuffer(packed.data, CAGE_PACKING.stride)
+  for (const { name, size, offset } of CAGE_PACKING.attributes) {
+    g.setAttribute(name, new InterleavedBufferAttribute(buffer, size, offset))
+  }
+  g.instanceCount = packed.count
   return g
 }
 
-/** In time order (stable): what culling windows need. */
-const inOrder = (quads: readonly CageQuad[]) => [...quads].sort((a, b) => a.startTick - b.startTick)
-
-const KIND = { cage: 0, ribbon: 1, shared: 2 } as const
-
-/** An end's x range with no border: all of it when open, none when closed. */
-function gap(range: readonly [number, number] | undefined, open: boolean): readonly number[] {
-  return range ?? (open ? [-BIG, BIG] : [BIG, BIG])
-}
+/** Where culling finds a packed layer's instances. */
+const spansOf = (packed: PackedCages) => ({
+  ticks: packed.ticks,
+  stride: CAGE_PACKING.tickStride,
+})

@@ -5,10 +5,18 @@ import './ui/theme/fonts.css'
 import './ui/theme/tokens.css'
 import './ui/theme/base.css'
 
+import { probe } from './core/probe/probe'
 import App from './ui/App.vue'
+import { sampleOptions } from './ui/playback/sampleOptions'
 import { sharedSession } from './ui/playback/sharedSession'
 import { router } from './ui/router/router'
 import { watchInstallPrompt } from './ui/welcome/installPrompt'
+
+// ?stats=1 (milestone 15): the task probe on from the start, read with pianomeisterProbe.take().
+if (sampleOptions().countStarts) {
+  probe.enable(true)
+  Object.assign(window, { pianomeisterProbe: { take: () => probe.take() } })
+}
 
 // Before the app mounts: Chrome offers its install prompt once, early.
 watchInstallPrompt()

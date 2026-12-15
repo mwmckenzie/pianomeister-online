@@ -20,6 +20,11 @@ export interface TickWindow {
   readonly startFrom?: number
 }
 
+/** What a layer's spans are found from: its notes, or packed ticks (start and end, `stride` apart). */
+export type SpanSource =
+  | readonly { readonly startTick: number; readonly endTick: number }[]
+  | { readonly ticks: Float64Array; readonly stride: number }
+
 /**
  * Instances per bucket: ranges start and end on bucket edges, one whole bucket beyond what the
  * window asks for, so a note is drawn (fully faded) well before it can be seen.
@@ -36,18 +41,31 @@ export class NoteSpans {
   private readonly maxEnds: Float64Array
 
   constructor(
-    notes: readonly { readonly startTick: number; readonly endTick: number }[],
+    notes: SpanSource,
     private readonly descending: boolean,
   ) {
-    const n = notes.length
+    // Packed ticks (milestone 15, packed cages): each instance's start and end, `stride` apart.
+    const packed = 'ticks' in notes ? notes : null
+    const list = 'ticks' in notes ? null : notes
+    const n = packed === null ? (list?.length ?? 0) : packed.ticks.length / packed.stride
     this.starts = new Float64Array(n)
     this.maxEnds = new Float64Array(n)
     let max = -Infinity
     for (let i = 0; i < n; i++) {
-      const note = notes[descending ? n - 1 - i : i]
-      if (note === undefined) continue
-      this.starts[i] = note.startTick
-      max = Math.max(max, note.endTick)
+      const j = descending ? n - 1 - i : i
+      let start: number
+      let end: number
+      if (packed !== null) {
+        start = packed.ticks[j * packed.stride] as number
+        end = packed.ticks[j * packed.stride + 1] as number
+      } else {
+        const note = list?.[j]
+        if (note === undefined) continue
+        start = note.startTick
+        end = note.endTick
+      }
+      this.starts[i] = start
+      max = Math.max(max, end)
       this.maxEnds[i] = max
     }
   }

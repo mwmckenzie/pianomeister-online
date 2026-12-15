@@ -23,6 +23,7 @@ interface CageInfo {
   order: { pedal: number; cages: number; notes: number }
   style: 'byBar' | 'rolling' | 'none'
   rollingLoop: { startTick: number; endTick: number } | null
+  appear: number
 }
 
 const cages = (page: Page) =>
@@ -105,6 +106,42 @@ test('@cages Rolling: drawn once its plan arrives; switching style swaps only th
   await segment(page, 'handCages.style', 'Rolling')
   await page.reload()
   await expect.poll(async () => (await cages(page))?.style).toBe('rolling')
+  expect(errors).toEqual([])
+})
+
+test('@cages Rolling: its cages fade in when the plan arrives, and settle fully shown (milestone 15)', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openPlayer(page)
+  await openSidebarSection(page, 'cages')
+  await segment(page, 'handCages.style', 'Rolling')
+  await expect.poll(async () => (await cages(page))?.style).toBe('rolling')
+  // A fresh page with Rolling stored: every frame's state from the start, until it settles.
+  await page.addInitScript(() => {
+    const seen: { style: string; appear: number }[] = []
+    ;(window as unknown as { cageFrames: typeof seen }).cageFrames = seen
+    const sample = () => {
+      const info = (
+        window as unknown as {
+          pianomeisterCages?: () => { style: string; appear: number } | null
+        }
+      ).pianomeisterCages?.()
+      if (info) seen.push({ style: info.style, appear: info.appear })
+      requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
+  await page.reload()
+  await expect.poll(async () => (await cages(page))?.style).toBe('rolling')
+  await expect.poll(async () => (await cages(page))?.appear).toBe(1)
+  const frames = await page.evaluate(
+    () => (window as unknown as { cageFrames: { style: string; appear: number }[] }).cageFrames,
+  )
+  const shown = frames.filter((f) => f.style === 'rolling')
+  // Part of the way in on some frame: a fade, not a pop.
+  expect(shown.some((f) => f.appear > 0 && f.appear < 1)).toBe(true)
+  expect(shown.at(-1)?.appear).toBe(1)
   expect(errors).toEqual([])
 })
 
