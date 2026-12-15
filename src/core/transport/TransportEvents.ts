@@ -1,3 +1,5 @@
+import type { InputNote } from '../input/InputNote'
+import type { InputPedal } from '../input/InputPedal'
 import type { BeatEvent } from './BeatEvent'
 import type { NoteEvent } from './NoteEvent'
 import type { TimelineChangeReason } from './TimelineChangeReason'
@@ -12,4 +14,8 @@ export interface TransportEvents {
   stateChange: { readonly state: TransportState; readonly previous: TransportState }
   loopWrap: { readonly startBar: number; readonly endBar: number }
   timelineChange: { readonly reason: TimelineChangeReason }
+  /** The player's MIDI keyboard (milestone 17), apart from the song's notes. */
+  inputNoteOn: InputNote
+  inputNoteOff: InputNote
+  inputPedal: InputPedal
 }

@@ -2,6 +2,7 @@ import { AudioContextClock } from '@/audio/AudioContextClock'
 import { AudioScheduler } from '@/audio/AudioScheduler'
 import type { AudioSettings } from '@/audio/AudioSettings'
 import { LatencyCompensatedClock } from '@/audio/LatencyCompensatedClock'
+import { LocalEcho } from '@/audio/LocalEcho'
 import type { SampleProgress } from '@/audio/SampleProgress'
 import { SmplrOutput } from '@/audio/SmplrOutput'
 import { WorkerTicker } from '@/audio/WorkerTicker'
@@ -33,6 +34,7 @@ export class PlaybackSession {
   readonly bus = new EventBus<TransportEvents>()
   readonly transport: Transport
   readonly output: SmplrOutput
+  readonly echo: LocalEcho
   /** The first pass of piano samples is ready: playing may start (milestone 14). */
   readonly ready: Promise<void>
   /** True once the full piano plays; false if it never will. */
@@ -57,6 +59,12 @@ export class PlaybackSession {
         this.progress = progress
         for (const listener of this.progressListeners) listener(progress)
       },
+    })
+    this.echo = new LocalEcho(this.bus, (midi, velocity) => {
+      // A MIDI key isn't a gesture the browser lets start sound: until a click or a key on the
+      // page has, the note is dropped rather than queued to sound late.
+      void this.unlock()
+      return this.context.state === 'running' ? this.output.playLive(midi, velocity) : () => {}
     })
     this.ready = this.output.ready
     this.full = this.output.full
