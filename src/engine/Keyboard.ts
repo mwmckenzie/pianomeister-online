@@ -20,6 +20,7 @@ import type { PlayerSettings } from '@/core/settings/PlayerSettings'
 
 import { beveledBox } from './geometry/beveledBox'
 import { GlowTwin } from './GlowTwin'
+import { InputBorders } from './InputBorders'
 import type { KeyBody } from './model/KeyBody'
 import { keyBodies } from './model/keyBodies'
 import { KEYBOARD } from './model/KEYBOARD'
@@ -262,6 +263,8 @@ interface KeyGroup {
  */
 export class Keyboard {
   readonly group = new Group()
+  /** Keys pressed on the player's MIDI keyboard (milestone 17): for the overlay pass. */
+  readonly inputBorders = new InputBorders()
   private bodies: readonly KeyBody[] = []
   private settings: KeyboardSettings = DEFAULT_SETTINGS.keyboard
   private white: KeyGroup | null = null
@@ -342,6 +345,7 @@ export class Keyboard {
     this.black = this.keyGroup(blackKeys, this.materials[1] as ShaderMaterial)
     for (const g of [this.white, this.black]) {
       this.group.add(g.mesh, g.cones, g.labels, g.glows)
+      this.inputBorders.add(g.mesh, this.bodies[g.keys[0] ?? 0] as KeyBody, g.keys)
     }
     this.writeLightPositions()
     this.writeMatrices()
@@ -368,6 +372,7 @@ export class Keyboard {
     }
     setUniform(this.coneMaterial, 'uSpread', e.keyConeSpread)
     setUniform(this.coneMaterial, 'uStrength', e.keyConeStrength)
+    this.inputBorders.setColor(e.inputBorder)
     this.coneOn = e.keyCone && taps >= SPILL_TAPS.medium
     this.namesOnKeys = settings.names.mode === 'keys' || settings.names.mode === 'both'
     setUniform(this.labelMaterial, 'uShadow', settings.names.shadow)
@@ -402,6 +407,11 @@ export class Keyboard {
     this.pulseScale[i] = scale
   }
 
+  /** A key pressed or released on the player's MIDI keyboard; false if nothing changed. */
+  setInput(midi: number, down: boolean): boolean {
+    return this.inputBorders.set(midi - KEYBOARD.lowest, down)
+  }
+
   /** Every key up, no pulse (capture: repeatable frames). */
   resetKeys(): void {
     this.progress.fill(0)
@@ -425,9 +435,11 @@ export class Keyboard {
     const decay = Math.max(e.pulseDecayMs / 1000, 1e-3)
     this.moving = false
     states.forEach((state, i) => {
-      this.progress[i] = animate ? keyPressStep(this.progress[i] as number, state.sounding, dt) : 0
+      // Down for the song's note or the player's own press.
+      const down = state.sounding || this.inputBorders.has(i)
+      this.progress[i] = animate ? keyPressStep(this.progress[i] as number, down, dt) : 0
       this.pulseAge[i] = (this.pulseAge[i] as number) + dt
-      const goal = animate && state.sounding ? 1 : 0
+      const goal = animate && down ? 1 : 0
       if (this.progress[i] !== goal || (e.pulse && (this.pulseAge[i] as number) < decay)) {
         this.moving = true
       }
@@ -459,6 +471,7 @@ export class Keyboard {
 
   dispose(): void {
     this.disposeMeshes()
+    this.inputBorders.dispose()
     for (const m of this.materials) m.dispose()
     this.coneMaterial.dispose()
     this.labelMaterial.dispose()
@@ -602,6 +615,7 @@ export class Keyboard {
   }
 
   private disposeMeshes(): void {
+    this.inputBorders.clear()
     for (const group of [this.white, this.black]) {
       if (group === null) continue
       this.group.remove(group.mesh, group.cones, group.labels, group.glows)

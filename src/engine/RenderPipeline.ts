@@ -144,6 +144,8 @@ export class RenderPipeline {
     const autoClear = renderer.autoClear
     renderer.autoClear = false
     renderer.setRenderTarget(null)
+    // The canvas's own depth is another pass's, or never drawn: the lit borders draw their own.
+    renderer.clearDepth()
     renderer.render(this.overlayScene, this.camera)
     renderer.autoClear = autoClear
   }

@@ -45,7 +45,12 @@ export const PLAYFIELD_ORDER = {
   smoke: 6.9,
   particles: 7,
   heldGlow: 7,
-  /** 15. Note names, in their own scene. */
+  /**
+   * 15. The overlay pass, a scene of its own: the lit borders of keys pressed on the MIDI keyboard
+   * (milestone 17) after the keys' depth alone, then the note names.
+   */
+  inputKeyDepth: 2,
+  inputBorders: 2.1,
   whiteNames: 3.15,
   blackNames: 3.75,
 } as const

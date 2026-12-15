@@ -182,7 +182,7 @@ export class Engine {
   private readonly scene = new Scene()
   /** Glow twins only (brief decision 109): the bloom pass draws this, not the main scene. */
   private readonly glowScene = new Scene()
-  /** Note-name labels, drawn over the finished frame (RenderPipeline's overlay). */
+  /** Lit borders and note-name labels, over the finished frame (RenderPipeline's overlay). */
   private readonly labelScene = new Scene()
   /** Bloom state the twins were last synced for; null = sync on the next frame. */
   private glowSyncedFor: boolean | null = null
@@ -292,7 +292,7 @@ export class Engine {
       this.seam.lines.mesh,
       this.seam.band,
     )
-    this.labelScene.add(this.seam.label)
+    this.labelScene.add(this.seam.label, this.keyboard.inputBorders.group)
     this.effects.setKeyTops(this.keyboard.keyBodies)
     this.effects.recolor(this.noteColors)
     // Key labels fit their key by the names' widths, which change once the font has loaded.
@@ -1282,6 +1282,11 @@ export class Engine {
     if (playing) this.resumed = true
     this.playing = playing
     this.invalidate()
+  }
+
+  /** A key on the player's MIDI keyboard (milestone 17): its border lights and it goes down. */
+  setInputKey(midi: number, down: boolean): void {
+    if (this.keyboard.setInput(midi, down)) this.invalidate()
   }
 
   /** Draws every frame although nothing moves (the benchmark); normally off. */
