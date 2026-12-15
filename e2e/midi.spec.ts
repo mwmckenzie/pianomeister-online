@@ -142,6 +142,38 @@ test('@midi the input settings shape what is played', async ({ page }) => {
   await expect(key(page, 60)).not.toHaveClass(/down/)
 })
 
+test('@midi local echo plays each press once, with the song stopped', async ({ page }) => {
+  const midi = await fakeMidi(page)
+  await page.goto('./#/?stats=1')
+  await midi.plug(PIANO)
+  await openMidiTab(page)
+  await pickPiano(page)
+  const starts = () =>
+    page.evaluate(() =>
+      (
+        window as unknown as {
+          pianomeisterSamples: { starts(): { started: number; doubled: number } | null }
+        }
+      ).pianomeisterSamples.starts(),
+    )
+  await page.getByTestId('midi-sound-yes').click()
+  await midi.send(PIANO, 0x90, 60, 80)
+  await midi.send(PIANO, 0x80, 60, 0)
+  await expect(page.getByTestId('midi-heard')).toHaveCount(1)
+  expect(await starts()).toEqual({ started: 0, doubled: 0 })
+
+  // Retried: the piano's samples may still be loading, and a note before them has no sound.
+  await page.getByTestId('setting-midi-echo-control').click()
+  await expect(async () => {
+    await midi.send(PIANO, 0x90, 60, 80)
+    await midi.send(PIANO, 0x80, 60, 0)
+    expect((await starts())?.started).toBeGreaterThan(0)
+  }).toPass()
+  const before = (await starts())?.started ?? 0
+  await midi.send(PIANO, 0x90, 64, 80)
+  await expect.poll(starts).toEqual({ started: before + 1, doubled: 0 })
+})
+
 test('@midi says when nothing arrives from the keyboard', async ({ page }) => {
   const midi = await fakeMidi(page)
   await page.goto('./#/')

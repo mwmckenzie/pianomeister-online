@@ -1665,7 +1665,11 @@ function renderStatus(): RenderStatus | null {
 watch(() => [practice.current, practice.loopJump], applyPractice)
 watch(
   () => settingsStore.settings.midi.echo,
-  (on) => session?.echo.setOn(on),
+  (on) => {
+    session?.echo.setOn(on)
+    // Turning it on is a click: the browser lets sound start now, so the first note is heard.
+    if (on) void session?.unlock()
+  },
 )
 watch(reducedMotion, (reduced) => engine?.setReducedMotion(reduced))
 // What the HUD shows besides the transport's own changes (attachSession).
