@@ -1,5 +1,4 @@
 import type { CagePlanInput } from '@/core/cages/rolling/CagePlanInput'
-import type { RollingCages } from '@/core/cages/rolling/RollingCages'
 import type { HandExportOptions } from '@/core/hands/applyHandAssignment'
 import type { CachedHands } from '@/core/hands/CachedHands'
 import type { DetectedHands } from '@/core/hands/DetectedHands'
@@ -7,6 +6,7 @@ import type { HandReview } from '@/core/hands/HandReview'
 import type { HandSettings } from '@/core/hands/HandSettings'
 import { probe } from '@/core/probe/probe'
 import type { SongMeter } from '@/core/timing/SongMeter'
+import type { RollingCageBuild } from '@/engine/model/RollingCageBuild'
 
 import type { HandsReply, HandsRequest, HandsResult } from './HandsWorkerMessage'
 
@@ -46,9 +46,16 @@ export class HandsWorkerClient {
     return this.ask({ kind: 'export', bytes, settings, options }) as Promise<Uint8Array>
   }
 
-  /** A song's rolling hand cages (milestone 11.5): a long song's plan takes up to a second. */
-  planCages(input: CagePlanInput): Promise<RollingCages> {
-    return this.ask({ kind: 'cages', input }) as Promise<RollingCages>
+  /**
+   * A song's rolling hand cages, built to draw (milestone 15): planned, the loop's spliced in,
+   * quads packed, all in the worker. A dense song's plan takes seconds on a tablet.
+   */
+  buildCages(
+    key: string,
+    input: CagePlanInput,
+    region: { readonly startTick: number; readonly endTick: number } | null,
+  ): Promise<RollingCageBuild> {
+    return this.ask({ kind: 'cageBuild', key, input, region }) as Promise<RollingCageBuild>
   }
 
   private ask(request: HandsRequest): Promise<HandsResult> {

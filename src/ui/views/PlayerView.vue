@@ -44,8 +44,7 @@ import type { LoadedSong } from '../playback/LoadedSong'
 import { RollingCagePlanner } from '../playback/RollingCagePlanner'
 import { runWhenIdle } from '../playback/runWhenIdle'
 import { TimelineBuild } from '../playback/TimelineBuild'
-import { spliceLoopPlan } from '@/core/cages/rolling/spliceLoopPlan'
-import type { RollingCages } from '@/core/cages/rolling/RollingCages'
+import type { RollingCageBuild } from '@/engine/model/RollingCageBuild'
 import { allLooks } from '@/core/looks/lookValues'
 import type { QualityLevel } from '@/core/settings/QualityLevel'
 import type { PlaybackSession } from '../playback/PlaybackSession'
@@ -603,16 +602,12 @@ function planCages(): void {
           startTick: prepared.barMap.barStartTick(range.startBar),
           endTick: prepared.barMap.barEndTick(range.endBar),
         }
-  Promise.all([
-    cagePlanner.plan(prepared, cages),
-    region === null ? null : cagePlanner.plan(prepared, cages, region),
-  ])
-    .then(([song, inLoop]) => {
+  // Built in the worker, the loop's plan spliced in there (milestone 15): only placed here.
+  cagePlanner
+    .build(prepared, cages, region)
+    .then((build) => {
       if (loaded.value !== prepared || rollingKey() !== key || loopKey() !== keyOf(range)) return
-      engine?.setRollingCages(
-        inLoop === null || region === null ? song : spliceLoopPlan(song, inLoop, region),
-        inLoop === null ? null : region,
-      )
+      engine?.setRollingCages(build)
     })
     .catch((e: unknown) => console.warn('Rolling cages could not be planned', e))
 }
@@ -628,25 +623,19 @@ function planTimelineCages(): Promise<void> {
   const cages = settingsStore.settings.handCages
   if (shown === null || !cages.show || cages.style !== 'rolling') return Promise.resolve()
   const key = rollingKey()
-  return Promise.all(shown.songs.map((song) => cagePlanner.plan(song, cages)))
-    .then((plans) => {
+  return Promise.all(shown.songs.map((song) => cagePlanner.build(song, cages)))
+    .then((builds) => {
       if (shownTimeline !== shown || rollingKey() !== key) return
-      engine?.setRollingTimeline(rollingPlacements(shown.timeline, shown.songs, plans))
+      engine?.setRollingTimeline(rollingPlacements(shown.timeline, builds))
     })
     .catch((e: unknown) => console.warn('Rolling cages could not be planned', e))
 }
 
-/** Each song's rolling plan placed on the timeline. */
-function rollingPlacements(
-  timeline: PlaylistTimeline,
-  songs: readonly LoadedSong[],
-  plans: readonly RollingCages[],
-) {
+/** Each song's rolling cages placed on the timeline. */
+function rollingPlacements(timeline: PlaylistTimeline, builds: readonly RollingCageBuild[]) {
   return timeline.placements.flatMap((placement, i) => {
-    const plan = plans[i]
-    const song = songs[i]
-    if (plan === undefined || song === undefined) return []
-    return [{ plan, ...placement, beat: beatOf(song) }]
+    const build = builds[i]
+    return build === undefined ? [] : [{ build, ...placement }]
   })
 }
 
@@ -654,48 +643,32 @@ function rollingPlacements(
 function prepareTimeline(
   timeline: PlaylistTimeline,
   songs: readonly LoadedSong[],
-): TimelineBuild<readonly RollingCages[]> | null {
+): TimelineBuild<readonly RollingCageBuild[]> | null {
   const inner = engine?.prepareSong(engineSongOf(timeline))
   if (inner === undefined) return null
   const cages = settingsStore.settings.handCages
   const plans =
     cages.show && cages.style === 'rolling'
-      ? Promise.all(songs.map((song) => cagePlanner.plan(song, cages)))
+      ? Promise.all(songs.map((song) => cagePlanner.build(song, cages)))
       : null
-  return new TimelineBuild<readonly RollingCages[]>(
+  return new TimelineBuild<readonly RollingCageBuild[]>(
     inner,
     plans,
-    (p) => engine?.setRollingTimeline(rollingPlacements(timeline, songs, p), inner) ?? false,
+    (p) => engine?.setRollingTimeline(rollingPlacements(timeline, p), inner) ?? false,
     rollingKey(),
     rollingKey,
   )
 }
 
-/** Ticks a beat at a song tick, from the song's own bar map. */
-function beatOf(song: LoadedSong): (tick: number) => number {
-  const { barMap } = song
-  return (tick) => barMap.ticksPerBeat(Math.max(barMap.firstBar, barMap.tickToPosition(tick).bar))
-}
-
 /**
- * A playlist's next song, queued: its rolling plan and cage quads are made now (milestone 11.5),
- * so the seam only places them on the timeline.
+ * A playlist's next song, queued: its rolling cages are built now (milestone 11.5; in the worker
+ * since milestone 15), so the seam only places them on the timeline.
  */
 function prepareTimelineCages(song: LoadedSong): void {
   const cages = settingsStore.settings.handCages
   if (!cages.show || cages.style !== 'rolling') return
   cagePlanner
-    .plan(song, cages)
-    .then((plan) => {
-      // One hand per step between frames (milestone 11 Phase 4): this runs while a song plays.
-      const steps = (['right', 'left'] as const).map(
-        (hand) => () => engine?.prepareRollingHand(plan, beatOf(song), hand),
-      )
-      runWhenIdle(() => {
-        steps.shift()?.()
-        return steps.length === 0
-      })
-    })
+    .build(song, cages)
     .catch((e: unknown) => console.warn('Rolling cages could not be planned', e))
 }
 
@@ -704,13 +677,16 @@ const keyOf = (range: LoopRange | null) =>
 /** The loop the plan is for, as a key: a plan for another loop is dropped. */
 const loopKey = () => keyOf(loop.value)
 
+// One string, so the watch runs only when one of them changes (milestone 15: an array is new
+// each time, so every settings write planned and placed the cages again).
 watch(
-  () => [
-    settingsStore.settings.handCages.show,
-    settingsStore.settings.handCages.style,
-    rollingKey(),
-    loopKey(),
-  ],
+  () =>
+    [
+      settingsStore.settings.handCages.show,
+      settingsStore.settings.handCages.style,
+      rollingKey(),
+      loopKey(),
+    ].join('|'),
   planCages,
 )
 
