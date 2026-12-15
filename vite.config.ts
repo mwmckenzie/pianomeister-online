@@ -6,6 +6,8 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
+import { serviceWorkerPlugin } from './build/serviceWorkerPlugin.ts'
+
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
   version: string
 }
@@ -29,7 +31,8 @@ export default defineConfig({
   },
   // Served from https://<user>.github.io/pianomeister-online/ on GitHub Pages.
   base: '/pianomeister-online/',
-  plugins: [vue(), vueDevTools()],
+  // The service worker (milestone 16): production builds only.
+  plugins: [vue(), vueDevTools(), serviceWorkerPlugin()],
   server: {
     // Transform the lazily loaded screens and dialogs as soon as the dev server starts, so the
     // first click on them (and parallel e2e workers) never waits for on-demand compiling.
