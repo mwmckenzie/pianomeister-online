@@ -34,6 +34,13 @@ const AREA_MAP = [
   ['src/audio', ['@player']],
   ['src/engine', ['@player', '@looks', '@bench']],
   ['src/data', ['@library', '@bookmarks', '@stats']],
+  // Offline (milestone 16): the worker, its build step, the page's side, the update line.
+  ['src/sw', ['@offline']],
+  ['src/core/offline', ['@offline']],
+  ['src/ui/offline', ['@offline']],
+  ['src/ui/stores/offlineStore', ['@offline', '@welcome', '@settings']],
+  ['src/ui/welcome/UpdateCard.vue', ['@offline', '@welcome']],
+  ['build/serviceWorkerPlugin', ['@offline']],
   ['src/ui/overview', ['@loop']],
   ['src/ui/views/LoopEditorView.vue', ['@loop']],
   ['src/ui/library', ['@library', '@bookmarks']],
