@@ -148,3 +148,58 @@ So the test is marginal on main too, and these counts are too small to prove the
 **Changed anyway:** the border's shaders and its depth clear cost something for players without a MIDI keyboard. They are now built and drawn only once a keyboard connects. The border looks the same: against the mockup, 2 of 3 million pixels differ by up to 25 of 255.
 
 The benchmark above was run before this change, which only removes work when no keyboard is connected.
+
+## Round 3, first step: the two optional effects (2026-12-16)
+
+**For Matt's review before anything of them is built.** The mockups were drawn by the real renderer in a scratch copy; the branch has no code for them.
+
+Settled from round 2: You play has the open-hand icon (A), and its "on" state is green everywhere, as Loop's.
+
+### The two flaky touch tests
+
+The top-band tests with the phone sideways, each run 20 times on the branch (`aae200d`) and on main (`0300fbf`), `--retries=0`, in CI mode with 2 workers:
+
+| Failed of 20 | Branch | Main |
+| ------------ | ------ | ---- |
+| 640 × 340    | 3      | 3    |
+| 700 × 340    | 6      | 5    |
+| Both, CPU 8× | 0      | 0    |
+
+The rates are the same within what 20 runs can show, with the same error every time: the Stop button's bottom edge at y 230 instead of at most 76. So they were flaky before this branch, and they're left alone. Likely cause, not checked: the buttons are measured before the phone layout has settled.
+
+### Acknowledge right notes
+
+|        | What it does                                                          | Verdict                                                         |
+| ------ | --------------------------------------------------------------------- | --------------------------------------------------------------- |
+| R1     | The line turns white                                                  | Clean on Study; on Crystal the border gets weaker, not brighter |
+| R2     | A glow reaches inwards                                                | Muddies the note's colour and hides the dark line               |
+| **R3** | **The line widens inwards with a white core, its edges staying cyan** | **Proposed:** reads on all six looks tried, and at Minimal      |
+
+![R3](../design/m17/r3-right-r3.jpg)
+
+[R1 and R2](../design/m17/r3-right-r1-r2.jpg). Full at the press, gone after 250 ms. Nothing is drawn outside the border.
+
+### Mark wrong keys
+
+|        | Tint on the key    | Verdict                                     |
+| ------ | ------------------ | ------------------------------------------- |
+| W1     | Warm red, faint    | Easy to miss                                |
+| W2     | Warm red, stronger | Clear, but see below                        |
+| **W3** | **Grey**           | **Proposed:** reads on all four looks tried |
+
+![Wrong keys](../design/m17/r3-wrong.jpg)
+
+**Why not red:** in the default colours C is red, and keys fade in their note's colour before it plays. A faintly red C looks like a note coming up, not a wrong key. Grey is no note's colour in the default set.
+
+![A wrong C](../design/m17/r3-wrong-c.jpg)
+
+The tint stays while the key is held, and the border is unchanged. The last picture has the grey a little lighter on white keys (32 % against 40 %); I'd build the lighter one.
+
+### Not shown by stills
+
+How the 250 ms fade feels while playing. If it looks wrong on the Kawai in round 4, its length is one number.
+
+### For Matt to review
+
+- [ ] Right notes: R3, or another.
+- [ ] Wrong keys: grey (W3), or red (W2).
