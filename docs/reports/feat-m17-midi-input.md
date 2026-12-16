@@ -203,3 +203,112 @@ How the 250 ms fade feels while playing. If it looks wrong on the Kawai in round
 
 - [ ] Right notes: R3, or another.
 - [ ] Wrong keys: grey (W3), or red (W2).
+
+## Round 3: timing, You play and takes (2026-12-16)
+
+**Built:** everything in round 3 of the spec, with the two effects as chosen (R3 and W3 grey) and the two fixes to the MIDI tab. Nothing has been played on a real keyboard yet: every test uses a fake port.
+
+### The two fixes
+
+- **The checkbox's row.** On a phone, a label that didn't fit beside its checkbox pushed the checkbox to the next line. The fix is in the shared setting row, so every checkbox in the settings now stays on its label's row and a long label wraps its words. The description is under it, then the section's reset. The label is the mockup's again ("Play my notes through the app's piano").
+- **The question** says "Does your NV10S make its own sound?".
+
+### What was built
+
+- **Timing:** a note's own timestamp goes through `getOutputTimestamp()` to the moment you heard, with a comment there that the latency is never subtracted again (`src/core/input/heardAt.ts`). A stamp more than a second off, as just after the sound wakes up, isn't believed.
+- **Calibration:** Settings → MIDI → Timing. 8 clicks at 90 BPM, the first 2 ignored, the median of the rest. It uses the same mapping as your notes, so what the mapping leaves over ends up in the offset. It pauses the song first.
+- **You play:** in the right column, Playback options and the phone's tools, only with a keyboard picked. Open hand, green when on.
+- **Takes:** one per play record, under its id, in a new table (database v12), written with it every 30 s and at the end. A song's details say how many there are.
+- **Backup 1.8:** takes' bytes are in `takes.bin`. "Include takes" is beside both Export buttons, on by default, once there are any takes.
+- **Matching:** worked out from a raw take, never stored. Nothing in the app shows it yet.
+- **Key effects from** Song, My playing or Both. With My playing, effects also run while the song is paused.
+
+### Found while testing
+
+**A rounding error in matching.** Takes keep times to 0.1 ms, and a loop's end rounded up brought the first note after the loop into every pass, as an extra expected note. The browser test caught it. A unit test now has the exact figures, and fails without the fix.
+
+### Decisions that weren't in the instructions
+
+1. **No take without a note.** A stretch where you played nothing would only raise the count.
+2. **The two effects work only while You play is on,** since they need a played hand. The setting says so.
+3. **The other hand's notes aren't wrong.** With You play Right, pressing a left-hand note gets no mark. Nor does anything during a count-in.
+4. **Playing one song note twice marks the second press wrong,** as matching is one to one.
+5. **The spread is the furthest tap from the middle one,** so one bad tap of six asks for a retry. It's the strictest reading of "±40 ms", and round 4 may show it's too strict.
+6. **You play counts as None in playlists,** and so does "Key effects from": Song there.
+7. **A note goes by its time, not its arrival.** What you hear is about 50 ms behind the clock, so a note can arrive just after a pause and still belong before it. It then goes into the take that just ended.
+
+### The effects against the mockups
+
+| Mockup                                                     | Build                                             |
+| ---------------------------------------------------------- | ------------------------------------------------- |
+| ![Right, mockup](../design/m17/r3-right-r3.jpg)            | ![Right, build](../design/m17/r3-build-right.jpg) |
+| ![Wrong, mockup: the last row](../design/m17/r3-wrong.jpg) | ![Wrong, build](../design/m17/r3-build-wrong.jpg) |
+
+Compared by eye. The one difference: the grey is 32 % on white keys instead of that picture's 40 %, as proposed with it.
+
+### You play and the MIDI tab against the mockups
+
+![Desktop](../design/m17/r3-build-desktop.jpg)
+
+![Phone](../design/m17/r3-build-phone.jpg)
+
+Differences, all from your notes or the shared components:
+
+- You play has the open hand and green, where the mockup had the keyboard icon and blue.
+- Each setting has its reset, and each section too. On a phone, the first checkbox's label therefore wraps to two lines.
+- The test panel's keys are in the border's colour.
+- The scene behind is drawn at a lower quality level in these pictures of the build, so its glow is weaker.
+
+### Performance
+
+**Playing in costs nothing measurable.** `bench:render -- --midi` plays a fake keyboard all along, silently: four-note chords six times a second with pedal, and all three effects on (about 1,600 messages a run). Two runs each, Study at High, the median engine time per frame:
+
+|        | Without input | With input   |
+| ------ | ------------- | ------------ |
+| Strong | 0.91–1.12 ms  | 0.97–1.19 ms |
+| CPU 4× | 5.2–6.3 ms    | 5.7–6.3 ms   |
+
+No late or lost notes in any run. The bench doesn't record takes, so I measured a message by itself: with You play, take recording and every effect on, a press takes 0.1 ms (median), 0.2 ms at CPU 4×, where the longest of 400 was 10 ms.
+
+**Against main, without a keyboard:** no difference beyond the noise. Three alternating runs each, normal and dense cells:
+
+|        | Main                    | Branch                  |
+| ------ | ----------------------- | ----------------------- |
+| Strong | 0.86–1.22 ms, mean 1.01 | 0.87–1.22 ms, mean 1.09 |
+| CPU 4× | 4.5–8.8 ms, mean 6.2    | 3.8–8.0 ms, mean 6.0    |
+
+The PC was noisier than in round 2: main's own runs differ by up to 2×, so a small difference wouldn't show here.
+
+### A take's stored size
+
+A dense 5 minutes (3,600 notes, 1,200 pedal changes, synthetic): **26.5 KB** (25.2 KB of notes and pedal, 0.9 KB of hands, 0.4 KB of context), and 22.7 KB in a backup. Packing it takes 0.6 ms. The target was about 30 KB. Each note's hand is kept with the take, as you may change the hands later.
+
+### Test results
+
+- **`npm run check`:** types and lint clean; 1,737 of 1,738 unit tests passed. The one failure, "stores the pick of a new look only once the database has it", is in a file this branch doesn't touch. It then passed 9 of 9 (6 alone, 3 in full runs), and main passed 3 full runs. I take it for a timing flake: it checks one tick after a database write. Left alone.
+- **`test:e2e:affected`** (chromium and polish): 335 of 335.
+- **New browser tests** (`e2e/takes.spec.ts`, 6): also 18 of 18 in CI mode at CPU 4×, without retries.
+- **Counters** unchanged, **GPU pixels** 15 of 15, **exact** 2 of 2.
+
+### "Done when", so far
+
+| Item                                                                  | State                                        |
+| --------------------------------------------------------------------- | -------------------------------------------- |
+| Everything on the Gram with the NV10S                                 | Round 4                                      |
+| Fake-port e2e: take, loop passes, toasts, effects only when on        | Done                                         |
+| Unit tests: mapping, matching across a wrap and a seek, takes, muting | Done                                         |
+| No frame-time regression with input arriving                          | Done on this PC, within a noisy run's limits |
+| `npm run check`                                                       | Passes but for the flake above               |
+
+### Known limits
+
+- **The fade, the calibration and the timing haven't met a person yet.** The fake taps are 30 ms late by design; real ones vary.
+- **The visual clock and your notes differ by about 9 ms** (round 1). Calibration absorbs it for matching, not for the picture.
+- **A change of the input offset while playing** counts from the next take on.
+
+### For Matt to review
+
+- [ ] The MIDI tab on a phone: the checkbox row, and the question with "your".
+- [ ] You play in the right column, Playback options and the phone's tools.
+- [ ] The seven decisions above, mainly 3 and 4 (what gets no mark, and what does).
+- [ ] If all is well: start round 4 on the Gram.

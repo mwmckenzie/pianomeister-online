@@ -12,6 +12,8 @@
 //   --preset=floor-2core  --no-gpu --cores=2 --size=1280x720: not for comparisons (on a hybrid CPU the
 //                         two cores may be efficiency cores; 4-5x slower than the Floor, 2026-12-06)
 //   --compare=<file> prints the difference   --out=<file>
+//   --midi           a fake MIDI keyboard plays a dense passage all along, silently, with key effects
+//                    from both and the optional effects on (milestone 17; scripts/benchMidi.mjs)
 //   --idle           main-thread and process time: playing, paused, Home
 //   --muted          Chrome's muted audio output (--mute-audio) instead of the default, a real
 //                    output at about -90 dB (scripts/quietAudio.mjs): the muted path runs the audio
@@ -28,6 +30,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { runnerImport } from 'vite'
 
+import { benchMidi } from './benchMidi.mjs'
 import { benchServer } from './benchServer.mjs'
 import { QUIET_GAIN, QUIET_LAUNCH, quietAudio } from './quietAudio.mjs'
 import { readTrace } from './readTrace.mjs'
@@ -137,12 +140,16 @@ try {
     serviceWorkers: flag('sw') ? 'allow' : 'block',
   })
   // As the first visit, without Home opening over it.
-  await context.addInitScript(() => {
+  await context.addInitScript((withMidi) => {
     if (location.protocol === 'about:') return
     if (localStorage.getItem('pianomeister.settings') !== null) return
-    const settings = { appearance: { homeOnNewSession: false, hideControls: false } }
+    const settings = {
+      appearance: { homeOnNewSession: false, hideControls: false },
+      ...(withMidi ? { midi: { keyEffects: 'both', rightNotes: true, wrongKeys: true } } : {}),
+    }
     localStorage.setItem('pianomeister.settings', JSON.stringify({ version: 6, settings }))
-  })
+  }, flag('midi'))
+  if (flag('midi')) await context.addInitScript(benchMidi)
   if (quiet) await context.addInitScript(quietAudio, QUIET_GAIN)
   // Software WebGL can take seconds a frame.
   context.setDefaultTimeout(180_000)
@@ -208,7 +215,10 @@ async function bench(page, slow) {
     console.log(traceLongFrames(traced), `\n\n${traceFile}\n`)
   }
   if (error) throw new Error(error)
+  const midiSent = await page.evaluate(() => window.benchMidi?.sent ?? null)
+  if (flag('midi') && !midiSent) throw new Error("--midi: the app didn't listen to the keyboard")
   const limits = [
+    midiSent !== null && `${midiSent} MIDI messages played in`,
     preset !== null && `preset ${presetName} (${preset.says})`,
     option('cells', '') !== '' && `only cells "${option('cells', '')}"`,
     throttle > 1 && `CPU ${throttle}×`,
