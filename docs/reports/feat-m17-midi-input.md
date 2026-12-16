@@ -530,4 +530,25 @@ Playing while the song is stopped stays on the roadmap.
 
 ### For Matt to review
 
-- [ ] The pedal's border at 75%: approved, or the thicker line.
+- [x] The pedal's border at 75%: approved, with the line as it is.
+
+## Round 6: close-out (2026-12-16)
+
+- **The roadmap:** milestone 17's history row, and its planned entry marked done.
+- **The PR's** title and description cover the whole milestone.
+- **The LAN preview** is stopped. On the Gram, `chrome://flags/#unsafely-treat-insecure-origin-as-secure` goes back to Default.
+
+"Done when", from the spec:
+
+| Check                                                           | Result                                                               |
+| --------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Picked once, reconnects after a replug and a restart            | Yes, on the Gram                                                     |
+| Pressed keys light on top of song notes                         | Yes, on the Gram                                                     |
+| The pedal works with local echo on                              | By the fake-port tests only: Matt doesn't use echo                   |
+| You play right mutes the hand and records a take with its notes | Yes, on the Gram                                                     |
+| A spread under ±25 ms after calibration                         | Yes, ±7 ms in the last run                                           |
+| Nothing shows right or wrong with both effects off              | Yes, by hand and in the tests                                        |
+| Fake-port browser tests, and unit tests                         | Yes                                                                  |
+| No frame-time regression with input arriving                    | About 0.1 ms more per frame on this PC, nothing measurable at CPU 4× |
+
+**Still open, outside this PR:** the flaky top-band touch test gets its own `fix(m13)` PR off main.
