@@ -440,8 +440,10 @@ export class Transport {
         if (this.songAnchor + overshoot < loopEnd) {
           this.clockAnchor = now - overshoot / (this.tempo / 100)
           this.beforeWrap = { ...ended, wrapAt: this.clockAnchor, loopEnd }
+          this.bus.emit('passStart', undefined)
           this.process(this.lastPos, this.songTimeAt(now))
         } else {
+          this.bus.emit('passStart', undefined)
           // A whole iteration was skipped, so the mapping no longer matches the prediction.
           this.changed('resync')
         }

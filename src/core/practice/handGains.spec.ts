@@ -24,6 +24,15 @@ describe('handGains', () => {
     expect(handGains(mix('muted', 'solo'))).toEqual({ right: 0, left: 1 })
   })
 
+  it('silences the hands the player plays, whatever their mute and solo say', () => {
+    expect(handGains(mix('on', 'on'), 'right')).toEqual({ right: 0, left: 1 })
+    expect(handGains(mix('on', 'on'), 'both')).toEqual({ right: 0, left: 0 })
+    // Their solo still holds: the other hand stays silent.
+    expect(handGains(mix('solo', 'on'), 'right')).toEqual({ right: 0, left: 0 })
+    expect(handGains(mix('muted', 'on'), 'left')).toEqual({ right: 0, left: 0 })
+    expect(handGains(mix('on', 'muted'), 'none')).toEqual({ right: 1, left: 0 })
+  })
+
   it('clamps volume to 0–1', () => {
     expect(handGains(mix('on', 'on', 2, -1))).toEqual({ right: 1, left: 0 })
   })

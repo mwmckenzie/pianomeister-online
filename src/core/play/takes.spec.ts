@@ -1,0 +1,299 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { EventBus } from '../events/EventBus'
+import type { HandNote } from '../hands/HandNote'
+import { FakeClock } from '../testing/FakeClock'
+import { BarMap } from '../timing/BarMap'
+import { TempoMap } from '../timing/TempoMap'
+import { Transport } from '../transport/Transport'
+import type { TransportEvents } from '../transport/TransportEvents'
+import { anchorOf } from './anchorOf'
+import { LiveMatcher } from './LiveMatcher'
+import { matchTake, type SongKey } from './matchTake'
+import type { YouPlay } from './YouPlay'
+import { TakeRecorder, type TakeSetup } from './TakeRecorder'
+import { unpackTakeInput } from './unpackTakeInput'
+
+// 480 ppq, 4/4, 120 BPM: a beat is 0.5 s and a bar is 2 s.
+const PPQ = 480
+const BAR = 1920
+
+/** Four bars, a right-hand note on every beat from middle C up, a left-hand C3 on each bar. */
+const NOTES: HandNote[] = Array.from({ length: 16 }, (_, i) => i).flatMap((beat) => {
+  const note = (midi: number, hand: 'right' | 'left'): HandNote => ({
+    id: `${hand}${beat}`,
+    track: 0,
+    channel: 0,
+    midi,
+    hand,
+    velocity: 90,
+    startTick: beat * PPQ,
+    endTick: beat * PPQ + 400,
+    soundEndTick: beat * PPQ + 400,
+  })
+  return beat % 4 === 0 ? [note(60 + beat, 'right'), note(48, 'left')] : [note(60 + beat, 'right')]
+})
+const KEYS: SongKey[] = NOTES.map((n) => ({ ...n, startSec: n.startTick / PPQ / 2 }))
+
+const SETUP: TakeSetup = {
+  id: 'r1',
+  profileId: 'p',
+  songId: 's',
+  bookmarkId: null,
+  startedAt: 0,
+  youPlay: 'right',
+  tempoPercent: 100,
+  loop: null,
+  hands: new Uint8Array(),
+  inputOffsetMs: 0,
+}
+
+describe('takes', () => {
+  let clock: FakeClock
+  let transport: Transport
+  let recorder: TakeRecorder
+  let live: LiveMatcher
+
+  beforeEach(() => {
+    clock = new FakeClock(10)
+    const bus = new EventBus<TransportEvents>()
+    transport = new Transport({ clock, bus })
+    recorder = new TakeRecorder()
+    live = new LiveMatcher(transport)
+    bus.on('timelineChange', ({ reason }) => {
+      const anchor = anchorOf(transport, reason)
+      if (anchor !== null) recorder.anchor(anchor)
+      if (anchor?.reason === 'seek') live.reset()
+    })
+    bus.on('passStart', () => {
+      const anchor = anchorOf(transport, 'wrap')
+      if (anchor !== null) recorder.anchor(anchor)
+    })
+    transport.setSong({
+      notes: NOTES,
+      tempoMap: new TempoMap(PPQ, []),
+      barMap: BarMap.fromSong({ ppq: PPQ, durationTicks: 4 * BAR, timeSignatureEvents: [] }, null),
+      endTick: 4 * BAR,
+    })
+  })
+
+  /** Advances in ticks of 25 ms, as the scheduler drives the transport. */
+  function run(seconds: number): void {
+    for (let left = Math.round(seconds * 40); left > 0; left--) {
+      clock.advance(0.025)
+      transport.update()
+    }
+  }
+  function begin(setup: Partial<TakeSetup> = {}): void {
+    transport.play()
+    recorder.start({ ...SETUP, ...setup }, clock.now())
+  }
+  /** A press `ms` from now, held 100 ms; heard now, with no latency. */
+  function press(midi: number, ms = 0): void {
+    recorder.noteOn({ midi, velocity: 80 }, clock.now() + ms / 1000)
+    recorder.noteOff(midi, clock.now() + ms / 1000 + 0.1)
+  }
+  const take = () => {
+    const [last] = recorder.flush(clock.now()).slice(-1)
+    if (last === undefined) throw new Error('no take')
+    return last
+  }
+  const judge = (midi: number, youPlay: YouPlay = 'right', ms = 0) =>
+    live.press(midi, clock.now() + ms / 1000, youPlay)
+
+  it('keeps what was played, and gives each press its song note and offset', () => {
+    begin()
+    press(60, 30)
+    run(0.5)
+    press(61, -20)
+    press(99)
+    run(0.5)
+    recorder.end(clock.now())
+    const stored = take()
+    expect(stored.noteCount).toBe(3)
+    expect(unpackTakeInput(stored.input).notes[0]).toEqual({
+      midi: 60,
+      velocity: 80,
+      on: 5300,
+      off: 6300,
+    })
+    const match = matchTake(stored, KEYS)
+    expect(match.expected.map((e) => e.midi)).toEqual([60, 61])
+    expect(match.matches.map((m) => [m.expected, m.played, Math.round(m.offsetMs)])).toEqual([
+      [0, 0, 30],
+      [1, 1, -20],
+    ])
+    expect(match.extra).toEqual([2])
+  })
+
+  it('addresses each loop pass, and never misses a note outside the loop', () => {
+    transport.setLoop({ startBar: 2, endBar: 2 })
+    begin({ loop: { startBar: 2, endBar: 2 } })
+    // Pass 0: its first note only. Then the next pass's first note, 60 ms before the wrap.
+    press(64)
+    run(1.95)
+    press(64, -10)
+    run(0.05)
+    run(1)
+    press(66, 15)
+    run(0.5)
+    recorder.end(clock.now())
+    const stored = take()
+    expect(stored.anchors.map((a) => a.reason)).toEqual(['start', 'wrap'])
+    const match = matchTake(stored, KEYS)
+    expect(match.expected.map((e) => [e.pass, e.midi])).toEqual([
+      [0, 64],
+      [0, 65],
+      [0, 66],
+      [0, 67],
+      [1, 64],
+      [1, 65],
+      [1, 66],
+    ])
+    const matched = match.matches.map((m) => [
+      match.expected[m.expected]?.pass,
+      match.expected[m.expected]?.midi,
+      Math.round(m.offsetMs),
+    ])
+    expect(matched).toEqual([
+      [0, 64, 0],
+      [1, 64, -60],
+      [1, 66, 15],
+    ])
+    expect(match.missed.map((i) => match.expected[i]?.midi)).toEqual([65, 66, 67, 65])
+  })
+
+  it('a seek skips notes without missing them, and a new tempo moves the ones after it', () => {
+    begin()
+    press(60)
+    run(0.25)
+    transport.seekToBar(3)
+    press(68)
+    run(0.25)
+    transport.setTempoPercent(50)
+    run(0.5)
+    press(69, 5)
+    run(0.1)
+    recorder.end(clock.now())
+    const stored = take()
+    expect(stored.anchors.map((a) => [a.reason, a.rate])).toEqual([
+      ['start', 1],
+      ['seek', 1],
+      ['tempo', 0.5],
+    ])
+    const match = matchTake(stored, KEYS)
+    expect(match.expected.map((e) => e.midi)).toEqual([60, 68, 69])
+    expect(match.matches.map((m) => Math.round(m.offsetMs))).toEqual([0, 0, 5])
+    expect([match.missed, match.extra]).toEqual([[], []])
+  })
+
+  it('expects nothing during a count-in', () => {
+    transport.setPreRoll({ beats: 4, mode: 'muted' })
+    transport.seekToBar(2)
+    begin()
+    run(2)
+    press(64)
+    run(0.1)
+    recorder.end(clock.now())
+    const stored = take()
+    expect(stored.anchors[0]?.countInEnd).toBe(2)
+    const match = matchTake(stored, KEYS)
+    expect(match.expected.map((e) => e.midi)).toEqual([64])
+    expect(match.missed).toEqual([])
+  })
+
+  it('the input offset is kept beside the notes, not taken off them', () => {
+    begin({ inputOffsetMs: 40 })
+    press(60, 45)
+    run(0.2)
+    recorder.end(clock.now())
+    const stored = take()
+    expect(unpackTakeInput(stored.input).notes[0]?.on).toBe(5450)
+    expect(matchTake(stored, KEYS).matches[0]?.offsetMs).toBeCloseTo(5, 6)
+  })
+
+  it("a press that arrives after its stretch ended still goes to it, and a later one doesn't", () => {
+    begin()
+    run(0.5)
+    recorder.start({ ...SETUP, id: 'r2', youPlay: 'both' }, clock.now())
+    // The player hears 50 ms behind the clock.
+    press(61, -30)
+    expect(recorder.late).toBe(true)
+    press(48, 30)
+    const takes = recorder.flush(clock.now())
+    expect(takes.map((t) => [t.id, unpackTakeInput(t.input).notes.map((n) => n.midi)])).toEqual([
+      ['r1', [61]],
+      ['r2', [48]],
+    ])
+    // Let go after the first take's end: held to its end.
+    expect(unpackTakeInput((takes[0] as (typeof takes)[0]).input).notes[0]?.off).toBeNull()
+    expect(recorder.late).toBe(false)
+  })
+
+  it('records nothing while paused, and makes no take without a note', () => {
+    begin()
+    run(0.5)
+    transport.pause()
+    recorder.end(clock.now())
+    run(1)
+    press(60)
+    expect(recorder.flush(clock.now())).toEqual([])
+  })
+
+  it('a pedal held down from before is in the take', () => {
+    recorder.pedal(127, clock.now())
+    run(1)
+    begin()
+    press(60)
+    recorder.pedal(0, clock.now() + 0.2)
+    run(0.5)
+    expect(unpackTakeInput(take().input).pedals).toEqual([
+      { value: 127, at: 0 },
+      { value: 0, at: 7000 },
+    ])
+  })
+
+  describe('the live verdict, for the two optional effects', () => {
+    it('is right once per note, and wrong where no note is near', () => {
+      begin()
+      run(0.1)
+      expect(judge(60)).toBe('right')
+      expect(judge(60)).toBe('wrong')
+      expect(judge(70)).toBe('wrong')
+      // Early, for the next beat.
+      run(0.25)
+      expect(judge(61)).toBe('right')
+      expect(judge(62)).toBe('wrong')
+    })
+
+    it("says nothing of the other hand's notes, without You play, or with no song going", () => {
+      expect(judge(60)).toBeNull()
+      begin()
+      expect(judge(48)).toBeNull()
+      expect(judge(48, 'both')).toBe('right')
+      expect(judge(70, 'none')).toBeNull()
+    })
+
+    it('a loop gives its notes back each pass, and knows the next pass before it starts', () => {
+      transport.setLoop({ startBar: 2, endBar: 2 })
+      begin()
+      expect(judge(64)).toBe('right')
+      run(1.9)
+      expect(judge(64)).toBe('right')
+      expect(judge(64)).toBe('wrong')
+      run(2)
+      expect(judge(64)).toBe('right')
+    })
+
+    it('says nothing during a count-in but knows the first note', () => {
+      transport.setPreRoll({ beats: 4, mode: 'muted' })
+      transport.seekToBar(2)
+      begin()
+      run(1)
+      expect(judge(70)).toBeNull()
+      run(0.9)
+      expect(judge(64)).toBe('right')
+    })
+  })
+})

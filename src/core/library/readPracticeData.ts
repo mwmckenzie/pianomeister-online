@@ -3,6 +3,7 @@ import type { Bookmark } from '../practice/Bookmark'
 import type { MetronomeMode } from '../practice/MetronomeMode'
 import { settleBookmark } from '../practice/bookmarkNames'
 import type { HandAudio } from '../practice/HandAudio'
+import type { YouPlay } from '../play/YouPlay'
 import type { Profile } from '../profiles/Profile'
 import type { PlayRecord } from '../stats/PlayRecord'
 import type { Session } from '../stats/Session'
@@ -18,6 +19,7 @@ const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.is
 const isBar = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0
 const HAND_AUDIO: readonly unknown[] = ['on', 'muted', 'solo'] satisfies HandAudio[]
 const METRONOME_MODES: readonly unknown[] = ['off', 'preRoll', 'always'] satisfies MetronomeMode[]
+const YOU_PLAY: readonly unknown[] = ['none', 'left', 'right', 'both'] satisfies YouPlay[]
 const PRE_ROLL_MODES: readonly unknown[] = ['muted', 'quiet'] satisfies PreRollMode[]
 
 function list<T>(value: unknown, convert: (v: Rec) => T | null): T[] {
@@ -115,6 +117,7 @@ function toRecord(v: Rec): PlayRecord | null {
     ...(PRE_ROLL_MODES.includes(v.preRollMode)
       ? { preRollMode: v.preRollMode as PreRollMode }
       : {}),
+    ...(YOU_PLAY.includes(v.youPlay) ? { youPlay: v.youPlay as YouPlay } : {}),
     ...(typeof v.temporary === 'boolean' ? { temporary: v.temporary } : {}),
   }
 }

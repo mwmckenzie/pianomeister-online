@@ -13,6 +13,8 @@ export interface TransportEvents {
   beat: BeatEvent
   stateChange: { readonly state: TransportState; readonly previous: TransportState }
   loopWrap: { readonly startBar: number; readonly endBar: number }
+  /** After a loopWrap: the timeline is the new pass's now. */
+  passStart: undefined
   timelineChange: { readonly reason: TimelineChangeReason }
   /** The player's MIDI keyboard (milestone 17), apart from the song's notes. */
   inputNoteOn: InputNote
