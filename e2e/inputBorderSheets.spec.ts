@@ -69,3 +69,103 @@ for (const set of ['looks', 'levels'] as const) {
     )
   })
 }
+
+interface Capture {
+  start(seed?: number): void
+  tickAt(bar: number, seconds: number): number
+  step(tick: number, dt: number, playing?: boolean): void
+  mark(midi: number, verdict: 'right' | 'wrong'): void
+}
+
+/** The two optional effects, at the moments the approved mockups show (docs/design/m17/r3-*.jpg). */
+test('@visual input border: right and wrong', async ({ page, browser }) => {
+  test.setTimeout(900_000)
+  const midi = await fakeMidi(page, { picked: 'NV10S' })
+  await openSong(page, BLACK_NOTES_DEMO, 'Black notes demo')
+  const crop = { x: 480, y: 480, width: 340, height: 240 }
+  /** Frames with `keys` down and marked, `moments` ms after the press. */
+  async function shots(
+    settings: Settings,
+    keys: readonly number[],
+    marked: readonly number[],
+    verdict: 'right' | 'wrong',
+    moments: readonly number[],
+  ): Promise<Buffer[]> {
+    const pngs: Buffer[] = []
+    let shown = false
+    for (const at of moments) {
+      const step = (dt: number) =>
+        page.evaluate((seconds) => {
+          const c = (window as unknown as { pianomeisterCapture: Capture }).pianomeisterCapture
+          c.step(c.tickAt(5, 0), seconds, false)
+        }, dt)
+      if (!shown) {
+        await frameWith(page, settings, 5, crop, 3, {
+          query: '&capture=1',
+          ready: async () => {
+            for (const key of keys) await midi.send('NV10S', 0x90, key, 80)
+          },
+        })
+        await page.evaluate(() =>
+          (window as unknown as { pianomeisterCapture: Capture }).pianomeisterCapture.start(),
+        )
+        await page.addStyleTag({
+          content:
+            '* { visibility: hidden !important; } canvas { visibility: visible !important; }',
+        })
+        for (let i = 0; i < 30; i++) await step(1 / 60)
+        await page.evaluate(
+          ([list, kind]) => {
+            const c = (window as unknown as { pianomeisterCapture: Capture }).pianomeisterCapture
+            for (const key of list) c.mark(key, kind)
+          },
+          [marked, verdict] as const,
+        )
+        await step(0)
+        shown = true
+      } else await step((at - (moments[pngs.length - 1] ?? 0)) / 1000)
+      const box = await page.locator('canvas').first().boundingBox()
+      pngs.push(
+        await page.screenshot({
+          clip: { ...crop, x: (box?.x ?? 0) + crop.x, y: (box?.y ?? 0) + crop.y },
+        }),
+      )
+    }
+    return pngs
+  }
+
+  const right: Cell[] = []
+  const moments = [0, 100, 250]
+  const cases = [
+    ...['classic', 'study', 'crystal', 'inferno', 'mist', 'neon'].map((id) => ({
+      name: `R3 white core · ${id}`,
+      settings: settingsFor(`builtin:${id}`),
+    })),
+    { name: 'R3 · study · minimal', settings: settingsFor('builtin:study', 'minimal') },
+  ]
+  for (const { name, settings } of cases) {
+    const pngs = await shots(settings, [60, 61], [60, 61], 'right', moments)
+    pngs.forEach((png, i) => right.push({ label: `${name} · ${moments[i]} ms`, png }))
+  }
+  await writeSheet(
+    browser,
+    `${OUT}/right.jpg`,
+    'Acknowledge right notes, R3: the line widens inwards with a white core, fading over 250 ms',
+    right,
+    6,
+    330,
+  )
+  const wrong: Cell[] = []
+  for (const id of ['study', 'crystal', 'inferno', 'hazard']) {
+    const [png] = await shots(settingsFor(`builtin:${id}`), [60, 64, 66], [64, 66], 'wrong', [0])
+    if (png !== undefined) wrong.push({ label: `W3 grey · ${id}`, png })
+  }
+  await writeSheet(
+    browser,
+    `${OUT}/wrong.jpg`,
+    'Mark wrong keys: C4 is right (border only), E4 and F♯4 match no song note',
+    wrong,
+    4,
+    400,
+  )
+})

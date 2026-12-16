@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, useTemplateRef, watch } from 'vue'
 
 import { CALIBRATION } from '@/core/input/CALIBRATION'
 
@@ -12,6 +12,16 @@ import { useCalibration } from './useCalibration'
 const midi = useMidiStore()
 const settings = useSettingsStore()
 const { click, result, start, cancel } = useCalibration()
+
+// On a phone it opens taller than the button was, partly under the footer.
+const running = useTemplateRef<HTMLElement>('running')
+watch(
+  () => click.value !== null,
+  async (on) => {
+    await nextTick()
+    if (on) running.value?.scrollIntoView({ block: 'nearest' })
+  },
+)
 
 const silent = computed(() => {
   const { master, metronomeVolume } = settings.settings.audio
@@ -34,7 +44,13 @@ const line = computed(() => {
 </script>
 
 <template>
-  <div v-if="click !== null" class="running" data-testid="calibration-running" :data-click="click">
+  <div
+    v-if="click !== null"
+    ref="running"
+    class="running"
+    data-testid="calibration-running"
+    :data-click="click"
+  >
     <span class="dots" aria-hidden="true">
       <span
         v-for="n in CALIBRATION.clicks"

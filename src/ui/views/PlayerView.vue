@@ -1857,6 +1857,8 @@ onMounted(() => {
           await planTimelineCages()
         },
         info: () => engine?.renderInfo(),
+        /** One of the two optional effects on a key held down (milestone 17's sheets). */
+        mark: (midi: number, verdict: 'right' | 'wrong') => engine?.markInputKey(midi, verdict),
         /** The tick `seconds` into the loaded timeline (a playlist's too). */
         tickAtSeconds: (seconds: number) => session?.song?.tempoMap.secondsToTick(seconds) ?? 0,
         particles: () => engine?.particleStats(),
@@ -2239,6 +2241,18 @@ ${customHint}`
                 @click="playbackOpen = !playbackOpen"
               />
               <HudToggle
+                v-if="youPlay.available"
+                icon="hand"
+                tone="secondary"
+                :on="youPlay.value !== 'none'"
+                name="You play"
+                :value="youPlayLabel(youPlay.value)"
+                value-testid="you-play-value"
+                :aria-pressed="youPlay.value !== 'none'"
+                data-testid="toggle-you-play"
+                @click="youPlay.toggle()"
+              />
+              <HudToggle
                 icon="loop"
                 tone="secondary"
                 :on="shownLoop !== null"
@@ -2254,18 +2268,6 @@ ${customHint}`
                 :aria-pressed="shownLoop !== null"
                 data-testid="toggle-loop"
                 @click="toggleLoop"
-              />
-              <HudToggle
-                v-if="youPlay.available"
-                icon="hand"
-                tone="secondary"
-                :on="youPlay.value !== 'none'"
-                name="You play"
-                :value="youPlayLabel(youPlay.value)"
-                value-testid="you-play-value"
-                :aria-pressed="youPlay.value !== 'none'"
-                data-testid="toggle-you-play"
-                @click="youPlay.toggle()"
               />
               <HudToggle
                 icon="tempo"

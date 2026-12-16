@@ -22,6 +22,8 @@ const KEYLINE = 0.07
 /** A right note (optional, off by default): how much wider the line gets, and for how long. */
 const RIGHT_WIDER = 0.9
 const RIGHT_SEC = 0.25
+/** Its fade falls faster at first: half is gone by 100 ms, as in the approved frames. */
+const RIGHT_FADE = 1.36
 /** A wrong key (optional, off by default): grey, as red is what a C looks like coming up. */
 const WRONG = { color: '#4A5160', white: 0.32, black: 0.5 } as const
 /** Over the key top, clear of its labels and light cones. */
@@ -230,7 +232,7 @@ export class InputBorders {
       attribute.needsUpdate = true
       const feedback = borders.geometry.getAttribute('aFeedback') as BufferAttribute
       keys.forEach((key, i) =>
-        feedback.setXY(i, this.right.get(key) ?? 0, this.wrong.has(key) ? 1 : 0),
+        feedback.setXY(i, (this.right.get(key) ?? 0) ** RIGHT_FADE, this.wrong.has(key) ? 1 : 0),
       )
       feedback.needsUpdate = true
     }

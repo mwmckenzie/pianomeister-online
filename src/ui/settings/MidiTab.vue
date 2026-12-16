@@ -127,7 +127,12 @@ onBeforeUnmount(() => window.clearTimeout(timer))
       <SettingRow setting-key="midi.minVelocity" />
       <SettingRow setting-key="midi.channel" />
     </SettingsSection>
-    <SettingsSection v-if="midi.picked !== null" section-id="midiKeyboard" title="On the keyboard">
+    <SettingsSection
+      v-if="midi.picked !== null"
+      section-id="midiKeyboard"
+      title="On the keyboard"
+      reset-label="Reset keyboard effects"
+    >
       <SettingRow setting-key="midi.keyEffects" />
       <p class="hint">Whose notes set off the look's sparks, flames, glow and light on the keys.</p>
       <SettingRow setting-key="midi.rightNotes" />
