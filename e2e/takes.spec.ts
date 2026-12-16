@@ -358,9 +358,17 @@ test('@midi calibration runs on the highway and sets the input offset', async ({
     await start(4)
     await expect(line).toContainText('Set to', { timeout: 20_000 })
   }).toPass({ timeout: 70_000 })
-  const ms = Number.parseInt((await offset.textContent()) ?? '', 10)
-  expect(ms).toBeGreaterThan(15)
-  expect(ms).toBeLessThan(120)
+  // The offset is the middle of the presses the chart shows, without the one left out; and they
+  // are late, as each came 30 ms or more after its note. How much later depends on the machine.
+  const rows = await page.getByTestId('calibration-press').allTextContents()
+  const kept = rows
+    .filter((row) => !row.includes('left out'))
+    .map((row) => Number(/([+−]?)(\d+) ms/.exec(row)?.slice(1).join('').replace('−', '-')))
+    .sort((a, b) => a - b)
+  expect(rows).toHaveLength(8)
+  expect(kept).toHaveLength(7)
+  expect(kept[0]).toBeGreaterThan(15)
+  await expect(offset).toHaveText(`${kept[3]} ms`)
   await expect(setting(page, 'midi.inputOffset')).toHaveAttribute('data-changed', 'true')
 
   // The song is back, and nothing of it was practice.
