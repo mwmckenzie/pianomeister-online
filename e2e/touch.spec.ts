@@ -1,6 +1,6 @@
 import { type Locator, type Page } from '@playwright/test'
 
-import { PHONE_LANDSCAPE_TOP_BAND } from '../src/core/layout/formFactorOf'
+import { formFactorOf, PHONE_LANDSCAPE_TOP_BAND } from '../src/core/layout/formFactorOf'
 import { boxMeetsZone } from '../src/core/zone/boxMeetsZone'
 import type { ProtectedZone } from '../src/core/zone/ProtectedZone'
 import { CHROMIUM_RENDER_V6 } from './pinnedQuality'
@@ -37,6 +37,22 @@ async function openPlayer(page: Page, lookAheadBeats?: number): Promise<void> {
   await expect(page.getByTestId('sample-status')).toHaveClass(/visually-hidden/)
 }
 
+/**
+ * Resizes the page and waits until the player has followed: its layout is the new form factor's,
+ * and the engine's zone, from the resized canvas, is inside the new viewport. Measured sooner, the
+ * controls are still where the old layout had them.
+ */
+async function resizeTo(page: Page, size: { width: number; height: number }): Promise<void> {
+  await page.setViewportSize(size)
+  await expect(page.locator('main.player')).toContainClass(formFactorOf(size.width, size.height))
+  await expect
+    .poll(async () => {
+      const box = (await zone(page))?.keyboard
+      return box !== undefined && box.right <= size.width + 1 && box.bottom <= size.height + 1
+    })
+    .toBe(true)
+}
+
 /** Canon in D (4/4, the tight case: two bars are 8 of the 10 look-ahead beats), at a desktop
  * size through the picker, then back to the phone's. */
 async function openCanon(page: Page, lookAheadBeats?: number): Promise<void> {
@@ -47,7 +63,7 @@ async function openCanon(page: Page, lookAheadBeats?: number): Promise<void> {
   await page.getByTestId('song-picker').getByText('Canon in D', { exact: true }).click()
   await page.getByRole('button', { name: 'Load full song' }).click()
   await expect(page.getByTestId('hud-title')).toHaveText('Canon in D')
-  if (phone !== null) await page.setViewportSize(phone)
+  if (phone !== null) await resizeTo(page, phone)
 }
 
 /** Which of these cross the engine's zone now. */
