@@ -55,21 +55,28 @@ test('@loop a timeline click before or after the loop lands on its start (paused
 test('@loop a drag released outside the loop lands on its start (playing)', async ({ page }) => {
   const errors = watchErrors(page)
   await openWithLoop(page)
+  // From the loop's middle, so the bars before it are only reached by the jump.
+  await clickBar(page, 27)
+  await expect(page.getByTestId('hud-bar-beat')).toHaveText('27:1')
   await page.getByTestId('play-pause').click()
   await expect(page.getByTestId('transport-state')).toHaveText('playing')
-  const from = await xOfBar(page, 25)
+  const from = await xOfBar(page, 27)
   const to = await xOfBar(page, 12)
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
   await page.mouse.move(to.x, to.y, { steps: 5 })
   await page.mouse.up()
-  // Plays on from the loop start (bar 20, or just past it).
-  await expect.poll(() => barNow(page)).toBeGreaterThanOrEqual(20)
-  expect(await barNow(page)).toBeLessThanOrEqual(21)
+  // Plays on from the loop start, bar 20.
+  const jumped = async () => {
+    const bar = await barNow(page)
+    return bar >= 20 && bar < 27
+  }
+  await expect.poll(jumped, { timeout: 20_000 }).toBe(true)
   // After the loop, by click while playing: the same.
+  await clickBar(page, 30)
+  await expect.poll(() => barNow(page)).toBeGreaterThanOrEqual(30)
   await clickBar(page, 50)
-  await expect.poll(() => barNow(page)).toBeLessThanOrEqual(21)
-  expect(await barNow(page)).toBeGreaterThanOrEqual(20)
+  await expect.poll(jumped, { timeout: 20_000 }).toBe(true)
   await expect(page.getByTestId('transport-state')).toHaveText('playing')
   expect(errors).toEqual([])
 })

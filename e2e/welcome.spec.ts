@@ -3,7 +3,9 @@ import { expect, test } from './fixtures'
 
 import {
   earlierToday,
+  holdClock,
   middayDaysAgo,
+  readStore,
   seedBookmark,
   seedPractice,
   segment,
@@ -94,6 +96,24 @@ test('@welcome Resume goes back to the stored bar of the last entry (inside its 
   await expect(page.getByTestId('hud-bar-beat')).toHaveText('26:1')
   await expect(page.getByTestId('transport-state')).not.toHaveText('playing')
   expect(errors).toEqual([])
+})
+
+test('@welcome the stopped bar is still known after opening the app without playing', async ({
+  page,
+}) => {
+  await page.goto('./#/')
+  await expect(page.getByTestId('hud-bars')).toHaveText('64')
+  await seedResume(page, 26)
+  // The player is back at the bar, and has noted what it opened.
+  await expect(page.getByTestId('hud-bar-beat')).toHaveText('26:1')
+  const [row] = (await readStore<{ key: string; value: string }>(page, 'appState')).filter(
+    (r) => r.key === 'lastOpened:default',
+  )
+  expect(JSON.parse(row?.value ?? '{}')).toEqual({
+    songId: SONG_IDS.minuet,
+    bookmarkId: 'b',
+    bar: 26,
+  })
 })
 
 test('@welcome a stored bar outside the loop resumes at the loop start', async ({ page }) => {
@@ -192,6 +212,11 @@ test('@welcome highlights rotate every 8 s and pause while hovered; a suggestion
   await expect.poll(() => page.getByTestId('highlight-dot').count()).toBeGreaterThanOrEqual(2)
   await page.mouse.move(0, 0)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await holdClock(page)
+  await page.getByTestId('highlight-dot').first().click()
+  await page.mouse.move(0, 0)
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await expect(title).toHaveText('B section went from 70% to 85% this month')
   await page.clock.runFor(8100)
   await expect(title).not.toHaveText('B section went from 70% to 85% this month')
   const second = await title.textContent()
@@ -201,6 +226,7 @@ test('@welcome highlights rotate every 8 s and pause while hovered; a suggestion
   await expect(title).toHaveText(second ?? '')
   // A dot selects one.
   await page.getByTestId('highlight-dot').first().click()
+  await page.clock.runFor(500)
   await expect(title).toHaveText('B section went from 70% to 85% this month')
 
   // "Maybe next": the first song in library order never played, after the Minuet (played).
@@ -240,10 +266,6 @@ test('@welcome This week and the 12-week calendar show the practice, and the str
   expect(errors).toEqual([])
 })
 
-/** Lets real time pass in the page: the point is that nothing renders meanwhile. */
-const lapse = (page: Page, ms: number) =>
-  page.evaluate((delay) => new Promise<void>((resolve) => setTimeout(resolve, delay)), ms)
-
 /** Frames the engine has rendered since mount (needs ?stats=1). */
 const rendered = (page: Page) =>
   page.evaluate(
@@ -257,31 +279,48 @@ test('@welcome the scene behind Welcome is frozen: one frame per change, the loo
   page,
 }) => {
   const errors = watchErrors(page)
+  // The page's clock is the test's: frames come only with runFor.
+  await page.clock.install()
   await page.goto('./#/welcome?stats=1')
   await expect(page.getByTestId('welcome')).toBeVisible()
   await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 60_000 })
-  await lapse(page, 300)
+  await holdClock(page)
+  const rest = () =>
+    expect(async () => {
+      await page.clock.runFor(500)
+      const resting = () =>
+        (window as unknown as { pianomeisterAtRest: () => boolean }).pianomeisterAtRest()
+      expect(await page.evaluate(resting)).toBe(true)
+    }).toPass({ timeout: 30_000 })
+  await rest()
   const still = await rendered(page)
   expect(still).toBeGreaterThan(0)
-  await lapse(page, 1000)
+  await page.clock.runFor(1000)
   expect(await rendered(page)).toBe(still)
 
   // A resize renders the new size once.
   await page.setViewportSize({ width: 1200, height: 800 })
-  await expect.poll(() => rendered(page)).toBeGreaterThan(still)
-  await lapse(page, 300)
+  await expect(async () => {
+    await page.clock.runFor(50)
+    expect(await rendered(page)).toBeGreaterThan(still)
+  }).toPass()
+  await rest()
   const resized = await rendered(page)
-  await lapse(page, 1000)
+  await page.clock.runFor(1000)
   expect(await rendered(page)).toBe(resized)
 
   // Resume: the loop runs again. Paused, it draws until the scene is at rest (brief decision
   // 119), a number of frames that depends on the device's speed; playing, it draws every frame.
   await page.getByTestId('resume').click()
   await expect(page.getByTestId('welcome')).toHaveCount(0)
-  await expect.poll(() => rendered(page)).toBeGreaterThan(resized)
-  const resumed = await rendered(page)
+  await page.clock.runFor(100)
+  expect(await rendered(page)).toBeGreaterThan(resized)
   await page.getByTestId('play-pause').click()
-  await expect.poll(() => rendered(page)).toBeGreaterThan(resumed + 20)
+  await page.clock.runFor(100)
+  await expect(page.getByTestId('transport-state')).toHaveText('playing')
+  const resumed = await rendered(page)
+  await page.clock.runFor(1000)
+  expect(await rendered(page)).toBeGreaterThan(resumed + 20)
   await page.getByTestId('play-pause').click()
   expect(errors).toEqual([])
 })

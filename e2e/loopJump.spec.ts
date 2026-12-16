@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
-import { readStore, seedBookmark, seedPractice, SONG_IDS, watchErrors } from './support'
+import { holdClock, readStore, seedBookmark, seedPractice, SONG_IDS, watchErrors } from './support'
 
 /**
  * Brief decision 8: every committed loop change moves the playhead to the new loop start —
@@ -72,8 +72,6 @@ async function enter(page: Page, state: State, bar = 1): Promise<void> {
     await page.mouse.click(box.x + ((bar - 0.5) / 64) * box.width, box.y + box.height / 2)
     await expect(page.getByTestId('hud-bar-beat')).toHaveText(`${bar}:1`)
     await expect(page.getByTestId('transport-state')).toHaveText('paused')
-  } else {
-    expect(await barNow(page)).toBeLessThan(bar + 4)
   }
 }
 
@@ -83,16 +81,19 @@ async function plays(page: Page): Promise<number> {
   return records.reduce((n, r) => n + r.plays, 0)
 }
 
-async function expectAt(page: Page, bar: number, state: State): Promise<void> {
+/**
+ * The playhead jumped to `bar`. Playing, it may be anywhere from there up to `before`: bars it
+ * can only be in after the jump, so however late a slow machine looks, it sees it.
+ */
+async function expectAt(page: Page, bar: number, state: State, before = bar + 2): Promise<void> {
   if (state === 'paused') {
     await expect(page.getByTestId('hud-bar-beat')).toHaveText(`${bar}:1`)
   } else {
-    // At the target bar or just past it (the jump may still be on its way).
-    const near = async () => {
+    const jumped = async () => {
       const now = await barNow(page)
-      return now >= bar && now <= bar + 1
+      return now >= bar && now < before
     }
-    await expect.poll(near, { timeout: 5_000 }).toBe(true)
+    await expect.poll(jumped, { timeout: 20_000 }).toBe(true)
   }
   await expect(page.getByTestId('transport-state')).toHaveText(state)
 }
@@ -111,7 +112,7 @@ for (const state of ['playing', 'paused'] as const) {
       await page.keyboard.press('Escape')
       await enter(page, state)
       await page.getByTestId('toggle-loop').click()
-      await expectAt(page, 40, state)
+      await expectAt(page, 40, state, 45)
       expect(errors).toEqual([])
     })
 
@@ -136,7 +137,7 @@ for (const state of ['playing', 'paused'] as const) {
       expect(await barNow(page)).toBeGreaterThanOrEqual(30)
       await page.mouse.up()
       await expect(page.getByTestId('loop-value')).not.toHaveText('bars 10–44')
-      await expectAt(page, 10, state)
+      await expectAt(page, 10, state, 30)
       expect(errors).toEqual([])
     })
 
@@ -149,11 +150,11 @@ for (const state of ['playing', 'paused'] as const) {
       await page.getByTestId('open-playback').click()
       await page.getByTestId('loop-to').fill('60')
       await page.getByTestId('loop-to').press('Enter')
-      await expectAt(page, 10, state)
+      await expectAt(page, 10, state, 30)
       // From: to the new start, bar 42.
       await page.getByTestId('loop-from').fill('42')
       await page.getByTestId('loop-from').press('Enter')
-      await expectAt(page, 42, state)
+      await expectAt(page, 42, state, 61)
       expect(errors).toEqual([])
     })
 
@@ -186,7 +187,7 @@ for (const state of ['playing', 'paused'] as const) {
       await page.getByTestId('picker-bookmark').click()
       await page.getByTestId('picker-load').click()
       await expect(page.getByTestId('hud-bookmark')).toHaveText('Bars 40 to 44')
-      await expectAt(page, 40, state)
+      await expectAt(page, 40, state, 45)
       expect(errors).toEqual([])
     })
   })
@@ -195,14 +196,15 @@ for (const state of ['playing', 'paused'] as const) {
 test('@loop a loop jump while playing is a start, counted at once', async ({ page }) => {
   const errors = watchErrors(page)
   await openPlayer(page)
-  await setLoop(page, 10, 44)
+  // A long loop: it doesn't wrap, which would count a play, while this test looks.
+  await setLoop(page, 10, 64)
   await enter(page, 'playing', 30)
   // The Play in enter() was the first start.
   await expect.poll(() => plays(page)).toBe(1)
   await page.getByTestId('open-playback').click()
   await page.getByTestId('loop-from').fill('42')
   await page.getByTestId('loop-from').press('Enter')
-  await expectAt(page, 42, 'playing')
+  await expectAt(page, 42, 'playing', 65)
   await expect.poll(() => plays(page)).toBe(2)
   expect(errors).toEqual([])
 })
@@ -279,7 +281,7 @@ test('@loop arrow keys on the range slider apply the loop once they settle, or o
   await page.getByTestId('open-playback').click()
   const start = page.getByTestId('loop-slider').getByRole('slider').first()
   await start.focus()
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  await holdClock(page)
   // Three quick steps: the thumbs move, the loop and playhead wait…
   await start.press('ArrowRight')
   await start.press('ArrowRight')

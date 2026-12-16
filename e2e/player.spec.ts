@@ -4,6 +4,7 @@ import { SETTINGS_VERSION } from '../src/core/settings/loadSettings'
 
 import {
   EMPTY_STORAGE,
+  holdClock,
   nudge,
   openSidebarSection,
   resetButton,
@@ -411,8 +412,8 @@ test('@player while playing, idle controls fade out and any activity brings them
   page,
 }) => {
   const errors = watchErrors(page)
-  // A fake clock that runs in real time until the test jumps it past the idle delay, so the
-  // test never depends on how long a slow (software-rendered) frame takes.
+  // The page's clock is the test's, so nothing depends on how long a slow (software-rendered)
+  // frame takes.
   await page.clock.install()
   await page.goto('./#/')
   await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 30_000 })
@@ -440,12 +441,14 @@ test('@player while playing, idle controls fade out and any activity brings them
 
   await page.getByTestId('play-pause').click()
   await expect(page.getByTestId('transport-state')).toHaveText('playing')
+  // From here time passes only when the test says so: the idle delay can't run out by itself.
+  await holdClock(page)
   // Over the controls: they stay.
-  await page.clock.fastForward(2600)
+  await page.clock.runFor(2600)
   await expect(controls).not.toHaveClass(/hidden/)
   // Away from them and idle: they fade out; moving the pointer brings them back.
   await page.mouse.move(640, 400)
-  await page.clock.fastForward(2600)
+  await page.clock.runFor(2600)
   await expect(controls).toHaveClass(/hidden/)
   await expect(page.getByTestId('app-menu')).toHaveClass(/hidden/)
   // The timeline and the information never hide.
@@ -455,14 +458,14 @@ test('@player while playing, idle controls fade out and any activity brings them
   await page.mouse.move(660, 420)
   await expect(controls).not.toHaveClass(/hidden/)
   // A key press counts as activity too.
-  await page.clock.fastForward(2600)
+  await page.clock.runFor(2600)
   await expect(controls).toHaveClass(/hidden/)
   await page.keyboard.press('Shift')
   await expect(controls).not.toHaveClass(/hidden/)
 
   // A popover open keeps them.
   await page.getByTestId('open-playback').click()
-  await page.clock.fastForward(2600)
+  await page.clock.runFor(2600)
   await expect(controls).not.toHaveClass(/hidden/)
   await page.keyboard.press('Escape')
   // Focus on a playfield panel control keeps them.
@@ -470,9 +473,10 @@ test('@player while playing, idle controls fade out and any activity brings them
   await page.getByTestId('sidebar-tab-look').click()
   await page.getByTestId('accordion-lines').focus()
   await page.mouse.move(640, 400)
-  await page.clock.fastForward(2600)
+  await page.clock.runFor(2600)
   await expect(controls).not.toHaveClass(/hidden/)
   await page.getByTestId('play-pause').click()
+  await page.clock.runFor(100)
   await expect(page.getByTestId('transport-state')).toHaveText('paused')
   expect(errors).toEqual([])
 })
@@ -557,31 +561,39 @@ test('@player while playing, the player renders only when the HUD changes; the t
   await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 30_000 })
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page.getByTestId('transport-state')).toHaveText('playing')
+  // Frame by frame until the HUD has changed ten times, however fast the machine draws.
   const seen = await page.evaluate(async () => {
-    const renders = (window as unknown as { pianomeisterPlayerRenders: () => number })
-      .pianomeisterPlayerRenders
+    const w = window as unknown as {
+      pianomeisterPlayerRenders: () => number
+      pianomeisterTiming: { position: () => number }
+    }
     const carrier = document.querySelector('[data-testid="timeline-head"]')?.parentElement
     if (carrier === null || carrier === undefined) throw new Error('no timeline thumb')
-    const start = renders()
-    let frames = 0
-    let moves = 0
+    const hud = () =>
+      ['hud-bar-beat', 'hud-position', 'hud-bpm']
+        .map((id) => document.querySelector(`[data-testid="${id}"]`)?.textContent)
+        .join('|')
+    const start = w.pianomeisterPlayerRenders()
+    const out = { renders: 0, changes: 0, frames: 0, moves: 0 }
+    let shown = hud()
     let last = carrier.style.transform
-    const end = performance.now() + 2000
     await new Promise<void>((resolve) => {
       const step = () => {
-        frames++
-        if (carrier.style.transform !== last) moves++
+        out.frames++
+        if (carrier.style.transform !== last) out.moves++
         last = carrier.style.transform
-        if (performance.now() < end) requestAnimationFrame(step)
+        if (hud() !== shown) out.changes++
+        shown = hud()
+        if (out.changes < 10) requestAnimationFrame(step)
         else resolve()
       }
       requestAnimationFrame(step)
     })
-    return { renders: renders() - start, frames, moves }
+    return { ...out, renders: w.pianomeisterPlayerRenders() - start }
   })
-  // The Minuet's beat changes about 4 times a second and the time once: well under 1 in 4 frames.
+  // One render for each change of the HUD, give or take the one under way at either end.
   expect(seen.renders).toBeGreaterThan(0)
-  expect(seen.renders).toBeLessThan(seen.frames / 4)
+  expect(seen.renders).toBeLessThanOrEqual(seen.changes + 2)
   expect(seen.moves).toBeGreaterThan(seen.frames / 2)
 })
 
@@ -625,6 +637,8 @@ test('@player the HUD: bar:beat with upward beat dots, tempo and time, values be
 test('@player the bar:beat colon never moves as the numbers change', async ({ page }) => {
   await page.goto('./#/')
   await expect(page.getByTestId('hud-bars')).toHaveText('64')
+  // A web font arriving between two measurements would move the colon.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
   const timeline = page.getByTestId('timeline')
   const colonX = async (bar: number) => {
     await expect(page.getByTestId('hud-bar')).toHaveText(String(bar))
@@ -691,10 +705,17 @@ test('@player during a count-in the HUD shows the target bar dimmed and the dots
   await page.keyboard.press('Escape')
   await page.getByTestId('play-pause').click()
   const counter = page.getByTestId('hud-counter')
-  await expect(counter).toHaveAttribute('data-pre-roll', 'true')
-  await expect(page.getByTestId('hud-bar-beat')).toHaveText('3:1')
+  // All read at one moment of the count-in, which lasts only 3.8 s.
+  const during = await page.waitForFunction(() => {
+    const el = document.querySelector<HTMLElement>('[data-testid="hud-counter"]')
+    if (el?.dataset.preRoll !== 'true') return null
+    return {
+      bar: document.querySelector('[data-testid="hud-bar-beat"]')?.textContent?.trim(),
+      dots: document.querySelectorAll('[data-testid="beat-dots"] .dot').length,
+    }
+  })
   // Two columns of four dots for the eight count-in beats.
-  await expect(page.getByTestId('beat-dots').locator('.dot')).toHaveCount(8)
+  expect(await during.jsonValue()).toEqual({ bar: '3:1', dots: 8 })
   await expect(counter).toHaveAttribute('data-pre-roll', 'false', { timeout: 10_000 })
   await expect(page.getByTestId('beat-dots').locator('.dot')).toHaveCount(3)
   await page.getByTestId('play-pause').click()

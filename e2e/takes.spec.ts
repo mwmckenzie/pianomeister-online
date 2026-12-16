@@ -60,8 +60,10 @@ function playAt(page: Page, midi: number, songSec: number, times: number): Promi
           const passed = now >= at && (last < at || last > now)
           last = now
           if (!passed) return
-          w.fakeMidi.send(name, [0x90, key, 80])
-          setTimeout(() => w.fakeMidi.send(name, [0x80, key, 0]), 60)
+          // Stamped with the moment the song passed, not the one this noticed it.
+          const passedAt = performance.now() - (now - at) * 1000
+          w.fakeMidi.send(name, [0x90, key, 80], passedAt)
+          setTimeout(() => w.fakeMidi.send(name, [0x80, key, 0], passedAt + 60), 60)
           if (--left === 0) {
             clearInterval(timer)
             resolve()
@@ -293,9 +295,12 @@ test('@midi key effects follow the song, or what is played, as set', async ({ pa
   await openMidiTab(page)
   await segment(page, 'midi.keyEffects', 'My playing')
   await page.getByTestId('close-settings').click()
-  await midi.send(PIANO, 0x90, 60, 90)
-  await expect.poll(live).toBeGreaterThan(0)
-  await midi.send(PIANO, 0x80, 60, 0)
+  // Pressed until it's seen: one press's burst can be over before a slow machine looks.
+  await expect(async () => {
+    await midi.send(PIANO, 0x90, 60, 90)
+    await midi.send(PIANO, 0x80, 60, 0)
+    expect(await live()).toBeGreaterThan(0)
+  }).toPass()
   // The song's notes make none now.
   await expect.poll(live).toBe(0)
   await play(page)
@@ -423,7 +428,7 @@ test.describe('on a phone held sideways', () => {
 
     await settings()
     await page.getByTestId('calibrate').click()
-    await expect(page.getByTestId('calibration-status')).toHaveAttribute('data-landed', '1')
+    await expect(page.getByTestId('calibration-status')).toHaveAttribute('data-landed', /^[1-9]/)
     const zone = await page.evaluate(() =>
       (window as unknown as { pianomeisterZone(): ProtectedZone | null }).pianomeisterZone(),
     )

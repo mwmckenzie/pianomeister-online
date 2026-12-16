@@ -242,7 +242,9 @@ test('@offline an update installs while a song plays, waits for Reload, then rep
       window as unknown as { pianomeisterOffline: { checkForUpdate: () => Promise<void> } }
     ).pianomeisterOffline.checkForUpdate(),
   )
-  await expect.poll(async () => (await offline(page))?.failedInstalls).toBeGreaterThan(0)
+  await expect
+    .poll(async () => (await offline(page))?.failedInstalls, { timeout: 60_000 })
+    .toBeGreaterThan(0)
   expect((await offline(page))?.updateReady).toBe(false)
   // No half-filled precache left: only the running build's.
   expect(
@@ -256,7 +258,7 @@ test('@offline an update installs while a song plays, waits for Reload, then rep
       window as unknown as { pianomeisterOffline: { checkForUpdate: () => Promise<void> } }
     ).pianomeisterOffline.checkForUpdate(),
   )
-  await expect.poll(async () => (await offline(page))?.updateReady).toBe(true)
+  await expect.poll(async () => (await offline(page))?.updateReady, { timeout: 60_000 }).toBe(true)
   // Playback went on: the same page, still playing, and the old build still serves it.
   expect(await page.evaluate(() => (window as { beforeUpdate?: boolean }).beforeUpdate)).toBe(true)
   await expect(page.getByTestId('transport-state')).toHaveText('playing')

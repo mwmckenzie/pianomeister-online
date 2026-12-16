@@ -31,8 +31,9 @@ async function framePlace(page: Page): Promise<{ close: number[]; title: number 
 }
 
 /** The page's frame after it has settled (its list scrolled to the selected song). */
-async function settledPlace(page: Page): Promise<{ close: number[]; title: number }> {
-  // Pages are lazy chunks: wait for this one's frame before measuring it.
+async function settledPlace(page: Page, own: string): Promise<{ close: number[]; title: number }> {
+  // Pages are lazy chunks: wait for this one, by something only it has, before measuring it.
+  await expect(page.getByTestId(own).first()).toBeVisible()
   await expect(page.locator('[data-page-close]')).toBeVisible()
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
@@ -65,7 +66,7 @@ for (const size of [
     await expect(page.getByTestId('hud-title')).toHaveText('Shell song 28')
 
     await page.goto('./#/stats')
-    const expected = await settledPlace(page)
+    const expected = await settledPlace(page, 'stats-page')
     await page.goto('./#/library')
     await expect(
       page.getByTestId('song-row').filter({
@@ -79,13 +80,13 @@ for (const size of [
       }),
     ).toBeInViewport()
     // …but the frame didn't move.
-    expect(await settledPlace(page)).toEqual(expected)
+    expect(await settledPlace(page, 'song-row')).toEqual(expected)
     await page.getByTestId('tab-bookmarks').click()
-    expect(await settledPlace(page)).toEqual(expected)
+    expect(await settledPlace(page, 'bookmark-manager')).toEqual(expected)
     await page.getByTestId('tab-playlists').click()
-    expect(await settledPlace(page)).toEqual(expected)
+    expect(await settledPlace(page, 'playlists-page')).toEqual(expected)
     await page.getByTestId('tab-library').click()
-    expect(await settledPlace(page)).toEqual(expected)
+    expect(await settledPlace(page, 'song-row')).toEqual(expected)
     // Settings opens over the player (AppPage), in the same frame.
     await page.goto('./#/')
     await expect(page.getByTestId('hud-title')).toHaveText('Shell song 28')

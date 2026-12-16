@@ -3,12 +3,19 @@ import { readFile } from 'node:fs/promises'
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
-import { MAX_PLAY_STEP_QUARTERS } from '../src/engine/model/songClock'
 import { SETTINGS_VERSION } from '../src/core/settings/loadSettings'
 
 import { CLARITY_DEMO, LONG_DEMO, openSong } from './contactSheet'
 import { LABELS_RENDER, POLISH_RENDER, POLISH_RENDER_V6 } from './pinnedQuality'
-import { choose, nudge, openSidebarSection, segment, setting, watchErrors } from './support'
+import {
+  choose,
+  nudge,
+  openSidebarSection,
+  sceneAtRest,
+  segment,
+  setting,
+  watchErrors,
+} from './support'
 
 // Each test opens its own page and settings, so the file's tests run in parallel, over every
 // worker of the shard that gets the file, not one worker in turn (milestone 11 Phase 5: CI's
@@ -29,7 +36,7 @@ async function seed(page: Page, settings: Settings) {
   )
 }
 
-async function openPlayer(page: Page, query = '') {
+async function openPlayer(page: Page, query = '?stats=1') {
   await page.goto(`./#/${query}`)
   await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
 }
@@ -51,9 +58,8 @@ async function stableFrame(page: Page): Promise<string> {
   throw new Error('The scene never settled')
 }
 
-/** Lets real time pass in the page (frames keep rendering meanwhile). */
-const pause = (page: Page, ms: number) =>
-  page.evaluate((delay) => new Promise<void>((resolve) => setTimeout(resolve, delay)), ms)
+/** Moves the page's clock on (page.clock.install() first), its frames and timers with it. */
+const pass = (page: Page, ms: number) => page.clock.runFor(ms)
 
 /** Waits for a few rendered frames. */
 async function settle(page: Page, frames = 12) {
@@ -73,8 +79,9 @@ async function settle(page: Page, frames = 12) {
  * hints, toasts) is hidden for the shot, so only the scene is compared.
  */
 async function frame(page: Page): Promise<string> {
-  // Long enough for key presses and the held glow to reach their resting state.
-  await settle(page, 30)
+  // The programs of what changed are built, and key presses and the held glow have come to rest.
+  await sceneAtRest(page)
+  await settle(page, 2)
   const hide = await page.addStyleTag({
     content: '* { visibility: hidden !important; } canvas { visibility: visible !important; }',
   })
@@ -429,22 +436,24 @@ const ANIMATED = { noteStyle: { headFill: 'hotCore', sustainFill: 'smoke' } }
 test('@looks animated fills hold still while stopped, even with full motion', async ({ page }) => {
   // Looping animation runs only while playing (brief decision 119), so the frame settles.
   const errors = watchErrors(page)
+  await page.clock.install()
   await seed(page, { ...ANIMATED, appearance: { motion: 'full' } })
   await openPlayer(page)
   // Keys and pulses from loading settle first (wall-clock fades): wait for a still frame.
   const a = await stableFrame(page)
-  await pause(page, 400)
+  await pass(page, 400)
   expect(await changedPixels(page, a, await frame(page))).toBeLessThan(50)
   expect(errors).toEqual([])
 })
 
 test('@looks reduced motion stops animated fills', async ({ page }) => {
   const errors = watchErrors(page)
+  await page.clock.install()
   await seed(page, { ...ANIMATED, appearance: { motion: 'reduced' } })
   await openPlayer(page)
   // Keys and pulses from loading settle first (wall-clock fades): wait for a still frame.
   const a = await stableFrame(page)
-  await pause(page, 400)
+  await pass(page, 400)
   expect(await changedPixels(page, a, await frame(page))).toBeLessThan(50)
   expect(errors).toEqual([])
 })
@@ -482,16 +491,17 @@ const LIVELY = {
 test('@looks a paused frame settles, then holds still', async ({ page }) => {
   test.setTimeout(90_000)
   const errors = watchErrors(page)
+  await page.clock.install()
   await seed(page, LIVELY)
   await openPlayer(page)
   await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 60_000 })
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
-  await pause(page, 2000)
+  await pass(page, 2000)
   await page.getByRole('button', { name: 'Pause', exact: true }).click()
   // Pulses, flashes and particles in flight finish, then nothing moves: wait for a still frame.
   const still = await stableFrame(page)
-  await pause(page, 500)
+  await pass(page, 500)
   expect(await changedPixels(page, still, await frame(page))).toBeLessThan(50)
   expect(errors).toEqual([])
 })
@@ -499,6 +509,7 @@ test('@looks a paused frame settles, then holds still', async ({ page }) => {
 test('@looks seeking while paused starts no pulse', async ({ page }) => {
   test.setTimeout(90_000)
   const errors = watchErrors(page)
+  await page.clock.install()
   await seed(page, LIVELY)
   await openPlayer(page)
   await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 60_000 })
@@ -506,7 +517,7 @@ test('@looks seeking while paused starts no pulse', async ({ page }) => {
     await page.getByRole('button', { name: 'Next bar' }).click()
     // Straight after the seek, a pulse would still be bright; a second later it's gone.
     const now = await frame(page)
-    await pause(page, 1000)
+    await pass(page, 1000)
     expect(await changedPixels(page, now, await frame(page))).toBeLessThan(50)
   }
   expect(errors).toEqual([])
@@ -519,47 +530,40 @@ interface LabelSnapshot {
   readonly slot: number
 }
 
-/** The overlap pass's labels on each animation frame, for `ms`, with the song's position. */
-function sampleLabels(
-  page: Page,
-  ms: number,
-): Promise<{ readonly frames: LabelSnapshot[][]; readonly at: number[] }> {
-  return page.evaluate(
-    (duration) =>
-      new Promise<{ frames: LabelSnapshot[][]; at: number[] }>((resolve) => {
-        const w = window as unknown as {
-          pianomeisterLabels: () => LabelSnapshot[]
-          pianomeisterTiming: { position: () => number }
-        }
-        const frames: LabelSnapshot[][] = []
-        const at: number[] = []
-        const end = performance.now() + duration
-        const tick = () => {
-          frames.push(w.pianomeisterLabels())
-          at.push(w.pianomeisterTiming.position())
-          if (performance.now() < end) requestAnimationFrame(tick)
-          else resolve({ frames, at })
-        }
-        requestAnimationFrame(tick)
-      }),
-    ms,
+/** The overlap pass's labels now. */
+const labelsNow = (page: Page) =>
+  page.evaluate(() =>
+    (window as unknown as { pianomeisterLabels: () => LabelSnapshot[] }).pianomeisterLabels(),
   )
+
+/**
+ * The overlap pass's labels on each frame of `seconds` of playing, at 60 fps on the capture
+ * seam's own clock: no frame is late, however slow the machine.
+ */
+function playLabels(page: Page, seconds: number): Promise<LabelSnapshot[][]> {
+  return page.evaluate((length) => {
+    const w = window as unknown as {
+      pianomeisterLabels: () => LabelSnapshot[]
+      pianomeisterCapture: Capture
+    }
+    w.pianomeisterCapture.start(1)
+    const frames: LabelSnapshot[][] = []
+    for (let i = 0; i < length * 60; i++) {
+      w.pianomeisterCapture.step(w.pianomeisterCapture.tickAt(1, i / 60), 1 / 60)
+      frames.push(w.pianomeisterLabels())
+    }
+    return frames
+  }, seconds)
 }
 
 /**
  * Changes between consecutive frames that would read as a blink or a jump: a shown label hiding,
  * a label fading out (other than its distance and handover fades, which aren't in `shown`), or a
- * stack slot changing. A frame where the song jumped is left out: the engine takes a step of more
- * than two quarter notes (a stall that long, on a slow runner) for a seek, which places every
- * label afresh by design (brief decision 114; `MAX_PLAY_STEP_QUARTERS`).
+ * stack slot changing.
  */
-function labelFlips(
-  frames: readonly LabelSnapshot[][],
-  jumped: (f: number) => boolean = () => false,
-): string[] {
+function labelFlips(frames: readonly LabelSnapshot[][]): string[] {
   const flips: string[] = []
   for (let f = 1; f < frames.length; f++) {
-    if (jumped(f)) continue
     const before = new Map((frames[f - 1] ?? []).map((l) => [l.id, l]))
     for (const label of frames[f] ?? []) {
       const prev = before.get(label.id)
@@ -578,13 +582,14 @@ async function openWithLabels(
   file = LONG_DEMO,
   title = 'Long demo',
   render: object = POLISH_RENDER,
+  query = '?stats=1',
 ) {
   await openSong(page, file, title)
   await page.evaluate(
     (value) => localStorage.setItem('pianomeister.settings', value),
     JSON.stringify({ version: SETTINGS_VERSION, settings: { names: { mode: 'notes' }, render } }),
   )
-  await page.goto('./#/?stats=1')
+  await page.goto(`./#/${query}`)
   await page.reload()
   await expect(page.getByTestId('hud-title')).toHaveText(title)
   await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 60_000 })
@@ -595,26 +600,18 @@ for (const song of [
   {
     title: 'Long demo',
     file: LONG_DEMO,
-    bpm: 132,
     check: (l: LabelSnapshot) => l.state === 'hidden',
   },
   // Chords in neighbouring lanes: stacked labels.
-  { title: 'Clarity demo', file: CLARITY_DEMO, bpm: 90, check: (l: LabelSnapshot) => l.slot > 0 },
+  { title: 'Clarity demo', file: CLARITY_DEMO, check: (l: LabelSnapshot) => l.slot > 0 },
 ] as const) {
   test(`@looks note labels never blink or jump while playing (${song.title})`, async ({ page }) => {
     test.setTimeout(120_000)
     const errors = watchErrors(page)
-    // At Lite with CI's overrides (e2e/pinnedQuality.ts): cheap frames, so few count as jumps.
-    await openWithLabels(page, song.file, song.title, LABELS_RENDER)
-    await page.getByRole('button', { name: 'Play', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
-    const { frames, at } = await sampleLabels(page, 5000)
-    await page.getByRole('button', { name: 'Pause', exact: true }).click()
-    const jumpSec = (MAX_PLAY_STEP_QUARTERS * 60) / song.bpm
-    const jumped = (f: number) => (at[f] ?? 0) - (at[f - 1] ?? 0) > jumpSec
-    expect(labelFlips(frames, jumped)).toEqual([])
-    // Nearly every frame is checked: a jump is a rare stall, not the norm.
-    expect(frames.filter((_, f) => f > 0 && jumped(f)).length).toBeLessThan(3)
+    // At Lite with CI's overrides (e2e/pinnedQuality.ts): cheap frames.
+    await openWithLabels(page, song.file, song.title, LABELS_RENDER, '?stats=1&capture=1')
+    const frames = await playLabels(page, 5)
+    expect(labelFlips(frames)).toEqual([])
     const all = frames.flat()
     expect(all.length).toBeGreaterThan(0)
     // The passage really exercises the rule (hidden labels, or stacked ones).
@@ -629,12 +626,11 @@ test('@looks a seek places note labels at once (no fades)', async ({ page }) => 
   await openWithLabels(page)
   for (let bar = 0; bar < 3; bar++) {
     await page.getByRole('button', { name: 'Next bar' }).click()
-    const {
-      frames: [first],
-    } = await sampleLabels(page, 0)
-    expect(first?.length ?? 0).toBeGreaterThan(0)
+    await sceneAtRest(page)
+    const first = await labelsNow(page)
+    expect(first.length).toBeGreaterThan(0)
     // Paused, nothing moves: every label is fully in or out straight away.
-    expect((first ?? []).filter((l) => l.shown !== 0 && l.shown !== 1)).toEqual([])
+    expect(first.filter((l) => l.shown !== 0 && l.shown !== 1)).toEqual([])
   }
   expect(errors).toEqual([])
 })
@@ -676,6 +672,17 @@ test('@looks note colours recolour the notes and the keys', async ({ page }) => 
   await openPlayer(page)
   // The baseline with the sidebar open: opening it reframes the canvas.
   await openSidebarSection(page, 'notes')
+  // Rolling cages come from a worker: every frame compared has them.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as unknown as { pianomeisterCages: () => { style: string } | null }
+          ).pianomeisterCages()?.style,
+      ),
+    )
+    .toBe('rolling')
   const before = await stableFrame(page)
   const palette = page.getByTestId('setting-notes-palette-control')
   await choose(page, palette, 'Mono')

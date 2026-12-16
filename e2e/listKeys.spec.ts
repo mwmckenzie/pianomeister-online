@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
-import { seedBookmark, seedPractice, SONG_IDS, watchErrors } from './support'
+import { holdClock, seedBookmark, seedPractice, SONG_IDS, watchErrors } from './support'
 
 /**
  * Brief decisions 90–92: list keys by role at the page level (↑/↓ the main list, Shift+↑/↓ the
@@ -226,7 +226,7 @@ test('@shortcuts four quick loop nudges show at once and apply as one jump', asy
   await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 30_000 })
   await loop40Parked(page)
   await page.getByTestId('open-playback').click()
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  await holdClock(page)
   const steps = ['loop-from-up', 'loop-to-up', 'loop-from-up', 'loop-to-up']
   for (const id of steps) {
     await page.getByTestId(id).click()
@@ -276,7 +276,7 @@ test('@shortcuts a loop nudge key with the loop off turns it on from the last ra
   await page.reload()
   await expect(page.getByTestId('hud-bars')).toHaveText('64')
   await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 30_000 })
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  await holdClock(page)
 
   const toggle = page.getByTestId('toggle-loop')
   const applied = page.getByTestId('timeline-loop')

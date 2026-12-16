@@ -79,7 +79,7 @@ test('@midi @smoke picks a keyboard, tests it, and lights its keys on the 3D key
 
   await page.getByTestId('close-settings').click()
   await expect(page.getByTestId('settings-window')).toBeHidden()
-  expect(await borderPixels(page)).toBe(0)
+  await expect.poll(() => borderPixels(page)).toBe(0)
   await midi.send(PIANO, 0x90, 100, 72)
   await expect.poll(() => borderPixels(page)).toBeGreaterThan(20)
   await midi.send(PIANO, 0x90, 100, 0)
@@ -148,6 +148,8 @@ test('@midi the input settings shape what is played', async ({ page }) => {
 test('@midi local echo plays each press once, with the song stopped', async ({ page }) => {
   const midi = await fakeMidi(page)
   await page.goto('./#/?stats=1')
+  // The sound is there once the song is read.
+  await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
   await midi.plug(PIANO)
   await openMidiTab(page)
   await pickPiano(page)
@@ -178,11 +180,13 @@ test('@midi local echo plays each press once, with the song stopped', async ({ p
 })
 
 test('@midi says when nothing arrives from the keyboard', async ({ page }) => {
+  await page.clock.install()
   const midi = await fakeMidi(page)
   await page.goto('./#/')
   await midi.plug(PIANO)
   await openMidiTab(page)
   await pickPiano(page)
+  await page.clock.fastForward(5000)
   await expect(page.getByTestId('midi-silent')).toContainText(`Nothing received from ${PIANO}`)
   await midi.send(PIANO, 0x90, 60, 80)
   await expect(page.getByTestId('midi-silent')).toBeHidden()

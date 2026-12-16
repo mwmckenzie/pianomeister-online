@@ -155,7 +155,14 @@ test('@player in the panel only the × has a tooltip, to its left', async ({ pag
   const close = page.getByTestId('docked-panel-close')
   await close.hover()
   await expect(open).toContainText('Close playback options')
-  const tip = await open.boundingBox()
-  const button = await close.boundingBox()
-  expect((tip?.x ?? 0) + (tip?.width ?? 0)).toBeLessThanOrEqual((button?.x ?? 0) + 1)
+  // It's placed a moment after it opens: beside the button, to its left.
+  await expect
+    .poll(async () => {
+      const tip = await open.boundingBox()
+      const button = await close.boundingBox()
+      if (tip === null || button === null) return null
+      const gap = button.x - (tip.x + tip.width)
+      return gap >= -1 && gap < 40
+    })
+    .toBe(true)
 })

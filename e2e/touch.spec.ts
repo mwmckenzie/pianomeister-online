@@ -15,23 +15,26 @@ import { watchErrors } from './support'
  */
 test.use({ hasTouch: true, isMobile: true, actionTimeout: 10_000 })
 
-/** The functional project's pinned render level, with the controls hiding after 1 s of no touch. */
-async function seedSettings(page: Page, lookAheadBeats?: number): Promise<void> {
+/**
+ * The functional project's pinned render level. The controls stay unless `hide`: then they go
+ * after 1 s of no touch, which a slow machine can use up between any two steps.
+ */
+async function seedSettings(page: Page, lookAheadBeats?: number, hide = false): Promise<void> {
   await page.addInitScript(
     (value) => localStorage.setItem('pianomeister.settings', value),
     JSON.stringify({
       version: 6,
       settings: {
         render: CHROMIUM_RENDER_V6,
-        appearance: { homeOnNewSession: false, hideControls: true, hideControlsAfter: 1 },
+        appearance: { homeOnNewSession: false, hideControls: hide, hideControlsAfter: 1 },
         ...(lookAheadBeats === undefined ? {} : { highway: { lookAheadBeats } }),
       },
     }),
   )
 }
 
-async function openPlayer(page: Page, lookAheadBeats?: number): Promise<void> {
-  await seedSettings(page, lookAheadBeats)
+async function openPlayer(page: Page, lookAheadBeats?: number, hide = false): Promise<void> {
+  await seedSettings(page, lookAheadBeats, hide)
   await page.goto('./#/?stats=1')
   await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
   await expect(page.getByTestId('sample-status')).toHaveClass(/visually-hidden/)
@@ -55,10 +58,10 @@ async function resizeTo(page: Page, size: { width: number; height: number }): Pr
 
 /** Canon in D (4/4, the tight case: two bars are 8 of the 10 look-ahead beats), at a desktop
  * size through the picker, then back to the phone's. */
-async function openCanon(page: Page, lookAheadBeats?: number): Promise<void> {
+async function openCanon(page: Page, lookAheadBeats?: number, hide = false): Promise<void> {
   const phone = page.viewportSize()
   await page.setViewportSize({ width: 1280, height: 800 })
-  await openPlayer(page, lookAheadBeats)
+  await openPlayer(page, lookAheadBeats, hide)
   await page.getByTestId('open-picker').click()
   await page.getByTestId('song-picker').getByText('Canon in D', { exact: true }).click()
   await page.getByRole('button', { name: 'Load full song' }).click()
@@ -150,8 +153,8 @@ const fadedBand = (page: Page): Record<string, Locator> => ({
  * y 76), and the HUD clear of the zone, in this meter at this look-ahead.
  */
 async function holdsTopBand(page: Page, meter: '3/4' | '4/4', lookAhead: number): Promise<void> {
-  if (meter === '4/4') await openCanon(page, lookAhead)
-  else await openPlayer(page, lookAhead)
+  if (meter === '4/4') await openCanon(page, lookAhead, true)
+  else await openPlayer(page, lookAhead, true)
   for (const [name, bottom] of Object.entries(await bottoms(bandTargets(page)))) {
     expect(bottom, name).toBeLessThanOrEqual(PHONE_LANDSCAPE_TOP_BAND)
   }
@@ -205,6 +208,18 @@ for (const viewport of LANDSCAPE) {
     test('@touch the app drawer keeps playing, and closes itself when the controls hide', async ({
       page,
     }) => {
+      await openPlayer(page, undefined, true)
+      await play(page)
+      await page.getByTestId('open-app-drawer').tap()
+      // No touch for the auto-hide time: back to ☰.
+      await expect(page.getByTestId('player-controls').first()).toHaveClass(/hidden/)
+      await expect(page.getByTestId('app-drawer')).toBeHidden()
+      await expect(page.getByTestId('transport-state')).toHaveText('playing')
+    })
+
+    test('@touch an item of the app drawer leaves for its place, with the song playing till then', async ({
+      page,
+    }) => {
       await openPlayer(page)
       await play(page)
       await page.getByTestId('open-app-drawer').tap()
@@ -212,11 +227,6 @@ for (const viewport of LANDSCAPE) {
       await expect(drawer).toBeVisible()
       await expect(drawer.getByTestId('drawer-settings')).toHaveText('Settings')
       await expect(page.getByTestId('transport-state')).toHaveText('playing')
-      // No touch for the auto-hide time: back to ☰.
-      await expect(drawer).toBeHidden()
-      await expect(page.getByTestId('transport-state')).toHaveText('playing')
-      // An item leaves for its place and shuts the drawer.
-      await page.getByTestId('open-app-drawer').tap()
       await drawer.getByTestId('drawer-library').tap()
       await expect(page).toHaveURL(/#\/library/)
     })
@@ -224,7 +234,7 @@ for (const viewport of LANDSCAPE) {
     test('@touch the tools drawer: tempo by the Settings step, and faded to three tools while playing', async ({
       page,
     }) => {
-      await openPlayer(page)
+      await openPlayer(page, undefined, true)
       await page.getByTestId('open-tools-drawer').tap()
       const drawer = page.getByTestId('tools-drawer')
       await expect(drawer).toBeVisible()
@@ -351,6 +361,12 @@ for (const viewport of PORTRAIT) {
       await page.getByTestId('play-pause').tap()
       await expect(page.getByTestId('transport-state')).not.toHaveText('playing')
       expect(await crossing(page, hudTargets(page))).toEqual([])
+    })
+
+    test('@touch portrait: the faded tools keep out of the zone, and ☰ steps aside', async ({
+      page,
+    }) => {
+      await openPlayer(page, undefined, true)
       await fadeTools(page)
       expect(await crossing(page, fadedTargets(page))).toEqual([])
       // ☰ steps aside while the tools are faded; a touch brings it back.

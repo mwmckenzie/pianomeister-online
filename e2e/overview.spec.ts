@@ -3,11 +3,14 @@ import { expect, test } from './fixtures'
 
 import {
   choose,
+  holdClock,
   openSidebarSection,
   readStore,
+  sceneAtRest,
   seedBookmark,
   seedPractice,
   setLoopBars,
+  stillShot,
   watchErrors,
 } from './support'
 
@@ -127,8 +130,11 @@ test('@loop Save as bookmark from a selection saves it without loading it; the s
   page,
 }) => {
   const errors = watchErrors(page)
+  // A toast with actions stays 6 s: on the test's clock, so it's still there at the end.
+  await page.clock.install()
   await openPlayer(page)
   await openStrip(page)
+  await holdClock(page)
   await drag(page, await barPoint(page, 41), await barPoint(page, 48))
   await page.getByTestId('selection-save').click()
   const name = 'Bars 41–48 · 100% · both hands · no pre-roll'
@@ -360,12 +366,15 @@ test('@loop the Loop editor menu item opens the editor, from Welcome too', async
 
 test('@loop the piano roll follows the Note colours setting', async ({ page }) => {
   const errors = watchErrors(page)
-  await openPlayer(page)
+  await page.goto('./#/?stats=1')
+  await expect(page.getByTestId('hud-bars')).toHaveText('64')
+  await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 30_000 })
   // Sidebar first: the strip's width follows the playfield panel.
   await openSidebarSection(page, 'notes')
   await openStrip(page)
   const roll = page.getByTestId('overview-strip').getByTestId('roll')
-  const before = await roll.screenshot()
+  await sceneAtRest(page)
+  const before = await stillShot(roll)
   await choose(page, page.getByTestId('setting-notes-palette-control'), 'Mono')
   await expect.poll(async () => (await roll.screenshot()).equals(before)).toBe(false)
   await choose(page, page.getByTestId('setting-notes-palette-control'), 'Default')

@@ -79,9 +79,32 @@ const barOf = async (page: Page) =>
     10,
   )
 
+/** Waits until the loop has wrapped `count` times more: the position going back, in the page. */
+const wraps = (page: Page, count: number) =>
+  page.evaluate(
+    (n) =>
+      new Promise<void>((resolve) => {
+        const { position } = (
+          window as unknown as { pianomeisterTiming: { position: () => number } }
+        ).pianomeisterTiming
+        let last = position()
+        let left = n
+        const timer = setInterval(() => {
+          const now = position()
+          if (now < last && --left === 0) {
+            clearInterval(timer)
+            resolve()
+          }
+          last = now
+        }, 50)
+      }),
+    count,
+  )
+
 test('@player the first pass plays as "Basic piano"; the full piano takes over mid-song, no note started twice', async ({
   page,
 }) => {
+  test.setTimeout(150_000)
   const errors = watchErrors(page)
   const samples = await holdSamples(page, FIRST_PASS_FILES)
   await page.goto('./#/?stats=1')
@@ -119,6 +142,7 @@ test('@player the first pass plays as "Basic piano"; the full piano takes over m
 test('@player @loop the full piano takes over inside a one-bar loop; it keeps wrapping, no note started twice', async ({
   page,
 }) => {
+  test.setTimeout(150_000)
   const errors = watchErrors(page)
   const samples = await holdSamples(page, FIRST_PASS_FILES)
   await page.goto('./#/?stats=1')
@@ -138,14 +162,11 @@ test('@player @loop the full piano takes over inside a one-bar loop; it keeps wr
 
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page.getByTestId('transport-state')).toHaveText('playing')
-  await expect(page.getByTestId('hud-bar-beat')).toHaveText(/^2:3/)
+  await wraps(page, 1)
   await samples.release()
   await expect(status(page)).toHaveText('loaded', { timeout: 30_000 })
   // Two more wraps after the swap (a bar is about 1.4 s).
-  for (let i = 0; i < 2; i++) {
-    await expect(page.getByTestId('hud-bar-beat')).toHaveText(/^2:1/)
-    await expect(page.getByTestId('hud-bar-beat')).toHaveText(/^2:3/)
-  }
+  await wraps(page, 2)
   expect((await starts(page))?.doubled).toBe(0)
   expect(errors).toEqual([])
 })
@@ -153,7 +174,7 @@ test('@player @loop the full piano takes over inside a one-bar loop; it keeps wr
 test('@playlists listening waits for the first pass; the full piano takes over during a crossfade, no note started twice', async ({
   page,
 }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(150_000)
   const errors = watchErrors(page)
   // `listening()` in the page, for the evaluates below.
   await page.addInitScript(() => {
@@ -178,6 +199,12 @@ test('@playlists listening waits for the first pass; the full piano takes over d
         lastPlayedAt: null,
       },
     ],
+  })
+  // The longest crossfade: room for the swap inside it, on a slow machine too.
+  await page.evaluate(() => {
+    const stored = JSON.parse(localStorage.getItem('pianomeister.settings') ?? '{}')
+    stored.settings = { ...stored.settings, audio: { ...stored.settings?.audio, crossfade: 8 } }
+    localStorage.setItem('pianomeister.settings', JSON.stringify(stored))
   })
   // Every sample held: nothing plays yet.
   const samples = await holdSamples(page, 0)
@@ -211,22 +238,36 @@ test('@playlists listening waits for the first pass; the full piano takes over d
     .poll(() => page.evaluate(() => listening().state()?.parts[0]?.endSec ?? 0))
     .toBeGreaterThan(0)
   const end = await page.evaluate(() => listening().state()?.parts[0]?.endSec ?? 0)
-  await page.evaluate((s) => listening().seek(s - 12), end)
+  await page.evaluate((s) => listening().seek(s - 20), end)
   await page.keyboard.press('Space')
   await expect(page.getByTestId('transport-state')).toHaveText('playing')
   await expect.poll(() => page.evaluate(() => listening().state()?.parts.length ?? 0)).toBe(2)
   const seam = await page.evaluate(() => listening().state()?.parts[1]?.startSec ?? 0)
-  await expect
-    .poll(() => page.evaluate(() => listening().position()), { timeout: 20_000 })
-    .toBeGreaterThan(seam + 0.2)
+  // Looked at in the page, every frame, so the moment isn't missed between two questions.
+  await page.waitForFunction((s) => listening().position() > s + 0.2, seam, { timeout: 40_000 })
+  const swapped = page.waitForFunction(
+    () => {
+      const { pianomeisterSamples } = window as unknown as {
+        pianomeisterSamples: { stage: () => string | null }
+      }
+      if (pianomeisterSamples.stage() !== 'full') return null
+      return { position: listening().position(), parts: listening().state()?.parts.length }
+    },
+    undefined,
+    { timeout: 30_000 },
+  )
   await samples.release()
-  await expect.poll(stage, { timeout: 30_000 }).toBe('full')
   // Swapped while both songs played.
-  expect(await page.evaluate(() => listening().position())).toBeLessThan(end)
+  const swap = (await (await swapped).jsonValue()) as { position: number; parts: number }
+  expect(swap.parts).toBe(2)
+  expect(swap.position).toBeLessThan(end)
   // Into the next song, still playing.
-  await expect
-    .poll(() => page.evaluate(() => listening().state()?.current ?? 0), { timeout: 20_000 })
-    .toBe(1)
+  const playingSong = () =>
+    page.evaluate(() => {
+      const state = listening().state()
+      return state?.parts[state.current]?.songId
+    })
+  await expect.poll(playingSong, { timeout: 30_000 }).toBe(SONG_IDS.canon)
   await expect(page.getByTestId('transport-state')).toHaveText('playing')
   expect((await starts(page))?.doubled).toBe(0)
   expect(errors).toEqual([])
@@ -235,6 +276,7 @@ test('@playlists listening waits for the first pass; the full piano takes over d
 test('@player the first pass is 29 files: "Basic piano" and Play once they are in, the rest held', async ({
   page,
 }) => {
+  test.setTimeout(150_000)
   const samples = await holdSamples(page, 0)
   await page.goto('./#/?stats=1')
   await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')

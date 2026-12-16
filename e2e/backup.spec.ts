@@ -229,10 +229,15 @@ test('@library export, clear storage, import: bookmarks and stats come back; imp
   await expect(page.getByTestId('song-row').first()).toBeVisible()
   expect(await bookmarkNames(page)).toEqual([])
 
+  const summary = page.getByTestId('import-summary')
+  let said = '-'
   for (let round = 0; round < 2; round++) {
     await importBackup(page, path)
     await page.getByTestId('collision-confirm').click()
-    await expect(page.getByTestId('import-summary')).toBeVisible()
+    // Each round's own: the summary of the round before stays until the new one is done.
+    await expect(summary).toHaveText(/\S/)
+    await expect(summary).not.toHaveText(said)
+    said = (await summary.textContent()) ?? ''
   }
   expect(await bookmarkNames(page)).toEqual(['A'])
   expect(await readStore(page, 'playRecords')).toHaveLength(1)

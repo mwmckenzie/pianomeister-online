@@ -2,9 +2,19 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from './fixtures'
 import { CHROMIUM_RENDER_V6 } from './pinnedQuality'
-import { nudge, openSidebarSection, SONG_IDS, seedPractice, watchErrors } from './support'
+import {
+  holdClock,
+  nudge,
+  openSidebarSection,
+  SONG_IDS,
+  seedPractice,
+  watchErrors,
+} from './support'
 
-/** Milestone 11, Phase 1a: nothing is drawn while nothing moves. */
+/**
+ * Milestone 11, Phase 1a: nothing is drawn while nothing moves. The page's clock is the test's:
+ * frames come only with runFor, so no check depends on how fast the machine draws.
+ */
 
 interface Seams {
   readonly pianomeisterEngineStats: () => {
@@ -14,6 +24,8 @@ interface Seams {
   }
   readonly pianomeisterRenderInfo: () => { readonly programs: number }
   readonly pianomeisterRedraw: () => void
+  readonly pianomeisterAtRest: () => boolean
+  readonly pianomeisterTiming: { readonly position: () => number }
   readonly pianomeisterParticles: () => {
     readonly particles: { readonly live: number }
     readonly smoke: { readonly live: number }
@@ -27,26 +39,18 @@ const seam = <T>(page: Page, read: (w: Seams) => T): Promise<T> =>
 const rendered = (page: Page) => seam(page, (w) => w.pianomeisterEngineStats().rendered)
 const programs = (page: Page) => seam(page, (w) => w.pianomeisterRenderInfo().programs)
 
-const lapse = (page: Page, ms: number) =>
-  page.evaluate((delay) => new Promise<void>((resolve) => setTimeout(resolve, delay)), ms)
-
-/** Waits until no frame is drawn for half a second; the count then. */
+/** Lets the page's clock run until the scene is at rest; the frames drawn by then. */
 async function rest(page: Page): Promise<number> {
-  let last = -1
-  await expect
-    .poll(
-      async () => {
-        const before = last
-        last = await rendered(page)
-        return last === before
-      },
-      { intervals: [500], timeout: 20_000 },
-    )
-    .toBe(true)
-  return last
+  await expect(async () => {
+    await page.clock.runFor(500)
+    expect(await seam(page, (w) => w.pianomeisterAtRest())).toBe(true)
+  }).toPass({ timeout: 30_000 })
+  return rendered(page)
 }
 
 async function open(page: Page, look: 'default' | 'particles' = 'default'): Promise<void> {
+  // Before the frame counter below, which then counts this clock's frames.
+  await page.clock.install()
   await page.addInitScript(
     ({ particles, render }) => {
       const raf = window.requestAnimationFrame.bind(window)
@@ -69,13 +73,29 @@ async function open(page: Page, look: 'default' | 'particles' = 'default'): Prom
     { particles: look === 'particles', render: CHROMIUM_RENDER_V6 },
   )
   await page.goto('./#/?stats=1')
-  await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 60_000 })
+  await settled(page)
 }
 
+/** Loaded, and the clock held. */
+async function settled(page: Page): Promise<void> {
+  await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 60_000 })
+  await holdClock(page)
+}
+
+/** Waits until the song moves: Play first wakes the sound, which takes its own time. */
+async function moving(page: Page): Promise<void> {
+  const position = () => seam(page, (w) => w.pianomeisterTiming.position())
+  const from = await position()
+  await expect.poll(position).toBeGreaterThan(from)
+}
+
+/** Plays for this many frames of the page's clock. */
 async function playFor(page: Page, frames: number): Promise<void> {
   const from = await rendered(page)
   await page.getByTestId('play-pause').click()
-  await expect.poll(() => rendered(page)).toBeGreaterThan(from + frames)
+  await moving(page)
+  await page.clock.runFor(frames * 17)
+  expect(await rendered(page)).toBeGreaterThan(from + frames / 2)
 }
 
 test('@player @smoke at rest nothing is drawn, and the HUD asks for no frames', async ({
@@ -85,14 +105,14 @@ test('@player @smoke at rest nothing is drawn, and the HUD asks for no frames', 
   await open(page)
   const stopped = await rest(page)
   const asked = await seam(page, (w) => w.frameRequests())
-  await lapse(page, 1000)
+  await page.clock.runFor(1000)
   expect(await rendered(page)).toBe(stopped)
   expect(await seam(page, (w) => w.frameRequests())).toBe(asked)
 
   await playFor(page, 20)
   await page.getByTestId('play-pause').click()
   const paused = await rest(page)
-  await lapse(page, 1000)
+  await page.clock.runFor(1000)
   expect(await rendered(page)).toBe(paused)
   expect(errors).toEqual([])
 })
@@ -111,17 +131,23 @@ test('@player paused, a seek, a setting, a resize and a redraw each draw, then r
   for (const [name, change] of changes) {
     const before = await rest(page)
     await change()
-    await expect.poll(() => rendered(page), name).toBeGreaterThan(before)
+    // A resize reaches the page a moment later, by itself.
+    await expect(async () => {
+      await page.clock.runFor(50)
+      expect(await rendered(page)).toBeGreaterThan(before)
+    }, name).toPass()
     expect((await rest(page)) - before, name).toBeLessThan(120)
   }
   const bar = await page.getByTestId('hud-bar').textContent()
   await page.keyboard.press('ArrowRight')
+  await page.clock.runFor(50)
   // The HUD, at rest, follows the seek.
   await expect(page.getByTestId('hud-bar')).not.toHaveText(bar ?? '')
   await openSidebarSection(page, 'camera')
   const before = await rest(page)
   await nudge(page, 'camera.tiltDeg', 'ArrowRight')
-  await expect.poll(() => rendered(page)).toBeGreaterThan(before)
+  await page.clock.runFor(50)
+  expect(await rendered(page)).toBeGreaterThan(before)
 })
 
 test('@player what rest leaves on screen is what a later frame would show', async ({ page }) => {
@@ -136,7 +162,7 @@ test('@player what rest leaves on screen is what a later frame would show', asyn
   expect(live).toBe(0)
   const at = { clip: { x: 300, y: 200, width: 600, height: 500 } }
   const settled = await page.screenshot(at)
-  await lapse(page, 1500)
+  await page.clock.runFor(1500)
   for (let i = 0; i < 3; i++) {
     await seam(page, (w) => w.pianomeisterRedraw())
     await rest(page)
@@ -159,36 +185,28 @@ test('@player playing on after a rest draws at once, compiles nothing and skips 
       const { frames, averageIntervalMs } = w.pianomeisterEngineStats()
       return frames * averageIntervalMs
     })
+  await page.clock.runFor(4000)
   const stepped = await steps()
-  await lapse(page, 4000)
-  // The song's position across the resume, read in the same task as the frames: the checks
-  // below take as long as they take, and playback goes on meanwhile.
-  const { longest, played, wallMs } = await page.evaluate(
-    () =>
-      new Promise<{ longest: number; played: number; wallMs: number }>((resolve) => {
-        const timing = (window as unknown as { pianomeisterTiming: { position: () => number } })
-          .pianomeisterTiming
-        const button = document.querySelector<HTMLElement>('[data-testid="play-pause"]')
-        const from = timing.position()
-        const began = performance.now()
-        button?.click()
-        let last = began
-        let most = 0
-        let n = 0
-        const step = () => {
-          const now = performance.now()
-          most = Math.max(most, now - last)
-          last = now
-          if (++n < 20) requestAnimationFrame(step)
-          else resolve({ longest: most, played: timing.position() - from, wallMs: now - began })
-        }
-        requestAnimationFrame(step)
-      }),
-  )
-  expect(longest).toBeLessThan(250)
-  // The four seconds at rest weren't played: the song moved no further than the time since
-  // the click (at 100 %), plus a frame's rounding.
-  expect(played).toBeLessThan(wallMs / 1000 + 0.05)
+  // The song's position across the resume, read in the same task as the click.
+  const position = () => seam(page, (w) => w.pianomeisterTiming.position())
+  const parked = await position()
+  const { before, after } = await page.evaluate(() => {
+    const timing = (window as unknown as { pianomeisterTiming: { position: () => number } })
+      .pianomeisterTiming
+    const button = document.querySelector<HTMLElement>('[data-testid="play-pause"]')
+    const from = timing.position()
+    button?.click()
+    return { before: from, after: timing.position() }
+  })
+  // The four seconds at rest weren't played.
+  expect(before).toBe(parked)
+  expect(after - before).toBeLessThan(0.1)
+  // The very next frame draws, and nothing is compiled for it.
+  await moving(page)
+  await page.clock.runFor(34)
+  expect(await rendered(page)).toBeGreaterThan(still)
+  await page.clock.runFor(340)
+  await expect(page.getByTestId('transport-state')).toHaveText('playing')
   expect(await rendered(page)).toBeGreaterThan(still + 5)
   expect(await programs(page)).toBe(compiled)
   // The engine's clock didn't take the rest for one long step.
@@ -213,8 +231,9 @@ test('@playlists listening, paused, rests; its HUD follows a seek', async ({ pag
       },
     ],
   })
+  await page.clock.resume()
   await page.reload()
-  await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 60_000 })
+  await settled(page)
   await page.getByTestId('stage').click({ position: { x: 640, y: 500 } })
   const from = await rendered(page)
   await page.evaluate(() =>
@@ -222,11 +241,17 @@ test('@playlists listening, paused, rests; its HUD follows a seek', async ({ pag
       window as unknown as { pianomeisterListening: { play: (id: string) => void } }
     ).pianomeisterListening.play('p'),
   )
-  await expect.poll(() => rendered(page)).toBeGreaterThan(from + 60)
+  // Once both songs are read, it plays.
+  await expect(async () => {
+    await page.clock.runFor(100)
+    expect(await rendered(page)).toBeGreaterThan(from + 5)
+  }).toPass()
+  await page.clock.runFor(1500)
+  expect(await rendered(page)).toBeGreaterThan(from + 60)
   await page.keyboard.press('Space')
   const still = await rest(page)
   const asked = await seam(page, (w) => w.frameRequests())
-  await lapse(page, 1000)
+  await page.clock.runFor(1000)
   expect(await rendered(page)).toBe(still)
   expect(await seam(page, (w) => w.frameRequests())).toBe(asked)
   await page.evaluate(() =>
@@ -234,5 +259,6 @@ test('@playlists listening, paused, rests; its HUD follows a seek', async ({ pag
       window as unknown as { pianomeisterListening: { seek: (s: number) => void } }
     ).pianomeisterListening.seek(12),
   )
-  await expect.poll(() => rendered(page)).toBeGreaterThan(still)
+  await page.clock.runFor(100)
+  expect(await rendered(page)).toBeGreaterThan(still)
 })
