@@ -10,6 +10,7 @@ import type { SettingOverride } from '../components/SettingOverride'
 import { resetTooltipsKey } from '../components/resetTooltipsKey'
 import SettingRow from '../components/SettingRow.vue'
 import { usePracticeStore } from '../stores/practiceStore'
+import { useYouPlayStore } from '../stores/youPlayStore'
 import DockedPanel from './DockedPanel.vue'
 import LoopSection from './LoopSection.vue'
 import TempoSection from './TempoSection.vue'
@@ -50,6 +51,19 @@ const KEYBOARD_CHOICES = [
   { value: 'full', label: 'Full 88' },
 ] as const
 const practice = usePracticeStore()
+/** Which hands the player plays on their MIDI keyboard (milestone 17): silent in the song. */
+const youPlay = useYouPlayStore()
+const YOU_PLAY = [
+  { value: 'none', label: 'None' },
+  { value: 'left', label: 'Left' },
+  { value: 'right', label: 'Right' },
+  { value: 'both', label: 'Both' },
+] as const
+const youPlayNote = computed(() => {
+  if (youPlay.value === 'none') return 'Pick the hand you play: the song leaves it silent.'
+  if (youPlay.value === 'both') return 'Both hands are silent in the song while you play them.'
+  return `The ${youPlay.value} hand is silent in the song while you play it.`
+})
 // Only the × has a tooltip here (milestone 11 Phase 1d); reset icons keep their names.
 provide(resetTooltipsKey, false)
 
@@ -93,6 +107,26 @@ const backName = computed(() => practice.bookmark?.name ?? 'Full song')
 
 <template>
   <DockedPanel v-model:open="open" label="Playback options" data-testid="playback-panel">
+    <section
+      v-if="youPlay.available"
+      class="section"
+      aria-label="You play"
+      data-section="youPlay"
+      data-testid="you-play-section"
+    >
+      <h3 class="section-caps">You play</h3>
+      <div class="row">
+        <span class="label">Hand</span>
+        <SegmentedControl
+          :model-value="youPlay.value"
+          :options="YOU_PLAY"
+          label="You play"
+          data-testid="you-play"
+          @update:model-value="youPlay.set($event)"
+        />
+      </div>
+      <p class="note" data-testid="you-play-note">{{ youPlayNote }}</p>
+    </section>
     <TempoSection v-model:tempo-percent="tempoPercent" :current-bpm="currentBpm" />
     <LoopSection
       :loop="loop"
@@ -137,7 +171,9 @@ const backName = computed(() => practice.bookmark?.name ?? 'Full song')
     >
       <h3 class="section-caps">Keyboard</h3>
       <div class="row">
-        <span class="label">{{ full88 ? 'All 88 keys' : `${keyFitLabel} · the song's octaves` }}</span>
+        <span class="label">{{
+          full88 ? 'All 88 keys' : `${keyFitLabel} · the song's octaves`
+        }}</span>
         <SegmentedControl
           :model-value="full88 ? 'full' : 'fit'"
           :options="KEYBOARD_CHOICES"
@@ -179,6 +215,12 @@ const backName = computed(() => practice.bookmark?.name ?? 'Full song')
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+}
+
+.note {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--text-sm);
 }
 
 .label {

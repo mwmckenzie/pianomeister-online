@@ -7,6 +7,7 @@ import SettingRow from '../components/SettingRow.vue'
 import SettingsSection from '../components/SettingsSection.vue'
 import { formatStorage } from '../format/formatStorage'
 import { summariseImport } from '../format/summariseUploads'
+import IncludeTakes from '../library/IncludeTakes.vue'
 import { useLibraryBackup } from '../library/useLibraryBackup'
 import { useLibraryStore } from '../stores/libraryStore'
 
@@ -49,9 +50,10 @@ onMounted(() => void store.refreshStorage())
   <section class="block" aria-label="Backup">
     <h3 class="section-caps">Backup</h3>
     <p class="text">
-      Export saves your uploads and song edits in one .zip; import adds them on this or another
-      device.
+      Export saves your uploads, song edits and practice in one .zip; import adds them on this or
+      another device.
     </p>
+    <IncludeTakes />
     <div class="row">
       <AppButton :disabled="backup.busy.value" @click="backup.exportLibrary()">Export</AppButton>
       <AppButton :disabled="backup.busy.value" @click="importInput?.click()">Import</AppButton>

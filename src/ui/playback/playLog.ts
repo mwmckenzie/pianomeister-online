@@ -1,16 +1,24 @@
 import { watch } from 'vue'
 
+import { anchorOf } from '@/core/play/anchorOf'
+import { TakeRecorder } from '@/core/play/TakeRecorder'
 import { PlayRecorder } from '@/core/stats/PlayRecorder'
 import type { RecorderEvent } from '@/core/stats/RecorderEvent'
+import type { RecorderWrite } from '@/core/stats/RecorderWrite'
 import type { Session } from '@/core/stats/Session'
 
 import { usePracticeStore } from '../stores/practiceStore'
 import { useProfileStore } from '../stores/profileStore'
+import { useSettingsStore } from '../stores/settingsStore'
 import { useStatsStore } from '../stores/statsStore'
+import { useYouPlayStore } from '../stores/youPlayStore'
+import { packedSongHands } from './packedSongHands'
 import type { PlaybackSession } from './PlaybackSession'
 
 /** How often a playing stretch is saved, so a crash or closed tab loses at most this much. */
 export const PLAY_LOG_INTERVAL_MS = 30_000
+/** The sound is at most a fraction of a second behind the clock: later than this, nothing comes. */
+const LATE_MS = 1000
 
 let attached: PlaybackSession | null = null
 
@@ -26,10 +34,16 @@ export function attachPlayLog(session: PlaybackSession): void {
   const practice = usePracticeStore()
   const profiles = useProfileStore()
   const stats = useStatsStore()
+  const settings = useSettingsStore()
+  const youPlay = useYouPlayStore()
   const { transport } = session
 
   let recorder = newRecorder(null)
   let timer: ReturnType<typeof setInterval> | undefined
+  // What the player plays goes into takes, one per play record, under its id (milestone 17).
+  const takes = new TakeRecorder()
+  let takeOf: string | null = null
+  let lateTimer: ReturnType<typeof setTimeout> | undefined
 
   /** A recorder with the current session gap and tracking state. */
   function newRecorder(last: Session | null): PlayRecorder {
@@ -47,15 +61,60 @@ export function attachPlayLog(session: PlaybackSession): void {
     stats.lastEndKnown = true
   }
 
+  /** The take follows the stretch: it starts and ends with it. */
+  function followStretch(now: number): void {
+    const record = recorder.currentRecord(now)
+    if ((record?.id ?? null) === takeOf) return
+    takeOf = record?.id ?? null
+    const clock = session.context.currentTime
+    const { song } = session
+    const { youPlay = 'none' } = record ?? {}
+    if (record === null || song === null || youPlay === 'none') {
+      takes.end(clock)
+      return
+    }
+    takes.start(
+      {
+        id: record.id,
+        profileId: record.profileId,
+        songId: record.songId,
+        bookmarkId: record.bookmarkId,
+        startedAt: record.startedAt,
+        youPlay,
+        tempoPercent: record.tempoPercent ?? 100,
+        loop: record.loop ?? null,
+        hands: packedSongHands(song),
+        inputOffsetMs: settings.settings.midi.inputOffset,
+      },
+      clock,
+    )
+  }
+
+  function store(write: RecorderWrite): void {
+    stats
+      .record(write, takes.flush(session.context.currentTime))
+      .catch((e: unknown) => console.error("[stats] Couldn't save practice:", e))
+  }
+
+  /** A note that belongs to the take just ended: written again, once no more are coming. */
+  function storeLate(): void {
+    if (!takes.late) return
+    clearTimeout(lateTimer)
+    lateTimer = setTimeout(() => {
+      stats
+        .recordTakes(takes.flushLate())
+        .catch((e: unknown) => console.error("[stats] Couldn't save a take:", e))
+    }, LATE_MS)
+  }
+
   function send(event: RecorderEvent): void {
     const write = recorder.handle(event)
+    followStretch(event.now)
     const playing = transport.state === 'playing'
     if (stats.playbackActive !== playing) stats.playbackActive = playing
     // Playback is under way or just ended: either way the last playback is now (unless suspended).
     if (write !== null) stats.lastPlaybackEnd = event.now
-    if (write !== null) {
-      stats.record(write).catch((e: unknown) => console.error("[stats] Couldn't save practice:", e))
-    }
+    if (write !== null) store(write)
     clearInterval(timer)
     timer = recorder.playing
       ? setInterval(() => send({ type: 'tick', now: Date.now() }), PLAY_LOG_INTERVAL_MS)
@@ -66,7 +125,7 @@ export function attachPlayLog(session: PlaybackSession): void {
   function sendSetup(): void {
     send({
       type: 'setup',
-      setup: practice.current,
+      setup: { ...practice.current, youPlay: youPlay.value },
       entryId: practice.now?.entryId ?? null,
       now: Date.now(),
     })
@@ -85,6 +144,8 @@ export function attachPlayLog(session: PlaybackSession): void {
   }
 
   session.bus.on('timelineChange', ({ reason }) => {
+    const anchor = anchorOf(transport, reason)
+    if (anchor !== null) takes.anchor(anchor)
     switch (reason) {
       case 'play':
       case 'pause':
@@ -95,9 +156,25 @@ export function attachPlayLog(session: PlaybackSession): void {
     }
   })
   session.bus.on('loopWrap', () => send({ type: 'wrap', now: Date.now() }))
+  session.bus.on('passStart', () => {
+    const anchor = anchorOf(transport, 'wrap')
+    if (anchor !== null) takes.anchor(anchor)
+  })
+  session.bus.on('inputNoteOn', (note) => {
+    takes.noteOn(note, session.heardAt(note.atMs))
+    storeLate()
+  })
+  session.bus.on('inputNoteOff', (note) => {
+    takes.noteOff(note.midi, session.heardAt(note.atMs))
+    storeLate()
+  })
+  session.bus.on('inputPedal', (pedal) => {
+    takes.pedal(pedal.value, session.heardAt(pedal.atMs))
+    storeLate()
+  })
 
   // Registered first, so a loop change reaches the recorder (a new record) before its jump.
-  watch(() => [practice.current, practice.now?.entryId] as const, sendSetup)
+  watch(() => [practice.current, practice.now?.entryId, youPlay.value] as const, sendSetup)
   // A load arms a start; a committed loop change's jump to the loop start is one (decision 70).
   // Loading a bookmark also jumps: that's the load's start, not another.
   watch(
@@ -142,11 +219,8 @@ export function attachPlayLog(session: PlaybackSession): void {
     () => stats.trackingSuspended,
     (suspended) => {
       const write = recorder.setSuspended(suspended, Date.now())
-      if (write !== null) {
-        stats
-          .record(write)
-          .catch((e: unknown) => console.error("[stats] Couldn't save practice:", e))
-      }
+      followStretch(Date.now())
+      if (write !== null) store(write)
     },
   )
 }

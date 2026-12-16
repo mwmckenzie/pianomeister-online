@@ -46,7 +46,7 @@ export class TakeRecorder {
     this.anchorNow = anchor
     const anchors = this.current?.anchors
     if (anchors === undefined) return
-    const last = anchors.at(-1)
+    const last = anchors[anchors.length - 1]
     if (last !== undefined && anchor.clock <= last.clock) {
       // At the same moment: the newer one holds, for the same start or wrap.
       anchors[anchors.length - 1] = { ...anchor, clock: last.clock, reason: last.reason }
@@ -128,9 +128,17 @@ export class TakeRecorder {
     })
   }
 
-  /** Something arrived for a take already written (see the class's note). */
+  /** Something arrived for the last take after it ended (see the class's note). */
   get late(): boolean {
     return this.previous?.changed === true
+  }
+
+  /** That take again, alone. */
+  flushLate(): Take[] {
+    const { previous } = this
+    if (previous === null || !previous.changed) return []
+    previous.changed = false
+    return [toTake(previous, previous.end ?? previous.start)]
   }
 
   private stretchAt(heard: number): Stretch | null {

@@ -88,7 +88,7 @@ const HINTS: Record<string, string> = {
   practice: 'Tempo steps, pre-roll, practice tempo',
   audio: 'Volume, sound, metronome',
   appearance: 'Colours, motion, player controls',
-  midi: 'Your keyboard: device, test, sound',
+  midi: 'Your keyboard: device, sound, timing',
   shortcuts: 'When a keyboard is connected',
   profiles: 'Profiles on this device, their colours',
   library: 'Hand detection, backup, storage',

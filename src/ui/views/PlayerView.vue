@@ -20,6 +20,7 @@ import { panelsOver, PHONE_LANDSCAPE_TOP_BAND } from '@/core/layout/formFactorOf
 import { zoneBelow } from '@/core/zone/zoneBelow'
 import { fitOctaves } from '@/core/layout/fitOctaves'
 import { noteName } from '@/core/noteName'
+import { youPlayLabel } from '@/core/play/youPlayLabel'
 import type { TransportState } from '@/core/transport/TransportState'
 import { commandForEvent } from '@/core/commands/shortcutBindings'
 import { tempoSliderRange } from '@/core/practice/tempoSliderRange'
@@ -48,6 +49,7 @@ import type { RollingCageBuild } from '@/engine/model/RollingCageBuild'
 import { allLooks } from '@/core/looks/lookValues'
 import type { QualityLevel } from '@/core/settings/QualityLevel'
 import type { PlaybackSession } from '../playback/PlaybackSession'
+import { judgeInput } from '../playback/judgeInput'
 import { attachPlayLog } from '../playback/playLog'
 import { sceneSnapshot } from '../playback/sceneSnapshot'
 import { sharedSession } from '../playback/sharedSession'
@@ -95,6 +97,7 @@ import { useSettingsStore } from '../stores/settingsStore'
 import { useReducedMotion } from '../theme/useReducedMotion'
 import { useToastStore } from '../stores/toastStore'
 import { useUiStateStore } from '../stores/uiStateStore'
+import { useYouPlayStore } from '../stores/youPlayStore'
 import { useAutoQuality } from '../quality/useAutoQuality'
 
 // Dialogs aren't needed to play: separate chunks (keeps the main bundle small), fetched when the
@@ -120,6 +123,7 @@ const toasts = useToastStore()
 const ui = useUiStateStore()
 const practice = usePracticeStore()
 const midi = useMidiStore()
+const youPlay = useYouPlayStore()
 const bookmarks = useBookmarkStore()
 const profiles = useProfileStore()
 const listening = useListeningStore()
@@ -471,6 +475,7 @@ function attachSession(): PlaybackSession {
   const playback = sharedSession()
   session = playback
   attachPlayLog(playback)
+  judgeInput(playback)
   autoQuality.attachSession(playback)
   // Remember where playback stopped, for Welcome's Resume (m7-7 decision 6).
   stopBarWatch = playback.bus.on('timelineChange', ({ reason }) => {
@@ -483,14 +488,21 @@ function attachSession(): PlaybackSession {
   })
   // The player's MIDI keyboard (milestone 17): its keys on the 3D keyboard, and the remembered
   // device opened again.
-  const inputOn = playback.bus.on('inputNoteOn', ({ midi: key }) => engine?.setInputKey(key, true))
+  const inputOn = playback.bus.on('inputNoteOn', ({ midi: key, velocity }) =>
+    engine?.setInputKey(key, true, velocity),
+  )
+  const inputVerdict = playback.bus.on('inputVerdict', ({ midi: key, verdict }) =>
+    engine?.markInputKey(key, verdict),
+  )
   const inputOff = playback.bus.on('inputNoteOff', ({ midi: key }) =>
     engine?.setInputKey(key, false),
   )
   stopInput = () => {
     inputOn()
     inputOff()
+    inputVerdict()
   }
+  engine?.setKeyEffectsFrom(keyEffectsFrom.value)
   if (midi.connected) engine?.enableInput()
   for (const key of midi.held) engine?.setInputKey(key, true)
   playback.echo.setOn(settingsStore.settings.midi.echo)
@@ -1039,12 +1051,16 @@ function applyAudio(): void {
     ? { handAudio: { right: 'on', left: 'on' } as const, metronomeMode: 'off' as const }
     : practice.current
   session?.setAudioSettings(
-    toAudioSettings({
-      ...settingsStore.settings.audio,
-      rightAudio: handAudio.right,
-      leftAudio: handAudio.left,
-      metronomeMode,
-    }),
+    toAudioSettings(
+      {
+        ...settingsStore.settings.audio,
+        rightAudio: handAudio.right,
+        leftAudio: handAudio.left,
+        metronomeMode,
+      },
+      // A playlist plays both hands: You play is for practice.
+      listening.active ? 'none' : youPlay.value,
+    ),
   )
 }
 
@@ -1434,6 +1450,8 @@ const toolsState = computed<ToolsState>(() => {
         : range.startBar === range.endBar
           ? `bar ${range.startBar}`
           : `bars ${range.startBar}–${range.endBar}`,
+    youPlayValue: youPlay.available ? youPlayLabel(youPlay.value) : null,
+    youPlayOn: youPlay.value !== 'none',
     tempoPercent: tempoPercent.value,
     preRollOn: beats > 0,
     preRollValue: beats > 0 ? `${beats} ${beats === 1 ? 'beat' : 'beats'}` : 'off',
@@ -1664,12 +1682,20 @@ function renderStatus(): RenderStatus | null {
 }
 
 watch(() => [practice.current, practice.loopJump], applyPractice)
+watch(() => youPlay.value, applyAudio)
 watch(
   () => midi.connected,
   (connected) => {
     if (connected) engine?.enableInput()
   },
 )
+/** A playlist, and a player without a keyboard, keep the song's: there is nothing else to show. */
+const keyEffectsFrom = computed(() =>
+  midi.supported && midi.picked !== null && !listening.active
+    ? settingsStore.settings.midi.keyEffects
+    : 'song',
+)
+watch(keyEffectsFrom, (source) => engine?.setKeyEffectsFrom(source))
 watch(
   () => settingsStore.settings.midi.echo,
   (on) => {
@@ -2225,6 +2251,18 @@ ${customHint}`
                 @click="toggleLoop"
               />
               <HudToggle
+                v-if="youPlay.available"
+                icon="hand"
+                tone="secondary"
+                :on="youPlay.value !== 'none'"
+                name="You play"
+                :value="youPlayLabel(youPlay.value)"
+                value-testid="you-play-value"
+                :aria-pressed="youPlay.value !== 'none'"
+                data-testid="toggle-you-play"
+                @click="youPlay.toggle()"
+              />
+              <HudToggle
                 icon="tempo"
                 :on="tempoPercent !== 100"
                 name="Tempo"
@@ -2363,6 +2401,7 @@ ${customHint}`
         :state="toolsState"
         @overview="toggleOverview"
         @loop="toggleLoop"
+        @you-play="youPlay.toggle()"
         @tempo-step="stepTempo"
         @pre-roll="togglePreRoll"
         @metronome="toggleMetronome"

@@ -39,7 +39,9 @@ export type WindowSectionId =
   | 'start'
   | 'handDetection'
   | 'midiSound'
+  | 'midiTiming'
   | 'midiNotes'
+  | 'midiKeyboard'
 
 /** Where a setting is shown (brief decision 50); reset groups are derived from it. */
 export type SettingHome =

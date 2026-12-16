@@ -369,7 +369,7 @@ export class Library {
 
   /**
    * Removes an upload with its metadata, meter override and hand assignments (all profiles,
-   * decision 35). Its bookmarks and play log are kept unless `withPracticeData` (decision 74):
+   * decision 35). Its bookmarks, play log and takes are kept unless `withPracticeData` (decision 74):
    * they are keyed by the content hash and come back with a re-upload.
    */
   async deleteUpload(songId: string, options: { withPracticeData?: boolean } = {}): Promise<void> {
@@ -385,6 +385,7 @@ export class Library {
         db.appState,
         db.bookmarks,
         db.playRecords,
+        db.takes,
       ],
       async () => {
         await db.uploads.delete(songId)
@@ -395,6 +396,7 @@ export class Library {
         if (options.withPracticeData === true) {
           await db.bookmarks.where('songId').equals(songId).delete()
           await db.playRecords.where('songId').equals(songId).delete()
+          await db.takes.where('songId').equals(songId).delete()
         }
         // Any profile whose last opened song this was starts elsewhere next time.
         const lastOpened = await db.appState.where('key').startsWith(lastOpenedKey('')).toArray()
@@ -446,7 +448,7 @@ export class Library {
     return { songId: first.songId, bookmarkId: null }
   }
 
-  /** Every profile with all its rows, as a backup holds them. */
+  /** Every profile with all its rows, as a backup holds them, but for the takes. */
   async practiceData(): Promise<PracticeData> {
     const { db } = this
     const [profiles, bookmarks, handAssignments, sessions, playRecords, playlists] =
@@ -465,6 +467,7 @@ export class Library {
     now = new Date(),
     noteColourSets: NoteColourSets = EMPTY_COLOUR_SETS,
     lookOverrides: LookOverrides = {},
+    includeTakes = true,
   ): Promise<Uint8Array> {
     // Loaded on demand: the zip code is only needed for backups, not for playing.
     const [{ buildArchive }, { toLookFile }, { toStageFile }] = await Promise.all([
@@ -472,19 +475,20 @@ export class Library {
       import('@/core/looks/toLookFile'),
       import('@/core/stages/toStageFile'),
     ])
-    const [uploads, meta, overrides, practice, looks, stages] = await Promise.all([
+    const [uploads, meta, overrides, practice, looks, stages, takes] = await Promise.all([
       this.db.uploads.orderBy('addedAt').toArray(),
       this.db.songMeta.toArray(),
       this.db.meterOverrides.toArray(),
       this.practiceData(),
       this.db.looks.orderBy('createdAt').toArray(),
       this.db.stages.orderBy('createdAt').toArray(),
+      includeTakes ? this.db.takes.toArray() : [],
     ])
     return buildArchive({
       uploads: uploads.map((u) => ({ ...u, bytes: new Uint8Array(u.bytes) })),
       meta: new Map(meta.map((m) => [m.songId, m.edit])),
       overrides: new Map(overrides.map((o) => [o.songId, o.override])),
-      practice,
+      practice: { ...practice, takes },
       looks: toLookFile(looks, noteColourSets),
       noteColourSets,
       stages: toStageFile(stages),
@@ -572,7 +576,13 @@ export class Library {
       incoming === undefined
         ? { merged: [], replaced: [], addedProfiles: 0 }
         : await this.mergePractice(
-            planBackupMerge(incoming, await this.practiceData(), choices, newId),
+            planBackupMerge(
+              incoming,
+              await this.practiceData(),
+              choices,
+              newId,
+              new Set(await this.db.takes.toCollection().primaryKeys()),
+            ),
           )
     return {
       uploads,
@@ -639,6 +649,7 @@ export class Library {
         db.bookmarks,
         db.sessions,
         db.playRecords,
+        db.takes,
         db.handAssignments,
         db.appState,
         db.playlists,
@@ -649,6 +660,7 @@ export class Library {
         await db.bookmarks.bulkPut([...plan.add.bookmarks])
         await db.sessions.bulkPut([...plan.add.sessions])
         await db.playRecords.bulkPut([...plan.add.playRecords])
+        await db.takes.bulkPut([...(plan.add.takes ?? [])])
         await db.handAssignments.bulkPut([...plan.add.handAssignments])
         await db.playlists.bulkPut([...(plan.add.playlists ?? [])])
       },

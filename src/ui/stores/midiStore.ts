@@ -166,6 +166,10 @@ export const useMidiStore = defineStore('midi', () => {
     settings.set('midi.echo', !makesItsOwn)
   }
 
+  function rememberCalibration(calibrated: NonNullable<MidiPrefs['calibrated']>): void {
+    store({ ...prefs.value, calibrated })
+  }
+
   /** What's played goes on this bus from now on. */
   function attach(next: EventBus<TransportEvents>): void {
     bus = next
@@ -186,6 +190,8 @@ export const useMidiStore = defineStore('midi', () => {
     resume,
     pick,
     answerSound,
+    calibrated: computed(() => prefs.value.calibrated),
+    rememberCalibration,
     attach,
   }
 })

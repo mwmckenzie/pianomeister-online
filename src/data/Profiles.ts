@@ -54,7 +54,7 @@ export class Profiles {
   }
 
   /**
-   * Deletes a profile with its bookmarks, play log, sessions, hand assignments, playlists and
+   * Deletes a profile with its bookmarks, play log, takes, sessions, hand assignments, playlists and
    * last opened song. The last remaining profile can't be deleted.
    */
   async delete(profileId: string): Promise<void> {
@@ -66,6 +66,7 @@ export class Profiles {
         db.bookmarks,
         db.sessions,
         db.playRecords,
+        db.takes,
         db.handAssignments,
         db.appState,
         db.playlists,
@@ -92,6 +93,10 @@ export async function clearProfileData(db: PianoMeisterDb, profileId: string): P
     .delete()
   await db.sessions.where('profileId').equals(profileId).delete()
   await db.playRecords.where('profileId').equals(profileId).delete()
+  await db.takes
+    .where('[profileId+songId]')
+    .between([profileId, Dexie.minKey], [profileId, Dexie.maxKey])
+    .delete()
   await db.handAssignments
     .where('[profileId+songId]')
     .between([profileId, Dexie.minKey], [profileId, Dexie.maxKey])

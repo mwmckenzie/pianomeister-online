@@ -1,4 +1,5 @@
 import { AUTO_HINT } from './AUTO_HINT'
+import { CALIBRATION } from '../input/CALIBRATION'
 import { MIDI_CHANNELS } from './MidiChannel'
 import { QUALITY_LEVEL_TEXT } from './QUALITY_LEVEL_TEXT'
 import { SPLIT_ALGORITHMS } from '../hands/SPLIT_ALGORITHMS'
@@ -1480,6 +1481,17 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
 
     // MIDI input (milestone 17)
     'midi.echo': bool("Play my notes through the app's piano", false, tab('midi', 'midiSound')),
+    'midi.inputOffset': {
+      ...num(
+        'Input offset',
+        0,
+        tab('midi', 'midiTiming'),
+        [CALIBRATION.minMs, CALIBRATION.maxMs, 1],
+        'ms',
+        0,
+      ),
+      ...whole,
+    },
     'midi.octaveShift': {
       kind: 'choice',
       label: 'Octave shift',
@@ -1508,6 +1520,19 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
         label: value === 'all' ? 'All' : `Channel ${value}`,
       })),
     },
+    'midi.keyEffects': {
+      kind: 'choice',
+      label: 'Key effects from',
+      default: 'song',
+      home: tab('midi', 'midiKeyboard'),
+      options: [
+        { value: 'song', label: 'Song' },
+        { value: 'mine', label: 'My playing' },
+        { value: 'both', label: 'Both' },
+      ],
+    },
+    'midi.rightNotes': bool('Acknowledge right notes', false, tab('midi', 'midiKeyboard')),
+    'midi.wrongKeys': bool('Mark wrong keys', false, tab('midi', 'midiKeyboard')),
 
     // Practice (decisions 2, 10, 61)
     'practice.tempoStep': {

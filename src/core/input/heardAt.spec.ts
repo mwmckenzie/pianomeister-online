@@ -14,6 +14,10 @@ describe('heardAt', () => {
     expect(heardAt(10_020, stamp, FALLBACK)).toBeCloseTo(4.98, 9)
   })
 
+  it("doesn't believe a stamp from before the sound woke up", () => {
+    expect(heardAt(10_000, { contextTime: 4.9, performanceTime: 2000 }, FALLBACK)).toBe(4.96)
+  })
+
   it('falls back to currentTime − outputLatency where there is no stamp', () => {
     for (const stamp of [null, {}, { contextTime: 0, performanceTime: 0 }]) {
       expect(heardAt(10_000, stamp, FALLBACK)).toBeCloseTo(4.96, 9)

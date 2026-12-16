@@ -18,6 +18,7 @@ import { BUNDLED_REPLACEMENTS } from '@/core/library/BUNDLED_REPLACEMENTS'
 
 import { Library } from './Library'
 import { makeBookmark, makePracticeData, makeRecord } from '@/core/testing/makePracticeData'
+import { makeTake } from '@/core/testing/makeTake'
 
 import { PianoMeisterDb } from './PianoMeisterDb'
 import type { UploadFile } from './UploadFile'
@@ -436,6 +437,28 @@ describe('Library', () => {
       ])
       expect(await db.bookmarks.count()).toBe(3)
       expect(await db.profiles.count()).toBe(2)
+    })
+
+    it('takes are in the backup unless left out, and go with their profile or song', async () => {
+      await seedMe(2, 'T')
+      await db.takes.bulkPut([makeTake({ id: 'Tr1' }), makeTake({ id: 'Tr2' })])
+      const full = await library.exportArchive()
+      const without = await library.exportArchive(undefined, undefined, undefined, false)
+      const restore = async (zip: Uint8Array, choice: 'merge' | 'replace' = 'merge') => {
+        const prepared = await library.prepareImport(zip)
+        await library.applyImport(prepared, new Map([['default', choice]]), newId)
+        return (await db.takes.toArray()).map((t) => t.id)
+      }
+      await db.takes.clear()
+      expect(await restore(without)).toEqual([])
+      expect(await restore(full)).toEqual(['Tr1', 'Tr2'])
+      expect(await db.takes.get('Tr1')).toEqual(makeTake({ id: 'Tr1' }))
+
+      // Deleting a song with its practice data, and replacing a profile, take them along.
+      await library.deleteUpload('song', { withPracticeData: true })
+      expect(await db.takes.count()).toBe(0)
+      await db.takes.put(makeTake({ id: 'other' }))
+      expect(await restore(without, 'replace')).toEqual([])
     })
 
     it('reads a backup from before milestone 12 onto the new Minuet', async () => {

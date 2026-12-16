@@ -414,11 +414,19 @@ export interface PlayerSettings {
   readonly midi: {
     /** Their notes through the app's piano, for keyboards without sound. */
     readonly echo: boolean
+    /** How late the keyboard's notes arrive, ms, from calibration; negative for early. */
+    readonly inputOffset: number
     readonly octaveShift: '-2' | '-1' | '0' | '1' | '2'
     /** Presses softer than this are ignored. */
     readonly minVelocity: number
     /** 'all', or one channel, '1'–'16'. */
     readonly channel: MidiChannel
+    /** Whose notes set off the look's key effects. */
+    readonly keyEffects: 'song' | 'mine' | 'both'
+    /** Optional, off by default: the border brightens on a right note. */
+    readonly rightNotes: boolean
+    /** Optional, off by default: a wrong key is tinted while it's held. */
+    readonly wrongKeys: boolean
   }
   readonly practice: {
     /** Whole percent per tempo step (slider and keys), 1–10. */

@@ -8,6 +8,7 @@ import SelectField from '../components/SelectField.vue'
 import SettingRow from '../components/SettingRow.vue'
 import SettingsSection from '../components/SettingsSection.vue'
 import { useMidiStore } from '../stores/midiStore'
+import CalibrationPanel from './CalibrationPanel.vue'
 import MidiKeys from './MidiKeys.vue'
 
 /**
@@ -117,10 +118,25 @@ onBeforeUnmount(() => window.clearTimeout(timer))
         For a keyboard without sound of its own. Your pedal works on these notes too.
       </p>
     </SettingsSection>
+    <SettingsSection v-if="midi.picked !== null" section-id="midiTiming" title="Timing">
+      <SettingRow setting-key="midi.inputOffset" />
+      <CalibrationPanel />
+    </SettingsSection>
     <SettingsSection section-id="midiNotes" title="Keys and notes">
       <SettingRow setting-key="midi.octaveShift" />
       <SettingRow setting-key="midi.minVelocity" />
       <SettingRow setting-key="midi.channel" />
+    </SettingsSection>
+    <SettingsSection v-if="midi.picked !== null" section-id="midiKeyboard" title="On the keyboard">
+      <SettingRow setting-key="midi.keyEffects" />
+      <p class="hint">Whose notes set off the look's sparks, flames, glow and light on the keys.</p>
+      <SettingRow setting-key="midi.rightNotes" />
+      <p class="hint">The border brightens for a moment when you play a note of your hand.</p>
+      <SettingRow setting-key="midi.wrongKeys" />
+      <p class="hint">
+        A key that isn't in the song there is grey while you hold it. Both work while You play is
+        on.
+      </p>
     </SettingsSection>
   </template>
 </template>

@@ -20,4 +20,6 @@ export interface TransportEvents {
   inputNoteOn: InputNote
   inputNoteOff: InputNote
   inputPedal: InputPedal
+  /** Only with the optional effects on: what a press was to the song. */
+  inputVerdict: { readonly midi: number; readonly verdict: 'right' | 'wrong' }
 }

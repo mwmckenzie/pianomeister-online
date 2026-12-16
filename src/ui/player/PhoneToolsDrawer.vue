@@ -14,6 +14,7 @@ defineProps<{ readonly state: ToolsState }>()
 const emit = defineEmits<{
   overview: []
   loop: []
+  youPlay: []
   tempoStep: [direction: -1 | 1]
   preRoll: []
   metronome: []
@@ -49,6 +50,17 @@ const open = defineModel<boolean>('open', { required: true })
       :aria-pressed="state.loopOn"
       data-testid="tools-loop"
       @click="emit('loop')"
+    />
+    <DrawerRow
+      v-if="state.youPlayValue !== null"
+      icon="hand"
+      label="You play"
+      tone="secondary"
+      :value="state.youPlayValue"
+      :on="state.youPlayOn"
+      :aria-pressed="state.youPlayOn"
+      data-testid="tools-you-play"
+      @click="emit('youPlay')"
     />
     <div class="tempo-row" role="group" aria-label="Tempo" data-testid="tools-tempo">
       <AppIcon name="tempo" :size="22" class="icon" />

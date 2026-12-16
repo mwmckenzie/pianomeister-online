@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 
+import type { Take } from '@/core/play/Take'
 import { dailyMinutes } from '@/core/stats/dailyMinutes'
 import type { PlayRecord } from '@/core/stats/PlayRecord'
 import type { PracticeRow } from '@/core/stats/PracticeRow'
@@ -10,6 +11,7 @@ import { NO_PRACTICE, otherSetupTotals, practiceShare, totalsBy } from '@/core/s
 import { sessionGapMs } from '@/core/stats/sessionGapMs'
 import { summariseProfile } from '@/core/stats/summariseProfile'
 import { PlayLog } from '@/data/PlayLog'
+import { Takes } from '@/data/Takes'
 
 import { appDatabase } from './appDatabase'
 import { useBookmarkStore } from './bookmarkStore'
@@ -25,6 +27,7 @@ export const CHART_DAYS = 14
  */
 export const useStatsStore = defineStore('stats', () => {
   const log = new PlayLog(appDatabase())
+  const takeRows = new Takes(appDatabase())
   const profiles = useProfileStore()
   const bookmarks = useBookmarkStore()
   const records = shallowRef<readonly PlayRecord[]>([])
@@ -62,14 +65,20 @@ export const useStatsStore = defineStore('stats', () => {
   )
 
   /** Stores a recorder write and shows it at once (a stretch is rewritten as it grows). */
-  async function record(write: RecorderWrite): Promise<void> {
+  async function record(write: RecorderWrite, takes: readonly Take[] = []): Promise<void> {
     if (write.record.profileId === profiles.activeId) {
       const others = records.value.filter((r) => r.id !== write.record.id)
       records.value = [...others, write.record]
       now.value = Date.now()
     }
-    await log.write(write)
+    await log.write(write, takes)
   }
+
+  const recordTakes = (takes: readonly Take[]) => log.writeTakes(takes)
+  /** The active profile's takes of a song, for its details. */
+  const countTakes = (songId: string) => takeRows.countForSong(profiles.activeId, songId)
+  /** Every profile's takes: what a backup would hold. */
+  const countAllTakes = () => takeRows.count()
 
   const bySong = computed(() => totalsBy(records.value, 'songId'))
   const byEntry = computed(() => totalsBy(records.value, 'bookmarkId'))
@@ -143,6 +152,9 @@ export const useStatsStore = defineStore('stats', () => {
     now,
     refresh,
     record,
+    recordTakes,
+    countTakes,
+    countAllTakes,
     bySong,
     byEntry,
     songRows,

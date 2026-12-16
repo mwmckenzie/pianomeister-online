@@ -1,8 +1,9 @@
 // @vitest-environment node
-import { strToU8, zipSync } from 'fflate'
+import { strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 
 import { makePracticeData } from '../testing/makePracticeData'
+import { makeTake } from '../testing/makeTake'
 import { buildArchive } from './buildArchive'
 import { planImport } from './planImport'
 import { readArchive } from './readArchive'
@@ -36,7 +37,7 @@ const zipWith = (json: unknown) => zipSync({ 'library.json': strToU8(JSON.string
 describe('library archive', () => {
   it('round-trips uploads, metadata and meter overrides', () => {
     const { document, uploads } = readArchive(archive())
-    expect(document.version).toBe('1.7')
+    expect(document.version).toBe('1.8')
     expect(document.looks).toEqual(LOOKS)
     expect(document.exportedAt).toBe('2026-11-16T10:00:00.000Z')
     // Same file name twice (case-insensitively): the second gets a suffix.
@@ -50,6 +51,22 @@ describe('library archive', () => {
       bundled: { composer: 'Bach' },
     })
     expect(document.meterOverrides).toEqual({ u1: override })
+  })
+
+  it('1.8 carries the takes, their bytes beside the JSON; a backup without any has no file', () => {
+    const takes = [makeTake({ id: 'r1' }), makeTake({ id: 'r2' })]
+    const zip = buildArchive({
+      uploads: [],
+      meta: new Map(),
+      overrides: new Map(),
+      practice: { ...makePracticeData({}), takes },
+      looks: LOOKS,
+      exportedAt: new Date(0),
+    })
+    expect(readArchive(zip).document.practice?.takes).toEqual(takes)
+    expect(Object.keys(unzipSync(zip))).toEqual(['takes.bin', 'library.json'])
+    expect(readArchive(archive()).document.practice?.takes).toEqual([])
+    expect(Object.keys(unzipSync(archive()))).not.toContain('takes.bin')
   })
 
   it('1.7 carries the stages and the built-in look overrides (milestone 11.6)', () => {
@@ -81,7 +98,10 @@ describe('library archive', () => {
   })
 
   it('round-trips profiles, bookmarks, hand assignments, sessions and play records', () => {
-    expect(readArchive(archive()).document.practice).toEqual(makePracticeData({ bookmarks: 2 }))
+    expect(readArchive(archive()).document.practice).toEqual({
+      ...makePracticeData({ bookmarks: 2 }),
+      takes: [],
+    })
   })
 
   it('reads a 1.0 backup (no practice data) as having no profiles', () => {
@@ -95,6 +115,7 @@ describe('library archive', () => {
       sessions: [],
       playRecords: [],
       playlists: [],
+      takes: [],
     })
   })
 
@@ -130,7 +151,7 @@ describe('library archive', () => {
         },
       }),
     ).document.practice
-    expect(practice).toEqual(good)
+    expect(practice).toEqual({ ...good, takes: [] })
   })
 
   it('reads a 1.1 backup: complete passes count as plays; 1.2 keeps other setups and the full setup', () => {

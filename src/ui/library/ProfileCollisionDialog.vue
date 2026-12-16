@@ -121,7 +121,7 @@ const OPTIONS = ['merge', 'addNew', 'replace'] as const
           size="sm"
           :disabled="backup.busy.value"
           data-testid="collision-export"
-          @click="backup.exportLibrary()"
+          @click="backup.exportLibrary(true)"
         >
           Export current data first
         </AppButton>

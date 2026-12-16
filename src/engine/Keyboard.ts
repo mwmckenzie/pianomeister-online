@@ -272,6 +272,8 @@ export class Keyboard {
   private readonly progress = new Float32Array(88)
   private readonly pulseAge = new Float32Array(88).fill(1e3)
   private readonly pulseScale = new Float32Array(88)
+  /** 1: the key's pulse is the player's own press. */
+  private readonly ownPulse = new Uint8Array(88)
   private readonly matrix = new Matrix4()
   private readonly rotation = new Matrix4()
   private readonly offset = new Matrix4()
@@ -398,13 +400,27 @@ export class Keyboard {
     }
   }
 
-  /** A new onset on a key: a key still down lifts part-way and presses again; it pulses. */
-  restrike(midi: number, scale = 1): void {
+  /**
+   * A new onset on a key: a key still down lifts part-way and presses again. It pulses too, unless
+   * the key effects come from the player's own notes.
+   */
+  restrike(midi: number, scale = 1, pulse = true): void {
     const i = midi - KEYBOARD.lowest
     if (i < 0 || i >= 88) return
     this.progress[i] = Math.min(this.progress[i] as number, KEY_RESTRIKE_PROGRESS)
+    if (!pulse) return
     this.pulseAge[i] = 0
     this.pulseScale[i] = scale
+    this.ownPulse[i] = 0
+  }
+
+  /** The pulse for the player's own press: in the note's colour, the song may not light the key. */
+  pulseInput(midi: number, scale: number): void {
+    const i = midi - KEYBOARD.lowest
+    if (i < 0 || i >= 88) return
+    this.pulseAge[i] = 0
+    this.pulseScale[i] = scale
+    this.ownPulse[i] = 1
   }
 
   /** A key pressed or released on the player's MIDI keyboard; false if nothing changed. */
@@ -428,12 +444,20 @@ export class Keyboard {
     this.pulseAge.fill(1e3)
   }
 
-  /** States in key order (KeyStates.at()); `dt` in seconds advances presses and pulses. */
-  update(states: readonly KeyState[], dt: number): void {
+  /** What a press was to the song: one of the two optional effects (InputBorders). */
+  markInput(midi: number, verdict: 'right' | 'wrong'): void {
+    this.inputBorders.mark(midi - KEYBOARD.lowest, verdict)
+  }
+
+  /**
+   * States in key order (KeyStates.at()); `dt` in seconds advances presses and pulses. `lit`: the
+   * keys whose light spills and falls down them (KeyEffectStates), the song's unless told.
+   */
+  update(states: readonly KeyState[], dt: number, lit: readonly KeyState[] = states): void {
     const animate = this.settings.animate
     const e = this.effects
     const decay = Math.max(e.pulseDecayMs / 1000, 1e-3)
-    this.moving = false
+    this.moving = this.inputBorders.update(dt)
     states.forEach((state, i) => {
       // Down for the song's note or the player's own press.
       const down = state.sounding || this.inputBorders.has(i)
@@ -445,7 +469,7 @@ export class Keyboard {
       }
       // Key light: the sounding key's colour, at full strength while it sounds.
       const c = this.noteColors.at(state.colorIndex)
-      const intensity = state.sounding ? 1 : 0
+      const intensity = lit[i]?.sounding === true ? 1 : 0
       this.lightData.set([c.r * intensity, c.g * intensity, c.b * intensity, intensity], i * 4)
     })
     this.light.needsUpdate = true
@@ -455,11 +479,13 @@ export class Keyboard {
         const state = states[key]
         if (state === undefined) return
         const c = this.noteColors.at(state.colorIndex)
-        group.overlay.set([c.r, c.g, c.b, state.alpha], j * 4)
         const t = Math.max(0, 1 - (this.pulseAge[key] as number) / decay)
-        group.pulse[j] = e.pulse ? e.pulseAmount * (this.pulseScale[key] as number) * t * t : 0
-        const lit = state.sounding ? 1 : 0
-        group.cone.set([c.r * lit, c.g * lit, c.b * lit, lit], j * 4)
+        const pulse = e.pulse ? e.pulseAmount * (this.pulseScale[key] as number) * t * t : 0
+        group.pulse[j] = pulse
+        const flash = this.ownPulse[key] === 1 ? Math.min(1, pulse) : 0
+        group.overlay.set([c.r, c.g, c.b, Math.max(state.alpha, flash)], j * 4)
+        const light = lit[key]?.sounding === true ? 1 : 0
+        group.cone.set([c.r * light, c.g * light, c.b * light, light], j * 4)
       })
       for (const name of ['aOverlay', 'aPulse']) {
         group.mesh.geometry.getAttribute(name).needsUpdate = true

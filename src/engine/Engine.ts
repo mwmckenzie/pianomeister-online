@@ -47,6 +47,8 @@ import type { CameraPlacement } from './model/CameraPlacement'
 import { cameraFit } from './model/cameraFit'
 import { keyLayout } from './model/keyLayout'
 import type { KeyFit } from '@/core/layout/KeyFit'
+import { type KeyEffectSource, KeyEffectStates } from './model/KeyEffectStates'
+import { KEYBOARD } from './model/KEYBOARD'
 import { KeyStates } from './model/KeyStates'
 import { lineColor } from './model/lineColor'
 import { measureZone } from './model/measureZone'
@@ -197,6 +199,7 @@ export class Engine {
   private recolored: { song: SongParts | null; version: number } = { song: null, version: -1 }
   private readonly keyboard = new Keyboard(this.atlas.texture, this.noteColors)
   private readonly effects = new NowLineEffects(this.time, DEFAULT_SETTINGS.render.particleBudget)
+  private readonly keyEffects = new KeyEffectStates()
   private song: SongParts | null = null
   /** What `song` was built from: a test rebuilds it at once to check a build ahead (Phase 4). */
   private shownSong: EngineSong | null = null
@@ -1297,9 +1300,25 @@ export class Engine {
   }
 
   /** A key on the player's MIDI keyboard: its border lights and it goes down. */
-  setInputKey(midi: number, down: boolean): void {
+  setInputKey(midi: number, down: boolean, velocity = 0): void {
     this.enableInput()
+    const index = midi - KEYBOARD.lowest
+    if (down) this.keyEffects.press(index, velocity)
+    else this.keyEffects.release(index)
     if (this.keyboard.setInput(midi, down)) this.invalidate()
+  }
+
+  /** What a press was to the song, for the two optional effects (milestone 17). */
+  markInputKey(midi: number, verdict: 'right' | 'wrong'): void {
+    this.keyboard.markInput(midi, verdict)
+    this.invalidate()
+  }
+
+  /** Whose notes set off the look's key effects (milestone 17). */
+  setKeyEffectsFrom(source: KeyEffectSource): void {
+    if (this.keyEffects.source === source) return
+    this.keyEffects.source = source
+    this.invalidate()
   }
 
   /** Draws every frame although nothing moves (the benchmark); normally off. */
@@ -1628,6 +1647,9 @@ export class Engine {
     // With a pinned animation clock neither particles nor pulses move.
     if (this.fixedAnimationTime === null) {
       if (effects.enabled && this.effects.busy) return true
+      // Held by the player, their effects go on although the song is paused.
+      const holding = this.keyEffects.held.size > 0 && !this.reducedMotion
+      if (effects.enabled && effects.sustain !== 'none' && holding) return true
       if (effects.pulse && this.pausedFor < effects.pulseDecayMs / 1000) return true
     }
     const onNotes = names.mode === 'notes' || names.mode === 'both'
@@ -1694,27 +1716,31 @@ export class Engine {
     if (song !== null) {
       const { keys, effects } = this.settings
       const crossed = playing ? this.crossedOnsets(song, tick) : []
+      const songEffects = this.keyEffects.song
       for (const onset of crossed) {
-        this.keyboard.restrike(onset.midi, velocityScale(onset.velocity, effects))
-        if (effects.enabled) {
-          this.effects.onset(
-            onset.midi,
-            velocityScale(onset.velocity, effects),
-            effects,
-            this.reducedMotion,
-          )
+        const scale = velocityScale(onset.velocity, effects)
+        this.keyboard.restrike(onset.midi, scale, songEffects)
+        if (effects.enabled && songEffects) {
+          this.effects.onset(onset.midi, scale, effects, this.reducedMotion)
         }
       }
+      for (const { midi, velocity } of this.keyEffects.takePresses()) {
+        const scale = velocityScale(velocity, effects)
+        this.keyboard.pulseInput(midi, scale)
+        if (effects.enabled) this.effects.onset(midi, scale, effects, this.reducedMotion)
+      }
       const states = song.keyStates.at(tick, keys.fadeBeats * song.ppq, keys.maxApproachAlpha)
-      this.keyboard.update(states, dt)
+      const lit = this.keyEffects.from(states)
+      this.keyboard.update(states, dt, lit)
       if (effects.enabled) {
         this.effects.update(
           dt,
-          states,
+          lit,
           effects,
           (v) => velocityScale(v, effects),
           this.reducedMotion,
           playing,
+          this.keyEffects.held,
         )
       }
     }

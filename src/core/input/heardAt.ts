@@ -6,6 +6,9 @@ export interface OutputStamp {
   readonly performanceTime?: number
 }
 
+/** More than any output's latency: the stamp is from before the sound was paused. */
+const STALE_SEC = 1
+
 /**
  * The audio time the player was hearing at `atMs` on the page's clock, in seconds.
  *
@@ -13,6 +16,8 @@ export interface OutputStamp {
  * in it: NEVER subtract the latency again here (measured in milestone 17: every note would be about
  * 40 ms off). Only where the browser gives no stamp (missing, or zeros until sound has run) does
  * `audibleNow` stand in: currentTime − outputLatency, read at `nowMs`.
+ *
+ * A stamp far from that (the sound just woke up and hasn't reported since) isn't believed either.
  */
 export function heardAt(
   atMs: number,
@@ -20,7 +25,8 @@ export function heardAt(
   fallback: { readonly audibleNow: number; readonly nowMs: number },
 ): number {
   const { contextTime = 0, performanceTime = 0 } = stamp ?? {}
-  return contextTime > 0 && performanceTime > 0
-    ? contextTime + (atMs - performanceTime) / 1000
-    : fallback.audibleNow + (atMs - fallback.nowMs) / 1000
+  const estimate = fallback.audibleNow + (atMs - fallback.nowMs) / 1000
+  if (contextTime <= 0 || performanceTime <= 0) return estimate
+  const heard = contextTime + (atMs - performanceTime) / 1000
+  return Math.abs(heard - estimate) < STALE_SEC ? heard : estimate
 }

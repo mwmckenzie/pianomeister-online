@@ -10,6 +10,7 @@ import type { Session } from '../stats/Session'
 import type { PreRollMode } from '../transport/PreRollMode'
 import type { PracticeData } from './PracticeData'
 import { readHandRow } from './readHandRow'
+import { readTakes } from './takesFile'
 
 type Rec = Record<string, unknown>
 
@@ -126,7 +127,7 @@ function toRecord(v: Rec): PlayRecord | null {
  * The profiles part of a backup (from format 1.1; 1.5 changed the hand assignments). Malformed rows are dropped, not fatal; a 1.0
  * backup (no practice data) reads as empty.
  */
-export function readPracticeData(value: unknown): PracticeData {
+export function readPracticeData(value: unknown, takesFile?: Uint8Array): PracticeData {
   const v = isRecord(value) ? value : {}
   return {
     profiles: list(v.profiles, toProfile),
@@ -135,5 +136,6 @@ export function readPracticeData(value: unknown): PracticeData {
     sessions: list(v.sessions, toSession),
     playRecords: list(v.playRecords, toRecord),
     playlists: list(v.playlists, (raw) => readPlaylist(raw)),
+    takes: readTakes(v.takes, takesFile),
   }
 }

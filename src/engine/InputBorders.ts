@@ -19,15 +19,23 @@ import { srgb } from './srgb'
 const HALO = 0.35
 const LINE = { white: 0.12, black: 0.1 } as const
 const KEYLINE = 0.07
+/** A right note (optional, off by default): how much wider the line gets, and for how long. */
+const RIGHT_WIDER = 0.9
+const RIGHT_SEC = 0.25
+/** A wrong key (optional, off by default): grey, as red is what a C looks like coming up. */
+const WRONG = { color: '#4A5160', white: 0.32, black: 0.5 } as const
 /** Over the key top, clear of its labels and light cones. */
 const LIFT = 0.006
 const KEY_COUNT = KEYBOARD.highest - KEYBOARD.lowest + 1
 
 const VERTEX = /* glsl */ `
 attribute float aPressed;
+attribute vec2 aFeedback; // right, 1 fading to 0; wrong, 0 or 1
 varying float vPressed;
+varying vec2 vFeedback;
 varying vec2 vLocal;
 void main() {
+  vFeedback = aFeedback;
   vPressed = aPressed;
   vLocal = position.xz;
   gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
@@ -38,7 +46,9 @@ const FRAGMENT = /* glsl */ `
 uniform vec2 uHalf; // the key top's half width and half length
 uniform vec3 uColor;
 uniform float uLine;
+uniform vec4 uWrong; // the tint of a wrong key, its strength
 varying float vPressed;
+varying vec2 vFeedback;
 varying vec2 vLocal;
 void main() {
   if (vPressed <= 0.0) discard;
@@ -46,14 +56,24 @@ void main() {
   vec2 q = abs(vLocal) - uHalf;
   float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
   float aa = fwidth(d);
-  float inner = -uLine - ${KEYLINE.toFixed(3)};
-  float line = smoothstep(-uLine - aa, -uLine + aa, d) * (1.0 - smoothstep(-aa, aa, d));
+  // A right note: the line widens inwards, the dark line before it.
+  float wide = uLine * (1.0 + ${RIGHT_WIDER.toFixed(2)} * vFeedback.x);
+  float inner = -wide - ${KEYLINE.toFixed(3)};
+  float line = smoothstep(-wide - aa, -wide + aa, d) * (1.0 - smoothstep(-aa, aa, d));
   // The dark line sets the colour off from a key lit in nearly the same one.
-  float dark = smoothstep(inner - aa, inner + aa, d) * (1.0 - smoothstep(-uLine - aa, -uLine + aa, d)) * 0.75;
+  float dark = smoothstep(inner - aa, inner + aa, d) * (1.0 - smoothstep(-wide - aa, -wide + aa, d)) * 0.75;
   float halo = d > 0.0 ? exp(-pow(d / ${(HALO * 0.45).toFixed(4)}, 2.0)) * 0.55 : 0.0;
   float a = max(line, max(dark, halo));
+  vec3 color = mix(uColor, vec3(0.02, 0.03, 0.06), dark / max(line + dark + halo, 1e-3));
+  // A wrong key: a tint on the key top, under the border.
+  float tint = vFeedback.y * uWrong.a * (1.0 - smoothstep(-aa, aa, d));
+  color = mix(uWrong.rgb, color, a / max(a + tint * (1.0 - a), 1e-3));
+  a += tint * (1.0 - a);
+  // A right note's white core, in the middle of the widened line.
+  float core = 1.0 - smoothstep(wide * 0.16, wide * 0.36, abs(d + wide * 0.5));
+  color = mix(color, vec3(1.0), vFeedback.x * core);
   if (a <= 0.004) discard;
-  gl_FragColor = vec4(mix(uColor, vec3(0.02, 0.03, 0.06), dark / (line + dark + halo)), a);
+  gl_FragColor = vec4(color, a);
 }
 `
 
@@ -74,6 +94,9 @@ export class InputBorders {
   readonly group = new Group()
   private readonly color = { value: new Color() }
   private readonly pressed = new Set<number>()
+  /** Right notes still brightening their border: 1 fading to 0. */
+  private readonly right = new Map<number, number>()
+  private readonly wrong = new Set<number>()
   private readonly depth = new ShaderMaterial({
     vertexShader: DEPTH_VERTEX,
     fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }',
@@ -104,7 +127,33 @@ export class InputBorders {
   set(index: number, down: boolean): boolean {
     if (index < 0 || index >= KEY_COUNT || this.pressed.has(index) === down) return false
     if (down) this.pressed.add(index)
-    else this.pressed.delete(index)
+    else {
+      this.pressed.delete(index)
+      this.right.delete(index)
+      this.wrong.delete(index)
+    }
+    this.write()
+    return true
+  }
+
+  /**
+   * What a press was to the song, for the two optional effects. It may come just before the key
+   * itself; letting the key go ends either.
+   */
+  mark(index: number, verdict: 'right' | 'wrong'): void {
+    if (verdict === 'right') this.right.set(index, 1)
+    else this.wrong.add(index)
+    this.write()
+  }
+
+  /** Time passes for the right notes' brightening; true while one is still fading. */
+  update(dt: number): boolean {
+    if (this.right.size === 0) return false
+    for (const [index, level] of this.right) {
+      const next = level - dt / RIGHT_SEC
+      if (next > 0) this.right.set(index, next)
+      else this.right.delete(index)
+    }
     this.write()
     return true
   }
@@ -123,6 +172,10 @@ export class InputBorders {
       'aPressed',
       new InstancedBufferAttribute(new Float32Array(keys.length), 1),
     )
+    geometry.setAttribute(
+      'aFeedback',
+      new InstancedBufferAttribute(new Float32Array(keys.length * 2), 2),
+    )
     const material = new ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
@@ -130,6 +183,9 @@ export class InputBorders {
         uHalf: { value: [body.width / 2, body.length / 2] },
         uColor: this.color,
         uLine: { value: body.isBlack ? LINE.black : LINE.white },
+        uWrong: {
+          value: [...srgb(WRONG.color).toArray(), body.isBlack ? WRONG.black : WRONG.white],
+        },
       },
       transparent: true,
       depthWrite: false,
@@ -169,6 +225,11 @@ export class InputBorders {
       const attribute = borders.geometry.getAttribute('aPressed') as BufferAttribute
       keys.forEach((key, i) => attribute.setX(i, this.pressed.has(key) ? 1 : 0))
       attribute.needsUpdate = true
+      const feedback = borders.geometry.getAttribute('aFeedback') as BufferAttribute
+      keys.forEach((key, i) =>
+        feedback.setXY(i, this.right.get(key) ?? 0, this.wrong.has(key) ? 1 : 0),
+      )
+      feedback.needsUpdate = true
     }
   }
 }
