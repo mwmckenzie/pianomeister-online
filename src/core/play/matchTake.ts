@@ -1,4 +1,5 @@
 import type { Hand } from '../hands/Hand'
+import { judgedHands } from './judgedHands'
 import { matchNotes, type MatchedNotes } from './matchNotes'
 import { playsHand } from './playsHand'
 import type { Take, TakeAnchor } from './Take'
@@ -51,9 +52,10 @@ export function matchTake(take: Take, notes: readonly SongKey[]): TakeMatch {
   return { expected, ...matchNotes(expected, played) }
 }
 
-/** The played hands' notes as they went by, in order. */
+/** The notes of the hands played (both with You play at None) as they went by, in order. */
 function expectedNotes(take: Take, notes: readonly SongKey[]): ExpectedNote[] {
   const out: ExpectedNote[] = []
+  const hands = judgedHands(take.youPlay)
   let pass = 0
   take.anchors.forEach((anchor, i) => {
     if (anchor.reason === 'wrap') pass++
@@ -65,7 +67,7 @@ function expectedNotes(take: Take, notes: readonly SongKey[]): ExpectedNote[] {
         ? next.songSec
         : songSecAt(anchor, (next?.at ?? take.end) / TAKE_UNITS_PER_MS)) - slack
     notes.forEach((note, index) => {
-      if (!playsHand(take.youPlay, note.hand)) return
+      if (!playsHand(hands, note.hand)) return
       if (note.startSec < from || note.startSec >= to) return
       if (anchor.countInEnd !== null && note.startSec < anchor.countInEnd) return
       const atMs =

@@ -129,6 +129,18 @@ describe('takes', () => {
     expect(match.extra).toEqual([2])
   })
 
+  it('with You play at None, matches both hands', () => {
+    begin({ youPlay: 'none' })
+    press(48, 10)
+    press(60, 20)
+    run(0.4)
+    recorder.end(clock.now())
+    const match = matchTake(take(), KEYS)
+    expect(match.matches).toHaveLength(2)
+    expect(match.missed).toEqual([])
+    expect(match.extra).toEqual([])
+  })
+
   it('addresses each loop pass, and never misses a note outside the loop', () => {
     transport.setLoop({ startBar: 2, endBar: 2 })
     begin({ loop: { startBar: 2, endBar: 2 } })
@@ -302,12 +314,18 @@ describe('takes', () => {
       expect(judge(62)).toBe('wrong')
     })
 
-    it("says nothing of the other hand's notes, without You play, or with no song going", () => {
+    it("says nothing of the other hand's notes, or with no song going", () => {
       expect(judge(60)).toBeNull()
       begin()
       expect(judge(48)).toBeNull()
       expect(judge(48, 'both')).toBe('right')
-      expect(judge(70, 'none')).toBeNull()
+    })
+
+    it('goes by both hands when You play is None', () => {
+      begin()
+      expect(judge(48, 'none')).toBe('right')
+      expect(judge(60, 'none')).toBe('right')
+      expect(judge(70, 'none')).toBe('wrong')
     })
 
     it('a loop gives its notes back each pass, and knows the next pass before it starts', () => {

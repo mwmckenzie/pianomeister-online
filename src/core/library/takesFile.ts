@@ -47,7 +47,7 @@ const REASONS: readonly unknown[] = [
   'seek',
   'tempo',
 ] satisfies TakeAnchor['reason'][]
-const HANDS: readonly unknown[] = ['left', 'right', 'both'] satisfies YouPlay[]
+const HANDS: readonly unknown[] = ['none', 'left', 'right', 'both'] satisfies YouPlay[]
 
 /** The takes of a backup; a malformed one is left out, not fatal. */
 export function readTakes(rows: unknown, bytes: Uint8Array | undefined): Take[] {

@@ -62,6 +62,7 @@ export const SETTINGS_LAYOUT = {
       id: 'midi',
       title: 'MIDI',
       sections: [
+        { id: 'midiPlay', title: 'Playing along' },
         { id: 'midiSound', title: 'Sound' },
         { id: 'midiTiming', title: 'Timing' },
         { id: 'midiNotes', title: 'Keys and notes' },

@@ -112,6 +112,17 @@ onBeforeUnmount(() => window.clearTimeout(timer))
         </div>
       </div>
     </section>
+    <SettingsSection v-if="midi.picked !== null" section-id="midiPlay" title="Playing along">
+      <SettingRow setting-key="midi.youPlay" />
+      <p class="hint">
+        The song leaves the hands you play silent while your keyboard is connected. Remembered until
+        you change it.
+      </p>
+      <SettingRow setting-key="midi.record" />
+      <p class="hint">
+        Each time you practise a song, what you played is saved as a take for later analysis.
+      </p>
+    </SettingsSection>
     <SettingsSection section-id="midiSound" title="Sound">
       <SettingRow setting-key="midi.echo" />
       <p class="hint" data-testid="midi-echo-hint">
@@ -136,11 +147,13 @@ onBeforeUnmount(() => window.clearTimeout(timer))
       <SettingRow setting-key="midi.keyEffects" />
       <p class="hint">Whose notes set off the look's sparks, flames, glow and light on the keys.</p>
       <SettingRow setting-key="midi.rightNotes" />
-      <p class="hint">The border brightens for a moment when you play a note of your hand.</p>
+      <p class="hint">The border brightens for a moment when you play a note of the song.</p>
       <SettingRow setting-key="midi.wrongKeys" />
       <p class="hint">
-        A key that isn't in the song there is grey while you hold it. Both work while You play is
-        on.
+        A key you press that the song doesn't play there turns grey while you hold it.
+      </p>
+      <p class="hint both">
+        Both go by the hands you play, or by both hands when You play is None.
       </p>
     </SettingsSection>
   </template>
@@ -175,6 +188,10 @@ onBeforeUnmount(() => window.clearTimeout(timer))
   margin: 0;
   color: var(--text-3);
   font-size: var(--text-sm);
+}
+
+.hint.both {
+  margin-top: var(--space-3);
 }
 
 .dot {

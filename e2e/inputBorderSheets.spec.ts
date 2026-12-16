@@ -169,3 +169,68 @@ test('@visual input border: right and wrong', async ({ page, browser }) => {
     400,
   )
 })
+
+/** A press, held, and under the pedal alone, as in the approved mockup (docs/design/m17/r5-states.jpg). */
+test('@visual input border: press, held, pedal', async ({ page, browser }) => {
+  test.setTimeout(900_000)
+  const midi = await fakeMidi(page, { picked: 'NV10S' })
+  await openSong(page, BLACK_NOTES_DEMO, 'Black notes demo')
+  const crop = { x: 480, y: 480, width: 340, height: 240 }
+  const keys = [60, 61, 64]
+  const cells: Cell[] = []
+  const cases = [
+    ...['classic', 'study', 'crystal', 'inferno', 'mist', 'neon'].map((id) => ({
+      name: id,
+      settings: settingsFor(`builtin:${id}`),
+    })),
+    { name: 'study, minimal quality', settings: settingsFor('builtin:study', 'minimal') },
+  ]
+  for (const { name, settings } of cases) {
+    await frameWith(page, settings, 5, crop, 3, { query: '&capture=1' })
+    const step = (seconds: number) =>
+      page.evaluate((dt) => {
+        const c = (window as unknown as { pianomeisterCapture: Capture }).pianomeisterCapture
+        c.step(c.tickAt(5, 0), dt, false)
+      }, seconds)
+    const shot = async (label: string) => {
+      const box = await page.locator('canvas').first().boundingBox()
+      const clip = { ...crop, x: (box?.x ?? 0) + crop.x, y: (box?.y ?? 0) + crop.y }
+      cells.push({ label: `${name} · ${label}`, png: await page.screenshot({ clip }) })
+    }
+    const all = async (status: number, velocity: number) => {
+      for (const key of keys) await midi.send('NV10S', status, key, velocity)
+    }
+    await page.evaluate(() =>
+      (window as unknown as { pianomeisterCapture: Capture }).pianomeisterCapture.start(),
+    )
+    await page.addStyleTag({
+      content: '* { visibility: hidden !important; } canvas { visibility: visible !important; }',
+    })
+    // The keys go down first, then are pressed again, so every frame has them all the way down.
+    await all(0x90, 80)
+    for (let i = 0; i < 30; i++) await step(1 / 60)
+    await all(0x80, 0)
+    await all(0x90, 80)
+    await step(0)
+    await shot('press')
+    await step(0.06)
+    await shot('60 ms')
+    for (let i = 0; i < 10; i++) await step(1 / 60)
+    await shot('held')
+    await midi.send('NV10S', 0xb0, 64, 127)
+    await all(0x80, 0)
+    for (let i = 0; i < 30; i++) await step(1 / 60)
+    await shot('released, pedal down')
+    await midi.send('NV10S', 0xb0, 64, 0)
+    await step(0)
+    await shot('pedal up')
+  }
+  await writeSheet(
+    browser,
+    `${OUT}/states.jpg`,
+    'Press, held, pedal: C4 and C♯4 also lit by the song, E4 pressed only',
+    cells,
+    5,
+    380,
+  )
+})

@@ -1308,6 +1308,16 @@ export class Engine {
     if (this.keyboard.setInput(midi, down)) this.invalidate()
   }
 
+  /** The player's sustain pedal: released keys keep a faint border while it's down. */
+  setInputPedal(down: boolean): void {
+    if (this.keyboard.setInputPedal(down)) this.invalidate()
+  }
+
+  /** The keys with a border: held, or held by the pedal alone (tests). */
+  inputShown(): { readonly held: readonly number[]; readonly sustained: readonly number[] } {
+    return this.keyboard.inputBorders.shown
+  }
+
   /** What a press was to the song, for the two optional effects (milestone 17). */
   markInputKey(midi: number, verdict: 'right' | 'wrong'): void {
     this.keyboard.markInput(midi, verdict)

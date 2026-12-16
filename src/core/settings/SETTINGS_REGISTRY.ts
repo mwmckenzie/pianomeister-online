@@ -1480,6 +1480,19 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
 
     // MIDI input (milestone 17)
+    'midi.youPlay': {
+      kind: 'choice',
+      label: 'You play',
+      default: 'none',
+      home: tab('midi', 'midiPlay'),
+      options: [
+        { value: 'none', label: 'None' },
+        { value: 'left', label: 'Left' },
+        { value: 'right', label: 'Right' },
+        { value: 'both', label: 'Both' },
+      ],
+    },
+    'midi.record': bool('Record what I play', true, tab('midi', 'midiPlay')),
     'midi.echo': bool("Play my notes through the app's piano", false, tab('midi', 'midiSound')),
     'midi.inputOffset': {
       ...num(

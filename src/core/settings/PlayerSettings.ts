@@ -1,6 +1,7 @@
 import type { SavedColours } from '../color/SavedColours'
 import type { CrossfadeCurve } from '../playlists/CrossfadeCurve'
 import type { HandAudio } from '../practice/HandAudio'
+import type { YouPlay } from '../play/YouPlay'
 import type { PreRollMode } from '../transport/PreRollMode'
 import type { LineColor } from './LineColor'
 import type { MidiChannel } from './MidiChannel'
@@ -412,6 +413,10 @@ export interface PlayerSettings {
   }
   /** The player's MIDI keyboard (milestone 17): this device's, never a profile's or a look's. */
   readonly midi: {
+    /** The hands the player plays themselves: silent in the song while the keyboard is connected. */
+    readonly youPlay: YouPlay
+    /** Practice stretches with a note in them are kept as takes. */
+    readonly record: boolean
     /** Their notes through the app's piano, for keyboards without sound. */
     readonly echo: boolean
     /** How late the keyboard's notes arrive, ms, from calibration; negative for early. */

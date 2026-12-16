@@ -68,8 +68,7 @@ export function attachPlayLog(session: PlaybackSession): void {
     takeOf = record?.id ?? null
     const clock = session.context.currentTime
     const { song } = session
-    const { youPlay = 'none' } = record ?? {}
-    if (record === null || song === null || youPlay === 'none') {
+    if (record === null || song === null || !settings.settings.midi.record) {
       takes.end(clock)
       return
     }
@@ -80,7 +79,7 @@ export function attachPlayLog(session: PlaybackSession): void {
         songId: record.songId,
         bookmarkId: record.bookmarkId,
         startedAt: record.startedAt,
-        youPlay,
+        youPlay: record.youPlay ?? 'none',
         tempoPercent: record.tempoPercent ?? 100,
         loop: record.loop ?? null,
         hands: packedSongHands(song),
@@ -175,6 +174,13 @@ export function attachPlayLog(session: PlaybackSession): void {
 
   // Registered first, so a loop change reaches the recorder (a new record) before its jump.
   watch(() => [practice.current, practice.now?.entryId, youPlay.value] as const, sendSetup)
+  // Turned off, the take ends there and keeps what it has; turned on, the next stretch has one.
+  watch(
+    () => settings.settings.midi.record,
+    (on) => {
+      if (!on) takes.end(session.context.currentTime)
+    },
+  )
   // A load arms a start; a committed loop change's jump to the loop start is one (decision 70).
   // Loading a bookmark also jumps: that's the load's start, not another.
   watch(

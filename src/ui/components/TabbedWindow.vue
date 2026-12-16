@@ -17,7 +17,7 @@ import PageLayout from './PageLayout.vue'
  * On a phone (milestone 13, board phone-settings) it's two steps: the tabs as a list, each with
  * its `hint` line (and `#nav-header` above them), then the chosen tab as its own page with ‹ back.
  */
-withDefaults(
+const props = withDefaults(
   defineProps<{
     readonly title: string
     /** The main column's heading, e.g. the active tab's title. */
@@ -33,8 +33,10 @@ withDefaults(
     readonly width?: string
     readonly closeLabel?: string
     readonly closeTestid?: string
+    /** Opened for the active tab: on a phone it shows at once, not the list. */
+    readonly startOnTab?: boolean
   }>(),
-  { width: undefined, closeLabel: 'Close', closeTestid: 'page-close' },
+  { startOnTab: false, width: undefined, closeLabel: 'Close', closeTestid: 'page-close' },
 )
 defineEmits<{ close: [] }>()
 const active = defineModel<string>({ required: true })
@@ -43,7 +45,7 @@ const form = useFormFactor()
 const phone = computed(() => oneColumn(form.value))
 // Opened in one column: the list first. Turned into one column with the window open (a tablet
 // rotated upright): stay on the tab that was showing, not back to the list.
-const step = ref<'nav' | 'tab'>('nav')
+const step = ref<'nav' | 'tab'>(props.startOnTab ? 'tab' : 'nav')
 watch(phone, (one, was) => {
   if (one && !was) step.value = 'tab'
 })

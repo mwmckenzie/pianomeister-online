@@ -428,6 +428,11 @@ export class Keyboard {
     return this.inputBorders.set(midi - KEYBOARD.lowest, down)
   }
 
+  /** The player's sustain pedal: it holds the borders of released keys. False if nothing changed. */
+  setInputPedal(down: boolean): boolean {
+    return this.inputBorders.setPedal(down)
+  }
+
   /** Every key up, no pulse (capture: repeatable frames). */
   resetKeys(): void {
     this.progress.fill(0)

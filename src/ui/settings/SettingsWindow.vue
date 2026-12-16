@@ -46,11 +46,15 @@ const ui = useUiStateStore()
 const colourSet = ref<NoteColourSetId | null>(null)
 watch([open, active], () => (colourSet.value = null))
 
+/** Opened for a tab, which then shows on a phone even if it was the last one open. */
+const openedForTab = ref(false)
 // Opened for a particular tab (the cheat sheet's "Change shortcuts…"): show it once.
 watch(
   () => [open.value, ui.settingsTabRequest] as const,
   ([isOpen, tab]) => {
+    if (!isOpen) openedForTab.value = false
     if (!isOpen || tab === null) return
+    openedForTab.value = true
     active.value = tab as TabId
     ui.settingsTabRequest = null
     const section = ui.settingsSectionRequest
@@ -158,6 +162,7 @@ const changed = computed(() =>
       :width="colourSet === null ? '980px' : undefined"
       close-label="Close settings"
       close-testid="close-settings"
+      :start-on-tab="openedForTab"
       @close="open = false"
     >
       <template #nav-header>
