@@ -1479,7 +1479,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
 
     // MIDI input (milestone 17)
-    'midi.echo': bool('Play my notes in the app', false, tab('midi', 'midiSound')),
+    'midi.echo': bool("Play my notes through the app's piano", false, tab('midi', 'midiSound')),
     'midi.octaveShift': {
       kind: 'choice',
       label: 'Octave shift',

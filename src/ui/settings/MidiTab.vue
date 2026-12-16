@@ -85,7 +85,7 @@ onBeforeUnmount(() => window.clearTimeout(timer))
         </AppButton>
       </div>
       <div v-if="midi.asksAboutSound" class="panel question" data-testid="midi-sound-question">
-        <span>Does {{ midi.picked?.name }} make its own sound?</span>
+        <span>Does your {{ midi.picked?.name }} make its own sound?</span>
         <span class="answers">
           <AppButton variant="primary" data-testid="midi-sound-yes" @click="midi.answerSound(true)">
             Yes
@@ -112,10 +112,10 @@ onBeforeUnmount(() => window.clearTimeout(timer))
       </div>
     </section>
     <SettingsSection section-id="midiSound" title="Sound">
-      <p class="hint">
-        Turn this on for a keyboard without sound of its own. Your pedal works on these notes too.
-      </p>
       <SettingRow setting-key="midi.echo" />
+      <p class="hint" data-testid="midi-echo-hint">
+        For a keyboard without sound of its own. Your pedal works on these notes too.
+      </p>
     </SettingsSection>
     <SettingsSection section-id="midiNotes" title="Keys and notes">
       <SettingRow setting-key="midi.octaveShift" />

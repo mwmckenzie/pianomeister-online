@@ -246,6 +246,13 @@ function reset(): void {
   white-space: nowrap;
 }
 
+/* A checkbox stays on its label's row: there, a long label wraps its words instead. */
+.kind-boolean .inline .label {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: normal;
+}
+
 .label {
   flex: 1;
   min-width: 0;
