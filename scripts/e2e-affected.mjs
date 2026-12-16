@@ -141,6 +141,7 @@ function specTags(file) {
       (t) =>
         t !== '' &&
         t !== '@visual' &&
+        t !== '@quarantine' &&
         t !== '@perf' &&
         t !== '@pixels' &&
         t !== '@exact' &&
