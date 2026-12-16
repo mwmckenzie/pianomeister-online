@@ -15,8 +15,10 @@ Both fixes are in the tests; the app is unchanged.
 `e2e/takes.spec.ts`, "calibration runs on the highway and sets the input offset". It failed once in CI, then passed on its retry: 125 ms, where the test allowed up to 120.
 
 - **Cause:** the test presses the key 30 ms after it sees a note land. A slow runner adds its own delay, so the offset measured the runner too.
-- **Fix:** no upper limit. The test now checks that the offset is the middle of the presses the chart shows, without the one left out, and that every press counted came late, as the test makes them.
-- **What it no longer catches:** an offset that is too large for every press alike. The unit tests of `heardAt` and `calibrate` cover the timing itself.
+- **First fix, replaced:** no upper limit. Matt asked for it back: counting the output latency twice moves every press by the same 40–50 ms, and only a limit on the offset shows that.
+- **Fix:** each fake press carries its own timestamp, 30 ms after its note was at the speakers. The test works that moment out by itself, from the click's audio time and the browser's output timestamp. When the press is really sent no longer matters, and the retry for uneven presses is gone.
+- **The limit:** the offset must be 30 ms **within ±5 ms**. The mapping needs no more: every logged run read exactly 30, with a spread of 0, at CPU 4× and 8× too. ±15 ms would also catch a double count of this PC's 40 ms, but not one of 15 ms or less.
+- **Shown to fail:** with the latency subtracted a second time in the app, the offset read −10 ms and the test failed.
 
 ## Checks
 
@@ -26,11 +28,15 @@ In CI mode, with `--retries=0` and two workers:
 | -------------------------- | ------- | ------ |
 | The top band, all 16 cases | 20 each | 320    |
 | Calibration                | 20      | 20     |
-| Calibration at CPU 4×      | 6       | 6      |
+| Calibration at CPU 4×      | 30      | 30     |
+| Calibration at CPU 8×      | 6       | 6      |
 
 - `npm run check`: passed, 1,742 unit tests.
 - `test:e2e:affected`: 120 of 120.
 
-## For Matt to review
+## Two other flaky tests, seen in this PR's first CI run
 
-- [ ] The calibration test without an upper limit.
+Both passed on their retry. This PR doesn't touch them, and neither has been looked into yet:
+
+- `cages.spec.ts:112`, "Rolling: its cages fade in when the plan arrives": no frame was caught part of the way through the fade.
+- `starterLibrary.spec.ts:106`, "a bookmark on a replaced song with other bars says so until checked": after a reload, the bookmark still asked to be checked.

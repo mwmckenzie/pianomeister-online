@@ -27,7 +27,9 @@ interface Seams {
   }
   readonly pianomeisterTiming: { position(): number }
   readonly pianomeisterParticles: () => { particles: { live: number } }
-  readonly fakeMidi: { send(name: string, bytes: number[]): void }
+  readonly fakeMidi: { send(name: string, bytes: number[], at?: number): void }
+  /** Every click handed to the sound output: when, on its audio clock (watchClicks). */
+  readonly clicks: { context: AudioContext; time: number }[]
 }
 
 const silent = (page: Page) =>
@@ -302,33 +304,63 @@ test('@midi key effects follow the song, or what is played, as set', async ({ pa
   expect(await live()).toBe(0)
 })
 
+/** Keeps every oscillator started, the metronome's and calibration's clicks: the notes' true times. */
+const watchClicks = (page: Page) =>
+  page.addInitScript(() => {
+    const clicks: Seams['clicks'] = []
+    Object.assign(window, { clicks })
+    const { start } = OscillatorNode.prototype
+    OscillatorNode.prototype.start = function (time = 0) {
+      clicks.push({ context: this.context as AudioContext, time })
+      start.call(this, time)
+    }
+  })
+
+/** How late the fake presses are, and how near the measured offset must be, in ms. */
+const LATE_MS = 30
+const MARGIN_MS = 5
+
 test('@midi calibration runs on the highway and sets the input offset', async ({ page }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(90_000)
+  await watchClicks(page)
   await fakeMidi(page, { picked: PIANO })
   await page.goto('./#/?stats=1')
   await connected(page)
-  /** Presses C4 30 ms after each note lands, from the one after `skip`. */
+  /**
+   * Presses C4 for the notes after the first `skip`. Each press is stamped LATE_MS after its note
+   * was at the speakers, worked out here from the click's audio time and the browser's output
+   * timestamp, not through the app. When the press is really sent doesn't matter, so neither does
+   * a slow machine; an offset that counts the output latency twice is far outside the margin.
+   */
   const pressAlong = (skip: number) =>
     page.evaluate(
-      ([name, from]) => {
-        const status = document.querySelector('[data-testid="calibration-status"]')
-        if (status === null) throw new Error('not running')
-        new MutationObserver(() => {
-          if (Number(status.getAttribute('data-landed')) <= from) return
-          setTimeout(() => {
-            const w = window as unknown as Seams
-            w.fakeMidi.send(name, [0x90, 60, 80])
-            w.fakeMidi.send(name, [0x80, 60, 0])
-          }, 30)
-        }).observe(status, { attributes: true, attributeFilter: ['data-landed'] })
+      ([name, from, late]) => {
+        const w = window as unknown as Seams
+        for (const { context, time } of w.clicks.slice(from)) {
+          /** When this click is heard, on the page's clock. */
+          const heard = () => {
+            const { contextTime = 0, performanceTime = 0 } = context.getOutputTimestamp()
+            if (contextTime <= 0) throw new Error('no output timestamp')
+            return performanceTime + (time - contextTime) * 1000
+          }
+          setTimeout(
+            () => {
+              const at = heard() + late
+              w.fakeMidi.send(name, [0x90, 60, 80], at)
+              w.fakeMidi.send(name, [0x80, 60, 0], at)
+            },
+            heard() + late - performance.now(),
+          )
+        }
       },
-      [PIANO, skip] as const,
+      [PIANO, skip, LATE_MS] as const,
     )
   const line = page.getByTestId('calibration-line')
   const offset = page.getByTestId('setting-midi-inputOffset-value')
   const start = async (skip: number) => {
+    await page.evaluate(() => ((window as unknown as Seams).clicks.length = 0))
     await page.getByTestId('calibrate').click()
-    await expect(page.getByTestId('calibration-running')).toBeVisible()
+    await page.waitForFunction(() => (window as unknown as Seams).clicks.length === 12)
     await pressAlong(skip)
   }
 
@@ -353,22 +385,10 @@ test('@midi calibration runs on the highway and sets the input offset', async ({
   await expect(page.getByTestId('calibration-press').first()).toContainText('no press')
   await expect(offset).toHaveText('0 ms')
 
-  // A busy runner can make the fake presses uneven, as a person's can be: then again.
-  await expect(async () => {
-    await start(4)
-    await expect(line).toContainText('Set to', { timeout: 20_000 })
-  }).toPass({ timeout: 70_000 })
-  // The offset is the middle of the presses the chart shows, without the one left out; and they
-  // are late, as each came 30 ms or more after its note. How much later depends on the machine.
-  const rows = await page.getByTestId('calibration-press').allTextContents()
-  const kept = rows
-    .filter((row) => !row.includes('left out'))
-    .map((row) => Number(/([+−]?)(\d+) ms/.exec(row)?.slice(1).join('').replace('−', '-')))
-    .sort((a, b) => a - b)
-  expect(rows).toHaveLength(8)
-  expect(kept).toHaveLength(7)
-  expect(kept[0]).toBeGreaterThan(15)
-  await expect(offset).toHaveText(`${kept[3]} ms`)
+  await start(4)
+  await expect(line).toContainText('Set to', { timeout: 20_000 })
+  const ms = Number.parseInt((await offset.textContent()) ?? '', 10)
+  expect(Math.abs(ms - LATE_MS), `${ms} ms`).toBeLessThanOrEqual(MARGIN_MS)
   await expect(setting(page, 'midi.inputOffset')).toHaveAttribute('data-changed', 'true')
 
   // The song is back, and nothing of it was practice.
