@@ -29,6 +29,12 @@ export interface TakeMatch extends MatchedNotes {
 }
 
 /**
+ * The anchors' times are kept to 0.1 ms: without this, a loop's end rounded up brings in the first
+ * note after the loop.
+ */
+const ROUNDING_SEC = 0.0002
+
+/**
  * What a take's notes were to the song (milestone 17): worked out from the raw take whenever it's
  * needed, so it can be dropped or computed another way later.
  *
@@ -51,9 +57,13 @@ function expectedNotes(take: Take, notes: readonly SongKey[]): ExpectedNote[] {
   let pass = 0
   take.anchors.forEach((anchor, i) => {
     if (anchor.reason === 'wrap') pass++
-    const endMs = (take.anchors[i + 1]?.at ?? take.end) / TAKE_UNITS_PER_MS
-    const from = songSecAt(anchor, anchor.at / TAKE_UNITS_PER_MS)
-    const to = songSecAt(anchor, endMs)
+    const next = take.anchors[i + 1]
+    const slack = ROUNDING_SEC * anchor.rate
+    const from = anchor.songSec - slack
+    const to =
+      (next?.reason === 'tempo'
+        ? next.songSec
+        : songSecAt(anchor, (next?.at ?? take.end) / TAKE_UNITS_PER_MS)) - slack
     notes.forEach((note, index) => {
       if (!playsHand(take.youPlay, note.hand)) return
       if (note.startSec < from || note.startSec >= to) return

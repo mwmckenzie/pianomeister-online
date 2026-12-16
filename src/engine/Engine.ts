@@ -1314,6 +1314,11 @@ export class Engine {
     this.invalidate()
   }
 
+  /** How many presses were marked so far (tests: none with the optional effects off). */
+  inputMarks(): { readonly right: number; readonly wrong: number } {
+    return this.keyboard.inputBorders.marks
+  }
+
   /** Whose notes set off the look's key effects (milestone 17). */
   setKeyEffectsFrom(source: KeyEffectSource): void {
     if (this.keyEffects.source === source) return

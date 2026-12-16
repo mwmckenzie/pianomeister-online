@@ -97,6 +97,8 @@ export class InputBorders {
   /** Right notes still brightening their border: 1 fading to 0. */
   private readonly right = new Map<number, number>()
   private readonly wrong = new Set<number>()
+  /** Every mark so far, for tests. */
+  readonly marks = { right: 0, wrong: 0 }
   private readonly depth = new ShaderMaterial({
     vertexShader: DEPTH_VERTEX,
     fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }',
@@ -141,6 +143,7 @@ export class InputBorders {
    * itself; letting the key go ends either.
    */
   mark(index: number, verdict: 'right' | 'wrong'): void {
+    this.marks[verdict]++
     if (verdict === 'right') this.right.set(index, 1)
     else this.wrong.add(index)
     this.write()

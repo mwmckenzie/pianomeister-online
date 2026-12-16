@@ -11,6 +11,8 @@ import type { TransportEvents } from '../transport/TransportEvents'
 import { anchorOf } from './anchorOf'
 import { LiveMatcher } from './LiveMatcher'
 import { matchTake, type SongKey } from './matchTake'
+import { makeTake } from '../testing/makeTake'
+import { packTakeInput } from './packTakeInput'
 import type { YouPlay } from './YouPlay'
 import { TakeRecorder, type TakeSetup } from './TakeRecorder'
 import { unpackTakeInput } from './unpackTakeInput'
@@ -162,6 +164,39 @@ describe('takes', () => {
       [1, 66, 15],
     ])
     expect(match.missed.map((i) => match.expected[i]?.midi)).toEqual([65, 66, 67, 65])
+  })
+
+  it("a loop's end rounded to 0.1 ms doesn't bring in the note after it", () => {
+    // Bar 1 of 3/4 at 126 bpm ends at 1.428571… s; D5 starts it and the next bar.
+    const bar = (3 * 60) / 126
+    const keys: SongKey[] = [
+      { midi: 74, startSec: 0, hand: 'right' },
+      { midi: 74, startSec: bar, hand: 'right' },
+    ]
+    const at = (pass: number) => Math.round((0.5 + pass * bar) * 10_000)
+    const loop = makeTake({
+      id: 'r',
+      inputOffsetMs: 0,
+      anchors: [0, 1, 2].map((pass) => ({
+        at: at(pass),
+        songSec: 0,
+        rate: 1,
+        reason: pass === 0 ? ('start' as const) : ('wrap' as const),
+        countInEnd: null,
+      })),
+      end: at(3),
+      input: packTakeInput({
+        notes: [{ midi: 74, velocity: 80, on: at(1) - 300, off: null }],
+        pedals: [],
+      }),
+    })
+    const match = matchTake(loop, keys)
+    expect(match.expected.map((e) => [e.pass, e.note])).toEqual([
+      [0, 0],
+      [1, 0],
+      [2, 0],
+    ])
+    expect(match.matches.map((m) => m.expected)).toEqual([1])
   })
 
   it('a seek skips notes without missing them, and a new tempo moves the ones after it', () => {

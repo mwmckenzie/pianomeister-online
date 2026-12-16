@@ -40,6 +40,8 @@ export class LiveMatcher {
       }
       for (const { note, startSec } of this.transport.notesStartingIn(s.songStart, s.songEnd)) {
         if (note.midi !== midi || startSec < countInEnd) continue
+        // The first note after the loop, by a rounding of its end.
+        if (s.soundLimitSec !== null && startSec >= s.soundLimitSec) continue
         if (!playsHand(youPlay, note.hand)) {
           otherHand = true
           continue

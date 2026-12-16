@@ -5,9 +5,25 @@ import type { Page } from '@playwright/test'
  * app loads. `window.fakeMidi` plugs keyboards in and out and sends their messages. Plugged-in
  * devices and the permission survive a reload, as real ones do.
  */
-export async function fakeMidi(page: Page, options: { readonly allow?: boolean } = {}) {
+export async function fakeMidi(
+  page: Page,
+  options: {
+    readonly allow?: boolean
+    /** A keyboard plugged in, picked and answered for before: it connects by itself. */
+    readonly picked?: string
+  } = {},
+) {
   await page.addInitScript(
-    ({ allow }) => {
+    ({ allow, picked }) => {
+      if (picked !== null && sessionStorage.getItem('fakeMidi') === null) {
+        const key = `Kawai|${picked}`
+        sessionStorage.setItem('fakeMidi', JSON.stringify([picked]))
+        sessionStorage.setItem('fakeMidiGranted', 'yes')
+        localStorage.setItem(
+          'pianomeister.midi',
+          JSON.stringify({ picked: { key, name: picked }, answered: [key] }),
+        )
+      }
       type Handler = ((event: { data: Uint8Array; timeStamp: number }) => void) | null
       interface Port {
         name: string
@@ -71,7 +87,7 @@ export async function fakeMidi(page: Page, options: { readonly allow?: boolean }
           : query(descriptor)
       ;(window as unknown as { fakeMidi: typeof fake }).fakeMidi = fake
     },
-    { allow: options.allow ?? true },
+    { allow: options.allow ?? true, picked: options.picked ?? null },
   )
   type Fake = {
     requests: number

@@ -1770,6 +1770,11 @@ onMounted(() => {
         stage: () => session?.output.stage ?? null,
         starts: () => session?.output.starts ?? null,
       },
+      // MIDI input (milestone 17): the hands left silent, and the optional effects drawn so far.
+      pianomeisterInput: {
+        silent: () => session?.audioSettings.youPlay ?? null,
+        marks: () => engine?.inputMarks() ?? null,
+      },
       // How often this view rendered: the HUD keeps it to its changes (milestone 11 Phase 1c).
       pianomeisterPlayerRenders: () => playerRenders,
       pianomeisterRenderInfo: renderInfo,
