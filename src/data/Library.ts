@@ -408,8 +408,13 @@ export class Library {
     )
   }
 
-  async setLastOpened(songId: string, bookmarkId: string | null): Promise<void> {
-    const value: LastOpened = { songId, bookmarkId }
+  /** `bar`: where playback last stopped in it, when it's opened again rather than chosen anew. */
+  async setLastOpened(
+    songId: string,
+    bookmarkId: string | null,
+    bar: number | null = null,
+  ): Promise<void> {
+    const value: LastOpened = { songId, bookmarkId, ...(bar === null ? {} : { bar }) }
     await this.db.appState.put({ key: lastOpenedKey(this.profileId), value: JSON.stringify(value) })
   }
 

@@ -1,6 +1,7 @@
 import type { Playlist } from '@/core/playlists/Playlist'
 
 import type { PianoMeisterDb } from './PianoMeisterDb'
+import { putAtOnce } from './putAtOnce'
 
 /** A profile's playlists (milestone 9.5): every write goes through here. */
 export class Playlists {
@@ -21,7 +22,8 @@ export class Playlists {
   }
 
   async put(playlist: Playlist): Promise<void> {
-    await this.db.playlists.put(playlist)
+    // At once: the list shows a change before it's written.
+    await putAtOnce(this.db.playlists, playlist)
   }
 
   async bulkAdd(playlists: readonly Playlist[]): Promise<void> {

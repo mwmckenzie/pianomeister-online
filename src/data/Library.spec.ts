@@ -264,6 +264,11 @@ describe('Library', () => {
     await library.setLastOpened(entries[1]?.songId ?? '', 'b9')
     library.setProfile('default')
     expect((await library.startEntry()).songId).toBe(entries[2]?.songId)
+    // Opened again where playback stopped: the bar stays known. Chosen anew, it goes.
+    await library.setLastOpened(entries[2]?.songId ?? '', null, 26)
+    expect((await library.startEntry()).bar).toBe(26)
+    await library.setLastOpened(entries[2]?.songId ?? '', null)
+    expect((await library.startEntry()).bar).toBeUndefined()
     await library.setLastOpened('no-such-song', null)
     expect((await library.startEntry()).songId).toBe(entries[0]?.songId)
   })

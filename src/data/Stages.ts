@@ -2,6 +2,7 @@ import type { Look } from '@/core/looks/Look'
 import type { Stage } from '@/core/stages/Stage'
 
 import type { PianoMeisterDb } from './PianoMeisterDb'
+import { putAtOnce } from './putAtOnce'
 
 /** The appState key set once saved looks have given up their stages (milestone 11.6). */
 export const STAGES_FROM_LOOKS_KEY = 'stagesFromLooks'
@@ -16,7 +17,8 @@ export class Stages {
   }
 
   async put(stage: Stage): Promise<void> {
-    await this.db.stages.put(stage)
+    // At once: the settings show an edited stage before it's written.
+    await putAtOnce(this.db.stages, stage)
   }
 
   async delete(id: string): Promise<void> {
