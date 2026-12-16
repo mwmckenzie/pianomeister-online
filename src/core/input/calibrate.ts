@@ -7,9 +7,9 @@ export type CalibrationResult =
   | { readonly ok: false; readonly reason: 'uneven' | 'range'; readonly spreadMs: number }
 
 /**
- * The input offset from taps along with clicks, both in seconds of audio time: the middle of the
- * taps' delays after the first few clicks. The spread is how far the furthest tap was from it.
- * Positive: the keyboard's notes come late.
+ * The input offset from taps along with clicks, both in seconds of audio time: the median of the
+ * taps' delays after the first few clicks, without the worst of them (anyone slips once). The
+ * spread is how far the furthest of the rest was from it. Positive: the keyboard's notes come late.
  */
 export function calibrate(clicks: readonly number[], taps: readonly number[]): CalibrationResult {
   const half = 30 / CALIBRATION.bpm
@@ -24,7 +24,9 @@ export function calibrate(clicks: readonly number[], taps: readonly number[]): C
     if (nearest === null) return { ok: false, reason: 'missed' }
     delays.push(nearest * 1000)
   }
-  if (delays.length === 0) return { ok: false, reason: 'missed' }
+  if (delays.length < 2) return { ok: false, reason: 'missed' }
+  const all = median(delays)
+  delays.sort((a, b) => Math.abs(a - all) - Math.abs(b - all)).pop()
   const middle = median(delays)
   const spreadMs = Math.round(Math.max(...delays.map((d) => Math.abs(d - middle))))
   if (spreadMs > CALIBRATION.maxSpreadMs) return { ok: false, reason: 'uneven', spreadMs }

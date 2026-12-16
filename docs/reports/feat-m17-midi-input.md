@@ -312,3 +312,30 @@ A dense 5 minutes (3,600 notes, 1,200 pedal changes, synthetic): **26.5 KB** (25
 - [ ] You play in the right column, Playback options and the phone's tools.
 - [ ] The seven decisions above, mainly 3 and 4 (what gets no mark, and what does).
 - [ ] If all is well: start round 4 on the Gram.
+
+## Round 4: Matt's keyboard (2026-12-16)
+
+### Before the checks
+
+- **Calibration:** the worst of the six taps no longer counts. The rest must be within ±40 ms of their median, and that median is the offset. A click without a tap still asks for another try.
+- **Section resets:** a section with one setting has none, on every tab (Sound and Timing in MIDI, Sound source, Motion, Listening). Note colours keeps its reset: it has no setting of the usual kind, but the reset puts the built-in colour sets back. The change is in the shared section.
+- **The dot beside "Appearance"** in round 3's pictures is the marker for changed settings, but not for the border colour: that's a look setting, in the playfield panel. The pictures were taken with "Open Home when a new session starts" turned off, so Home wouldn't cover the page. On a fresh install there is no dot (checked).
+- **The effect rules** stay as built. To judge on the Kawai: whether marking a second press of one note is too strict.
+- **The top-band touch test** has now flaked at 640, 700 and 720 wide, on main too. It gets its own `fix(m13)` PR off main after this round.
+
+`npm run check`: passed, 1,738 unit tests. `test:e2e:affected`: 336 of 336.
+
+### The checks on the Gram
+
+Over the LAN preview, in Chrome, with the NV10S. To be filled in from Matt's answers.
+
+| Check                                                                  | Result |
+| ---------------------------------------------------------------------- | ------ |
+| The commit in About matches the build                                  |        |
+| The piano is picked once, and reconnects after a replug and a restart  |        |
+| Pressed keys light on top of song notes                                |        |
+| The pedal works with local echo on                                     |        |
+| Calibration: offset and spread (spread under ±25 ms)                   |        |
+| You play Right mutes the right hand and records a take, with its notes |        |
+| Nothing shows right or wrong with both effects off                     |        |
+| Feel: the 250 ms fade, and the second press marked wrong               |        |

@@ -216,3 +216,18 @@ test('@midi About shows the commit built', async ({ page }) => {
   await page.getByRole('tab', { name: 'About' }).click()
   await expect(page.getByTestId('about-version')).toHaveText(/version \S+ · [0-9a-f]{7,}\+?$/)
 })
+
+test('@midi @settings a section with one setting has no reset of its own', async ({ page }) => {
+  await fakeMidi(page, { picked: PIANO })
+  await page.goto('./#/')
+  await openMidiTab(page)
+  for (const one of ['midiSound', 'midiTiming']) {
+    await expect(page.getByTestId(`section-${one}`)).toBeVisible()
+    await expect(page.getByTestId(`reset-section-${one}`)).toHaveCount(0)
+  }
+  await expect(page.getByTestId('reset-section-midiNotes')).toBeVisible()
+  // Its settings are none of the registry's, but there is something to put back.
+  await page.getByRole('tab', { name: 'Appearance' }).click()
+  await expect(page.getByTestId('reset-section-motion')).toHaveCount(0)
+  await expect(page.getByTestId('reset-section-noteColours')).toBeVisible()
+})
