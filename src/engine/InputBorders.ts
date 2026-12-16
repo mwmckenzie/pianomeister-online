@@ -26,7 +26,7 @@ const ATTACK_WIDER = 0.5
 /** A press: the glow flares and the line brightens, for this long. */
 const ATTACK_SEC = 0.15
 /** A released key the pedal still holds: a thinner, fainter line, without glow. */
-const SUSTAINED = { strength: 0.5, line: 0.6, dark: 0.6 } as const
+const SUSTAINED = { strength: 0.75, line: 0.6, dark: 0.6 } as const
 const LINE = { white: 0.12, black: 0.1 } as const
 const KEYLINE = 0.07
 /** A right note (optional, off by default): how much wider the line gets, and for how long. */

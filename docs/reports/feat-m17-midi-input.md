@@ -477,3 +477,57 @@ About 0.1 ms more on the strong setting while keys are being pressed. No late or
 - [ ] You play right: the line in the song info, the silent hand, and the hand coming back when the piano is unplugged mid-song.
 - [ ] A take with You play at None.
 - [ ] A new backup with takes, to check the timing with a calibrated offset.
+
+## Round 5, the second run on the Gram (2026-12-16)
+
+With the NV10S and speakers, at `ca851e8`. CI was green at that commit: 370 browser tests, none flaky.
+
+| Check                                    | Result                                                                                                                                                |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The commit in About                      | `ca851e8`. The service worker showed the old build first; the update line and Reload switched it, so milestone 16's update flow worked in a real case |
+| Calibration on the highway               | Easy to time, "no comparison" with the old one                                                                                                        |
+| You play right, bars 1–4                 | The line shows, the right hand is silent                                                                                                              |
+| Unplugged mid-song, and plugged in again | The hand comes back and the line goes; both reverse                                                                                                   |
+| The press's glow                         | Fine                                                                                                                                                  |
+| The pedal's border                       | **Too weak at 50%.** Now 75%, below                                                                                                                   |
+| The effects with You play at None        | Not checked by hand; covered by the tests                                                                                                             |
+
+### Calibration
+
+| Run               | Offset    | Spread    |
+| ----------------- | --------- | --------- |
+| 1, before playing | 104 ms    | not noted |
+| 2                 | 67 ms     | ±29 ms    |
+| 3                 | 68 ms     | ±26 ms    |
+| 4                 | **50 ms** | **±7 ms** |
+
+- **The last run meets the goal** (under ±25 ms). ±40 ms stays.
+- **The first run on the highway is a learning run:** it came out 54 ms higher than the last one. Calibrating two or three times gives a better offset.
+
+### The takes
+
+Read with the app's own code from Matt's second backup (seven takes; it isn't in the repo). Run 2's three takes were recorded with an offset of **104 ms**, from the first calibration.
+
+| Take                                     | Notes | Expected, right hand | Matched at 104 ms | Matched at 50 ms |
+| ---------------------------------------- | ----- | -------------------- | ----------------- | ---------------- |
+| 19:10:39, from bar 1 at 100%             | 5     | 36                   | 0                 | 0                |
+| 19:10:50, bars 1–4 at 100%               | 6     | 25                   | 1                 | 0                |
+| 19:10:59, bars 1–4 at 75%, 20 loop wraps | 509   | 368                  | 204               | 197              |
+
+- **Only the long take says anything about timing.** In six of its passes, at least 14 of the 18 notes match at 104 ms: 99 presses.
+- **At 104 ms** their middle press is 21 ms late. **At 50 ms** every press counts as 54 ms later, so the same presses are 75 ms late in the middle.
+- **That doesn't say which offset is right.** The middle press moves by more than 130 ms from pass to pass, far more than 54 ms. Picking the passes that match best at 50 ms instead (four, 65 presses) gives 26 ms early at 104 ms and 28 ms late at 50 ms.
+- **Nothing needs repairing.** A take keeps what was heard, with its offset beside it, so it can be matched again with another one.
+- The pedal was down 97% of the long take, with 6.5 released keys still sounding on average.
+
+### The pedal's border at 75%
+
+![The busiest moment](../design/m17/r5-pedal-75.jpg)
+
+The long take's busiest moment, drawn by the app: C6 held and 13 released keys under the pedal. Left is the 50% Matt played with, the middle is 75%, and the right is the fallback, 75% with a thicker line. 75% reads on all four looks and at Minimal, and the held key still stands out.
+
+Playing while the song is stopped stays on the roadmap.
+
+### For Matt to review
+
+- [ ] The pedal's border at 75%: approved, or the thicker line.
