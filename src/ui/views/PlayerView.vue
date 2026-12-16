@@ -19,7 +19,12 @@ import type { CommandId } from '@/core/commands/CommandId'
 import { panelsOver, PHONE_LANDSCAPE_TOP_BAND } from '@/core/layout/formFactorOf'
 import { zoneBelow } from '@/core/zone/zoneBelow'
 import { fitOctaves } from '@/core/layout/fitOctaves'
+import { CALIBRATION } from '@/core/input/CALIBRATION'
+import type { CalibrationResult } from '@/core/input/calibrate'
+import { calibrationSong } from '@/core/input/calibrationSong'
+import { PEDAL_DOWN } from '@/core/input/InputPedal'
 import { noteName } from '@/core/noteName'
+import { youPlayLabel } from '@/core/play/youPlayLabel'
 import type { TransportState } from '@/core/transport/TransportState'
 import { commandForEvent } from '@/core/commands/shortcutBindings'
 import { tempoSliderRange } from '@/core/practice/tempoSliderRange'
@@ -35,6 +40,8 @@ import type { EngineSong } from '@/engine/EngineSong'
 
 import { type BenchHost, benchHostKey } from '../bench/BenchHost'
 import AppIcon from '../components/AppIcon.vue'
+import CalibrationHud from '../calibration/CalibrationHud.vue'
+import { CalibrationRun } from '../calibration/CalibrationRun'
 import IconButton from '../components/IconButton.vue'
 import { formatTime } from '../format/formatTime'
 import { isTypingTarget } from '../input/isTypingTarget'
@@ -47,7 +54,8 @@ import { TimelineBuild } from '../playback/TimelineBuild'
 import type { RollingCageBuild } from '@/engine/model/RollingCageBuild'
 import { allLooks } from '@/core/looks/lookValues'
 import type { QualityLevel } from '@/core/settings/QualityLevel'
-import type { PlaybackSession } from '../playback/PlaybackSession'
+import { PlaybackSession } from '../playback/PlaybackSession'
+import { judgeInput } from '../playback/judgeInput'
 import { attachPlayLog } from '../playback/playLog'
 import { sceneSnapshot } from '../playback/sceneSnapshot'
 import { sharedSession } from '../playback/sharedSession'
@@ -86,6 +94,7 @@ import { overviewHostKey } from '../overview/overviewHostKey'
 import { useSaveSelection } from '../overview/useSaveSelection'
 import { useBookmarkStore } from '../stores/bookmarkStore'
 import { useLibraryStore } from '../stores/libraryStore'
+import { useMidiStore } from '../stores/midiStore'
 import { usePracticeStore } from '../stores/practiceStore'
 import { loopWindowFor } from '@/core/transport/loopWindowFor'
 import { useProfileStore } from '../stores/profileStore'
@@ -94,6 +103,8 @@ import { useSettingsStore } from '../stores/settingsStore'
 import { useReducedMotion } from '../theme/useReducedMotion'
 import { useToastStore } from '../stores/toastStore'
 import { useUiStateStore } from '../stores/uiStateStore'
+import { useCalibrationStore } from '../stores/calibrationStore'
+import { useYouPlayStore } from '../stores/youPlayStore'
 import { useAutoQuality } from '../quality/useAutoQuality'
 
 // Dialogs aren't needed to play: separate chunks (keeps the main bundle small), fetched when the
@@ -118,6 +129,9 @@ const library = useLibraryStore()
 const toasts = useToastStore()
 const ui = useUiStateStore()
 const practice = usePracticeStore()
+const midi = useMidiStore()
+const youPlay = useYouPlayStore()
+const calibration = useCalibrationStore()
 const bookmarks = useBookmarkStore()
 const profiles = useProfileStore()
 const listening = useListeningStore()
@@ -144,6 +158,7 @@ let unmounted = false
 /** The stored bar to start at, read with the start entry. */
 let stoppedBar: number | null = null
 let stopBarWatch: (() => void) | null = null
+let stopInput: (() => void) | null = null
 /** Listening mode (milestone 9.5): plays a playlist through the same session and engine. */
 let listener: ListeningController | null = null
 
@@ -274,6 +289,8 @@ const phoneHud = computed(() => phoneLandscape.value || phonePortrait.value)
  * Playback options (milestone 13, rule 8); every other layout shows all 88 keys.
  */
 const songOctaves = computed(() => {
+  // Calibrating: its key in the middle.
+  if (calibration.running) return fitOctaves([CALIBRATION.midi - 12, CALIBRATION.midi + 11])
   const song = loaded.value
   return song === null ? null : fitOctaves(song.notes.map((note) => note.midi))
 })
@@ -339,6 +356,13 @@ function trackSidebarFocus(event: FocusEvent): void {
 
 const title = computed(() => entry.value?.title ?? '')
 const composer = computed(() => entry.value?.composer ?? '')
+/**
+ * On a phone held sideways "You play" takes the composer's line: one more line would push
+ * bar:beat down into the protected zone.
+ */
+const composerShown = computed(
+  () => composer.value !== '' && !(phoneLandscape.value && youPlay.value !== 'none'),
+)
 /** What's playing now, under the composer (decision 60): a bookmark, Full song, or the setup. */
 const nowPlaying = computed(() => practice.now)
 /** The custom line's hover hint, with the key in effect for Save as bookmark. */
@@ -468,6 +492,7 @@ function attachSession(): PlaybackSession {
   const playback = sharedSession()
   session = playback
   attachPlayLog(playback)
+  judgeInput(playback)
   autoQuality.attachSession(playback)
   // Remember where playback stopped, for Welcome's Resume (m7-7 decision 6).
   stopBarWatch = playback.bus.on('timelineChange', ({ reason }) => {
@@ -478,6 +503,33 @@ function attachSession(): PlaybackSession {
     engine?.invalidate()
     wakeHud()
   })
+  // The player's MIDI keyboard (milestone 17): its keys on the 3D keyboard, and the remembered
+  // device opened again.
+  const inputOn = playback.bus.on('inputNoteOn', ({ midi: key, velocity }) =>
+    engine?.setInputKey(key, true, velocity),
+  )
+  const inputVerdict = playback.bus.on('inputVerdict', ({ midi: key, verdict }) =>
+    engine?.markInputKey(key, verdict),
+  )
+  const inputOff = playback.bus.on('inputNoteOff', ({ midi: key }) =>
+    engine?.setInputKey(key, false),
+  )
+  const inputPedal = playback.bus.on('inputPedal', ({ value }) =>
+    engine?.setInputPedal(value >= PEDAL_DOWN),
+  )
+  stopInput = () => {
+    inputOn()
+    inputPedal()
+    inputOff()
+    inputVerdict()
+  }
+  engine?.setKeyEffectsFrom(keyEffectsFrom.value)
+  if (midi.connected) engine?.enableInput()
+  engine?.setInputPedal(midi.pedalDown)
+  for (const key of midi.held) engine?.setInputKey(key, true)
+  playback.echo.setOn(settingsStore.settings.midi.echo)
+  midi.attach(playback.bus)
+  void midi.resume()
   playback.onTick = () => {
     if (!listening.active) return
     listener?.advance()
@@ -558,16 +610,19 @@ let shownTimeline: { timeline: PlaylistTimeline; songs: readonly LoadedSong[] } 
 
 function showOnHighway(prepared: LoadedSong): void {
   shownTimeline = null
-  engine?.setSong({
+  engine?.setSong({ ...engineSongFor(prepared), rolling: true })
+  planCages()
+}
+
+function engineSongFor(prepared: LoadedSong): EngineSong {
+  return {
     notes: prepared.notes,
     ppq: prepared.song.ppq,
     barMap: prepared.barMap,
     pedalIntervals: prepared.pedalIntervals,
     endTick: prepared.song.durationTicks,
     handCages: prepared.handCages,
-    rolling: true,
-  })
-  planCages()
+  }
 }
 
 const cagePlanner = new RollingCagePlanner()
@@ -584,6 +639,8 @@ function rollingKey(): string {
  * planner settings changed is dropped (a newer one is on its way).
  */
 function planCages(): void {
+  // The calibration's notes are on the highway; the song's cages are planned when it's back.
+  if (calibration.running) return
   if (listening.active && shownTimeline !== null) {
     void planTimelineCages()
     return
@@ -607,6 +664,7 @@ function planCages(): void {
     .build(prepared, cages, region)
     .then((build) => {
       if (loaded.value !== prepared || rollingKey() !== key || loopKey() !== keyOf(range)) return
+      if (calibration.running) return
       engine?.setRollingCages(build)
     })
     .catch((e: unknown) => console.warn('Rolling cages could not be planned', e))
@@ -625,7 +683,7 @@ function planTimelineCages(): Promise<void> {
   const key = rollingKey()
   return Promise.all(shown.songs.map((song) => cagePlanner.build(song, cages)))
     .then((builds) => {
-      if (shownTimeline !== shown || rollingKey() !== key) return
+      if (shownTimeline !== shown || rollingKey() !== key || calibration.running) return
       engine?.setRollingTimeline(rollingPlacements(shown.timeline, builds))
     })
     .catch((e: unknown) => console.warn('Rolling cages could not be planned', e))
@@ -1021,12 +1079,16 @@ function applyAudio(): void {
     ? { handAudio: { right: 'on', left: 'on' } as const, metronomeMode: 'off' as const }
     : practice.current
   session?.setAudioSettings(
-    toAudioSettings({
-      ...settingsStore.settings.audio,
-      rightAudio: handAudio.right,
-      leftAudio: handAudio.left,
-      metronomeMode,
-    }),
+    toAudioSettings(
+      {
+        ...settingsStore.settings.audio,
+        rightAudio: handAudio.right,
+        leftAudio: handAudio.left,
+        metronomeMode,
+      },
+      // A playlist plays both hands: You play is for practice.
+      listening.active ? 'none' : youPlay.value,
+    ),
   )
 }
 
@@ -1501,6 +1563,14 @@ const PLAYER_ACTIONS: Readonly<Partial<Record<CommandId, () => void>>> = {
 /** Shortcuts (decision 60); ignored while typing, and while a dialog has the keyboard. */
 function onKeyDown(event: KeyboardEvent): void {
   if (session === null || event.defaultPrevented || isTypingTarget(event.target)) return
+  // Calibrating: the player's keys rest, and Esc cancels.
+  if (calibration.running) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      endCalibration(null)
+    }
+    return
+  }
   // Controls that own Space and Enter (accordion headers toggle with them).
   if (
     (event.key === ' ' || event.key === 'Enter') &&
@@ -1532,6 +1602,81 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 const onGesture = () => void session?.unlock()
+
+// ── Calibration (milestone 17) ───────────────────────────────────────────────────────────────
+let calibrationRun: CalibrationRun | null = null
+/** What it put away, to bring back. */
+let beforeCalibration: { path: string; sidebar: boolean; playback: boolean } | null = null
+
+/** The MIDI tab asked for one: its notes take the song's place on the highway. */
+async function startCalibration(): Promise<void> {
+  const playback = session
+  if (playback === null || engine === null || calibration.running || benching) return
+  calibration.begin()
+  beforeCalibration = {
+    path: route.fullPath,
+    sidebar: ui.sidebarOpen,
+    playback: playbackOpen.value,
+  }
+  cancelWaitToPlay()
+  playback.transport.pause()
+  settingsOpen.value = false
+  ui.sidebarOpen = false
+  playbackOpen.value = false
+  appDrawerOpen.value = false
+  toolsDrawerOpen.value = false
+  // Settings may be open over Home or the loop editor, which cover the highway.
+  if (route.name !== 'player') await router.replace({ name: 'player', query: route.query })
+  await playback.unlock()
+  if (!calibration.running || engine === null) return
+  // Without hand cages: there is one key to look at.
+  const notes = engineSongFor(PlaybackSession.prepare(calibrationSong()))
+  engine.setSong({ ...notes, handCages: { left: [], right: [] } })
+  engine.setLoop(null)
+  calibrationRun = new CalibrationRun(playback, {
+    landed: (count) => (calibration.landed = count),
+    done: endCalibration,
+  })
+  engine.setPlaying(true)
+}
+
+/** The song and the panels are back, then Settings where it was asked for, with the result. */
+function endCalibration(found: CalibrationResult | null): void {
+  if (!calibration.running) return
+  calibrationRun?.stop()
+  calibrationRun = null
+  calibration.end(found)
+  const before = beforeCalibration
+  beforeCalibration = null
+  if (unmounted) return
+  engine?.setPlaying(false)
+  if (listening.active && shownTimeline !== null) {
+    engine?.setSong(engineSongOf(shownTimeline.timeline))
+    planCages()
+  } else if (loaded.value !== null) {
+    showOnHighway(loaded.value)
+    syncEngineLoop()
+  }
+  ui.sidebarOpen = before?.sidebar ?? false
+  playbackOpen.value = before?.playback ?? false
+  if (before !== null && before.path !== route.fullPath) void router.replace(before.path)
+  ui.settingsSectionRequest = 'midiTiming'
+  ui.settingsTabRequest = 'midi'
+}
+
+watch(() => calibration.requests, startCalibration)
+watch(
+  () => midi.connected,
+  (connected) => {
+    if (!connected) endCalibration(null)
+  },
+)
+/** A hidden tab's timers and frames stop: what it would measure is worth nothing. */
+const onHidden = () => {
+  if (document.hidden) endCalibration(null)
+}
+onMounted(() => document.addEventListener('visibilitychange', onHidden))
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', onHidden))
 
 // ── Benchmark and perf overlay (milestone 11) ────────────────────────────────────────────────
 /** A benchmark has the player: nothing it does is remembered. */
@@ -1646,6 +1791,28 @@ function renderStatus(): RenderStatus | null {
 }
 
 watch(() => [practice.current, practice.loopJump], applyPractice)
+watch(() => youPlay.value, applyAudio)
+watch(
+  () => midi.connected,
+  (connected) => {
+    if (connected) engine?.enableInput()
+  },
+)
+/** A playlist, and a player without a keyboard, keep the song's: there is nothing else to show. */
+const keyEffectsFrom = computed(() =>
+  midi.supported && midi.picked !== null && !listening.active
+    ? settingsStore.settings.midi.keyEffects
+    : 'song',
+)
+watch(keyEffectsFrom, (source) => engine?.setKeyEffectsFrom(source))
+watch(
+  () => settingsStore.settings.midi.echo,
+  (on) => {
+    session?.echo.setOn(on)
+    // Turning it on is a click: the browser lets sound start now, so the first note is heard.
+    if (on) void session?.unlock()
+  },
+)
 watch(reducedMotion, (reduced) => engine?.setReducedMotion(reduced))
 // What the HUD shows besides the transport's own changes (attachSession).
 watch(() => [loaded.value, listening.active, settingsStore.settings], wakeHud)
@@ -1711,6 +1878,13 @@ onMounted(() => {
       pianomeisterSamples: {
         stage: () => session?.output.stage ?? null,
         starts: () => session?.output.starts ?? null,
+      },
+      // MIDI input (milestone 17): the hands left silent, and the optional effects drawn so far.
+      pianomeisterInput: {
+        connected: () => midi.connected,
+        silent: () => session?.audioSettings.youPlay ?? null,
+        marks: () => engine?.inputMarks() ?? null,
+        shown: () => engine?.inputShown() ?? null,
       },
       // How often this view rendered: the HUD keeps it to its changes (milestone 11 Phase 1c).
       pianomeisterPlayerRenders: () => playerRenders,
@@ -1794,6 +1968,8 @@ onMounted(() => {
           await planTimelineCages()
         },
         info: () => engine?.renderInfo(),
+        /** One of the two optional effects on a key held down (milestone 17's sheets). */
+        mark: (midi: number, verdict: 'right' | 'wrong') => engine?.markInputKey(midi, verdict),
         /** The tick `seconds` into the loaded timeline (a playlist's too). */
         tickAtSeconds: (seconds: number) => session?.song?.tempoMap.secondsToTick(seconds) ?? 0,
         particles: () => engine?.particleStats(),
@@ -1809,6 +1985,7 @@ onMounted(() => {
     if (session === null) return 0
     // One clock reading for both: the audio clock can tick between two reads.
     const visual = session.visualTime()
+    if (calibrationRun !== null) return calibrationRun.tickAt(visual)
     const tick = session.audibleTick(visual)
     if (timingOn && session.transport.state === 'playing') {
       timingFrames.push({
@@ -1847,6 +2024,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   unmounted = true
+  endCalibration(null)
   protectedZone.setSource(null)
   if (benching) {
     releaseBench()
@@ -1867,6 +2045,7 @@ onBeforeUnmount(() => {
   if (session?.transport.state === 'playing') session.transport.pause()
   else rememberBar()
   stopBarWatch?.()
+  stopInput?.()
   if (session !== null) session.onTick = null
   engine = null
   session = null
@@ -1881,6 +2060,7 @@ onBeforeUnmount(() => {
       welcome: onWelcome,
       editor: onEditor,
       overview: stripShown,
+      calibrating: calibration.running,
       'phone-landscape': phoneLandscape,
       'phone-portrait': phonePortrait,
       'panels-over': overPanels,
@@ -1890,6 +2070,19 @@ onBeforeUnmount(() => {
     <div ref="stage" class="stage" :class="{ idle: controlsHidden }">
       <canvas ref="canvas" class="canvas" data-testid="stage" />
       <div v-if="onWelcome" class="welcome-dim" aria-hidden="true" />
+      <template v-if="calibration.running">
+        <div class="side left calibration">
+          <CalibrationHud :landed="calibration.landed" :band="phoneLandscape" />
+        </div>
+        <div class="side right calibration">
+          <IconButton
+            icon="close"
+            label="Cancel calibration"
+            data-testid="calibration-cancel"
+            @click="endCalibration(null)"
+          />
+        </div>
+      </template>
 
       <ListeningHud
         v-if="listening.active"
@@ -1969,7 +2162,7 @@ onBeforeUnmount(() => {
             <h1 class="title" :title="title" data-testid="hud-title">
               {{ title }}
             </h1>
-            <p v-if="composer" class="composer" :title="composer" data-testid="hud-composer">
+            <p v-if="composerShown" class="composer" :title="composer" data-testid="hud-composer">
               {{ composer }}
             </p>
             <p
@@ -1998,6 +2191,11 @@ ${customHint}`
                 >
               </template>
               <span v-else data-testid="hud-custom">{{ nowPlaying.label }}</span>
+            </p>
+            <!-- A remembered setting that silences a hand is never invisible (milestone 17). -->
+            <p v-if="youPlay.value !== 'none'" class="composer you-play" data-testid="hud-you-play">
+              <AppIcon name="hand" :size="15" class="entry-icon" />
+              <span>You play: {{ youPlayLabel(youPlay.value) }}</span>
             </p>
             <BarBeatCounter
               ref="counterBlock"
@@ -2431,6 +2629,11 @@ ${customHint}`
   visibility: hidden;
 }
 
+/* Calibrating: its notes and its own words, nothing of the song's. */
+.player.calibrating .stage > :not(.canvas, .calibration) {
+  visibility: hidden;
+}
+
 /* The chevron at the timeline's right end that opens and closes the overview strip. */
 .overview-toggle {
   position: absolute;
@@ -2536,13 +2739,18 @@ ${customHint}`
 
 /* What's playing (decision 60): a matching bookmark or Full song with the bookmark icon, in the
    secondary colour like the loop region; any other setup in plain dim text. */
-.composer.entry {
+.composer.entry,
+.composer.you-play {
   display: flex;
   align-items: center;
+}
+
+.composer.entry {
   color: var(--secondary);
 }
 
-.composer.entry > span {
+.composer.entry > span,
+.composer.you-play > span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -2750,6 +2958,11 @@ ${customHint}`
 
 .player.phone-landscape .left {
   left: calc(20px + var(--safe-left));
+}
+
+/* Its words run along the top band, above the zone. */
+.player.phone-landscape .left.calibration {
+  max-width: none;
 }
 
 .player.phone-landscape .right {

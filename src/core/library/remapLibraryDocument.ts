@@ -22,6 +22,10 @@ export function remapLibraryDocument(document: LibraryDocument, remap: SongRemap
             bookmarks: practice.bookmarks.map((b) => remap.bookmark(b)),
             handAssignments: practice.handAssignments.filter((a) => remap.keepsFileData(a.songId)),
             playRecords: practice.playRecords.map((r) => remap.playRecord(r)),
+            // A take describes the old file's notes, as the hands do.
+            ...(practice.takes === undefined
+              ? {}
+              : { takes: practice.takes.filter((t) => remap.keepsFileData(t.songId)) }),
             ...(practice.playlists === undefined
               ? {}
               : {

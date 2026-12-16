@@ -2,6 +2,7 @@ import { Dexie, type Table } from 'dexie'
 
 import type { Bookmark } from '@/core/practice/Bookmark'
 import type { Look } from '@/core/looks/Look'
+import type { Take } from '@/core/play/Take'
 import type { Playlist } from '@/core/playlists/Playlist'
 import { BUNDLED_REPLACEMENTS } from '@/core/library/BUNDLED_REPLACEMENTS'
 import { SongRemap } from '@/core/library/SongRemap'
@@ -36,7 +37,7 @@ export function lastOpenedKey(profileId: string): string {
   return `lastOpened:${profileId}`
 }
 
-const SCHEMA_VERSION = 11
+const SCHEMA_VERSION = 12
 
 /** The settings version saved looks were written with before database v7 (milestone 9.1). */
 const LOOKS_STORED_AT = 8
@@ -56,6 +57,7 @@ export class PianoMeisterDb extends Dexie {
   readonly bookmarks!: Table<Bookmark, string>
   readonly sessions!: Table<Session, string>
   readonly playRecords!: Table<PlayRecord, string>
+  readonly takes!: Table<Take, string>
   readonly looks!: Table<Look, string>
   readonly playlists!: Table<Playlist, string>
   readonly stages!: Table<Stage, string>
@@ -150,12 +152,14 @@ export class PianoMeisterDb extends Dexie {
     this.version(10).stores({ stages: 'id, createdAt' })
     // v11 (milestone 12): the bundled Minuet was replaced and Invention 1 dropped, and a song's
     // id is its file's hash: stored data moves off the old ids once (SongRemap's rules).
-    this.version(SCHEMA_VERSION)
+    this.version(11)
       .stores({})
       .upgrade(async (tx) => {
         const uploads = await tx.table<StoredUpload, string>('uploads').toCollection().primaryKeys()
         await remapBundledSongs(tx, new SongRemap(BUNDLED_REPLACEMENTS, new Set(uploads)))
       })
+    // v12 (milestone 17): takes, what the player played. Their ids are their play records'.
+    this.version(SCHEMA_VERSION).stores({ takes: 'id, [profileId+songId], songId' })
     // A new database starts with the "Me" profile (brief decision 65).
     this.on('populate', (tx) => {
       void tx.table<Profile, string>('profiles').add(DEFAULT_PROFILE)

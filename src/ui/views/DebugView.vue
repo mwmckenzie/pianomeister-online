@@ -224,6 +224,7 @@ function pushSettings(): void {
       right: { volume: rightVolume.value / 100, audio: rightAudio.value },
       left: { volume: leftVolume.value / 100, audio: leftAudio.value },
     },
+    youPlay: 'none',
     quietLevel: quietLevel.value / 100,
     metronome: { mode: metronomeMode.value, volume: metronomeVolume.value / 100 },
   })

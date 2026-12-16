@@ -30,6 +30,8 @@ const ONSET_EFFECTS: readonly OnsetEffect[] = [
   'glitter',
 ]
 
+const NO_KEYS: ReadonlySet<number> = new Set()
+
 /** Smoke blends differently, so it has its own, smaller pool. */
 const SMOKE_SHARE = 0.25
 
@@ -112,7 +114,8 @@ export class NowLineEffects {
   /**
    * Sustain particles and the held glow for this frame. `moving` is false while paused: held
    * keys stop spawning and the held glow stops pulsing, so a paused frame settles (brief
-   * decision 119); particles already in flight finish on the wall clock.
+   * decision 119); particles already in flight finish on the wall clock. `held`: the keys the
+   * player holds on their own keyboard, when those make effects; they go on while paused.
    */
   update(
     dt: number,
@@ -121,11 +124,13 @@ export class NowLineEffects {
     scaleOf: (velocity: number) => number,
     reducedMotion: boolean,
     moving = true,
+    held: ReadonlySet<number> = NO_KEYS,
   ): void {
     const sustain = effects.sustain
     this.held.points.visible = sustain === 'glow'
-    if (sustain === 'glow') this.held.update(dt, states, scaleOf, reducedMotion, moving)
-    if (sustain === 'glow' || sustain === 'none' || reducedMotion || !moving) {
+    const live = moving || held.size > 0
+    if (sustain === 'glow') this.held.update(dt, states, scaleOf, reducedMotion, live)
+    if (sustain === 'glow' || sustain === 'none' || reducedMotion || !live) {
       this.owed.fill(0)
       return
     }
@@ -135,7 +140,7 @@ export class NowLineEffects {
     const keys = keyLayout()
     const step = Math.min(dt, 0.1)
     states.forEach((state, i) => {
-      if (!state.sounding) {
+      if (!state.sounding || !(moving || held.has(i))) {
         this.owed[i] = 0
         return
       }

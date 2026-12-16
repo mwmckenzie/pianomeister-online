@@ -1,3 +1,4 @@
+import type { Take } from '@/core/play/Take'
 import type { PlayRecord } from '@/core/stats/PlayRecord'
 import type { RecorderWrite } from '@/core/stats/RecorderWrite'
 import type { Session } from '@/core/stats/Session'
@@ -8,13 +9,22 @@ import type { PianoMeisterDb } from './PianoMeisterDb'
 export class PlayLog {
   constructor(private readonly db: PianoMeisterDb) {}
 
-  /** Stores a recorder write: both rows are upserts, so a stretch is rewritten as it grows. */
-  async write(write: RecorderWrite): Promise<void> {
+  /**
+   * Stores a recorder write with the takes that changed: all upserts, so a stretch is rewritten as
+   * it grows.
+   */
+  async write(write: RecorderWrite, takes: readonly Take[] = []): Promise<void> {
     const { db } = this
-    await db.transaction('rw', [db.playRecords, db.sessions], async () => {
+    await db.transaction('rw', [db.playRecords, db.sessions, db.takes], async () => {
       await db.playRecords.put(write.record)
       await db.sessions.put(write.session)
+      await db.takes.bulkPut([...takes])
     })
+  }
+
+  /** A take again, with a note that arrived after its record was written. */
+  async writeTakes(takes: readonly Take[]): Promise<void> {
+    await this.db.takes.bulkPut([...takes])
   }
 
   /** Every profile's records (the Profiles tab totals each profile). */

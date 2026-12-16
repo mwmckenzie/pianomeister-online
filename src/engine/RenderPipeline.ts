@@ -137,6 +137,9 @@ export class RenderPipeline {
     if (aspect) aspect.value = this.cssWidth / this.cssHeight
   }
 
+  /** Whether something in the overlay needs a clear depth buffer (the lit borders). */
+  overlayDepth: () => boolean = () => false
+
   /** The overlay over the finished frame (after bloom, vignette and anti-aliasing). */
   private renderOverlay(): void {
     if (!this.overlayScene.children.some((c) => c.visible)) return
@@ -144,6 +147,8 @@ export class RenderPipeline {
     const autoClear = renderer.autoClear
     renderer.autoClear = false
     renderer.setRenderTarget(null)
+    // The canvas's own depth is another pass's, or never drawn: the lit borders draw their own.
+    if (this.overlayDepth()) renderer.clearDepth()
     renderer.render(this.overlayScene, this.camera)
     renderer.autoClear = autoClear
   }

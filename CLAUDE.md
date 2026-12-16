@@ -32,7 +32,7 @@ Keep local test time small; the full e2e suite runs in CI.
 
 1. **Unit tests.** While working, run only the related tests (`npm run test:unit:changed`, or `npx vitest related <files> --run`). Run the full `npm run check` once, before a PR (and whenever you call a task done).
 2. **E2e tags.** Every functional spec test carries an area tag at the start of its title:
-   - Areas: `@player`, `@library`, `@bookmarks`, `@looks`, `@loop`, `@welcome`, `@stats`, `@settings`, `@shortcuts`, `@playlists`, `@cages`, `@hands`, `@colours`, `@bench`, `@stages`, `@touch`, `@offline`; others as areas arrive.
+   - Areas: `@player`, `@library`, `@bookmarks`, `@looks`, `@loop`, `@welcome`, `@stats`, `@settings`, `@shortcuts`, `@playlists`, `@cages`, `@hands`, `@colours`, `@bench`, `@stages`, `@touch`, `@offline`, `@midi`; others as areas arrive.
    - About 15 main-path tests also carry `@smoke` (a minute or two).
    - New specs and tests get a tag. When a new source folder appears, add it to the map in `scripts/e2e-affected.mjs`.
 3. **During a milestone,** run only `npm run test:e2e:affected` locally. Never the full suite locally unless asked.
@@ -75,7 +75,7 @@ The rule (details in `docs/performance.md`):
 
 ## Stack
 
-Vite, Vue 3 (`<script setup>` + Composition API), TypeScript (strict), Pinia, Vue Router (hash history), Three.js, Vitest, Playwright. Later milestones add `@tonejs/midi`, `smplr`, WEBMIDI.js, Dexie. Do not add other dependencies without asking.
+Vite, Vue 3 (`<script setup>` + Composition API), TypeScript (strict), Pinia, Vue Router (hash history), Three.js, Vitest, Playwright. Later milestones add `@tonejs/midi`, `smplr`, Dexie. Web MIDI goes through our own adapter (`src/io/midi/`, brief decision 142), not a library. Do not add other dependencies without asking.
 
 ## Architecture rules
 
@@ -85,6 +85,7 @@ src/
   audio/    sampler output, MIDI out, per-hand routing
   engine/   Three.js scene: highway, notes, keyboard, effects
   data/     Dexie database + repositories
+  io/       devices: the Web MIDI adapter
   ui/       Vue components, views, Pinia stores, router
 ```
 

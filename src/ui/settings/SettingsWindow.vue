@@ -21,6 +21,7 @@ import AboutTab from './AboutTab.vue'
 import AppearanceTab from './AppearanceTab.vue'
 import AudioTab from './AudioTab.vue'
 import LibraryDataTab from './LibraryDataTab.vue'
+import MidiTab from './MidiTab.vue'
 import PracticeTab from './PracticeTab.vue'
 import ProfilesTab from './ProfilesTab.vue'
 import ShortcutsTab from './ShortcutsTab.vue'
@@ -28,8 +29,7 @@ import { useResetWithUndo } from './useResetWithUndo'
 
 /**
  * Settings (decision 50): everything that isn't on the playfield, on a full page that replaces
- * the playfield (milestone 11 Phase 1d, design rule 1). Tabs with nothing to show yet (General,
- * MIDI) are left out until they have content.
+ * the playfield (milestone 11 Phase 1d, design rule 1).
  */
 const emit = defineEmits<{ openPlayfield: [] }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -46,11 +46,15 @@ const ui = useUiStateStore()
 const colourSet = ref<NoteColourSetId | null>(null)
 watch([open, active], () => (colourSet.value = null))
 
+/** Opened for a tab, which then shows on a phone even if it was the last one open. */
+const openedForTab = ref(false)
 // Opened for a particular tab (the cheat sheet's "Change shortcuts…"): show it once.
 watch(
   () => [open.value, ui.settingsTabRequest] as const,
   ([isOpen, tab]) => {
+    if (!isOpen) openedForTab.value = false
     if (!isOpen || tab === null) return
+    openedForTab.value = true
     active.value = tab as TabId
     ui.settingsTabRequest = null
     const section = ui.settingsSectionRequest
@@ -88,6 +92,7 @@ const HINTS: Record<string, string> = {
   practice: 'Tempo steps, pre-roll, practice tempo',
   audio: 'Volume, sound, metronome',
   appearance: 'Colours, motion, player controls',
+  midi: 'Your keyboard: device, sound, timing',
   shortcuts: 'When a keyboard is connected',
   profiles: 'Profiles on this device, their colours',
   library: 'Hand detection, backup, storage',
@@ -157,6 +162,7 @@ const changed = computed(() =>
       :width="colourSet === null ? '980px' : undefined"
       close-label="Close settings"
       close-testid="close-settings"
+      :start-on-tab="openedForTab"
       @close="open = false"
     >
       <template #nav-header>
@@ -231,6 +237,7 @@ const changed = computed(() =>
         <ColourSetEditor v-if="colourSet !== null" v-model="colourSet" @back="colourSet = null" />
         <AppearanceTab v-else @edit-colours="colourSet = $event" />
       </template>
+      <template #midi><MidiTab /></template>
       <template #shortcuts><ShortcutsTab /></template>
       <template #profiles><ProfilesTab /></template>
       <template #library><LibraryDataTab /></template>

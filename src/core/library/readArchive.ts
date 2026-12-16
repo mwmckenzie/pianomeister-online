@@ -10,6 +10,7 @@ import { LIBRARY_FORMAT } from './buildArchive'
 import type { LibraryDocument } from './LibraryDocument'
 import { readPracticeData } from './readPracticeData'
 import type { SongMetaEdit } from './SongMetaEdit'
+import { TAKES_FILE } from './takesFile'
 
 const SUPPORTED_MAJOR = 1
 
@@ -60,7 +61,7 @@ export function readArchive(bytes: Uint8Array): ArchiveContents {
     uploads,
     meta: pick(raw.meta, toMetaEdit),
     meterOverrides: pick(raw.meterOverrides, toMeterOverride),
-    practice: readPracticeData(raw.practice),
+    practice: readPracticeData(raw.practice, files[TAKES_FILE]),
     // Looks are checked entry by entry when they're merged (readLookFile).
     ...(isRecord(raw.looks) && raw.looks.format === 'pianomeister-look'
       ? { looks: raw.looks as unknown as LookFile }

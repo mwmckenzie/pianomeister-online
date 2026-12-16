@@ -73,7 +73,9 @@ interface Pending {
  *
  *   piano (route, deck, generation) → generation bus → deck gain (crossfade)
  *     → route gain (1 or pre-roll level) → hand gain → master → destination;
- *   clicks → metronome gain → master
+ *   clicks → metronome gain → master;
+ *   the player's own notes (local echo, milestone 17) → an instrument of their own → master, so a
+ *   seek, a hand's mute or a crossfade never touches them
  *
  * Decks (milestone 9.5): outside listening everything plays on deck 0 at gain 1. A playlist
  * timeline alternates songs between decks, and a crossfade ramps one deck's gains down as the
@@ -102,6 +104,7 @@ export class SmplrOutput implements AudioOutput {
   private readonly metronomeGain: GainNode
   private generations: Generation[] = []
   private active = 0
+  private live: PianoVoice | null = null
   private pending: Pending[] = []
   private stopIds = 0
   private queuedCount = 0
@@ -202,6 +205,13 @@ export class SmplrOutput implements AudioOutput {
       stopId: ++this.stopIds,
     })
     this.track(note.time, () => stop())
+  }
+
+  /** The player's own note, now (local echo); returns what stops it. */
+  playLive(midi: number, velocity: number): () => void {
+    if (this.live === null || this.disposed || this.skipVoices) return () => {}
+    const stop = this.live.start({ note: midi, velocity, stopId: `live-${++this.stopIds}` })
+    return () => stop()
   }
 
   playClick(time: number, accent: boolean): void {
@@ -341,6 +351,8 @@ export class SmplrOutput implements AudioOutput {
       }
     }
     this.generations = []
+    this.live?.dispose()
+    this.live = null
     this.master.disconnect()
   }
 
@@ -376,13 +388,15 @@ export class SmplrOutput implements AudioOutput {
       }
       generations.push({ buses, pianos })
     }
-    const all = generations.flatMap((g) => DECK_ROUTES.map((r) => g.pianos[r]))
+    const live = Piano(this.context, { preset, buffers, destination: this.master, onStart })
+    const all = [...generations.flatMap((g) => DECK_ROUTES.map((r) => g.pianos[r])), live]
     await Promise.all(all.map((p) => p.ready))
     if (this.disposed) {
       for (const p of all) p.dispose()
       return []
     }
     this.generations = generations
+    this.live = live
     return all
   }
 

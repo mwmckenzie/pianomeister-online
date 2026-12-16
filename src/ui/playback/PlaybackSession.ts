@@ -2,10 +2,12 @@ import { AudioContextClock } from '@/audio/AudioContextClock'
 import { AudioScheduler } from '@/audio/AudioScheduler'
 import type { AudioSettings } from '@/audio/AudioSettings'
 import { LatencyCompensatedClock } from '@/audio/LatencyCompensatedClock'
+import { LocalEcho } from '@/audio/LocalEcho'
 import type { SampleProgress } from '@/audio/SampleProgress'
 import { SmplrOutput } from '@/audio/SmplrOutput'
 import { WorkerTicker } from '@/audio/WorkerTicker'
 import { EventBus } from '@/core/events/EventBus'
+import { heardAt } from '@/core/input/heardAt'
 import { computeHandCages } from '@/core/cages/computeHandCages'
 import { channelHandOf } from '@/core/hands/channelHandOf'
 import { assignHands } from '@/core/hands/assignHands'
@@ -33,6 +35,7 @@ export class PlaybackSession {
   readonly bus = new EventBus<TransportEvents>()
   readonly transport: Transport
   readonly output: SmplrOutput
+  readonly echo: LocalEcho
   /** The first pass of piano samples is ready: playing may start (milestone 14). */
   readonly ready: Promise<void>
   /** True once the full piano plays; false if it never will. */
@@ -57,6 +60,12 @@ export class PlaybackSession {
         this.progress = progress
         for (const listener of this.progressListeners) listener(progress)
       },
+    })
+    this.echo = new LocalEcho(this.bus, (midi, velocity) => {
+      // A MIDI key isn't a gesture the browser lets start sound: until a click or a key on the
+      // page has, the note is dropped rather than queued to sound late.
+      void this.unlock()
+      return this.context.state === 'running' ? this.output.playLive(midi, velocity) : () => {}
     })
     this.ready = this.output.ready
     this.full = this.output.full
@@ -217,6 +226,18 @@ export class PlaybackSession {
   /** The audio clock minus the output latency: the time the picture is drawn for. */
   visualTime(): number {
     return this.visualClock.now()
+  }
+
+  /**
+   * The audio time the player was hearing at `atMs` on the page's clock: when a MIDI message was
+   * sent, say. The output latency is already in it (see heardAt).
+   */
+  heardAt(atMs: number): number {
+    const { context } = this
+    const stamp =
+      typeof context.getOutputTimestamp === 'function' ? context.getOutputTimestamp() : null
+    const fallback = { audibleNow: this.visualClock.now(), nowMs: performance.now() }
+    return heardAt(atMs, stamp, fallback)
   }
 
   /** Song position in ticks as heard at visual time `at` (now by default), for rendering. */

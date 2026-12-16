@@ -359,8 +359,11 @@ export const useLibraryStore = defineStore('library', () => {
       await refreshStorage()
       return ok
     },
-    exportArchive: (sets: NoteColourSets, lookOverrides: LookOverrides): Promise<Uint8Array> =>
-      library.exportArchive(new Date(), sets, lookOverrides),
+    exportArchive: (
+      sets: NoteColourSets,
+      lookOverrides: LookOverrides,
+      includeTakes: boolean,
+    ): Promise<Uint8Array> => library.exportArchive(new Date(), sets, lookOverrides, includeTakes),
     /** Reads a backup and finds colliding profiles; writes nothing. */
     prepareImport: (bytes: Uint8Array): Promise<PreparedImport> => library.prepareImport(bytes),
     applyImport: async (

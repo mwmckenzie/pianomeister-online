@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { makePracticeData } from '../testing/makePracticeData'
+import { makeTake } from '../testing/makeTake'
 import type { PracticeData } from './PracticeData'
 import type { ProfileChoice } from './ProfileChoice'
 import { formatImportSummary } from './formatImportSummary'
@@ -121,6 +122,26 @@ describe('planBackupMerge', () => {
       { profileId: 'new1', songId: 'other', hands: { right: [2], left: [3] } },
     ])
     expect(summary).toEqual({ merged: [], replaced: [], addedProfiles: 1 })
+  })
+
+  it('takes go with their records', () => {
+    const data = makePracticeData({ bookmarks: 2, prefix: 'L' })
+    const incoming: PracticeData = {
+      ...data,
+      takes: [makeTake({ id: 'Lr1', bookmarkId: 'Lb1' }), makeTake({ id: 'Lr2' })],
+    }
+    const merge = (choice: ProfileChoice, here: string[] = []) =>
+      planBackupMerge(incoming, local, new Map([['default', choice]]), ids(), new Set(here)).add
+    // The records are here already; a take an earlier backup left out still comes.
+    expect(merge('merge', ['Lr1']).takes?.map((t) => t.id)).toEqual(['Lr2'])
+    const added = merge('addNew')
+    expect(added.takes?.map((t) => t.id)).toEqual(added.playRecords.map((r) => r.id))
+    expect(added.takes?.[0]).toMatchObject({
+      profileId: 'new1',
+      bookmarkId: added.bookmarks[0]?.id,
+    })
+    expect(added.takes?.[1]?.bookmarkId).toBe('full:song')
+    expect(merge('replace').takes).toHaveLength(2)
   })
 
   it('Add as new keeps Full song ids in records', () => {

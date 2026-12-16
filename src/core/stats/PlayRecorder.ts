@@ -1,4 +1,5 @@
 import { sameBookmarkSettings } from '../practice/sameBookmarkSettings'
+import type { PlayRecord } from './PlayRecord'
 import type { PlaySetup } from './PlaySetup'
 import type { RecorderEntry, RecorderEvent } from './RecorderEvent'
 import type { RecorderWrite } from './RecorderWrite'
@@ -27,7 +28,8 @@ const DEFAULT_SETUP: PlaySetup = {
 }
 
 const sameSetup = (a: PlaySetup, b: PlaySetup): boolean =>
-  sameBookmarkSettings({ songId: '', config: a }, { songId: '', config: b })
+  sameBookmarkSettings({ songId: '', config: a }, { songId: '', config: b }) &&
+  (a.youPlay ?? 'none') === (b.youPlay ?? 'none')
 
 /**
  * Turns the player's transport events into play-log writes (brief decision 70). Pure: it never
@@ -90,6 +92,11 @@ export class PlayRecorder {
 
   get playing(): boolean {
     return this.stretch !== null
+  }
+
+  /** The stretch under way as its record stands at `now`: its take goes under the same id. */
+  currentRecord(now: number): PlayRecord | null {
+    return this.stretch === null ? null : recordOf(this.stretch, now)
   }
 
   handle(event: RecorderEvent): RecorderWrite | null {
@@ -195,19 +202,20 @@ export class PlayRecorder {
     if (stretch === null || session === null) return null
     const endedAt = Math.max(session.endedAt, now)
     this.session = { ...session, endedAt }
-    return {
-      record: {
-        id: stretch.id,
-        profileId: stretch.entry.profileId,
-        sessionId: stretch.sessionId,
-        songId: stretch.entry.songId,
-        bookmarkId: stretch.entryId,
-        startedAt: stretch.startedAt,
-        playedMs: Math.max(0, now - stretch.startedAt),
-        plays: stretch.plays,
-        ...stretch.setup,
-      },
-      session: this.session,
-    }
+    return { record: recordOf(stretch, now), session: this.session }
+  }
+}
+
+function recordOf(stretch: Stretch, now: number): PlayRecord {
+  return {
+    id: stretch.id,
+    profileId: stretch.entry.profileId,
+    sessionId: stretch.sessionId,
+    songId: stretch.entry.songId,
+    bookmarkId: stretch.entryId,
+    startedAt: stretch.startedAt,
+    playedMs: Math.max(0, now - stretch.startedAt),
+    plays: stretch.plays,
+    ...stretch.setup,
   }
 }

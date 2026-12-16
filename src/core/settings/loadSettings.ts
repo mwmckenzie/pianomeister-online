@@ -20,7 +20,7 @@ import { SETTING_KEYS } from './SETTING_KEYS'
 import { defaultValue, settingDefinition } from './settingValues'
 
 /** Bump on every schema change and add a migration from the previous version. */
-export const SETTINGS_VERSION = 15
+export const SETTINGS_VERSION = 16
 
 /** The first version that stored shortcut overrides (brief decision 88). */
 const SHORTCUTS_SINCE = 5
@@ -188,6 +188,8 @@ const MIGRATIONS: Record<number, (settings: Raw) => Raw> = {
     const untouched = Object.entries(high).every(([key, value]) => render[key] === value)
     return untouched ? { ...settings, render: { ...render, quality: 'auto' } } : settings
   },
+  // v16 (milestone 17) adds the MIDI section and the colour of the keys the player presses.
+  15: (settings) => settings,
 }
 
 /** Max pixel ratio's default before v14. */

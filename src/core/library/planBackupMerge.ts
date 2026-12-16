@@ -1,5 +1,6 @@
 import { mergePlaylists } from '../playlists/mergePlaylists'
 import type { Playlist } from '../playlists/Playlist'
+import type { Take } from '../play/Take'
 import { isFullSongId } from '../practice/fullSongId'
 import type { Profile } from '../profiles/Profile'
 import type { BackupMergePlan } from './BackupMergePlan'
@@ -23,6 +24,10 @@ const owned = <T extends { readonly profileId: string }>(rows: readonly T[], id:
  * - **replace**: the local profile's bookmarks, history and hand assignments are cleared, then
  *   the backup's version is written, profile name and colour included.
  *
+ * A take goes with its play record, under the same id: `localTakes` are the ids of those here
+ * (their bytes aren't read for this). One whose record is already here is still added: an earlier
+ * backup may have left the takes out.
+ *
  * Rows of profiles that aren't in the backup's profile list are ignored.
  */
 export function planBackupMerge(
@@ -30,6 +35,7 @@ export function planBackupMerge(
   local: PracticeData,
   choices: ReadonlyMap<string, ProfileChoice>,
   newId: () => string,
+  localTakes: ReadonlySet<string> = new Set(),
 ): BackupMergePlan {
   const localProfiles = new Map(local.profiles.map((p) => [p.id, p]))
   const has = {
@@ -39,13 +45,15 @@ export function planBackupMerge(
     hands: new Set(local.handAssignments.map((h) => `${h.profileId}\u0000${h.songId}`)),
   }
   const playlists: Playlist[] = []
-  const add: Mutable<PracticeData> & { playlists: Playlist[] } = {
+  const takes: Take[] = []
+  const add: Mutable<PracticeData> & { playlists: Playlist[]; takes: Take[] } = {
     profiles: [],
     bookmarks: [],
     handAssignments: [],
     sessions: [],
     playRecords: [],
     playlists,
+    takes,
   }
   // Every playlist here or already planned: ids stay unique across profiles.
   const localPlaylists = local.playlists ?? []
@@ -68,6 +76,7 @@ export function planBackupMerge(
     const records = owned(incoming.playRecords, profile.id)
     const hands = owned(incoming.handAssignments, profile.id)
     const lists = owned(incoming.playlists ?? [], profile.id)
+    const played = owned(incoming.takes ?? [], profile.id)
     const choice = mine === undefined ? 'new' : (choices.get(profile.id) ?? 'merge')
 
     if (choice === 'merge' && mine !== undefined) {
@@ -75,6 +84,7 @@ export function planBackupMerge(
       add.bookmarks.push(...newBookmarks)
       add.sessions.push(...sessions.filter((s) => !has.session.has(s.id)))
       add.playRecords.push(...records.filter((r) => !has.record.has(r.id)))
+      takes.push(...played.filter((t) => !localTakes.has(t.id)))
       add.handAssignments.push(
         ...hands.filter((h) => !has.hands.has(`${h.profileId}\u0000${h.songId}`)),
       )
@@ -101,10 +111,11 @@ export function planBackupMerge(
       add.sessions.push(
         ...sessions.map((s) => ({ ...s, id: remap(sessionIds, s.id), profileId: id })),
       )
+      const recordIds = new Map<string, string>()
       add.playRecords.push(
         ...records.map((r) => ({
           ...r,
-          id: newId(),
+          id: remap(recordIds, r.id),
           profileId: id,
           sessionId: remap(sessionIds, r.sessionId),
           // Other setups (null) and Full song keep theirs; bookmark ids follow the new bookmarks.
@@ -112,6 +123,17 @@ export function planBackupMerge(
             r.bookmarkId === null || isFullSongId(r.bookmarkId)
               ? r.bookmarkId
               : remap(bookmarkIds, r.bookmarkId),
+        })),
+      )
+      takes.push(
+        ...played.map((t) => ({
+          ...t,
+          id: remap(recordIds, t.id),
+          profileId: id,
+          bookmarkId:
+            t.bookmarkId === null || isFullSongId(t.bookmarkId)
+              ? t.bookmarkId
+              : remap(bookmarkIds, t.bookmarkId),
         })),
       )
       add.handAssignments.push(...hands.map((h) => ({ ...h, profileId: id })))
@@ -131,6 +153,7 @@ export function planBackupMerge(
       add.bookmarks.push(...bookmarks.filter((b) => !others.bookmark.has(b.id)))
       add.sessions.push(...sessions.filter((s) => !others.session.has(s.id)))
       add.playRecords.push(...records.filter((r) => !others.record.has(r.id)))
+      takes.push(...played.filter((t) => !others.record.has(t.id)))
       add.handAssignments.push(...hands)
       addPlaylists(lists, profile.id, false)
       replaced.push(mine.name)
@@ -138,6 +161,7 @@ export function planBackupMerge(
       add.profiles.push(profile)
       add.bookmarks.push(...bookmarks.filter((b) => !has.bookmark.has(b.id)))
       add.sessions.push(...sessions.filter((s) => !has.session.has(s.id)))
+      takes.push(...played.filter((t) => !localTakes.has(t.id)))
       add.playRecords.push(...records.filter((r) => !has.record.has(r.id)))
       add.handAssignments.push(...hands)
       addPlaylists(lists, profile.id, true)

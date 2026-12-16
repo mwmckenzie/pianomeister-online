@@ -295,7 +295,10 @@ onMounted(() => {
         <dd :data-testid="item.testid">{{ item.value }}</dd>
       </div>
     </dl>
-    <RouterLink :to="{ name: 'stats' }" class="all-stats touch-hit" data-testid="profiles-see-all-stats"
+    <RouterLink
+      :to="{ name: 'stats' }"
+      class="all-stats touch-hit"
+      data-testid="profiles-see-all-stats"
       >See all stats</RouterLink
     >
   </section>

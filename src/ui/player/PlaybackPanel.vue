@@ -137,7 +137,9 @@ const backName = computed(() => practice.bookmark?.name ?? 'Full song')
     >
       <h3 class="section-caps">Keyboard</h3>
       <div class="row">
-        <span class="label">{{ full88 ? 'All 88 keys' : `${keyFitLabel} · the song's octaves` }}</span>
+        <span class="label">{{
+          full88 ? 'All 88 keys' : `${keyFitLabel} · the song's octaves`
+        }}</span>
         <SegmentedControl
           :model-value="full88 ? 'full' : 'fit'"
           :options="KEYBOARD_CHOICES"

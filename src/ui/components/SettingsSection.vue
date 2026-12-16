@@ -2,6 +2,7 @@
 import { computed, provide, reactive } from 'vue'
 
 import type { SettingGroup } from '@/core/settings/SettingGroup'
+import { settingGroupKeys } from '@/core/settings/settingGroups'
 import { sharedHints } from '@/core/settings/sharedHints'
 
 import { useResetWithUndo } from '../settings/useResetWithUndo'
@@ -9,7 +10,8 @@ import AppButton from './AppButton.vue'
 import { sectionHintsKey } from './sectionHintsKey'
 
 /**
- * A titled group of SettingRows ending with its own "Reset ⟨section⟩" (decision 51). The
+ * A titled group of SettingRows ending with its own "Reset ⟨section⟩" (decision 51), unless it has
+ * only one setting. The
  * sidebar's accordion shows the title itself, so it can be hidden here.
  */
 const props = withDefaults(
@@ -25,6 +27,13 @@ const props = withDefaults(
 
 const resetWithUndo = useResetWithUndo()
 const label = computed(() => props.resetLabel ?? `Reset ${props.title.toLowerCase()}`)
+/**
+ * One setting: its row's own reset already does this. (None is different: Note colours keeps its
+ * sets outside the registry, and its reset puts those back.)
+ */
+const resettable = computed(
+  () => settingGroupKeys({ kind: 'section', id: props.sectionId }).length !== 1,
+)
 
 // Three or more rows greyed out for one reason: say it once at the top, not under every row.
 const rowHints = reactive(new Map<symbol, string | null>())
@@ -39,16 +48,11 @@ provide(sectionHintsKey, {
 <template>
   <section class="settings-section" :aria-label="title" :data-testid="`section-${sectionId}`">
     <h3 v-if="showTitle" class="section-caps title">{{ title }}</h3>
-    <p
-      v-for="hint in shared"
-      :key="hint"
-      class="hint"
-      :data-testid="`section-${sectionId}-hint`"
-    >
+    <p v-for="hint in shared" :key="hint" class="hint" :data-testid="`section-${sectionId}-hint`">
       {{ hint }}
     </p>
     <slot />
-    <div class="footer">
+    <div v-if="resettable" class="footer">
       <AppButton
         variant="text"
         size="sm"

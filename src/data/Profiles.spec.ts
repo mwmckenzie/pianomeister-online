@@ -5,11 +5,13 @@ import { Dexie } from 'dexie'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { makePracticeData } from '@/core/testing/makePracticeData'
+import { makeTake } from '@/core/testing/makeTake'
 
 import { Bookmarks } from './Bookmarks'
 import { PianoMeisterDb } from './PianoMeisterDb'
 import { PlayLog } from './PlayLog'
 import { Profiles } from './Profiles'
+import { Takes } from './Takes'
 
 let db: PianoMeisterDb
 let profiles: Profiles
@@ -31,6 +33,7 @@ async function seed(profileId: string, prefix: string): Promise<void> {
   await db.bookmarks.bulkPut([...data.bookmarks])
   await db.sessions.bulkPut([...data.sessions])
   await db.playRecords.bulkPut([...data.playRecords])
+  await db.takes.put(makeTake({ id: `${prefix}r1`, profileId }))
   await db.handAssignments.bulkPut([...data.handAssignments])
   await db.appState.put({ key: `lastOpened:${profileId}`, value: '{}' })
 }
@@ -60,7 +63,7 @@ describe('Profiles', () => {
     await profiles.delete(anna.id)
     expect((await profiles.list()).map((p) => p.id)).toEqual(['default'])
     expect(await profiles.activeId()).toBe('default')
-    for (const table of [db.bookmarks, db.sessions, db.playRecords, db.handAssignments]) {
+    for (const table of [db.bookmarks, db.sessions, db.playRecords, db.handAssignments, db.takes]) {
       const rows: { profileId: string }[] = await table.toArray()
       expect(rows.length).toBeGreaterThan(0)
       expect(rows.every((r) => r.profileId === 'default')).toBe(true)
@@ -102,7 +105,11 @@ describe('Bookmarks and PlayLog', () => {
       playedMs: 10,
       plays: 0,
     }
-    await log.write({ record, session })
+    const take = makeTake({ id: 'r1' })
+    await log.write({ record, session }, [take])
+    expect(await new Takes(db).countForSong('default', 'song')).toBe(1)
+    expect(await new Takes(db).countForSong('default', 'another')).toBe(0)
+    expect((await db.takes.get('r1'))?.input).toEqual(take.input)
     await log.write({ record: { ...record, playedMs: 40 }, session: { ...session, endedAt: 40 } })
     await log.write({
       record: { ...record, id: 'r2', sessionId: 's2' },

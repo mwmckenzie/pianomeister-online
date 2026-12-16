@@ -18,7 +18,7 @@ Milestone 11. The benchmark is at `#/bench` (Settings → About → Benchmark). 
 | `npm run bench:render -- --gpu --suite=clock`    | the audio clock per cell (Phase 4)                                                      |
 | `node scripts/clock-pause.mjs`                   | the audio clock across a 15 s pause in the player (`--muted` for Chrome's muted output) |
 
-All options are at the top of `scripts/bench-render.mjs`. `?perf=1` or Ctrl+Alt+P shows the perf overlay.
+All options are at the top of `scripts/bench-render.mjs`. `--midi` plays a dense passage on a fake MIDI keyboard all along, without sound (milestone 17). `?perf=1` or Ctrl+Alt+P shows the perf overlay.
 
 **Notes**
 

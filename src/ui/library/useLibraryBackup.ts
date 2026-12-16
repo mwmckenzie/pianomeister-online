@@ -9,6 +9,7 @@ import { useLibraryStore } from '../stores/libraryStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useToastStore } from '../stores/toastStore'
 import { mergeLookOverrides } from '@/core/looks/mergeLookOverrides'
+import { includeTakes } from './includeTakes'
 
 /**
  * Library export (download a .zip) and import (from a chosen file), shared by the Library page
@@ -36,11 +37,13 @@ export function useLibraryBackup() {
     }
   }
 
-  function exportLibrary(): Promise<void | null> {
+  /** `withTakes`: "Include takes" unless the backup is meant to hold everything. */
+  function exportLibrary(withTakes = includeTakes.value): Promise<void | null> {
     return run(async () => {
       const bytes = await store.exportArchive(
         settings.noteColourSets,
         settings.looks.overrides ?? {},
+        withTakes,
       )
       const url = URL.createObjectURL(new Blob([bytes.slice().buffer], { type: 'application/zip' }))
       const link = document.createElement('a')

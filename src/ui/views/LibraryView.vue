@@ -34,6 +34,7 @@ import { summariseImport, summariseUploads } from '../format/summariseUploads'
 import ExportSplitDialog from '../hands/ExportSplitDialog.vue'
 import ManageTabs from '../library/ManageTabs.vue'
 import { manageTabStep } from '../library/manageTabStep'
+import IncludeTakes from '../library/IncludeTakes.vue'
 import { useLibraryBackup } from '../library/useLibraryBackup'
 import { goBack } from '../router/goBack'
 import { useBookmarkStore } from '../stores/bookmarkStore'
@@ -549,6 +550,7 @@ onBeforeUnmount(() => {
           <template #trigger>
             <AppButton :disabled="busy" data-testid="export">Export</AppButton>
           </template>
+          <IncludeTakes class="menu-takes" />
           <div class="menu" role="menu" data-testid="export-menu">
             <button type="button" role="menuitem" data-testid="export-backup" @click="exportBackup">
               Back up library
@@ -612,6 +614,7 @@ onBeforeUnmount(() => {
           <template #trigger>
             <AppButton :disabled="busy" data-testid="export">Export</AppButton>
           </template>
+          <IncludeTakes class="menu-takes" />
           <div class="menu" role="menu" data-testid="export-menu">
             <button type="button" role="menuitem" data-testid="export-backup" @click="exportBackup">
               Back up library
@@ -842,6 +845,10 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.menu-takes {
+  padding: 0 var(--space-3);
+}
+
 .library-page :deep(.page-actions .search-field) {
   flex: 1;
 

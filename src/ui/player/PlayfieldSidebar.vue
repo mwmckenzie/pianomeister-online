@@ -21,6 +21,7 @@ import SettingRow from '../components/SettingRow.vue'
 import SettingsSection from '../components/SettingsSection.vue'
 import { setForAllKey } from '../components/setForAllKey'
 import { useResetWithUndo } from '../settings/useResetWithUndo'
+import { useMidiStore } from '../stores/midiStore'
 import { useQualityStore } from '../stores/qualityStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useToastStore } from '../stores/toastStore'
@@ -46,6 +47,7 @@ const emit = defineEmits<{ close: []; openSettings: [] }>()
 const settings = useSettingsStore()
 const ui = useUiStateStore()
 const quality = useQualityStore()
+const midi = useMidiStore()
 const toasts = useToastStore()
 const resetWithUndo = useResetWithUndo()
 
@@ -76,6 +78,8 @@ const lookSections = computed(() =>
 function blocksOf(id: SidebarSectionId) {
   const blocks: { title?: string; keys: SettingKey[] }[] = []
   for (const key of settingGroupKeys({ kind: 'section', id })) {
+    // Nothing to colour where the browser has no MIDI input (milestone 17).
+    if (key === 'effects.inputBorder' && !midi.supported) continue
     const title = settingDefinition(key).group
     const last = blocks.at(-1)
     if (last !== undefined && last.title === title) last.keys.push(key)

@@ -72,6 +72,18 @@ describe('PlayRecorder', () => {
     ])
   })
 
+  it('splits on a change of You play, which the record keeps', () => {
+    const { load, send, ev, records, r } = recorder()
+    load(0)
+    ev('play', 0)
+    expect(r.currentRecord(10)?.youPlay).toBeUndefined()
+    send({ type: 'setup', setup: { ...B1, youPlay: 'right' }, entryId: 'b1', now: MIN })
+    expect(r.currentRecord(MIN)).toMatchObject({ youPlay: 'right', bookmarkId: 'b1', playedMs: 0 })
+    ev('pause', 2 * MIN)
+    expect(records().map((x) => x.youPlay)).toEqual([undefined, 'right'])
+    expect(r.currentRecord(2 * MIN)).toBeNull()
+  })
+
   describe('a play is a start (decision 70)', () => {
     it('counts the first Play after a load', () => {
       const { load, ev, records } = recorder()

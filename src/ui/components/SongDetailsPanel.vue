@@ -13,6 +13,7 @@ import type { OpenedSong } from '@/data/OpenedSong'
 
 import { formatTime } from '../format/formatTime'
 import { useLibraryStore } from '../stores/libraryStore'
+import { useStatsStore } from '../stores/statsStore'
 import AddToPlaylistMenu from '../playlists/AddToPlaylistMenu.vue'
 import AppButton from './AppButton.vue'
 import AppIcon from './AppIcon.vue'
@@ -34,6 +35,19 @@ const store = useLibraryStore()
 const entry = computed(() => store.entries.find((e) => e.songId === props.songId) ?? null)
 const sourceRows = computed(() =>
   entry.value?.bundledSource ? bundledSourceRows(entry.value.bundledSource) : [],
+)
+
+/** What the player recorded of this song (milestone 17): only how many, until they have a page. */
+const stats = useStatsStore()
+const takes = ref(0)
+watch(
+  () => props.songId,
+  async (songId) => {
+    takes.value = 0
+    const count = await stats.countTakes(songId)
+    if (songId === props.songId) takes.value = count
+  },
+  { immediate: true },
 )
 
 const opened = shallowRef<OpenedSong | null>(null)
@@ -305,6 +319,13 @@ function play(): void {
           </dd>
         </dl>
 
+        <template v-if="takes > 0">
+          <h3 class="section-caps">Your playing</h3>
+          <p class="takes" data-testid="details-takes">
+            {{ takes }} {{ takes === 1 ? 'take' : 'takes' }} recorded
+          </p>
+        </template>
+
         <template v-if="sourceRows.length > 0">
           <h3 class="section-caps">Source</h3>
           <dl class="facts" data-testid="details-credits">
@@ -381,6 +402,12 @@ function play(): void {
   align-items: center;
   gap: var(--space-2);
   padding: 18px 18px 0;
+}
+
+.takes {
+  margin: 0 0 var(--space-3);
+  color: var(--text-2);
+  font-size: var(--text-sm);
 }
 
 .back {
