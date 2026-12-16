@@ -527,6 +527,7 @@ A MIDI keyboard as input: notes from the player on the same event bus as playbac
 Spec first.
 
 - **Take retention, with a storage budget setting** _(from milestone 17, round 1)_: recent takes stay full. Older ones are thinned to a lighter form (times to 5 ms, the pedal as on/off), then to per-bar summaries. Pinned takes, and the best take per song each week, are always kept in full.
+- **Distinguish attack and sustain in tracking and comparison** _(from milestone 17, round 5)_: the press, how long the key was held, and how long the pedal kept it sounding, each on its own. Takes already store every note's on and off and the pedal.
 
 ### MIDI out and pedal/foot-switch mapping
 
@@ -538,6 +539,7 @@ The section of that name at the end of this file.
 
 ## Other ideas (unscheduled)
 
+- **Record playing while the song is stopped** _(from milestone 17, round 5)_: takes cover only practice stretches, where there is a song position to set the notes against. Free playing would need a take of its own kind.
 - **Touch polish** _(milestone 13, round 6)_: what the touch audit left open, each small:
   - the custom-setup hint ("Doesn't match a bookmark …") is only in a hover title (finding 6);
   - the timeline's bar numbers are 10 px (finding 9);

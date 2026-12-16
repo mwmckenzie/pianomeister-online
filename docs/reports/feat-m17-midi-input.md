@@ -327,15 +327,89 @@ A dense 5 minutes (3,600 notes, 1,200 pedal changes, synthetic): **26.5 KB** (25
 
 ### The checks on the Gram
 
-Over the LAN preview, in Chrome, with the NV10S. To be filled in from Matt's answers.
+Over the LAN preview, in Chrome, with the NV10S and speakers, at `efb8a76`. CI was green at that commit.
 
-| Check                                                                  | Result |
-| ---------------------------------------------------------------------- | ------ |
-| The commit in About matches the build                                  |        |
-| The piano is picked once, and reconnects after a replug and a restart  |        |
-| Pressed keys light on top of song notes                                |        |
-| The pedal works with local echo on                                     |        |
-| Calibration: offset and spread (spread under ±25 ms)                   |        |
-| You play Right mutes the right hand and records a take, with its notes |        |
-| Nothing shows right or wrong with both effects off                     |        |
-| Feel: the 250 ms fade, and the second press marked wrong               |        |
+| Check                                                                  | Result                                                                            |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| The commit in About matches the build                                  | Yes                                                                               |
+| The test panel                                                         | Good: soft and loud, pedal                                                        |
+| The piano is picked once, and reconnects after a replug and a restart  | Yes                                                                               |
+| Pressed keys light on top of song notes                                | Yes, with no noticeable delay                                                     |
+| The pedal works with local echo on                                     | Skipped: Matt never uses echo with the Kawai. Covered by the fake-port tests only |
+| Calibration: offset and spread (spread under ±25 ms)                   | **Failed:** clicks you only hear can't be timed. Redesigned in round 5            |
+| You play Right mutes the right hand and records a take, with its notes | Yes; the notes are below                                                          |
+| Nothing shows right or wrong with You play off                         | Yes                                                                               |
+| Feel: the 250 ms fade, and the second press marked wrong               | Fine. The second-press rule wasn't noticed in play; both stay                     |
+
+### The takes in the backup
+
+Matt's backup (format 1.8, three takes of the Minuet at 60%) was read with the app's own code. It isn't in the repo.
+
+| Take                                    | Passes                 | Notes | Expected, right hand | Matched within ±200 ms | Pedal presses |
+| --------------------------------------- | ---------------------- | ----- | -------------------- | ---------------------- | ------------- |
+| Bars 1–4, You play right (the main one) | 17 and part of an 18th | 487   | 313                  | 115                    | 18            |
+| Bars 1–4, You play right                | 9 and part of a 10th   | 249   | 178                  | 128                    | 15            |
+| From bar 53 to the end, You play both   | –                      | 57    | 73 (both hands)      | 19                     | 1             |
+
+- **The recording is sound.** No note overlaps itself, ends before it starts or falls outside its take. Soft and loud presses come through (velocity 12 to 108), and the pedal in fine steps, not only on and off.
+- **The clock is right.** In passes 4 to 9 of the second take, 16 to 18 of the 18 notes match, with a middle offset under 0.1 s in each. The low counts elsewhere come from the playing: the main take has figures repeated and passes that drift from the song.
+- **Most of the unmatched presses aren't wrong notes.** Matt played the left hand too, and the matching lists those as extra. The Practice analysis page has to tell them apart.
+- **The timing itself isn't judged:** the input offset was 0.
+- **The pedal is down about 93% of the time in the main take.** On average 7 released keys are still sounding, and up to 13.
+
+## Round 5, first step: mockups (2026-12-16)
+
+**For Matt's review before anything is built.** The keys and the highway were drawn by the real renderer in a scratch copy; the settings and the text were drawn over the real pages. The branch has no code for them.
+
+### Calibration
+
+![On the highway](../design/m17/r5-calibrate-highway.jpg)
+![The result, and the sweeping bar](../design/m17/r5-calibrate-panels.jpg)
+
+- **On the highway (recommended):** it's what the player times against when they practise, and it goes through the same clock as matching. The text stays in the left gutter, outside the protected zone.
+- **The sweeping bar** shows each press at once, but it's a new thing to learn, and reading it isn't what practising asks for. These are still pictures: how either one feels in motion is judged only when it runs.
+- **The result** is in Settings → MIDI, the same after a failed run, so the player sees what went wrong.
+- **±40 ms may still be strict.** In the second take's best passes, only 6 of 61 runs of eight notes would pass it with the worst one dropped (middle spread: 79 ms). That's music and not a steady beat on one key, so calibration should do better. The rule stays as Matt asked.
+
+### Attack, held, pedal
+
+![Two ways to show a press](../design/m17/r5-attack.jpg)
+![The states on six looks and at Minimal](../design/m17/r5-states.jpg)
+![The busiest moment of Matt's main take](../design/m17/r5-pedal-real.jpg)
+
+- **A1, a glow (recommended):** the glow outside the border flares and the line brightens, gone in 150 ms. "Acknowledge right notes" works inwards with a white core, so the two can be told apart when both show.
+- **A2, the key flashes:** stronger, but it hides the song's colour just when the note is played.
+- **P1, steady at half strength (recommended):** a thin line without glow until the pedal comes up. With 12 keys held it's still calm.
+- **P2, fading:** quieter, but the oldest keys almost vanish while they're still held.
+- **To clean up in the build:** A1's left edge looks slightly dashed on white keys, where the wider glow meets the next key.
+
+### You play, takes and the effects
+
+![Desktop](../design/m17/r5-youplay-desktop.jpg)
+![Phone](../design/m17/r5-youplay-phone.jpg)
+![Phone on its side](../design/m17/r5-youplay-phone-land.jpg)
+
+A new section in Settings → MIDI, "Playing along", has You play and "Record what I play".
+
+### The take format
+
+**No change to what's stored.** A take already has every note's press and release, its velocity and every pedal change, and the pedal's position at the start if it's already down. Attack, held and pedalled time can be worked out from that for takes already made.
+
+Recording with You play at None does need the take's context to allow None, which the backup's reader now rejects. Format 1.8 hasn't shipped, so it keeps its number.
+
+### Documents
+
+- The spec and the brief have Matt's three decisions (takes as a baseline feature, You play in Settings → MIDI only, the effects without You play). Calibration and the key states go into the brief once their mockups are approved.
+- The roadmap has "Distinguish attack and sustain in tracking and comparison" under Practice analysis page, and recording while the song is stopped under Other ideas.
+
+### Checks
+
+Only documents and pictures changed, so `npm run check`, the build and the e2e tests weren't run.
+
+### For Matt to review
+
+- [ ] Calibration: the highway or the sweeping bar, and the result's chart.
+- [ ] A press: A1 or A2.
+- [ ] The pedal: P1 or P2.
+- [ ] "Playing along" in the MIDI tab, and the line under the bookmark line.
+- [ ] **With the piano unplugged,** should You play still silence the hand? Proposed: no. It applies, and its line shows, only while the keyboard is connected. Otherwise a remembered "right" leaves the song without its right hand whenever the piano is off.
