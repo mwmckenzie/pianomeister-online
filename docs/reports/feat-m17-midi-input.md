@@ -413,3 +413,67 @@ Only documents and pictures changed, so `npm run check`, the build and the e2e t
 - [ ] The pedal: P1 or P2.
 - [ ] "Playing along" in the MIDI tab, and the line under the bookmark line.
 - [ ] **With the piano unplugged,** should You play still silence the hand? Proposed: no. It applies, and its line shows, only while the keyboard is connected. Otherwise a remembered "right" leaves the song without its right hand whenever the piano is off.
+
+## Round 5: the build (2026-12-16)
+
+**Done:** calibration on the highway, a press and the pedal on the keys, takes for every practice stretch, and You play in Settings → MIDI only. The code is `f14e6a3`. **Ready for the second run on the Gram.**
+
+Matt approved the mockups with these answers: calibration on the highway with ±40 ms (±50 ms is the fallback), A1 with a tighter glow, P1 at 50%, and You play only while a keyboard is connected.
+
+### What changed
+
+- **Calibration** (`src/ui/calibration/`, `calibrationStore.ts`, `CalibrationChart.vue`, `core/input/calibrate.ts`): the MIDI tab closes, the notes fall onto C4, and the tab comes back with each press against its note. The song's transport stays paused, so nothing of it counts as practice. Esc, the ×, unplugging the keyboard or hiding the tab cancel it.
+- **The border** (`InputBorders.ts`): the press's glow, the steady border, and the pedal's thin one.
+- **Takes** (`playLog.ts`, `takesFile.ts`): one for every practice stretch with a note in it. "Record what I play" off ends the take there; on again, the next stretch has one.
+- **You play** (`youPlayStore.ts`, `PlayerView.vue`): gone from the right column, the phone's tools and Playback options. The line shows in the song info.
+- **The effects** (`judgedHands.ts`, `LiveMatcher.ts`, `matchTake.ts`): with You play at None they go by both hands, and so does matching a take.
+- **Phones:** Settings opened for a tab now shows that tab even if it was the last one open. Before, a phone showed the list of tabs, so a calibration's result was hidden.
+
+### The build against the mockups
+
+![Press, held, pedal](../design/m17/r5-build-states.jpg)
+![Desktop](../design/m17/r5-build-desktop.jpg)
+![Tablet](../design/m17/r5-build-tablet.jpg)
+![Phone](../design/m17/r5-build-phone.jpg)
+![Phone on its side](../design/m17/r5-build-phone-land.jpg)
+
+Compared by eye, side by side. Differences from the mockups:
+
+- **The glow is narrower,** as Matt asked: gone by half a white key's width outside the border. White keys beside a pressed one stay clear of it.
+- **The dashed edge is gone.** It was a seam between the line and the glow, also there faintly in round 2's border, so a held key's edge is a little cleaner than before.
+- **No hand cage while calibrating:** it jumped sideways at each bar line.
+- **A phone on its side:** You play takes the composer's line. One more line pushed the bar counter further into the protected zone. Calibration's words run along the top band there for the same reason.
+- **A phone held upright** has C4 in the middle while calibrating; at first it was at the left edge.
+- **The calibration's ×** has no round background, like the player's other icon buttons.
+
+### Decisions not in the instructions
+
+- A note without a press still asks for another try, and the chart says which ("no press"). Any key counts as the press, not only C4.
+- The practice notes need no press.
+- The chart widens past ±120 ms only when a press was further off.
+
+### Checks
+
+- `npm run check`: passed, 1,742 unit tests, no lint errors.
+- `test:e2e:affected`: 340 of 340. New or rewritten: You play with an unplug mid-song, takes with You play at None and with recording off, the border's states, calibration with a cancel and a missed note, and the protected zone on a 700 × 340 phone.
+- **Benchmark** (`bench:render -- --midi`, Study at High, round 4's build against this one, alternating; the median engine time per frame, normal and dense cells):
+
+|                | Round 4               | Round 5               |
+| -------------- | --------------------- | --------------------- |
+| Strong, 3 runs | 0.9–1.3 ms, mean 1.13 | 1.1–1.3 ms, mean 1.23 |
+| CPU 4×, 5 runs | 5.2–7.3 ms, mean 6.45 | 5.5–7.5 ms, mean 6.57 |
+
+About 0.1 ms more on the strong setting while keys are being pressed. No late or missing note in any run. One idle cell of the new build ran at exactly 1 frame a second, with normal engine time; it didn't come back in two repeats. Chrome does that to a covered window, which is the likely cause.
+
+### Not checked yet
+
+- Everything on the Gram with the NV10S: whether the highway can be timed, whether ±40 ms is right, and the pedal's border with Matt's pedalling.
+- The flaky top-band test (`fix(m13)`) comes after this round, on its own branch.
+
+### For Matt to check on the Gram
+
+- [ ] Calibrate three times: the offset and spread each time (the goal is a spread under ±25 ms).
+- [ ] The glow at each press, and the pedal's faint border: too strong, too weak, or right.
+- [ ] You play right: the line in the song info, the silent hand, and the hand coming back when the piano is unplugged mid-song.
+- [ ] A take with You play at None.
+- [ ] A new backup with takes, to check the timing with a calibrated offset.
