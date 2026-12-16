@@ -63,9 +63,10 @@ export async function fakeMidi(
           ports.delete(name)
           changed()
         },
-        send(name: string, bytes: number[]) {
+        /** `at`: the message's own timestamp, where the test needs one; else now. */
+        send(name: string, bytes: number[], at = performance.now()) {
           const data = Uint8Array.from(bytes)
-          ports.get(name)?.onmidimessage?.({ data, timeStamp: performance.now() })
+          ports.get(name)?.onmidimessage?.({ data, timeStamp: at })
         },
       }
       Object.defineProperty(navigator, 'requestMIDIAccess', {
