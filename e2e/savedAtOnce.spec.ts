@@ -177,3 +177,22 @@ for (const how of ['while playing', 'right after a pause'] as const) {
       .toMatchObject({ id: (await played())?.id, noteCount: 1 })
   })
 }
+
+for (const how of ['while playing', 'right after a pause'] as const) {
+  test(`@welcome @player the bar playback was at is kept when the page reloads ${how}`, async ({
+    page,
+  }) => {
+    await page.goto('./#/?stats=1')
+    await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 60_000 })
+    await page.getByTestId('play-pause').click()
+    const bar = async () => Number(await page.getByTestId('hud-bar').textContent())
+    await expect.poll(bar).toBeGreaterThanOrEqual(3)
+    await slowDown(page)
+    if (how === 'while playing') await page.reload()
+    else await clickThenReload(page, page.getByTestId('play-pause'))
+    // The player opens where it was.
+    await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G', STARTED)
+    await expect.poll(bar, STARTED).toBeGreaterThanOrEqual(3)
+    await expect(page.getByTestId('transport-state')).not.toHaveText('playing')
+  })
+}

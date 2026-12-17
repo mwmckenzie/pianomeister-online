@@ -63,9 +63,12 @@ export function noteUnsaved(writes: readonly NotedWrite[]): () => void {
   return () => store(read().filter((note) => note.id !== id))
 }
 
-/** The row a write is about. Every table written this way has `id` as its key. */
-const rowOf = (write: NotedWrite): string =>
-  `${write.table}/${'put' in write ? String((write.put as { id?: unknown }).id) : write.delete}`
+/** The row a write is about. Tables written this way have `id` as their key, appState `key`. */
+function rowOf(write: NotedWrite): string {
+  if ('delete' in write) return `${write.table}/${write.delete}`
+  const { id, key } = write.put as { readonly id?: unknown; readonly key?: unknown }
+  return `${write.table}/${String(id ?? key)}`
+}
 
 /**
  * What an earlier page noted and never heard back about: the last write of each row. `done` forgets

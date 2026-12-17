@@ -1189,11 +1189,27 @@ function currentBar(): number | null {
 }
 
 function rememberBar(): void {
-  // A benchmark's places aren't the player's.
-  if (benching) return
+  // A benchmark's places aren't the player's, nor are a playlist's.
+  if (benching || listening.active) return
   const bar = currentBar()
   if (bar !== null) void library.setStoppedBar(bar)
 }
+
+// Playing as the page is left or hidden: there is no pause to note the bar at.
+const noteBarWhilePlaying = () => {
+  if (session?.transport.state === 'playing') rememberBar()
+}
+const noteBarWhenHidden = () => {
+  if (document.hidden) noteBarWhilePlaying()
+}
+onMounted(() => {
+  window.addEventListener('pagehide', noteBarWhilePlaying)
+  document.addEventListener('visibilitychange', noteBarWhenHidden)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('pagehide', noteBarWhilePlaying)
+  document.removeEventListener('visibilitychange', noteBarWhenHidden)
+})
 
 function goHome(): void {
   void router.push({ name: 'welcome' })
