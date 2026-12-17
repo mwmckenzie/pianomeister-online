@@ -645,8 +645,6 @@ test('@looks a seek places note labels at once (no fades)', async ({ page }) => 
 test('@looks log sliders step through the dense low end; a limited size says why', async ({
   page,
 }) => {
-  // It ran out of its 30 s on CI once (#70) and passed on its retry.
-  test.slow()
   const errors = watchErrors(page)
   await openPlayer(page)
   await openSidebarSection(page, 'lines')

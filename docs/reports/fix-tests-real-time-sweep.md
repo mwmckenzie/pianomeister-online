@@ -105,7 +105,7 @@ Every test file the CI suite runs was read in full (316 tests). **81 tests conve
 
 - **The idle controls** drew about a thousand frames on CI's software rendering. The test now jumps over the time and draws one frame: 20 of 20, and 10 of 10 at CPU 4×.
 - **Log sliders** hadn't got slower itself: alone it takes 3 s, against 4 s on main. Three other converted tests (both note label tests and "a paused frame settles") drew hundreds of full frames without a pause and starved the test beside them. They now draw about a third as many, and are lighter than on main. Repeated 20 times: 80 of 80.
-- It's marked `test.slow()`, and this was its first flake: the job summary of that run lists it. If it stays near 6 s, the mark can go.
+- This was its first flake: the job summary of that run lists it. It's back at 6.4 s, so it needs no `test.slow()`.
 - The limit per test stays 30 s, in CI too.
 - One conversion was too weak and is redone: "a seek places note labels at once" waited until the scene was at rest, when a fade would be over. It now looks at the first frame after the seek.
 
@@ -129,7 +129,7 @@ Every test file the CI suite runs was read in full (316 tests). **81 tests conve
 | `visualPolish`: note labels never blink (Clarity demo)  | 120     | 12     | 90    | 22     |
 | `visualPolish`: a paused frame settles                  | 90      | 12     | 57    | 20     |
 
-- **One test is close to its limit:** "Play before the samples are ready", 27 of 30 s. It was as slow before the sweep.
+- **The next test to watch:** "Play before the samples are ready waits for them" (`player.spec.ts:40`), 27 of its 30 s. It was as slow before the sweep. A slightly slower runner would make it fail.
 - **Slower than before:** the crossfade test, as its crossfade is longer now (8 s instead of 2); the two label and pause tests at the end; and the "every control" tests by 4 to 10 s, which weren't changed and depend on what runs beside them.
 - **In total** the 370 tests both runs have took 42.8 minutes before and 38.7 now. Log sliders is at 6.4 s (5.9 before).
 
