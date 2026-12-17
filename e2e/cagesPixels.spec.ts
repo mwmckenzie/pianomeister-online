@@ -123,6 +123,25 @@ test('@cages notes over the pedal cage and both hand cages keep their colour', a
         handCages: { show: on, rightFill: 'solid', leftFill: 'solid', fillOpacity: 0.5 },
       },
       11,
+      undefined,
+      undefined,
+      // Rolling cages come from a worker: the frame with them waits for its plan.
+      {
+        query: '&stats=1',
+        ready: async (p) => {
+          if (!on) return
+          await expect
+            .poll(() =>
+              p.evaluate(
+                () =>
+                  (
+                    window as unknown as { pianomeisterCages: () => { style: string } | null }
+                  ).pianomeisterCages()?.style,
+              ),
+            )
+            .toBe('rolling')
+        },
+      },
     )
   const { blobs, pedalDiff } = await compare(page, await frame(false), await frame(true))
   expect(pedalDiff).toBeGreaterThan(20)

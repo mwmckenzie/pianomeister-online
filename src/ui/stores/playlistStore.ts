@@ -8,8 +8,8 @@ import { appDatabase } from './appDatabase'
 import { useProfileStore } from './profileStore'
 
 /**
- * The active profile's playlists (milestone 9.5), oldest first. Every change is written at once;
- * the list follows the profile.
+ * The active profile's playlists (milestone 9.5), oldest first. Every change shows at once and is
+ * written at once, so the next one, however soon, starts from it; the list follows the profile.
  */
 export const usePlaylistStore = defineStore('playlists', () => {
   const profiles = useProfileStore()
@@ -25,12 +25,22 @@ export const usePlaylistStore = defineStore('playlists', () => {
 
   const byId = computed(() => new Map(playlists.value.map((p) => [p.id, p])))
 
+  /** Writes one the list already shows; if that fails, the list is what the database has. */
+  async function write(playlist: Playlist): Promise<void> {
+    try {
+      await repository().put(playlist)
+    } catch (error) {
+      await refresh()
+      throw error
+    }
+  }
+
   /** Adds or replaces one, stamping `updatedAt`. */
   async function save(playlist: Playlist, now = new Date().toISOString()): Promise<Playlist> {
     const stamped = { ...playlist, updatedAt: now }
-    await repository().put(stamped)
     const rest = playlists.value.filter((p) => p.id !== stamped.id)
     playlists.value = [...rest, stamped].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    await write(stamped)
     return stamped
   }
 
@@ -55,8 +65,8 @@ export const usePlaylistStore = defineStore('playlists', () => {
     const playlist = byId.value.get(id)
     if (playlist === undefined) return
     const next = { ...playlist, lastPlayedAt: at }
-    await repository().put(next)
     playlists.value = playlists.value.map((p) => (p.id === id ? next : p))
+    await write(next)
   }
 
   watch(

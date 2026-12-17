@@ -1482,6 +1482,11 @@ export class Engine {
     return this.frame === 0
   }
 
+  /** Resting, and not only until programs compiling in the background are ready. */
+  get atRest(): boolean {
+    return this.pipeline !== null && this.resting && this.compiling === null
+  }
+
   resize(): void {
     const pipeline = this.pipeline
     if (pipeline === null) return

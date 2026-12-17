@@ -57,6 +57,7 @@ import type { UploadFile } from './UploadFile'
 import type { UploadResult } from './UploadResult'
 import { factsFailureKey, refreshStaleFacts } from './refreshStaleFacts'
 import type { LookOverrides } from '@/core/looks/LookOverrides'
+import { writeAtOnce } from './writeAtOnce'
 
 /** appState key: the DETECTOR_VERSION whose background pass has finished. */
 const HANDS_PASS_KEY = 'handsPass'
@@ -75,6 +76,11 @@ export interface PreparedImport {
 export class Library {
   private manifestPromise: Promise<SongManifest> | null = null
   private persistenceRequested = false
+  /**
+   * Each profile's last opened entry as this page knows it, so the bar can be noted as the page
+   * is being left, when there is no time to read it first.
+   */
+  private readonly opened = new Map<string, LastOpened>()
 
   constructor(
     private readonly db: PianoMeisterDb,
@@ -406,20 +412,41 @@ export class Library {
         await db.appState.delete(factsFailureKey(songId))
       },
     )
+    for (const [profileId, last] of this.opened) {
+      if (last.songId === songId) this.opened.delete(profileId)
+    }
   }
 
-  async setLastOpened(songId: string, bookmarkId: string | null): Promise<void> {
-    const value: LastOpened = { songId, bookmarkId }
-    await this.db.appState.put({ key: lastOpenedKey(this.profileId), value: JSON.stringify(value) })
+  /** `bar`: where playback last stopped in it, when it's opened again rather than chosen anew. */
+  async setLastOpened(
+    songId: string,
+    bookmarkId: string | null,
+    bar: number | null = null,
+  ): Promise<void> {
+    const value: LastOpened = { songId, bookmarkId, ...(bar === null ? {} : { bar }) }
+    await this.writeLastOpened(value)
   }
 
   /** Where playback stopped in the last opened song (m7-7 decision 6); nothing without one. */
   async setStoppedBar(bar: number): Promise<void> {
-    const key = lastOpenedKey(this.profileId)
-    const row = await this.db.appState.get(key)
-    const last = row === undefined ? null : parseLastOpened(row.value)
+    const last = this.opened.get(this.profileId) ?? (await this.readLastOpened())
     if (last === null || last.bar === bar) return
-    await this.db.appState.put({ key, value: JSON.stringify({ ...last, bar }) })
+    await this.writeLastOpened({ ...last, bar })
+  }
+
+  private async writeLastOpened(value: LastOpened): Promise<void> {
+    this.opened.set(this.profileId, value)
+    await writeAtOnce(this.db, [
+      {
+        table: this.db.appState,
+        put: { key: lastOpenedKey(this.profileId), value: JSON.stringify(value) },
+      },
+    ])
+  }
+
+  private async readLastOpened(): Promise<LastOpened | null> {
+    const row = await this.db.appState.get(lastOpenedKey(this.profileId))
+    return row === undefined ? null : parseLastOpened(row.value)
   }
 
   /** The profile's last opened entry as stored, or null (none, or its song is gone). */

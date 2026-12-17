@@ -233,9 +233,11 @@ function move(from: number, to: number): void {
   const entries = moveEntry(p.entries, from, to)
   if (entries === p.entries) return
   const at = entries.indexOf(p.entries[from]!)
+  // Before the change, which shows at once.
+  const title = rows.value[from]?.title ?? 'song'
   selectedRow.value = at
   void change({ entries })
-  announcement.value = `Moved ${rows.value[from]?.title ?? 'song'} to position ${at + 1} of ${entries.length}`
+  announcement.value = `Moved ${title} to position ${at + 1} of ${entries.length}`
   void nextTick(() => rowElement(at)?.focus())
 }
 

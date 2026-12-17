@@ -40,14 +40,21 @@ Keep local test time small; the full e2e suite runs in CI.
    - Re-run only the failures: `npx playwright test --last-failed`.
    - Suspected flakes: `--last-failed --repeat-each=3`.
    - A failure only CI shows: reproduce it with `CI=1` (headless, so software WebGL) and `PW_CPU_THROTTLE=8` (or more), which slows each page's main thread to about a runner's speed.
-   - Fix them or name them in the report. Never re-run the whole suite to confirm.
+   - Fix real failures. Never re-run the whole suite to confirm.
 5. **CI:** the `check` job (`.github/workflows/ci.yml`: type-check, lint, unit tests, build) runs on every pull request and is the required check. The full e2e suite (`.github/workflows/e2e.yml`) runs on every pull request to main (a docs-only change skips it) and by hand (Actions → E2E → Run workflow). It isn't a required check yet:
    - On the production build, sharded across 4 runners, with 1 retry.
-   - A test that passes on its retry is listed as flaky in the job summary and doesn't fail the job.
+   - A test that passes on its retry doesn't fail the job; the job summary lists it under "Needed a retry" (see Flakes).
    - The visual, perf, range, webkit-touch and sheet projects never run in CI or automatically, only when a milestone asks.
 6. **Before opening a PR:** `npm run check` and `npm run test:e2e:affected`. **After pushing:** read CI with `gh pr checks <n>` and fix real failures.
 7. **No service worker in tests** (milestone 16): `playwright.config.ts` blocks them, and so do the measuring scripts; only `e2e/offline.spec.ts` allows them, on a server of its own (4190). The dev server never runs one: it answers `sw.js` with a worker that unregisters itself and deletes the app's caches, so a preview's worker left on the same origin is gone after one load. By hand: DevTools → Application → Service workers → Unregister, and Storage → Clear site data.
 8. **Waits:** wait on state (an element gone, an attribute set, a still frame), never on a fixed sleep for an animation or timer. The expect timeout (10 s) is a safety net for loads under parallel load, not a reason to wait.
+   - **New tests that check animation or timing use a pinned clock from the start:** `page.clock`, or `?capture=1`'s fixed steps for the engine. Never frames sampled in real time, two clock readings compared, or a box measured before the layout has settled.
+   - After an edit, wait until it's stored (`readStore`) before a reload, unless the test is about exactly that.
+9. **Flakes:**
+   - Every CI run lists the tests that needed a retry, with their first failure, in the E2E workflow's job summary. Read it after a push.
+   - **A test that flakes twice** gets the `@quarantine` tag, in its title beside its area tag. It then runs only in the `quarantine` job, which doesn't block merging. Run those tests locally with `PW_QUARANTINE=1`.
+   - **Quarantined tests are fixed in a batch once there are three,** between milestones, not during one. The fix takes the tag off and runs the test 20 times in CI mode with `--retries=0`.
+   - **Exception:** a flake that might be an app bug (lost data, wrong saved state) is looked at right away.
 
 ## Performance work
 

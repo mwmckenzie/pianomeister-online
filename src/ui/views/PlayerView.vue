@@ -597,7 +597,8 @@ function showSong(
   const remembered = songMemory.forSong(songId).loop
   if (loop.value === null && remembered !== undefined) loopDraft.value = remembered
   applyPractice()
-  void library.setLastOpened(songId, bookmarkId).then((saved) => {
+  // Starting up, with the bar playback last stopped at: closed without playing, it's still known.
+  void library.setLastOpened(songId, bookmarkId, stoppedBar).then((saved) => {
     if (!saved) showError(library.error)
   })
   showOnHighway(prepared)
@@ -1188,11 +1189,27 @@ function currentBar(): number | null {
 }
 
 function rememberBar(): void {
-  // A benchmark's places aren't the player's.
-  if (benching) return
+  // A benchmark's places aren't the player's, nor are a playlist's.
+  if (benching || listening.active) return
   const bar = currentBar()
   if (bar !== null) void library.setStoppedBar(bar)
 }
+
+// Playing as the page is left or hidden: there is no pause to note the bar at.
+const noteBarWhilePlaying = () => {
+  if (session?.transport.state === 'playing') rememberBar()
+}
+const noteBarWhenHidden = () => {
+  if (document.hidden) noteBarWhilePlaying()
+}
+onMounted(() => {
+  window.addEventListener('pagehide', noteBarWhilePlaying)
+  document.addEventListener('visibilitychange', noteBarWhenHidden)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('pagehide', noteBarWhilePlaying)
+  document.removeEventListener('visibilitychange', noteBarWhenHidden)
+})
 
 function goHome(): void {
   void router.push({ name: 'welcome' })
@@ -1874,6 +1891,8 @@ onMounted(() => {
         seek: (seconds: number) => session?.transport.seekToSeconds(seconds),
       },
       pianomeisterEngineStats: stats,
+      /** The scene is drawn as it will stay: no frame is coming and no program is compiling. */
+      pianomeisterAtRest: () => engine?.atRest ?? false,
       // The piano's loading (milestone 14): its stage, and notes started (none twice).
       pianomeisterSamples: {
         stage: () => session?.output.stage ?? null,

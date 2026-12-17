@@ -125,6 +125,8 @@ test('@hands @settings without detection on upload the song keeps its channels u
 test('@hands songs from an older version are detected in the background; own hands stay', async ({
   page,
 }) => {
+  // Every bundled song, twice.
+  test.setTimeout(180_000)
   await page.goto('./#/library')
   await page.getByTestId('song-row').first().waitFor()
   // Every bundled song, one after another while the browser is idle.
@@ -157,11 +159,15 @@ test('@hands songs from an older version are detected in the background; own han
     SONG_IDS.canon,
   )
   await page.reload()
-  // The Canon's own channel map stays the player's. The Minuet, the open song, is detected as it
-  // opens, so the pass skips it: 43 are detected in the background.
-  await expect(page.getByTestId('toast')).toContainText('Hands detected for 43 songs', {
+  // The Canon's own channel map stays the player's. The open song is detected as it opens, by the
+  // pass or by its own panel, whichever comes first: the toast counts it or not.
+  await expect(page.getByTestId('toast')).toContainText(/Hands detected for 4[34] songs/, {
     timeout: 60_000,
   })
+  // The Canon's included: its detection is kept beside the player's own hands.
+  await expect
+    .poll(async () => (await readStore(page, 'handDetections')).length)
+    .toBeGreaterThanOrEqual(44)
   await row(page, 'Canon in D').click()
   await expect(badge(page)).toHaveText('Edited')
   await expect(page.getByTestId('hand-voice-0:0')).toHaveText('Left')

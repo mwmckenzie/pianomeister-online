@@ -22,8 +22,12 @@ async function closeSpot(page: Page): Promise<string> {
 
 /** Esc with the ×'s tooltip open closes only the tooltip; the next closes the page. */
 async function escTooltipThenPage(page: Page, shown: Locator): Promise<void> {
-  await page.locator('[data-page-close]').filter({ visible: true }).hover()
-  await expect(page.getByRole('tooltip')).toBeVisible()
+  // Pointed at anew until it shows: a page still settling can slip out from under the pointer.
+  await expect(async () => {
+    await page.mouse.move(5, 400)
+    await page.locator('[data-page-close]').filter({ visible: true }).hover()
+    await expect(page.getByRole('tooltip')).toBeVisible({ timeout: 2_000 })
+  }).toPass()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('tooltip')).toHaveCount(0)
   await expect(shown).toBeVisible()

@@ -71,8 +71,8 @@ export class PlaybackSession {
     this.full = this.output.full
     // Start-up marks for the benchmark (milestone 11, 14), when each pass is in. pm-samples keeps
     // meaning the full piano, so earlier runs still compare.
-    const mark = (name: string) => {
-      if (performance.getEntriesByName(name).length === 0) performance.mark(name)
+    const mark = (name: string, startTime = performance.now()) => {
+      if (performance.getEntriesByName(name).length === 0) performance.mark(name, { startTime })
     }
     this.ready.then(
       () => mark('pm-samples-first'),
@@ -80,8 +80,10 @@ export class PlaybackSession {
     )
     void this.full.then((full) => {
       if (!full) return
-      mark('pm-samples-full')
-      mark('pm-samples')
+      // Two names for one moment.
+      const now = performance.now()
+      mark('pm-samples-full', now)
+      mark('pm-samples', now)
     })
     // The second pass loads fewer samples at once while a song plays (milestone 14).
     this.bus.on('stateChange', ({ state }) => this.output.setPlaying(state === 'playing'))

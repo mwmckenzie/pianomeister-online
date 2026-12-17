@@ -4,8 +4,8 @@ name: E2E
 # pull request to main and by hand (Actions → E2E → Run workflow). Back on pull requests since
 # milestone 11 Phase 5; it becomes a required check (in GitHub's settings) after a few green PRs,
 # and until then the CI workflow's check job is the required one. Sharded across four runners;
-# one retry, so a test that passes on its retry is reported as flaky in the summary but doesn't
-# fail the job. The visual, perf, range and sheet projects never run here (only when a milestone
+# one retry, so a test that passes on its retry is listed in the summary but doesn't fail the job.
+# Tests tagged @quarantine (CLAUDE.md, Testing, Flakes) run in a job of their own that never blocks. The visual, perf, range and sheet projects never run here (only when a milestone
 # asks).
 on:
   pull_request:
@@ -87,8 +87,50 @@ jobs:
           path: blob-report
           retention-days: 7
 
+  quarantine:
+    # The tests that flaked twice, three times each without retries. It reports and never blocks:
+    # a failing test leaves this job green and shows in its summary. No such tests: nothing to do.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PW_QUARANTINE: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - id: any
+        name: Look for quarantined tests
+        run: |
+          if grep -rlE "test\(" e2e --include='*.spec.ts' | xargs grep -l "@quarantine" > /dev/null; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No test is in quarantine." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/setup-node@v7
+        if: steps.any.outputs.found == 'true'
+        with:
+          node-version: lts/*
+          cache: npm
+      - if: steps.any.outputs.found == 'true'
+        run: npm ci
+      - name: Install Chromium
+        if: steps.any.outputs.found == 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Build
+        if: steps.any.outputs.found == 'true'
+        run: npm run build-only
+      - name: Test
+        if: steps.any.outputs.found == 'true'
+        continue-on-error: true
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-results.json
+        run: npx playwright test --project=chromium --project=polish --retries=0 --repeat-each=3 --reporter=list,json
+      - name: Summary
+        if: steps.any.outputs.found == 'true'
+        run: node scripts/e2e-summary.mjs e2e-results.json "Quarantine (3 runs each, never blocks)" >> "$GITHUB_STEP_SUMMARY"
+
   report:
-    # The shards' results as one HTML report and a summary of failed and flaky tests.
+    # The shards' results as one HTML report and a summary of the failed and retried tests.
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     needs: [changes, e2e]
     runs-on: ubuntu-latest
@@ -108,7 +150,7 @@ jobs:
         run: |
           npx playwright merge-reports --reporter=html ./all-blob-reports
           npx playwright merge-reports --reporter=json ./all-blob-reports > e2e-results.json
-      - name: Summary (failed and flaky tests)
+      - name: Summary (failed tests, and those that needed a retry)
         run: node scripts/e2e-summary.mjs e2e-results.json >> "$GITHUB_STEP_SUMMARY"
       - name: Upload the HTML report
         uses: actions/upload-artifact@v4

@@ -22,6 +22,7 @@ import type { StoredSongMeta } from './StoredSongMeta'
 import type { StoredUpload } from './StoredUpload'
 import { remapBundledSongs } from './remapBundledSongs'
 import { toPlainData } from './toPlainData'
+import { takeUnsaved } from './unsavedWrites'
 
 /** The first profile ("Me"); data stored before profiles existed belongs to it. */
 export const DEFAULT_PROFILE_ID = DEFAULT_PROFILE.id
@@ -166,6 +167,21 @@ export class PianoMeisterDb extends Dexie {
       void tx
         .table<AppStateRow, string>('appState')
         .add({ key: NEW_DATABASE_KEY, value: String(SCHEMA_VERSION) })
+    })
+    // What the page before this one was still writing as it went (writeAtOnce), before anything
+    // is read. A write that can't be made isn't tried again.
+    this.on('ready', async (db) => {
+      const { writes, done } = takeUnsaved()
+      for (const write of writes) {
+        try {
+          const table = (db as Dexie).table(write.table)
+          if ('put' in write) await table.put(write.put)
+          else await table.delete(write.delete)
+        } catch (error) {
+          console.warn(`[data] Couldn't finish an earlier write to ${write.table}:`, error)
+        }
+      }
+      done()
     })
     // Every write on every table stores plain data, so callers can't break a write by passing
     // Vue reactive state (IndexedDB rejects proxies with a DataCloneError).

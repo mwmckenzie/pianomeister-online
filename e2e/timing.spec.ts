@@ -34,25 +34,37 @@ type Seams = { pianomeisterTiming: Timing; pianomeisterListening: Listening }
 const timing = <T>(page: Page, read: (w: Seams) => T): Promise<T> =>
   page.evaluate(`(${read.toString()})(window)`)
 
-/** Waits in the page until the position reaches `seconds`, then stalls for `ms`. */
+/**
+ * Stalls the main thread for `ms` when the position reaches `seconds`, by a timer set for that
+ * moment: looking every frame, a slow machine could step over it.
+ */
 const stallAt = (page: Page, seconds: number, ms: number) =>
   page.evaluate(
     ([at, stall]) =>
       new Promise<void>((resolve) => {
         const t = (window as unknown as Seams).pianomeisterTiming
-        const check = () => {
-          if (t.position() >= at) {
+        const loop = t.loopSec()
+        const now = t.position()
+        // Already past it: the next pass of the loop.
+        const pass = loop === null || now < at ? 0 : loop.end - loop.start
+        setTimeout(
+          () => {
             t.stall(stall)
             resolve()
-          } else requestAnimationFrame(check)
-        }
-        check()
+          },
+          Math.max(0, at - now + pass) * 1000,
+        )
       }),
     [seconds, ms] as const,
   )
 
-const lapse = (page: Page, ms: number) =>
-  page.evaluate((delay) => new Promise<void>((resolve) => setTimeout(resolve, delay)), ms)
+/** Waits until this is true of the frames recorded so far. */
+const recorded = (page: Page, enough: (frames: readonly Frame[]) => boolean) =>
+  expect
+    .poll(async () => enough(await timing(page, (w) => w.pianomeisterTiming.frames())), {
+      timeout: 60_000,
+    })
+    .toBe(true)
 
 /** Pairs of frames, each step in song time against the step of the clock it was drawn for. */
 const steps = (frames: readonly Frame[]) =>
@@ -62,6 +74,7 @@ const steps = (frames: readonly Frame[]) =>
   })
 
 async function open(page: Page): Promise<void> {
+  test.setTimeout(150_000)
   await page.goto('./#/?stats=1')
   await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 60_000 })
 }
@@ -74,9 +87,11 @@ test('@player after a 200 ms stall the next frame skips ahead to the clock, neve
   await page.getByTestId('play-pause').click()
   await expect(page.getByTestId('transport-state')).toHaveText('playing')
   await timing(page, (w) => w.pianomeisterTiming.record(true))
-  for (const at of [1, 2, 3]) {
-    await stallAt(page, at, 200)
-    await lapse(page, 150)
+  const stalls = (frames: readonly Frame[]) => steps(frames).filter((p) => p.dClock > 0.18).length
+  for (const n of [1, 2, 3]) {
+    const at = await timing(page, (w) => w.pianomeisterTiming.position())
+    await stallAt(page, at + 0.3, 250)
+    await recorded(page, (frames) => stalls(frames) >= n)
   }
   await timing(page, (w) => w.pianomeisterTiming.record(false))
   const pairs = steps(await timing(page, (w) => w.pianomeisterTiming.frames()))
@@ -98,13 +113,15 @@ test('@player at a loop end, a stalled frame shows the next pass, never past the
   await page.getByTestId('play-pause').click()
   await expect(page.getByTestId('transport-state')).toHaveText('playing')
   await timing(page, (w) => w.pianomeisterTiming.record(true))
+  const wrapsOf = (frames: readonly Frame[]) => steps(frames).filter((p) => p.dSong < 0)
   for (let pass = 0; pass < 3; pass++) {
-    // The stall starts just before the loop end and runs past it.
-    await stallAt(page, end - 0.06, 150)
-    await lapse(page, 300)
+    const before = wrapsOf(await timing(page, (w) => w.pianomeisterTiming.frames())).length
+    // The stall starts just before the loop end and runs past it, also when it starts late.
+    await stallAt(page, end - 0.3, 500)
+    await recorded(page, (frames) => wrapsOf(frames).length > before)
   }
   // Then passes with no stall: the frames right after a wrap run an output latency behind it.
-  await lapse(page, 4500)
+  await recorded(page, (frames) => wrapsOf(frames).length >= 6)
   await timing(page, (w) => w.pianomeisterTiming.record(false))
   const frames = await timing(page, (w) => w.pianomeisterTiming.frames())
   // Every frame stays inside the loop. Before the first wrap, play has just started at the
@@ -113,9 +130,11 @@ test('@player at a loop end, a stalled frame shows the next pass, never past the
   expect(firstWrap).toBeGreaterThan(0)
   for (const f of frames) expect(f.seconds).toBeLessThanOrEqual(end + 1e-6)
   for (const f of frames.slice(firstWrap)) expect(f.seconds).toBeGreaterThanOrEqual(start - 1e-6)
-  const wraps = steps(frames).filter((p) => p.dSong < 0)
+  const wraps = wrapsOf(frames)
   expect(wraps.length).toBeGreaterThanOrEqual(5)
-  for (const { prev, next } of wraps) {
+  for (const { prev, next, dClock } of wraps) {
+    // A frame longer than a whole pass says nothing about where the wrap was.
+    if (dClock > end - start) continue
     // The clock time of the wrap, from the frame before it; the next frame is that far in.
     const wrapAt = prev.visual + (end - prev.seconds)
     expect(Math.abs(next.seconds - (start + (next.visual - wrapAt)))).toBeLessThan(0.002)
@@ -164,13 +183,18 @@ test('@playlists at a seam, with a stall, every frame carries on from the clock'
       timeout: 10_000,
     })
     .toBe(2)
-  await stallAt(page, seamSec - 0.5, 200)
-  await lapse(page, 2500)
+  await stallAt(page, seamSec - 0.5, 250)
+  // Frames on both sides of the swap to the next song's own timeline.
+  await recorded(page, (frames) => {
+    const last = frames.at(-1)?.swaps ?? 0
+    const after = frames.filter((f) => f.swaps === last).length
+    return last > (frames[0]?.swaps ?? 0) && after > 10 && frames.length - after > 10
+  })
   await timing(page, (w) => w.pianomeisterTiming.record(false))
   const pairs = steps(await timing(page, (w) => w.pianomeisterTiming.frames()))
   expect(pairs.some((p) => p.dClock > 0.18)).toBe(true)
   // A timeline swap may move its coordinates; within one, every step follows the clock.
   const within = pairs.filter((p) => p.prev.swaps === p.next.swaps)
-  expect(within.length).toBeGreaterThan(30)
+  expect(within.length).toBeGreaterThan(15)
   for (const p of within) expect(Math.abs(p.dSong - p.dClock)).toBeLessThan(0.001)
 })

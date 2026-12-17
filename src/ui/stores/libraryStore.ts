@@ -291,9 +291,13 @@ export const useLibraryStore = defineStore('library', () => {
       }
     },
     /** Remembers what the profile opened (startup reopens it); never throws. */
-    setLastOpened: async (songId: string, bookmarkId: string | null): Promise<boolean> => {
+    setLastOpened: async (
+      songId: string,
+      bookmarkId: string | null,
+      bar: number | null = null,
+    ): Promise<boolean> => {
       try {
-        await library.setLastOpened(songId, bookmarkId)
+        await library.setLastOpened(songId, bookmarkId, bar)
         return true
       } catch (e) {
         reportError('remember the last song', e)

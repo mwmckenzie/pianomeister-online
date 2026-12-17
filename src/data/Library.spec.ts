@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 
 import { readFileSync } from 'node:fs'
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SongManifest } from '@/core/library/SongManifest'
 import { captureLook } from '@/core/looks/lookValues'
@@ -264,8 +264,25 @@ describe('Library', () => {
     await library.setLastOpened(entries[1]?.songId ?? '', 'b9')
     library.setProfile('default')
     expect((await library.startEntry()).songId).toBe(entries[2]?.songId)
+    // Opened again where playback stopped: the bar stays known. Chosen anew, it goes.
+    await library.setLastOpened(entries[2]?.songId ?? '', null, 26)
+    expect((await library.startEntry()).bar).toBe(26)
+    await library.setLastOpened(entries[2]?.songId ?? '', null)
+    expect((await library.startEntry()).bar).toBeUndefined()
     await library.setLastOpened('no-such-song', null)
     expect((await library.startEntry()).songId).toBe(entries[0]?.songId)
+  })
+
+  it('notes the stopped bar in the same step, so a page being left keeps it', async () => {
+    const entries = await library.entries()
+    const songId = entries[2]?.songId ?? ''
+    await library.setLastOpened(songId, null)
+    const commit = vi.spyOn(IDBTransaction.prototype, 'commit')
+    const noted = library.setStoppedBar(12)
+    expect(commit).toHaveBeenCalledTimes(1)
+    await noted
+    commit.mockRestore()
+    expect(await library.startEntry()).toEqual({ songId, bookmarkId: null, bar: 12 })
   })
 
   it('exports and re-imports uploads with metadata and overrides', async () => {

@@ -66,7 +66,8 @@ test('@playlists a name being typed survives a library refresh', async ({ page }
       await page.evaluate(() => (window as unknown as { runIdle: () => void }).runIdle())
       return (await readStore(page, 'handDetections')).length
     })
-    .toBe(3)
+    // Two can be in between two looks.
+    .toBeGreaterThanOrEqual(3)
   await expect(page.getByTestId('playlist-name')).toHaveValue('Evening')
   await page.getByTestId('playlist-name').press('Enter')
   await expect(page.getByTestId('playlist-item')).toContainText('Evening')
@@ -149,6 +150,8 @@ test('@playlists listening records no practice and leaves the stored look as it 
     ],
   })
   const stored = () => page.evaluate(() => localStorage.getItem('pianomeister.settings'))
+  // Once the app has written it in today's version, which the test's seed isn't.
+  await expect.poll(async () => JSON.parse((await stored()) ?? '{}').version).toBe(SETTINGS_VERSION)
   const before = await stored()
   await openPlaylists(page)
   await page.getByTestId('playlist-play').click()
@@ -316,13 +319,16 @@ test('@playlists @looks import asks "Import its looks too": on adds the look, of
       buffer: Buffer.from(text),
     })
 
+  const lookNames = async () =>
+    (await readStore<{ name: string }>(page, 'looks')).map((l) => l.name)
+
   // On (the default): the look joins My looks and the playlist uses it.
   await importFile('with.pmplaylist.json', fileWithLook('p1', 'With look', 'look-1', 'Dusk'))
   await expect(page.getByTestId('playlist-import-dialog')).toBeVisible()
   await expect(page.getByTestId('playlist-import-looks')).toBeChecked()
   await page.getByTestId('playlist-import-confirm').click()
   await expect(page.getByTestId('playlist-item')).toContainText('Look: Dusk')
-  expect((await readStore<{ name: string }>(page, 'looks')).map((l) => l.name)).toEqual(['Dusk'])
+  await expect.poll(lookNames).toEqual(['Dusk'])
 
   // Off: no look is added; the playlist falls back to the current look.
   await importFile('without.pmplaylist.json', fileWithLook('p2', 'Without look', 'look-2', 'Dawn'))
@@ -332,7 +338,7 @@ test('@playlists @looks import asks "Import its looks too": on adds the look, of
   await expect(page.getByTestId('playlist-item').filter({ hasText: 'Without look' })).toContainText(
     'Look: Current look',
   )
-  expect((await readStore<{ name: string }>(page, 'looks')).map((l) => l.name)).toEqual(['Dusk'])
+  await expect.poll(lookNames).toEqual(['Dusk'])
 })
 
 test('@playlists @welcome the Listen card: hidden with none, recent first, Play listens', async ({

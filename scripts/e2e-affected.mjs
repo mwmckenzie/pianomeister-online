@@ -109,6 +109,8 @@ const AREA_MAP = [
   ['src/data/StoredDetection', ['@hands']],
   ['src/data/StoredHandAssignment', ['@hands', '@library']],
   ['src/data/Playlists', ['@playlists']],
+  ['src/data/unsavedWrites', ['@bookmarks', '@stats']],
+  ['src/data/writeAtOnce', ['@bookmarks', '@looks', '@stages', '@playlists', '@welcome', '@stats']],
   ['public/songs', ['@library']],
   ['src/core/bench', ['@bench']],
   ['src/ui/bench', ['@bench']],
@@ -141,6 +143,7 @@ function specTags(file) {
       (t) =>
         t !== '' &&
         t !== '@visual' &&
+        t !== '@quarantine' &&
         t !== '@perf' &&
         t !== '@pixels' &&
         t !== '@exact' &&

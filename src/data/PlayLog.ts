@@ -4,6 +4,7 @@ import type { RecorderWrite } from '@/core/stats/RecorderWrite'
 import type { Session } from '@/core/stats/Session'
 
 import type { PianoMeisterDb } from './PianoMeisterDb'
+import { writeAtOnce } from './writeAtOnce'
 
 /** The raw play log and sessions (brief decision 70): every write goes through here. */
 export class PlayLog {
@@ -11,20 +12,23 @@ export class PlayLog {
 
   /**
    * Stores a recorder write with the takes that changed: all upserts, so a stretch is rewritten as
-   * it grows.
+   * it grows. At once: the last of them comes as the page is being left.
    */
   async write(write: RecorderWrite, takes: readonly Take[] = []): Promise<void> {
     const { db } = this
-    await db.transaction('rw', [db.playRecords, db.sessions, db.takes], async () => {
-      await db.playRecords.put(write.record)
-      await db.sessions.put(write.session)
-      await db.takes.bulkPut([...takes])
-    })
+    await writeAtOnce(db, [
+      { table: db.playRecords, put: write.record },
+      { table: db.sessions, put: write.session },
+      ...takes.map((take) => ({ table: db.takes, put: take })),
+    ])
   }
 
   /** A take again, with a note that arrived after its record was written. */
   async writeTakes(takes: readonly Take[]): Promise<void> {
-    await this.db.takes.bulkPut([...takes])
+    await writeAtOnce(
+      this.db,
+      takes.map((take) => ({ table: this.db.takes, put: take })),
+    )
   }
 
   /** Every profile's records (the Profiles tab totals each profile). */

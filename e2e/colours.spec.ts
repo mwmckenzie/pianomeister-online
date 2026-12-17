@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
-import { choose, openSidebarSection, watchErrors } from './support'
+import { choose, openSidebarSection, sceneAtRest, stillShot, watchErrors } from './support'
 
 /**
  * Milestone 10.6: the note colour set editor (Settings → Appearance → Note colours). The highway
@@ -94,7 +94,9 @@ test('@colours the piano roll follows an edited set', async ({ page }) => {
   await page.getByTestId('overview-toggle').click()
   const roll = page.getByTestId('overview-strip').getByTestId('roll')
   await expect(roll).toBeVisible()
-  const before = await roll.screenshot()
+  await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 30_000 })
+  await sceneAtRest(page)
+  const before = await stillShot(roll)
   await openEditor(page)
   for (const pc of [2, 7]) await setHex(page, pc, '#FFFFFF')
   await closeSettings(page)

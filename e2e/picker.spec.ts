@@ -167,15 +167,16 @@ test('@library uploads stored with old-shape facts are brought up to date in the
         open.onerror = () => reject(open.error)
         open.onsuccess = () => {
           const db = open.result
-          const store = db.transaction('uploads', 'readwrite').objectStore('uploads')
-          const cursor = store.openCursor()
+          const transaction = db.transaction('uploads', 'readwrite')
+          const cursor = transaction.objectStore('uploads').openCursor()
+          // Stored, not only asked for: the page is reloaded next.
+          transaction.oncomplete = () => {
+            db.close()
+            resolve()
+          }
           cursor.onsuccess = () => {
             const row = cursor.result
-            if (row === null) {
-              db.close()
-              resolve()
-              return
-            }
+            if (row === null) return
             const { factsVersion, channels, meter, ...oldFacts } = row.value.facts
             void [factsVersion, channels, meter]
             row.update({ ...row.value, facts: oldFacts })

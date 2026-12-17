@@ -111,12 +111,12 @@ async function everyOverlay(page: Page): Promise<string[]> {
     if (!(await button.isVisible())) continue
     await button.hover()
     const label = (await button.getAttribute('aria-label')) ?? String(i)
-    // Tooltips open after the provider's delay (500 ms); hints at once.
-    await page
-      .locator('[data-reka-popper-content-wrapper]')
-      .first()
-      .waitFor({ state: 'attached', timeout: 1500 })
-      .catch(() => undefined)
+    // Tooltips open after the provider's delay (500 ms), hints at once. A button with a tooltip
+    // is its trigger, and says when it's open.
+    if ((await button.getAttribute('data-state')) !== null) {
+      await expect(button).toHaveAttribute('data-state', /open/)
+      await expect(page.locator('[data-reka-popper-content-wrapper]').first()).toBeVisible()
+    }
     await check(`hover ${label}`)
     await page.mouse.move(0, 0)
   }
@@ -161,6 +161,13 @@ for (const [width, height] of [
       test.setTimeout(90_000)
       const errors = watchErrors(page)
       await page.setViewportSize({ width, height })
+      // Controls that hid themselves meanwhile couldn't be hovered.
+      await page.addInitScript(() => {
+        const stored = JSON.parse(localStorage.getItem('pianomeister.settings') ?? '{}')
+        const { appearance } = stored.settings ?? {}
+        stored.settings = { ...stored.settings, appearance: { ...appearance, hideControls: false } }
+        localStorage.setItem('pianomeister.settings', JSON.stringify(stored))
+      })
       await openCanon(page)
       await practise(page, state)
       expect(await everyOverlay(page)).toEqual([])

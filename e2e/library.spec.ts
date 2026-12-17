@@ -8,7 +8,7 @@ import { strFromU8, unzipSync } from 'fflate'
 import { buildSmf, ev } from '../src/core/testing/buildSmf'
 
 import { sortingHistory } from './practiceSeeds'
-import { choose, seedPractice, watchErrors, expectFirst } from './support'
+import { choose, expectFirst, holdClock, seedPractice, watchErrors } from './support'
 
 const PEDAL_DEMO = fileURLToPath(new URL('../test-fixtures/midi/pedal-demo.mid', import.meta.url))
 const MINUET = fileURLToPath(new URL('../public/songs/minuet-in-g.mid', import.meta.url))
@@ -391,8 +391,11 @@ test('@library an upload is selected, scrolled into view, pulsed and tagged New'
   page,
 }) => {
   const errors = watchErrors(page)
+  // The pulse lasts 1.3 s: on the test's clock, so it can't be over before it's looked at.
+  await page.clock.install()
   await page.goto('./#/library')
   await expect(page.getByTestId('song-row')).toHaveCount(45)
+  await holdClock(page)
   await page.getByTestId('upload-input').setInputFiles(PEDAL_DEMO)
   await expect(page.getByTestId('toast').filter({ hasText: 'Added “Pedal demo”' })).toBeVisible()
   const added = row(page, 'Pedal demo')
@@ -402,7 +405,8 @@ test('@library an upload is selected, scrolled into view, pulsed and tagged New'
   await expect(added.getByTestId('song-row-tag')).toHaveText('New')
   await expect(page.getByTestId('meta-title')).toHaveValue('Pedal demo')
   // The pulse is short.
-  await expect(added).not.toHaveAttribute('data-pulse', 'true', { timeout: 3000 })
+  await page.clock.runFor(1400)
+  await expect(added).not.toHaveAttribute('data-pulse', 'true')
   expect(errors).toEqual([])
 })
 
@@ -457,8 +461,10 @@ test('@library a file already in the library selects that song; mixed drops repo
   page,
 }) => {
   const errors = watchErrors(page)
+  await page.clock.install()
   await page.goto('./#/library')
   await row(page, 'Canon in D').click()
+  await holdClock(page)
   await page
     .getByTestId('upload-input')
     .setInputFiles({ name: 'my minuet.mid', mimeType: 'audio/midi', buffer: readFileSync(MINUET) })

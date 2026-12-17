@@ -62,6 +62,16 @@ const RANGE = [
 ] as const
 
 /**
+ * Tests that flaked twice carry @quarantine (CLAUDE.md, Testing, Flakes): the functional projects
+ * leave them out, and PW_QUARANTINE=1 runs them alone (the CI job that doesn't block a merge).
+ */
+const QUARANTINE = process.env.PW_QUARANTINE === '1'
+const functional = (without: string) =>
+  QUARANTINE
+    ? { grep: /@quarantine/, grepInvert: new RegExp(without) }
+    : { grepInvert: new RegExp(`${without}|@quarantine`) }
+
+/**
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
@@ -124,7 +134,7 @@ export default defineConfig({
     {
       name: 'chromium',
       // Visual-review screenshots (for a human) and performance runs are separate projects.
-      grepInvert: /@visual|@perf|@pixels|@exact|@full-|@range/,
+      ...functional('@visual|@perf|@pixels|@exact|@full-|@range'),
       testIgnore: /visualPolish\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
@@ -135,7 +145,7 @@ export default defineConfig({
       // Milestone 9's controls, presets and looks: at Balanced, with bloom and the fills.
       name: 'polish',
       testMatch: /visualPolish\.spec\.ts/,
-      grepInvert: /@visual|@perf/,
+      ...functional('@visual|@perf'),
       use: {
         ...devices['Desktop Chrome'],
         storageState: POLISH_STORAGE,

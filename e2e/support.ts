@@ -232,3 +232,38 @@ export function earlierToday(now = Date.now()): number {
 export async function expectFirst(titles: Locator, expected: readonly RegExp[]): Promise<void> {
   for (const [i, title] of expected.entries()) await expect(titles.nth(i)).toHaveText(title)
 }
+
+/**
+ * Stops the page's own clock, which page.clock.install() (before the page loads) has taken over:
+ * from here its timers and animation frames run only when the test says so (page.clock.runFor).
+ * The audio clock isn't the page's: a playing song goes on. A minute ahead, so that a slow machine
+ * never asks for a moment already gone.
+ */
+export async function holdClock(page: Page): Promise<void> {
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 60_000))
+}
+
+/**
+ * Waits until the scene is drawn as it will stay: no frame is coming and nothing compiles in the
+ * background. Needs `?stats=1` and a stopped or paused song.
+ */
+export async function sceneAtRest(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () =>
+      (window as unknown as { pianomeisterAtRest?: () => boolean }).pianomeisterAtRest?.() === true,
+  )
+}
+
+/** A screenshot once nothing about it changes any more: fonts in, and two in a row the same. */
+export async function stillShot(locator: Locator): Promise<Buffer> {
+  await locator.page().evaluate(() => document.fonts.ready.then(() => undefined))
+  let last = await locator.screenshot()
+  await expect
+    .poll(async () => {
+      const before = last
+      last = await locator.screenshot()
+      return last.equals(before)
+    })
+    .toBe(true)
+  return last
+}

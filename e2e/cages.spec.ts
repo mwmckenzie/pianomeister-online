@@ -3,6 +3,7 @@ import { expect, test } from './fixtures'
 
 import {
   choose,
+  holdClock,
   openSidebarSection,
   seedPractice,
   segment,
@@ -112,36 +113,28 @@ test('@cages Rolling: drawn once its plan arrives; switching style swaps only th
 test('@cages Rolling: its cages fade in when the plan arrives, and settle fully shown (milestone 15)', async ({
   page,
 }) => {
+  test.setTimeout(90_000)
   const errors = watchErrors(page)
   await openPlayer(page)
   await openSidebarSection(page, 'cages')
   await segment(page, 'handCages.style', 'Rolling')
   await expect.poll(async () => (await cages(page))?.style).toBe('rolling')
-  // A fresh page with Rolling stored: every frame's state from the start, until it settles.
-  await page.addInitScript(() => {
-    const seen: { style: string; appear: number }[] = []
-    ;(window as unknown as { cageFrames: typeof seen }).cageFrames = seen
-    const sample = () => {
-      const info = (
-        window as unknown as {
-          pianomeisterCages?: () => { style: string; appear: number } | null
-        }
-      ).pianomeisterCages?.()
-      if (info) seen.push({ style: info.style, appear: info.appear })
-      requestAnimationFrame(sample)
-    }
-    requestAnimationFrame(sample)
-  })
+  // A fresh page with Rolling stored, on a clock the test moves frame by frame: whenever the plan
+  // arrives, its fade is seen from the start.
+  await page.clock.install()
+  await holdClock(page)
   await page.reload()
-  await expect.poll(async () => (await cages(page))?.style).toBe('rolling')
-  await expect.poll(async () => (await cages(page))?.appear).toBe(1)
-  const frames = await page.evaluate(
-    () => (window as unknown as { cageFrames: { style: string; appear: number }[] }).cageFrames,
-  )
-  const shown = frames.filter((f) => f.style === 'rolling')
-  // Part of the way in on some frame: a fade, not a pop.
-  expect(shown.some((f) => f.appear > 0 && f.appear < 1)).toBe(true)
-  expect(shown.at(-1)?.appear).toBe(1)
+  const appear: number[] = []
+  await expect(async () => {
+    await page.clock.runFor(16)
+    const info = await cages(page)
+    if (info?.style === 'rolling') appear.push(info.appear)
+    expect(appear.length).toBeGreaterThanOrEqual(30)
+  }).toPass({ intervals: [0], timeout: 60_000 })
+  // Part of the way in on some frames: a fade, not a pop; never back; then fully shown.
+  expect(appear.filter((a) => a > 0 && a < 1).length).toBeGreaterThan(3)
+  expect(appear).toEqual([...appear].sort((a, b) => a - b))
+  expect(appear.at(-1)).toBe(1)
   expect(errors).toEqual([])
 })
 

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 
 import { expect, test } from './fixtures'
-import { choose, openSidebarSection, segment, watchErrors } from './support'
+import { choose, holdClock, openSidebarSection, segment, watchErrors } from './support'
 
 /**
  * Milestone 11 Phase 3: the quality levels on the playfield panel's Device tab (mockup
@@ -80,6 +80,8 @@ test('@settings the Device tab: the level select with its hints, its line, frame
 })
 
 test('@player the frame cap holds 30 fps at Lite while playing', async ({ page }) => {
+  // The page's clock is the test's, so two seconds of frames are two seconds on any machine.
+  await page.clock.install()
   await openPlayer(page)
   // Functional tests run at frame rate 60 (playwright.config.ts): back to Lite's own, 30.
   await openSidebarSection(page, 'render')
@@ -87,14 +89,13 @@ test('@player the frame cap holds 30 fps at Lite while playing', async ({ page }
   await page.getByTestId('close-sidebar').click()
   await page.getByTestId('play-pause').click()
   await expect(page.getByTestId('transport-state')).toHaveText('playing')
-  // Past the first frames, then two seconds of playing.
-  await expect.poll(() => rendered(page)).toBeGreaterThan(10)
+  await holdClock(page)
+  await page.clock.runFor(200)
   const from = await rendered(page)
-  const started = Date.now()
-  await page.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 2000)))
-  const fps = ((await rendered(page)) - from) / ((Date.now() - started) / 1000)
+  await page.clock.runFor(2000)
+  const fps = ((await rendered(page)) - from) / 2
   expect(fps).toBeLessThanOrEqual(31.5)
-  expect(fps).toBeGreaterThan(5)
+  expect(fps).toBeGreaterThan(25)
 })
 
 test('@settings Auto: the probed level, its details, the switch, and a step down "for now"', async ({

@@ -1,6 +1,7 @@
 import type { Bookmark } from '@/core/practice/Bookmark'
 
 import type { PianoMeisterDb } from './PianoMeisterDb'
+import { writeAtOnce } from './writeAtOnce'
 
 /** Bookmarks (brief decision 67): every bookmark write goes through here. */
 export class Bookmarks {
@@ -26,9 +27,12 @@ export class Bookmarks {
     return this.db.bookmarks.get(id)
   }
 
-  /** Adds or replaces a bookmark (also how a deleted one is restored by Undo). */
+  /**
+   * Adds or replaces a bookmark (also how a deleted one is restored by Undo). The manager shows an
+   * edit before it's written, so it's written at once.
+   */
   async put(bookmark: Bookmark): Promise<void> {
-    await this.db.bookmarks.put(bookmark)
+    await writeAtOnce(this.db, [{ table: this.db.bookmarks, put: bookmark }])
   }
 
   async delete(id: string): Promise<void> {
