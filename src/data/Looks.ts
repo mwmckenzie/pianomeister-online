@@ -1,7 +1,7 @@
 import type { Look } from '@/core/looks/Look'
 
 import type { PianoMeisterDb } from './PianoMeisterDb'
-import { putAtOnce } from './putAtOnce'
+import { writeAtOnce } from './writeAtOnce'
 
 /**
  * Saved looks (brief decision 121), device-wide in the database: every write goes through
@@ -17,11 +17,11 @@ export class Looks {
 
   async put(look: Look): Promise<void> {
     // At once: the settings show an edited look before it's written.
-    await putAtOnce(this.db.looks, { ...look, builtIn: false })
+    await writeAtOnce(this.db, [{ table: this.db.looks, put: { ...look, builtIn: false } }])
   }
 
   async delete(id: string): Promise<void> {
-    await this.db.looks.delete(id)
+    await writeAtOnce(this.db, [{ table: this.db.looks, delete: id }])
   }
 
   /**

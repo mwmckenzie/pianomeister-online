@@ -10,7 +10,7 @@ import { usePlaylistActions } from '../playlists/usePlaylistActions'
 import { appDatabase } from './appDatabase'
 import { usePlaylistStore } from './playlistStore'
 
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn<() => void>() }) }))
 
 beforeEach(async () => {
   setActivePinia(createPinia())
