@@ -1,8 +1,8 @@
-import { songKeys } from '@/core/play/songKeys'
 import { TakeJudge } from '@/core/play/TakeJudge'
 import { takeUnits } from '@/core/play/takeUnits'
 import type { LoopRange } from '@/core/transport/LoopRange'
 
+import { keysOfSong } from './keysOfSong'
 import type { LoadedSong } from './LoadedSong'
 
 /**
@@ -10,6 +10,6 @@ import type { LoadedSong } from './LoadedSong'
  * written, another song may be loaded.
  */
 export function songTakeJudge(song: LoadedSong, loop: LoopRange | null): TakeJudge {
-  const { notes, barMap, tempoMap } = song
-  return new TakeJudge(songKeys(notes, barMap, tempoMap), takeUnits(loop, barMap, tempoMap))
+  const { barMap, tempoMap } = song
+  return new TakeJudge(keysOfSong(song), takeUnits(loop, barMap, tempoMap))
 }

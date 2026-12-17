@@ -69,12 +69,15 @@ describe('takes', () => {
     live = new LiveMatcher(transport)
     bus.on('timelineChange', ({ reason }) => {
       const anchor = anchorOf(transport, reason)
-      if (anchor !== null) recorder.anchor(anchor)
-      if (anchor?.reason === 'seek') live.reset()
+      if (anchor === null) return
+      recorder.anchor(anchor)
+      live.anchor(anchor)
     })
     bus.on('passStart', () => {
       const anchor = anchorOf(transport, 'wrap')
-      if (anchor !== null) recorder.anchor(anchor)
+      if (anchor === null) return
+      recorder.anchor(anchor)
+      live.anchor(anchor)
     })
     transport.setSong({
       notes: NOTES,
@@ -108,7 +111,7 @@ describe('takes', () => {
     return last
   }
   const judge = (midi: number, practised: PractisedHands = 'right', ms = 0) =>
-    live.press(midi, clock.now() + ms / 1000, practised)
+    live.press(midi, clock.now() + ms / 1000, KEYS, practised)
 
   it('keeps what was played, and gives each press its song note and offset', () => {
     begin()
@@ -568,7 +571,7 @@ describe('takes', () => {
       expect(judge(60)).toBe('wrong')
       expect(judge(70)).toBe('wrong')
       // Early, for the next beat.
-      run(0.25)
+      run(0.3)
       expect(judge(61)).toBe('right')
       expect(judge(62)).toBe('wrong')
     })
@@ -596,6 +599,99 @@ describe('takes', () => {
       expect(judge(64)).toBe('wrong')
       run(2)
       expect(judge(64)).toBe('right')
+    })
+
+    it('has the windows of the analysis, which end at the next note of the pitch', () => {
+      begin()
+      run(1)
+      // A beat is 0.5 s: 125 ms either way.
+      expect(judge(62, 'right', 130)).toBe('wrong')
+      expect(judge(62, 'right', 120)).toBe('right')
+      expect(judge(63, 'right', 370)).toBe('wrong')
+      expect(judge(63, 'right', 380)).toBe('right')
+    })
+
+    /** A repeatable random number, 0 to 1. */
+    const random = (seed: number) => () => {
+      seed = (seed * 16807) % 2147483647
+      return seed / 2147483647
+    }
+
+    /** Presses as they come in a looped, sought and slowed stretch, with their verdicts. */
+    function practise(seed: number, each: number, ms: number) {
+      const next = random(seed)
+      transport.setLoop({ startBar: 2, endBar: 3 })
+      begin({ loop: { startBar: 2, endBar: 3 } })
+      const verdicts: ReturnType<typeof judge>[] = []
+      const played: { at: number; midi: number }[] = []
+      const all: { at: number; midi: number }[] = []
+      for (let i = 0; i < 100; i++) {
+        if (i === 40) transport.setTempoPercent(70)
+        if (i === 70) transport.seekToBar(2)
+        const position = transport.position
+        for (let n = 0; n < each; n++) {
+          if (next() < 0.3) continue
+          // A note near now, the other hand's, or a wrong one.
+          const beat = Math.ceil(position * 2)
+          const midi = next() < 0.15 ? 90 : next() < 0.15 ? 48 : 60 + beat
+          const late = Math.round(((beat / 2 - position) * 1000) / (transport.tempoPercent / 100))
+          const off = late + Math.round((next() * 2 - 1) * ms)
+          const at = clock.now() + off / 1000
+          const before = all.filter((p) => p.midi === midi).at(-1)
+          // They come in order, as they're played.
+          if (at < clock.now()) continue
+          if (each === 1 && before !== undefined && at - before.at < 0.5) continue
+          all.push({ at, midi })
+          played.push({ at, midi })
+        }
+        played.sort((a, b) => a.at - b.at)
+        // Each is judged when it comes, in order.
+        while ((played[0]?.at ?? Infinity) <= clock.now() + 0.025) {
+          const { at, midi } = played.shift() as (typeof played)[number]
+          recorder.noteOn({ midi, velocity: 80 }, at)
+          verdicts.push(live.press(midi, at, KEYS, 'right'))
+        }
+        run(0.25)
+      }
+      recorder.end(clock.now())
+      const stored = take()
+      const presses = unpackTakeInput(stored.input).notes
+      return { verdicts, presses, match: matchTake(stored, KEYS) }
+    }
+
+    it('is what the analysis finds, with each note pressed once', () => {
+      for (let seed = 1; seed <= 20; seed++) {
+        transport.stop()
+        const { verdicts, match, presses } = practise(seed, 1, 160)
+        expect(presses).toHaveLength(verdicts.length)
+        const matched = new Set(match.matches.map((m) => m.played))
+        const extra = new Set(match.extra)
+        expect(matched.size).toBeGreaterThan(10)
+        expect(verdicts.map((v) => v === 'right')).toEqual(presses.map((_, i) => matched.has(i)))
+        expect(verdicts.map((v) => v === 'wrong')).toEqual(presses.map((_, i) => extra.has(i)))
+      }
+    })
+
+    it('with a note pressed again, the first is right and the note still counts', () => {
+      let again = 0
+      for (let seed = 1; seed <= 20; seed++) {
+        transport.stop()
+        const { verdicts, match, presses } = practise(seed, 3, 160)
+        expect(presses).toHaveLength(verdicts.length)
+        const matched = new Set(match.matches.map((m) => m.played))
+        verdicts.forEach((verdict, i) => {
+          if (verdict !== 'right' || matched.has(i)) return
+          again++
+          // The analysis took a nearer press for that note.
+          const { midi, on } = presses[i] as (typeof presses)[number]
+          const counted = match.matches.some((m) => {
+            const note = match.expected[m.expected] as (typeof match.expected)[number]
+            return note.midi === midi && Math.abs(on / 10 - note.atMs) <= note.lateMs + 1
+          })
+          expect(counted).toBe(true)
+        })
+      }
+      expect(again).toBeGreaterThan(0)
     })
 
     it('says nothing during a count-in but knows the first note', () => {

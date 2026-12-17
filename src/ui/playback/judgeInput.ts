@@ -1,8 +1,10 @@
+import { anchorOf } from '@/core/play/anchorOf'
 import { LiveMatcher } from '@/core/play/LiveMatcher'
 
 import { useListeningStore } from '../stores/listeningStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { usePlayingAlongStore } from '../stores/playingAlongStore'
+import { keysOfSong } from './keysOfSong'
 import type { PlaybackSession } from './PlaybackSession'
 
 let attached: PlaybackSession | null = null
@@ -21,15 +23,22 @@ export function judgeInput(session: PlaybackSession): void {
   const matcher = new LiveMatcher(transport)
 
   bus.on('timelineChange', ({ reason }) => {
-    if (reason !== 'tempo' && reason !== 'pause') matcher.reset()
+    const anchor = anchorOf(transport, reason)
+    if (anchor !== null) matcher.anchor(anchor)
+  })
+  bus.on('passStart', () => {
+    const anchor = anchorOf(transport, 'wrap')
+    if (anchor !== null) matcher.anchor(anchor)
   })
   bus.on('inputNoteOn', ({ midi, atMs }) => {
     const { rightNotes, wrongKeys, inputOffset } = settings.settings.midi
-    if ((!rightNotes && !wrongKeys) || listening.active || transport.state !== 'playing') return
+    const { song } = session
+    if ((!rightNotes && !wrongKeys) || listening.active || song === null) return
+    if (transport.state !== 'playing') return
     // After a stall the transport may not have wrapped yet; matching needs where it really is.
     transport.update()
     const played = session.heardAt(atMs) - inputOffset / 1000
-    const verdict = matcher.press(midi, played, playingAlong.practising ?? 'both')
+    const verdict = matcher.press(midi, played, keysOfSong(song), playingAlong.practising ?? 'both')
     if (verdict === 'right' ? rightNotes : verdict === 'wrong' && wrongKeys) {
       bus.emit('inputVerdict', { midi, verdict: verdict as 'right' | 'wrong' })
     }
