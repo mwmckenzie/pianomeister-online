@@ -241,7 +241,10 @@ test('@playlists listening waits for the first pass; the full piano takes over d
   await page.evaluate((s) => listening().seek(s - 20), end)
   await page.keyboard.press('Space')
   await expect(page.getByTestId('transport-state')).toHaveText('playing')
-  await expect.poll(() => page.evaluate(() => listening().state()?.parts.length ?? 0)).toBe(2)
+  // The next song joins the timeline a little before the seam, 12 s from here.
+  await expect
+    .poll(() => page.evaluate(() => listening().state()?.parts.length ?? 0), { timeout: 40_000 })
+    .toBe(2)
   const seam = await page.evaluate(() => listening().state()?.parts[1]?.startSec ?? 0)
   // Looked at in the page, every frame, so the moment isn't missed between two questions.
   await page.waitForFunction((s) => listening().position() > s + 0.2, seam, { timeout: 40_000 })

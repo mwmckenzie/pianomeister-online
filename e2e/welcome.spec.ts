@@ -217,8 +217,14 @@ test('@welcome highlights rotate every 8 s and pause while hovered; a suggestion
   await page.mouse.move(0, 0)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await expect(title).toHaveText('B section went from 70% to 85% this month')
-  await page.clock.runFor(8100)
-  await expect(title).not.toHaveText('B section went from 70% to 85% this month')
+  await page.clock.runFor(8000)
+  // The next one fades in, partly on this clock.
+  await expect(async () => {
+    await page.clock.runFor(50)
+    await expect(title).not.toHaveText('B section went from 70% to 85% this month', {
+      timeout: 200,
+    })
+  }).toPass()
   const second = await title.textContent()
   // Hovered: it stays.
   await page.getByTestId('highlight').hover()
@@ -316,8 +322,11 @@ test('@welcome the scene behind Welcome is frozen: one frame per change, the loo
   await page.clock.runFor(100)
   expect(await rendered(page)).toBeGreaterThan(resized)
   await page.getByTestId('play-pause').click()
-  await page.clock.runFor(100)
-  await expect(page.getByTestId('transport-state')).toHaveText('playing')
+  // Play first wakes the sound, which takes its own time.
+  await expect(async () => {
+    await page.clock.runFor(50)
+    await expect(page.getByTestId('transport-state')).toHaveText('playing', { timeout: 200 })
+  }).toPass()
   const resumed = await rendered(page)
   await page.clock.runFor(1000)
   expect(await rendered(page)).toBeGreaterThan(resumed + 20)

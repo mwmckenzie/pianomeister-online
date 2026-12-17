@@ -12,7 +12,7 @@ const retried = []
 /** The first line of what a run failed with, without terminal colours, safe in a table cell. */
 function why(results) {
   const message = results.find((r) => r.error?.message)?.error.message ?? 'no message'
-  const plain = message.replace(/\u001b\[[0-9;]*m/g, '')
+  const plain = message.replace(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g'), '')
   return (plain.split('\n')[0] ?? '').slice(0, 160).replaceAll('|', '\\|').replaceAll('`', "'")
 }
 
