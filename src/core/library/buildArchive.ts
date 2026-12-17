@@ -12,7 +12,7 @@ import type { SongMetaEdit } from './SongMetaEdit'
 import { TAKES_FILE, writeTakes } from './takesFile'
 
 export const LIBRARY_FORMAT = 'pianomeister-library'
-export const LIBRARY_VERSION = '1.8'
+export const LIBRARY_VERSION = '1.9'
 
 /**
  * Zips all uploads plus library.json (with the profiles' practice data from 1.1, the saved

@@ -546,3 +546,22 @@ describe('settings v15 (milestone 11 Phase 3b)', () => {
     expect(loadSettings(v14({ quality: 'ultra' })).render.quality).toBe('ultra')
   })
 })
+
+describe('v17: You play becomes the hands practised and their silencing (milestone 18)', () => {
+  const midi = (youPlay: unknown) =>
+    loadSettings({ version: 16, settings: { midi: { youPlay, inputOffset: 50 } } }).midi
+
+  it.each([
+    ['none', 'both', false],
+    ['left', 'left', true],
+    ['right', 'right', true],
+    ['both', 'both', true],
+    ['x', 'both', false],
+  ])('%s', (youPlay, practising, silencePlayed) => {
+    expect(midi(youPlay)).toMatchObject({ practising, silencePlayed, inputOffset: 50 })
+  })
+
+  it('settings from before MIDI get the defaults', () => {
+    expect(loadSettings({ version: 15, settings: {} }).midi).toEqual(DEFAULT_SETTINGS.midi)
+  })
+})

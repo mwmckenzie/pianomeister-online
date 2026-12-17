@@ -13,6 +13,7 @@ import type { MeterOverride } from '@/core/timing/MeterOverride'
 import type { PreRollMode } from '@/core/transport/PreRollMode'
 
 import pedalDemoUrl from '../../../test-fixtures/midi/pedal-demo.mid?url'
+import { everyLoop } from '../playback/everyLoop'
 import type { LoadedSong } from '../playback/LoadedSong'
 import type { PlaybackSession } from '../playback/PlaybackSession'
 import { sharedSession } from '../playback/sharedSession'
@@ -30,6 +31,10 @@ const unsubscribe: (() => void)[] = []
 const library = useLibraryStore()
 /** Counted from bus events, which the worker ticker drives, so it keeps rising in hidden tabs. */
 let noteOnCount = 0
+
+/** The developer switch (milestone 18), off by default. */
+const keepEveryLoop = ref(everyLoop.on)
+watch(keepEveryLoop, (on) => (everyLoop.on = on))
 
 const selected = ref('')
 const choices = computed(() => [
@@ -224,7 +229,7 @@ function pushSettings(): void {
       right: { volume: rightVolume.value / 100, audio: rightAudio.value },
       left: { volume: leftVolume.value / 100, audio: leftAudio.value },
     },
-    youPlay: 'none',
+    silent: 'none',
     quietLevel: quietLevel.value / 100,
     metronome: { mode: metronomeMode.value, volume: metronomeVolume.value / 100 },
   })
@@ -370,6 +375,14 @@ onBeforeUnmount(() => {
         <label>Left channels <input v-model="leftChannels" size="6" /></label>
         <button type="button" @click="rebuild">Apply</button>
       </div>
+    </section>
+
+    <section>
+      <h2>Takes</h2>
+      <label>
+        <input v-model="keepEveryLoop" type="checkbox" data-testid="every-loop" /> Keep every loop,
+        also below the minimum (for tuning the analysis)
+      </label>
     </section>
 
     <section v-if="song">

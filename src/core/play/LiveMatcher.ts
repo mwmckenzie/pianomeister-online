@@ -1,8 +1,7 @@
 import type { Transport } from '../transport/Transport'
 import { MATCH_WINDOWS } from './MATCH_WINDOWS'
-import { judgedHands } from './judgedHands'
 import { playsHand } from './playsHand'
-import type { YouPlay } from './YouPlay'
+import type { PractisedHands } from './PractisedHands'
 
 /** What a press was, for the two optional effects; null says nothing about it. */
 export type PressVerdict = 'right' | 'wrong' | null
@@ -26,8 +25,7 @@ export class LiveMatcher {
   }
 
   /** A key pressed at audio time `clock`, the input offset already taken off. */
-  press(midi: number, clock: number, youPlay: YouPlay): PressVerdict {
-    const hands = judgedHands(youPlay)
+  press(midi: number, clock: number, practised: PractisedHands): PressVerdict {
     let best: { readonly note: unknown; readonly distance: number } | null = null
     let otherHand = false
     let countIn = false
@@ -43,7 +41,7 @@ export class LiveMatcher {
         if (note.midi !== midi || startSec < countInEnd) continue
         // The first note after the loop, by a rounding of its end.
         if (s.soundLimitSec !== null && startSec >= s.soundLimitSec) continue
-        if (!playsHand(hands, note.hand)) {
+        if (!playsHand(practised, note.hand)) {
           otherHand = true
           continue
         }

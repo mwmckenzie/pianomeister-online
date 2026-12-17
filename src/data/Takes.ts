@@ -7,9 +7,13 @@ import type { PianoMeisterDb } from './PianoMeisterDb'
 export class Takes {
   constructor(private readonly db: PianoMeisterDb) {}
 
-  /** A profile's takes of one song. */
+  /** A profile's takes of one song that have playing in them, not only loops below the minimum. */
   countForSong(profileId: string, songId: string): Promise<number> {
-    return this.db.takes.where('[profileId+songId]').equals([profileId, songId]).count()
+    return this.db.takes
+      .where('[profileId+songId]')
+      .equals([profileId, songId])
+      .filter((take) => take.noteCount > 0)
+      .count()
   }
 
   /** Every profile's: what a backup would hold. */

@@ -20,7 +20,7 @@ import { SETTING_KEYS } from './SETTING_KEYS'
 import { defaultValue, settingDefinition } from './settingValues'
 
 /** Bump on every schema change and add a migration from the previous version. */
-export const SETTINGS_VERSION = 16
+export const SETTINGS_VERSION = 17
 
 /** The first version that stored shortcut overrides (brief decision 88). */
 const SHORTCUTS_SINCE = 5
@@ -190,6 +190,18 @@ const MIGRATIONS: Record<number, (settings: Raw) => Raw> = {
   },
   // v16 (milestone 17) adds the MIDI section and the colour of the keys the player presses.
   15: (settings) => settings,
+  // v17 (milestone 18): You play becomes the hands practised, and whether the song leaves them
+  // silent, which it always did. None practised either hand and silenced nothing.
+  16: (settings) => {
+    if (!isRecord(settings.midi)) return settings
+    const { youPlay, ...midi } = settings.midi
+    if (youPlay === undefined) return settings
+    const hand = youPlay === 'left' || youPlay === 'right' || youPlay === 'both'
+    return {
+      ...settings,
+      midi: { ...midi, practising: hand ? youPlay : 'both', silencePlayed: hand },
+    }
+  },
 }
 
 /** Max pixel ratio's default before v14. */

@@ -2,7 +2,7 @@ import { LiveMatcher } from '@/core/play/LiveMatcher'
 
 import { useListeningStore } from '../stores/listeningStore'
 import { useSettingsStore } from '../stores/settingsStore'
-import { useYouPlayStore } from '../stores/youPlayStore'
+import { usePlayingAlongStore } from '../stores/playingAlongStore'
 import type { PlaybackSession } from './PlaybackSession'
 
 let attached: PlaybackSession | null = null
@@ -15,7 +15,7 @@ export function judgeInput(session: PlaybackSession): void {
   if (attached === session) return
   attached = session
   const settings = useSettingsStore()
-  const youPlay = useYouPlayStore()
+  const playingAlong = usePlayingAlongStore()
   const listening = useListeningStore()
   const { bus, transport } = session
   const matcher = new LiveMatcher(transport)
@@ -29,7 +29,7 @@ export function judgeInput(session: PlaybackSession): void {
     // After a stall the transport may not have wrapped yet; matching needs where it really is.
     transport.update()
     const played = session.heardAt(atMs) - inputOffset / 1000
-    const verdict = matcher.press(midi, played, youPlay.value)
+    const verdict = matcher.press(midi, played, playingAlong.practising ?? 'both')
     if (verdict === 'right' ? rightNotes : verdict === 'wrong' && wrongKeys) {
       bus.emit('inputVerdict', { midi, verdict: verdict as 'right' | 'wrong' })
     }

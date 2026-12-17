@@ -1,4 +1,5 @@
-import type { YouPlay } from '../play/YouPlay'
+import type { PractisedHands } from '../play/PractisedHands'
+import type { SilentHands } from '../play/SilentHands'
 import type { PracticeConfig } from '../practice/PracticeConfig'
 
 /**
@@ -7,6 +8,13 @@ import type { PracticeConfig } from '../practice/PracticeConfig'
  * the stats page can group plays by setup (roadmap 7.7).
  */
 export interface PlaySetup extends PracticeConfig {
-  /** The hands the player played themselves (milestone 17); no bookmark has it. */
-  readonly youPlay?: YouPlay
+  /**
+   * The hands practised with the MIDI keyboard connected (milestone 18); missing without one. No
+   * bookmark has it, nor `silenced`.
+   */
+  readonly practising?: PractisedHands
+  /** The song left them silent. */
+  readonly silenced?: boolean
+  /** Milestone 17 only: the hands left silent for the player. No longer written. */
+  readonly youPlay?: SilentHands
 }

@@ -7,7 +7,9 @@ import AppButton from '../components/AppButton.vue'
 import SelectField from '../components/SelectField.vue'
 import SettingRow from '../components/SettingRow.vue'
 import SettingsSection from '../components/SettingsSection.vue'
+import { useCalibrationStore } from '../stores/calibrationStore'
 import { useMidiStore } from '../stores/midiStore'
+import { useSettingsStore } from '../stores/settingsStore'
 import CalibrationPanel from './CalibrationPanel.vue'
 import MidiKeys from './MidiKeys.vue'
 
@@ -20,6 +22,8 @@ const NONE = 'none'
 const SILENCE_MS = 5000
 
 const midi = useMidiStore()
+const settings = useSettingsStore()
+const calibration = useCalibrationStore()
 onMounted(() => void midi.start())
 
 const options = computed(() => {
@@ -113,14 +117,27 @@ onBeforeUnmount(() => window.clearTimeout(timer))
       </div>
     </section>
     <SettingsSection v-if="midi.picked !== null" section-id="midiPlay" title="Playing along">
-      <SettingRow setting-key="midi.youPlay" />
-      <p class="hint">
-        The song leaves the hands you play silent while your keyboard is connected. Remembered until
-        you change it.
-      </p>
+      <SettingRow setting-key="midi.practising" />
+      <p class="hint">What your practice is measured for. It changes nothing you hear.</p>
+      <SettingRow setting-key="midi.silencePlayed" />
+      <p class="hint">The song leaves those hands silent while your keyboard is connected.</p>
       <SettingRow setting-key="midi.record" />
+      <div v-if="settings.settings.midi.record && !midi.calibratedNow" class="row">
+        <p class="hint calibrate" data-testid="midi-needs-calibration">
+          Calibrate to start recording: your timing can't be judged before that.
+        </p>
+        <AppButton
+          :disabled="!midi.connected"
+          data-testid="midi-calibrate-first"
+          @click="calibration.request()"
+        >
+          Calibrate…
+        </AppButton>
+      </div>
+      <p v-else class="hint">Each time through a loop is kept if you play enough of its notes.</p>
+      <SettingRow setting-key="midi.keepFrom" />
       <p class="hint">
-        Each time you practise a song, what you played is saved as a take for later analysis.
+        Of the written notes for the hands you practise. Of a loop under it, only the count is kept.
       </p>
     </SettingsSection>
     <SettingsSection section-id="midiSound" title="Sound">
@@ -152,9 +169,7 @@ onBeforeUnmount(() => window.clearTimeout(timer))
       <p class="hint">
         A key you press that the song doesn't play there turns grey while you hold it.
       </p>
-      <p class="hint both">
-        Both go by the hands you play, or by both hands when You play is None.
-      </p>
+      <p class="hint both">Both go by the hands you're practising.</p>
     </SettingsSection>
   </template>
 </template>
@@ -188,6 +203,10 @@ onBeforeUnmount(() => window.clearTimeout(timer))
   margin: 0;
   color: var(--text-3);
   font-size: var(--text-sm);
+}
+
+.hint.calibrate {
+  color: var(--text-1);
 }
 
 .hint.both {
