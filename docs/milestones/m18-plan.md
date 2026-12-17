@@ -61,15 +61,15 @@ In the 75% take's 6th loop, 17 of the 18 notes are there, about 0.8 beat early. 
 
 Matched notes only; unplayed and extra notes are counted beside them. Each figure is the middle value (median), with the spread described above.
 
-| Measure            | Formula                                                                                                        | On the takes                                                       |
-| ------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| **Attack**         | Your press minus the song's, in ms                                                                             | Middle loop ±63 ms at 60%, ±35 ms at 75%                           |
+| Measure            | Formula                                                                                                        | On the takes                                                                       |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| **Attack**         | Your press minus the song's, in ms                                                                             | Middle loop ±63 ms at 60%, ±35 ms at 75%                                           |
 | **Release**        | Your release minus the written end. In time within 1/8 beat, at most 1/4 of the note, at least 40 ms           | Six of the eight quarter notes are let go 330 to 515 ms early, with the pedal down |
-| **Tempo**          | Between presses on neighbouring beats, as a % of the song's. Average, variation, and second half against first | ±2 to 15% from beat to beat in one loop                            |
-| **Pedal**          | Where it came up, how long for, and changes per loop                                                           | One change per loop, up for about 0.1 s                            |
-| **Loudness**       | Velocity, 1 to 127: middle, range, evenness                                                                    | 82 to 98 per note                                                  |
-| **Hands together** | Left press minus right press, for notes written together                                                       | 12 ms after, ±17                                                   |
-| **Chords**         | Last press minus first press                                                                                   | Bar 1's chord: 18 ms in the middle, 2 to 53                        |
+| **Tempo**          | Between presses on neighbouring beats, as a % of the song's. Average, variation, and second half against first | ±2 to 15% from beat to beat in one loop                                            |
+| **Pedal**          | Where it came up, how long for, and changes per loop                                                           | One change per loop, up for about 0.1 s                                            |
+| **Loudness**       | Velocity, 1 to 127: middle, range, evenness                                                                    | 82 to 98 per note                                                                  |
+| **Hands together** | Left press minus right press, for notes written together                                                       | 12 ms after, ±17                                                                   |
+| **Chords**         | Last press minus first press                                                                                   | Bar 1's chord: 18 ms in the middle, 2 to 53                                        |
 
 ![Every measure on the real takes](../design/m18/measures.jpg)
 
