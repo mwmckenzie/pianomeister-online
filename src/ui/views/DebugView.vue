@@ -13,6 +13,7 @@ import type { MeterOverride } from '@/core/timing/MeterOverride'
 import type { PreRollMode } from '@/core/transport/PreRollMode'
 
 import pedalDemoUrl from '../../../test-fixtures/midi/pedal-demo.mid?url'
+import DebugAnalysis from '../analysis/DebugAnalysis.vue'
 import { everyLoop } from '../playback/everyLoop'
 import type { LoadedSong } from '../playback/LoadedSong'
 import type { PlaybackSession } from '../playback/PlaybackSession'
@@ -384,6 +385,8 @@ onBeforeUnmount(() => {
         also below the minimum (for tuning the analysis)
       </label>
     </section>
+
+    <DebugAnalysis v-if="song && selected !== PEDAL_DEMO" :key="selected" :song-id="selected" />
 
     <section v-if="song">
       <h2>Transport</h2>

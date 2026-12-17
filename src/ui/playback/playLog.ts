@@ -109,8 +109,9 @@ export function attachPlayLog(session: PlaybackSession): void {
    */
   function judged(raw: readonly Take[]): Take[] {
     return raw.flatMap((take) => {
-      const { keepFrom } = settings.settings.midi
-      const kept = judges.get(take.id)?.judge(take, { keepFrom, everyLoop: everyLoop.on })
+      const { keepFrom, matchWindow } = settings.settings.midi
+      const rules = { keepFrom, windowBeats: matchWindow / 100, everyLoop: everyLoop.on }
+      const kept = judges.get(take.id)?.judge(take, rules)
       if (kept === undefined) return []
       const empty = kept.loops?.length === 0 && kept.everyLoop !== true
       if (empty && !stored.has(take.id)) return []

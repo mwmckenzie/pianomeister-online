@@ -140,6 +140,30 @@ onBeforeUnmount(() => window.clearTimeout(timer))
         Of the written notes for the hands you practise. Of a loop under it, only the count is kept.
       </p>
     </SettingsSection>
+    <details v-if="midi.picked !== null" class="advanced" data-testid="midi-advanced">
+      <summary><span class="section-caps">Advanced: how your playing is measured</span></summary>
+      <SettingsSection
+        section-id="midiMeasures"
+        title="Advanced"
+        :show-title="false"
+        reset-label="Reset advanced"
+      >
+        <SettingRow setting-key="midi.matchWindow" />
+        <p class="hint">
+          How far from a note you can press and still play it, as a share of the beat; never under
+          100 ms. For what is kept from now on, the analysis and the two key effects.
+        </p>
+        <SettingRow setting-key="midi.releaseBeat" />
+        <p class="hint">
+          Of a beat, before or after the note's written end. It changes what is shown, not what is
+          kept, like the next two.
+        </p>
+        <SettingRow setting-key="midi.releaseShare" />
+        <p class="hint">Of the note's own length, where that is less.</p>
+        <SettingRow setting-key="midi.releaseMin" />
+        <p class="hint">So very short notes aren't judged too closely.</p>
+      </SettingsSection>
+    </details>
     <SettingsSection section-id="midiSound" title="Sound">
       <SettingRow setting-key="midi.echo" />
       <p class="hint" data-testid="midi-echo-hint">
@@ -203,6 +227,25 @@ onBeforeUnmount(() => window.clearTimeout(timer))
   margin: 0;
   color: var(--text-3);
   font-size: var(--text-sm);
+}
+
+.advanced {
+  padding-bottom: var(--space-4);
+}
+
+.advanced summary {
+  min-height: max(32px, var(--target-min));
+  padding: var(--space-2) 0;
+  cursor: pointer;
+}
+
+.advanced summary .section-caps {
+  margin-left: 6px;
+}
+
+.advanced summary:focus-visible {
+  outline: 2px solid var(--text-strong);
+  outline-offset: 2px;
 }
 
 .hint.calibrate {

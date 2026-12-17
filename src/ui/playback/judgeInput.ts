@@ -31,14 +31,20 @@ export function judgeInput(session: PlaybackSession): void {
     if (anchor !== null) matcher.anchor(anchor)
   })
   bus.on('inputNoteOn', ({ midi, atMs }) => {
-    const { rightNotes, wrongKeys, inputOffset } = settings.settings.midi
+    const { rightNotes, wrongKeys, inputOffset, matchWindow } = settings.settings.midi
     const { song } = session
     if ((!rightNotes && !wrongKeys) || listening.active || song === null) return
     if (transport.state !== 'playing') return
     // After a stall the transport may not have wrapped yet; matching needs where it really is.
     transport.update()
     const played = session.heardAt(atMs) - inputOffset / 1000
-    const verdict = matcher.press(midi, played, keysOfSong(song), playingAlong.practising ?? 'both')
+    const verdict = matcher.press(
+      midi,
+      played,
+      keysOfSong(song),
+      playingAlong.practising ?? 'both',
+      matchWindow / 100,
+    )
     if (verdict === 'right' ? rightNotes : verdict === 'wrong' && wrongKeys) {
       bus.emit('inputVerdict', { midi, verdict: verdict as 'right' | 'wrong' })
     }
