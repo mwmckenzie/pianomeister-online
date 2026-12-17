@@ -4,25 +4,21 @@ import { packTakeInput } from './packTakeInput'
 import { playsHand } from './playsHand'
 import { practisedIn } from './practisedIn'
 import type { SongKey } from './SongKey'
-import { songSecAt } from './songSecAt'
 import { startsPass } from './startsPass'
 import type { Take } from './Take'
 import { TAKE_UNITS_PER_MS, type TakeInput, type TakeNote, type TakePedal } from './TakeInput'
 import type { TakeLoop } from './TakeLoop'
 import type { TakeUnit } from './TakeUnit'
+import { type UnitSpan, unitSpans } from './unitSpans'
 import { unpackTakeInput } from './unpackTakeInput'
 
 export interface JudgeRules {
   /** A loop is kept from this share of its notes, in percent. */
   readonly keepFrom: number
+  /** The matching window, as a share of the meter's beat. */
+  readonly windowBeats: number
   /** The developer switch: say what would be kept, and keep everything. */
   readonly everyLoop?: boolean
-}
-
-/** In 0.1 ms since the take's start, with the input offset taken off. */
-interface Span {
-  readonly from: number
-  readonly to: number
 }
 
 /** A time through that ended this long ago is settled: no press can change it any more. */
@@ -42,7 +38,7 @@ export class TakeJudge {
   /** Times through before this one are settled. */
   private settled = 0
   private loops: TakeLoop[] = []
-  private spans: Span[] = []
+  private spans: UnitSpan[] = []
   private widest = 0
 
   /** `units` must be those of the take's loop (takeUnits). */
@@ -53,7 +49,12 @@ export class TakeJudge {
 
   /** The raw take as it is now: the same one at each call, only longer. */
   judge(take: Take, rules: JudgeRules): Take {
-    if (rules.keepFrom !== this.rules?.keepFrom || rules.everyLoop !== this.rules.everyLoop) {
+    const { rules: before } = this
+    if (
+      rules.keepFrom !== before?.keepFrom ||
+      rules.windowBeats !== before.windowBeats ||
+      rules.everyLoop !== before.everyLoop
+    ) {
       this.settled = 0
       this.loops = []
       this.spans = []
@@ -79,9 +80,9 @@ export class TakeJudge {
   private judgeNew(
     take: Take,
     input: TakeInput,
-  ): { readonly loops: TakeLoop[]; readonly spans: Span[] } {
+  ): { readonly loops: TakeLoop[]; readonly spans: UnitSpan[] } {
     const { keys, units } = this
-    const { keepFrom, everyLoop } = this.rules as JudgeRules
+    const { keepFrom, windowBeats, everyLoop } = this.rules as JudgeRules
     const starts = passStarts(take)
     // From a while before them: notes near the edge are matched with what was there too.
     const edge = (take.anchors[starts[this.settled] ?? 0]?.at ?? 0) - SETTLED
@@ -98,7 +99,7 @@ export class TakeJudge {
               pedals: [],
             }),
           }
-    const { expected, matches } = matchTake(recent, keys)
+    const { expected, matches } = matchTake(recent, keys, windowBeats)
     this.widest = expected.reduce((max, e) => Math.max(max, e.earlyMs, e.lateMs), this.widest)
 
     const played = new Map<number, number>()
@@ -112,8 +113,8 @@ export class TakeJudge {
     const hands = practisedIn(take)
     const totals = units.map((unit) => writtenNotes(keys, unit, hands))
     const loops: TakeLoop[] = []
-    const spans: Span[] = []
-    for (const [id, span] of [...spansOf(recent, units)].sort((a, b) => a[1].from - b[1].from)) {
+    const spans: UnitSpan[] = []
+    for (const [id, span] of [...unitSpans(recent, units)].sort((a, b) => a[1].from - b[1].from)) {
       const pass = first + Math.floor(id / units.length)
       if (pass < this.settled) continue
       const matched = played.get(id) ?? 0
@@ -128,7 +129,7 @@ export class TakeJudge {
     return { loops, spans }
   }
 
-  private settle(take: Take, loops: readonly TakeLoop[], spans: readonly Span[]): void {
+  private settle(take: Take, loops: readonly TakeLoop[], spans: readonly UnitSpan[]): void {
     const starts = passStarts(take)
     let next = this.settled
     // One is over where the next starts.
@@ -172,30 +173,8 @@ function writtenNotes(
   return new Set(own.map((k) => `${k.midi}@${k.startSec.toFixed(4)}`)).size
 }
 
-/** When each time through each unit was, by pass × units + unit. */
-function spansOf(take: Take, units: readonly TakeUnit[]): ReadonlyMap<number, Span> {
-  const spans = new Map<number, Span>()
-  let pass = 0
-  take.anchors.forEach((anchor, i) => {
-    if (startsPass(anchor, take.anchors[i - 1])) pass++
-    const end = take.anchors[i + 1]?.at ?? take.end
-    const until = songSecAt(anchor, end / TAKE_UNITS_PER_MS)
-    const clock = (sec: number) =>
-      anchor.at + ((sec - anchor.songSec) / anchor.rate) * 1000 * TAKE_UNITS_PER_MS
-    units.forEach((unit, u) => {
-      const from = Math.max(anchor.songSec, unit.startSec)
-      const to = Math.min(until, unit.endSec)
-      if (to <= from) return
-      const id = pass * units.length + u
-      const before = spans.get(id)
-      spans.set(id, { from: before?.from ?? clock(from), to: clock(to) })
-    })
-  })
-  return spans
-}
-
 /** The notes pressed in the spans, whole, and the pedal there, its position at each start included. */
-function within(input: TakeInput, spans: readonly Span[]): TakeInput {
+function within(input: TakeInput, spans: readonly UnitSpan[]): TakeInput {
   const merged: { from: number; to: number }[] = []
   for (const span of spans) {
     const last = merged[merged.length - 1]

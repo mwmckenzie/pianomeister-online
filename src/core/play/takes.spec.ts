@@ -398,7 +398,7 @@ describe('takes', () => {
     const judge = (range: Take['loop']) =>
       new TakeJudge(KEYS, takeUnits(range, barMap, new TempoMap(PPQ, [])))
     const judged = (raw: Take, rules: { keepFrom?: number; everyLoop?: boolean } = {}) =>
-      judge(raw.loop).judge(raw, { keepFrom: 50, ...rules })
+      judge(raw.loop).judge(raw, { keepFrom: 50, windowBeats: 0.25, ...rules })
     const loop = { startBar: 2, endBar: 2 }
     /** One time through bar 2 (E, F, F♯, G, a beat apart), pressing the first `count`. */
     function through(count: number): void {
@@ -537,11 +537,13 @@ describe('takes', () => {
           run(0.5)
         }
         const now = take()
-        expect(growing.judge(now, { keepFrom: 50 })).toEqual(judged(now))
+        expect(growing.judge(now, { keepFrom: 50, windowBeats: 0.25 })).toEqual(judged(now))
       }
       // Another minimum judges all of it again.
       const last = take()
-      expect(growing.judge(last, { keepFrom: 100 })).toEqual(judged(last, { keepFrom: 100 }))
+      expect(growing.judge(last, { keepFrom: 100, windowBeats: 0.25 })).toEqual(
+        judged(last, { keepFrom: 100 }),
+      )
       const kept = judged(last).loops?.filter((l) => l.kept).length ?? 0
       expect(kept).toBeGreaterThan(5)
       expect(kept).toBeLessThan(25)
@@ -637,7 +639,7 @@ describe('takes', () => {
           const late = Math.round(((beat / 2 - position) * 1000) / (transport.tempoPercent / 100))
           const off = late + Math.round((next() * 2 - 1) * ms)
           const at = clock.now() + off / 1000
-          const before = all.filter((p) => p.midi === midi).at(-1)
+          const before = all.filter((p) => p.midi === midi).pop()
           // They come in order, as they're played.
           if (at < clock.now()) continue
           if (each === 1 && before !== undefined && at - before.at < 0.5) continue

@@ -17,6 +17,7 @@ import type { Session } from '@/core/stats/Session'
 import type { AppStateRow } from './AppStateRow'
 import type { StoredDetection } from './StoredDetection'
 import type { StoredHandAssignment } from './StoredHandAssignment'
+import type { StoredAnalysis } from './StoredAnalysis'
 import type { StoredMeterOverride } from './StoredMeterOverride'
 import type { StoredSongMeta } from './StoredSongMeta'
 import type { StoredUpload } from './StoredUpload'
@@ -38,7 +39,7 @@ export function lastOpenedKey(profileId: string): string {
   return `lastOpened:${profileId}`
 }
 
-const SCHEMA_VERSION = 12
+const SCHEMA_VERSION = 13
 
 /** The settings version saved looks were written with before database v7 (milestone 9.1). */
 const LOOKS_STORED_AT = 8
@@ -59,6 +60,7 @@ export class PianoMeisterDb extends Dexie {
   readonly sessions!: Table<Session, string>
   readonly playRecords!: Table<PlayRecord, string>
   readonly takes!: Table<Take, string>
+  readonly analyses!: Table<StoredAnalysis, string>
   readonly looks!: Table<Look, string>
   readonly playlists!: Table<Playlist, string>
   readonly stages!: Table<Stage, string>
@@ -160,7 +162,9 @@ export class PianoMeisterDb extends Dexie {
         await remapBundledSongs(tx, new SongRemap(BUNDLED_REPLACEMENTS, new Set(uploads)))
       })
     // v12 (milestone 17): takes, what the player played. Their ids are their play records'.
-    this.version(SCHEMA_VERSION).stores({ takes: 'id, [profileId+songId], songId' })
+    this.version(12).stores({ takes: 'id, [profileId+songId], songId' })
+    // v13 (milestone 18): what the analysis worked out of takes, under their ids. Only a cache.
+    this.version(SCHEMA_VERSION).stores({ analyses: 'takeId, profileId, songId' })
     // A new database starts with the "Me" profile (brief decision 65).
     this.on('populate', (tx) => {
       void tx.table<Profile, string>('profiles').add(DEFAULT_PROFILE)

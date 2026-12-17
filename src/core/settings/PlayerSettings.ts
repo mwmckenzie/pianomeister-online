@@ -421,6 +421,14 @@ export interface PlayerSettings {
     readonly record: boolean
     /** A loop is kept from this share of its written notes, in percent (milestone 18). */
     readonly keepFrom: number
+    /** How far from a note a press may be and still be it, in percent of the meter's beat. */
+    readonly matchWindow: number
+    /** A release is in time within this much of the beat, in percent… */
+    readonly releaseBeat: number
+    /** …at most this much of the note's length, in percent… */
+    readonly releaseShare: number
+    /** …and at least this, ms. */
+    readonly releaseMin: number
     /** Their notes through the app's piano, for keyboards without sound. */
     readonly echo: boolean
     /** How late the keyboard's notes arrive, ms, from calibration; negative for early. */

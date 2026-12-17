@@ -34,6 +34,7 @@ async function seed(profileId: string, prefix: string): Promise<void> {
   await db.sessions.bulkPut([...data.sessions])
   await db.playRecords.bulkPut([...data.playRecords])
   await db.takes.put(makeTake({ id: `${prefix}r1`, profileId }))
+  await db.analyses.put({ takeId: `${prefix}r1`, profileId, songId: 'song', key: 'k', loops: [] })
   await db.handAssignments.bulkPut([...data.handAssignments])
   await db.appState.put({ key: `lastOpened:${profileId}`, value: '{}' })
 }
@@ -63,7 +64,15 @@ describe('Profiles', () => {
     await profiles.delete(anna.id)
     expect((await profiles.list()).map((p) => p.id)).toEqual(['default'])
     expect(await profiles.activeId()).toBe('default')
-    for (const table of [db.bookmarks, db.sessions, db.playRecords, db.handAssignments, db.takes]) {
+    const tables = [
+      db.bookmarks,
+      db.sessions,
+      db.playRecords,
+      db.handAssignments,
+      db.takes,
+      db.analyses,
+    ]
+    for (const table of tables) {
       const rows: { profileId: string }[] = await table.toArray()
       expect(rows.length).toBeGreaterThan(0)
       expect(rows.every((r) => r.profileId === 'default')).toBe(true)
