@@ -172,6 +172,7 @@ The app's own code on the second backup's takes, at 50 ms, gives the round 1 fig
 - **Time:** analysing your four loop takes takes 7 ms, in the worker.
 - **For round 4:** turning 1,000 loops into figures takes about 200 ms on this PC. The debug page does that on the main thread; the analysis page has to do it in the worker too.
 - **Not checked:** a real keyboard, and frame times (nothing new runs per frame).
+- **CI:** green, with one test that needed a retry: "@hands methods, parameters, compare and reset" (`reviewHands.spec.ts`). After Enter on a note it still said "No flips". That page isn't touched by this branch, and nothing is saved there before Save, so nothing was lost: most likely the note button was drawn again while hands were being worked out, and the key press went nowhere. It's this test's first retry since the rule began (17 December), so it isn't in quarantine. Run 20 times locally at CPU 6×, it never failed that way.
 
 ### For Matt to review
 
