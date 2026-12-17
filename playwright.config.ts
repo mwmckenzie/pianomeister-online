@@ -82,11 +82,8 @@ export default defineConfig({
    * their zip) survives the next run of any project.
    */
   outputDir: 'test-results/playwright',
-  /*
-   * Maximum time one test can run for: a safety net, not a wait. CI's runners draw WebGL in
-   * software on a few cores, and tests that take 15 s here have needed 30 s there.
-   */
-  timeout: process.env.CI ? 60_000 : 30_000,
+  /* Maximum time one test can run for. */
+  timeout: 30 * 1000,
   expect: {
     /**
      * Maximum time expect() waits for a state. Every wait is on a state, never a fixed sleep, so

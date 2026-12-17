@@ -497,7 +497,8 @@ test('@looks a paused frame settles, then holds still', async ({ page }) => {
   await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 60_000 })
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
-  await pass(page, 2000)
+  // Some notes in, with their pulses and particles in flight.
+  await pass(page, 700)
   await page.getByRole('button', { name: 'Pause', exact: true }).click()
   // Pulses, flashes and particles in flight finish, then nothing moves: wait for a still frame.
   const still = await stableFrame(page)
@@ -537,8 +538,9 @@ const labelsNow = (page: Page) =>
   )
 
 /**
- * The overlap pass's labels on each frame of `seconds` of playing, at 60 fps on the capture
- * seam's own clock: no frame is late, however slow the machine.
+ * The overlap pass's labels on each frame of `seconds` of playing, on the capture seam's own clock:
+ * no frame is late, however slow the machine. At 30 fps: every frame is drawn in full, which on a
+ * software renderer keeps a core busy that the test beside this one needs.
  */
 function playLabels(page: Page, seconds: number): Promise<LabelSnapshot[][]> {
   return page.evaluate((length) => {
@@ -548,8 +550,8 @@ function playLabels(page: Page, seconds: number): Promise<LabelSnapshot[][]> {
     }
     w.pianomeisterCapture.start(1)
     const frames: LabelSnapshot[][] = []
-    for (let i = 0; i < length * 60; i++) {
-      w.pianomeisterCapture.step(w.pianomeisterCapture.tickAt(1, i / 60), 1 / 60)
+    for (let i = 0; i < length * 30; i++) {
+      w.pianomeisterCapture.step(w.pianomeisterCapture.tickAt(1, i / 30), 1 / 30)
       frames.push(w.pianomeisterLabels())
     }
     return frames
@@ -606,11 +608,11 @@ for (const song of [
   { title: 'Clarity demo', file: CLARITY_DEMO, check: (l: LabelSnapshot) => l.slot > 0 },
 ] as const) {
   test(`@looks note labels never blink or jump while playing (${song.title})`, async ({ page }) => {
-    test.setTimeout(240_000)
+    test.setTimeout(120_000)
     const errors = watchErrors(page)
     // At Lite with CI's overrides (e2e/pinnedQuality.ts): cheap frames.
     await openWithLabels(page, song.file, song.title, LABELS_RENDER, '?stats=1&capture=1')
-    const frames = await playLabels(page, 5)
+    const frames = await playLabels(page, 3)
     expect(labelFlips(frames)).toEqual([])
     const all = frames.flat()
     expect(all.length).toBeGreaterThan(0)
@@ -621,16 +623,21 @@ for (const song of [
 }
 
 test('@looks a seek places note labels at once (no fades)', async ({ page }) => {
-  test.setTimeout(240_000)
   const errors = watchErrors(page)
-  await openWithLabels(page)
-  for (let bar = 0; bar < 3; bar++) {
-    await page.getByRole('button', { name: 'Next bar' }).click()
-    await sceneAtRest(page)
-    const first = await labelsNow(page)
-    expect(first.length).toBeGreaterThan(0)
-    // Paused, nothing moves: every label is fully in or out straight away.
-    expect(first.filter((l) => l.shown !== 0 && l.shown !== 1)).toEqual([])
+  // One frame after each seek, on the capture seam: a fade would still be under way in it.
+  await openWithLabels(page, LONG_DEMO, 'Long demo', LABELS_RENDER, '?stats=1&capture=1')
+  await page.evaluate(() =>
+    (window as unknown as { pianomeisterCapture: Capture }).pianomeisterCapture.start(1),
+  )
+  for (let bar = 1; bar <= 4; bar++) {
+    await page.evaluate((to) => {
+      const { pianomeisterCapture: capture } = window as unknown as { pianomeisterCapture: Capture }
+      capture.step(capture.tickAt(to, 0), 1 / 60, false)
+    }, bar)
+    const labels = await labelsNow(page)
+    expect(labels.length).toBeGreaterThan(0)
+    // Every label is fully in or out straight away.
+    expect(labels.filter((l) => l.shown !== 0 && l.shown !== 1)).toEqual([])
   }
   expect(errors).toEqual([])
 })
@@ -638,6 +645,8 @@ test('@looks a seek places note labels at once (no fades)', async ({ page }) => 
 test('@looks log sliders step through the dense low end; a limited size says why', async ({
   page,
 }) => {
+  // It ran out of its 30 s on CI once (#70) and passed on its retry.
+  test.slow()
   const errors = watchErrors(page)
   await openPlayer(page)
   await openSidebarSection(page, 'lines')
@@ -704,7 +713,7 @@ test('@looks note colours recolour the notes and the keys', async ({ page }) => 
 interface Capture {
   start(seed?: number): void
   tickAt(bar: number, seconds: number): number
-  step(tick: number, dt: number): void
+  step(tick: number, dt: number, playing?: boolean): void
   loop(range: { startBar: number; endBar: number } | null, preRollBeats?: number): void
 }
 
