@@ -4,13 +4,13 @@ One flaky test turned out to be an app bug, the sweep found three more, and the 
 
 ## The lost saves
 
-| What was lost                                                           | When                                                                                            | Since                                 |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------- |
-| **Practice time and the take** of the stretch being played (up to 30 s) | Every reload or close while playing, at full speed too; about half the time right after a pause | Milestone 7 (#16); the takes 17 (#68) |
-| **A bookmark's edit**                                                   | A reload right after it, on a slow device                                                       | Milestone 7 (#16)                     |
-| **An edit to a saved look or stage,** and deleting one                  | The same                                                                                        | Looks 9.1 (#23), stages 11.6 (#48)    |
-| **Songs added to a playlist quickly:** only the last one was kept       | Any click before the one before it was written                                                  | Milestone 9.5 (#27)                   |
-| **The bar playback stopped at**                                         | Opening the app and closing it without playing                                                  | Milestone 7.7 (#19)                   |
+| What was lost                                                           | When                                                                                                              | Since                                 |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| **Practice time and the take** of the stretch being played (up to 30 s) | Every reload or close while playing, at full speed too; about half the time right after a pause                   | Milestone 7 (#16); the takes 17 (#68) |
+| **A bookmark's edit**                                                   | A reload right after it, on a slow device                                                                         | Milestone 7 (#16)                     |
+| **An edit to a saved look or stage,** and deleting one                  | The same                                                                                                          | Looks 9.1 (#23), stages 11.6 (#48)    |
+| **Songs added to a playlist quickly:** only the last one was kept       | Any click before the one before it was written                                                                    | Milestone 9.5 (#27)                   |
+| **The bar playback stopped at**                                         | Opening the app and closing it without playing; a reload right after a pause; every reload or close while playing | Milestone 7.7 (#19)                   |
 
 - **The cause of the first three:** the database library commits a write only once the page has handled the database's reply. A page that is closing never does. The app did write as it closed; that write never finished.
 - **The fix** (`src/data/writeAtOnce.ts`, `unsavedWrites.ts`), in two parts:
@@ -19,7 +19,7 @@ One flaky test turned out to be an app bug, the sweep found three more, and the 
 - **Why both:** my first version had only the first part. Repeating its tests under load still lost 5 of 140, as the browser drops a transaction it hasn't begun when the page goes.
 - **Two tabs:** if a second tab opens within the few ms in which the first is writing, it writes the same row again. If the first tab edits that row once more in that moment, the later edit could be undone. I left that.
 - **Playlists** built each change on a list that was only updated after the write. The list now changes first.
-- **The stopped bar** was dropped when the player noted which song it had opened. It's now kept.
+- **The stopped bar** was dropped when the player noted which song it had opened, and was written at a pause by reading first. It's now kept, written in one step like the others, and noted while playing too, when the page is closed or hidden. A playlist no longer changes it: pausing one used to note a bar of the song you were practising.
 
 **Measured:**
 
@@ -30,7 +30,7 @@ One flaky test turned out to be an app bug, the sweep found three more, and the 
 | Reload while playing, or right after a pause, CPU 6× | 16 of 16 lost | 0 of 200 |
 | A bookmark's edit, reloaded a frame later, CPU 6×    | 15 of 15 lost | 0 of 100 |
 
-**The tests** (`e2e/savedAtOnce.spec.ts`, CPU at a sixth of its speed, reloading right after the action): seven, and all seven fail on main's code, 3 of 3 times each. Two unit test files check the same without timing: `writeAtOnce.spec.ts` (a page that goes away before the database begins, then the next start) and `playlistStore.spec.ts`.
+**The tests** (`e2e/savedAtOnce.spec.ts`, CPU at a sixth of its speed, reloading right after the action): nine. Without the fixes, eight fail every time (3 or 4 runs each); the bar after a pause fails 3 of 4 times, and its unit test every time. Two unit test files check the same without timing: `writeAtOnce.spec.ts` (a page that goes away before the database begins, then the next start) and `playlistStore.spec.ts`.
 
 **Why it hid:** the bookmark test had needed its retry in six earlier CI runs, and nobody saw it.
 
@@ -38,26 +38,24 @@ One flaky test turned out to be an app bug, the sweep found three more, and the 
 
 "Safe" means the screen changes only once the write is stored, or losing it changes nothing.
 
-| Write                                                            | Safe?         | Why                                                                                                                                                                             |
-| ---------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Profiles: new, rename, colour, delete, switch                    | Yes           | The write is awaited, then the list is read again                                                                                                                               |
-| Hand assignments: a voice's role, Review hands' Save             | Yes           | The control is busy until it's stored, then shows what is stored                                                                                                                |
-| Hand detection, song facts                                       | Yes           | Computed again at the next start                                                                                                                                                |
-| Meter overrides                                                  | Yes           | Shown from the stored song, after the write                                                                                                                                     |
-| Song title, composer, tags                                       | Yes           | The list changes after the write. Text just typed is lost if the page goes within the same few ms as Enter                                                                      |
-| Uploads, deleting an upload                                      | Yes           | Awaited                                                                                                                                                                         |
-| Bookmarks: new, delete, Undo                                     | Yes           | Awaited                                                                                                                                                                         |
-| Bookmarks: edit                                                  | **Now**       | Above                                                                                                                                                                           |
-| Looks and stages: edit, rename, delete, Undo                     | **Now**       | Above                                                                                                                                                                           |
-| Playlists: every edit, last played                               | **Now**       | Above. New, delete and import are awaited                                                                                                                                       |
-| Practice time, sessions and takes                                | **Now**       | Above                                                                                                                                                                           |
-| Backup import                                                    | Yes           | One transaction, awaited, and the summary comes after it                                                                                                                        |
-| Settings, shortcuts, note colour sets, the picked look and stage | Yes           | Browser storage, written in the same step                                                                                                                                       |
-| Song memory, open panels, the MIDI keyboard and its calibration  | Yes           | The same                                                                                                                                                                        |
-| The last opened song                                             | Yes           | Lost, the app opens the song before it                                                                                                                                          |
-| **The stopping bar, written at a pause**                         | **Not fully** | It reads, then writes. A reload right after a pause can keep the earlier bar. Closing the app while playing doesn't note the bar at all, though the code's comment says it does |
-
-The last row costs at most a few bars on Resume. I left it alone; it's a small fix if wanted.
+| Write                                                                             | Safe?   | Why                                                                                                        |
+| --------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------- |
+| Profiles: new, rename, colour, delete, switch                                     | Yes     | The write is awaited, then the list is read again                                                          |
+| Hand assignments: a voice's role, Review hands' Save                              | Yes     | The control is busy until it's stored, then shows what is stored                                           |
+| Hand detection, song facts                                                        | Yes     | Computed again at the next start                                                                           |
+| Meter overrides                                                                   | Yes     | Shown from the stored song, after the write                                                                |
+| Song title, composer, tags                                                        | Yes     | The list changes after the write. Text just typed is lost if the page goes within the same few ms as Enter |
+| Uploads, deleting an upload                                                       | Yes     | Awaited                                                                                                    |
+| Bookmarks: new, delete, Undo                                                      | Yes     | Awaited                                                                                                    |
+| Bookmarks: edit                                                                   | **Now** | Above                                                                                                      |
+| Looks and stages: edit, rename, delete, Undo                                      | **Now** | Above                                                                                                      |
+| Playlists: every edit, last played                                                | **Now** | Above. New, delete and import are awaited                                                                  |
+| Practice time, sessions and takes                                                 | **Now** | Above                                                                                                      |
+| Backup import                                                                     | Yes     | One transaction, awaited, and the summary comes after it                                                   |
+| Settings, shortcuts, note colour sets, the picked look and stage                  | Yes     | Browser storage, written in the same step                                                                  |
+| Song memory, open panels, the MIDI keyboard and its calibration                   | Yes     | The same                                                                                                   |
+| The last opened song                                                              | Yes     | Lost, the app opens the song before it                                                                     |
+| The stopping bar: at a pause, and when the page is closed or hidden while playing | **Now** | Above                                                                                                      |
 
 ## The sweep
 
@@ -100,8 +98,10 @@ Every test file the CI suite runs was read in full (316 tests). **81 tests conve
 | 87 tests (the converted ones, and those the app fixes settle)       | 1,719 of 1,740 |
 | The offline test, alone                                             | 20 of 20       |
 | The four that still failed, fixed, again                            | 80 of 80       |
-| The seven save tests                                                | 140 of 140     |
+| The nine save tests                                                 | 180 of 180     |
 | The tooltip test in `pages`, a straggler found in the last full run | 20 of 20       |
+
+**The first CI run on this PR failed one converted test,** the idle controls in `player`: on CI's software rendering it drew about a thousand frames and ran out of its 30 s. It now jumps over the time and draws one frame (20 of 20, and 10 of 10 at CPU 4×). A second test ran out of time there and passed on its retry. How long a whole test may take depends on the machine too, so in CI a test now has 60 s, and the note label tests 240 s. These are limits, not waits.
 
 **Left as they are:** about a dozen tests click Undo on a toast, which stays 6 s. The click comes directly after the toast, so only a stall of 6 s would miss it.
 
@@ -115,11 +115,11 @@ In `CLAUDE.md`, Testing, rule 9. There was no earlier flake rule in the reposito
 
 ## Checks
 
-- `npm run check`: passed, 1,750 unit tests, 30 lint warnings, no errors.
-- `test:e2e:affected`: 382 of 382.
+- `npm run check`: passed, 1,751 unit tests, 30 lint warnings, no errors.
+- `test:e2e:affected`: 384 of 384.
 
 ## For Matt to review
 
 - [ ] The fifth save, practice time and takes: found by your second point, and fixed here.
-- [ ] The stopping bar at a pause: leave it, or fix it later.
+- [ ] The stopping bar: kept at a pause and while playing, and no longer changed by a playlist.
 - [ ] The rule's wording in `CLAUDE.md`.
