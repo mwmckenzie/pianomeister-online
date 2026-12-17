@@ -21,8 +21,11 @@ export function playingAlongLine(state: {
   if (practising === 'both' && !silenced) {
     return needsCalibration ? 'Calibrate to start recording' : null
   }
-  const parts = [`Practising ${HANDS[practising]}`]
-  if (silenced) parts.push('silenced')
-  if (needsCalibration) parts.push('calibrate to record')
-  return parts.join(' · ')
+  const hands = HANDS[practising]
+  // Short enough for a phone held upright: a silenced hand is the one practised.
+  if (needsCalibration) {
+    const what = silenced ? `${hands} silenced` : `practising ${hands}`
+    return `${what.charAt(0).toUpperCase()}${what.slice(1)} · calibrate to record`
+  }
+  return `Practising ${hands}${silenced ? ' · silenced' : ''}`
 }

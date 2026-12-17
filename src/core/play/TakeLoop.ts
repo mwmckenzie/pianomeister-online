@@ -2,7 +2,7 @@ import type { LoopRange } from '../transport/LoopRange'
 
 /**
  * What became of one time through a loop, or through a phrase without one (milestone 18). Times
- * through with no note matched aren't listed.
+ * through with no note matched aren't listed, but with the developer switch.
  */
 export interface TakeLoop extends LoopRange {
   /** Which time through it was, as matchTake counts them. */

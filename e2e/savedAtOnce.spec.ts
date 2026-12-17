@@ -146,6 +146,8 @@ for (const how of ['while playing', 'right after a pause'] as const) {
   test(`@stats @midi practice time and the take are stored when the page reloads ${how}`, async ({
     page,
   }) => {
+    // One note is too little to be kept: the developer switch keeps it all.
+    await page.addInitScript(() => localStorage.setItem('pianomeister.everyLoop', 'on'))
     const midi = await fakeMidi(page, { picked: 'NV10S' })
     await page.goto('./#/?stats=1')
     await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 60_000 })

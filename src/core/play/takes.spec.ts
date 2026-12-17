@@ -529,7 +529,10 @@ describe('takes', () => {
       run(1)
       recorder.end(clock.now())
       const all = judged(take(), { everyLoop: true })
-      expect(all.loops).toMatchObject([{ matched: 1, kept: false }])
+      expect(all.loops).toMatchObject([
+        { matched: 1, kept: false },
+        { matched: 0, kept: false },
+      ])
       expect(all.everyLoop).toBe(true)
       expect(pitches(all)).toEqual([64, 99])
     })

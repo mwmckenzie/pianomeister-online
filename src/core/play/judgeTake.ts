@@ -53,7 +53,7 @@ export function judgeTake(
   for (const [id, span] of spansOf(take, units)) {
     const matched = played.get(id) ?? 0
     const total = totals[id % units.length] as number
-    if (matched === 0) continue
+    if (matched === 0 && rules.everyLoop !== true) continue
     const { startBar, endBar } = units[id % units.length] as TakeUnit
     const kept = matched * 100 >= rules.keepFrom * total
     const at = Math.max(0, Math.round(span.from))
