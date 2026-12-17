@@ -443,12 +443,17 @@ test('@player while playing, idle controls fade out and any activity brings them
   await expect(page.getByTestId('transport-state')).toHaveText('playing')
   // From here time passes only when the test says so: the idle delay can't run out by itself.
   await holdClock(page)
+  // Jumped over, then one frame: drawing all 2.6 s took a slow machine longer than the test has.
+  const idle = async () => {
+    await page.clock.fastForward(2600)
+    await page.clock.runFor(20)
+  }
   // Over the controls: they stay.
-  await page.clock.runFor(2600)
+  await idle()
   await expect(controls).not.toHaveClass(/hidden/)
   // Away from them and idle: they fade out; moving the pointer brings them back.
   await page.mouse.move(640, 400)
-  await page.clock.runFor(2600)
+  await idle()
   await expect(controls).toHaveClass(/hidden/)
   await expect(page.getByTestId('app-menu')).toHaveClass(/hidden/)
   // The timeline and the information never hide.
@@ -458,14 +463,14 @@ test('@player while playing, idle controls fade out and any activity brings them
   await page.mouse.move(660, 420)
   await expect(controls).not.toHaveClass(/hidden/)
   // A key press counts as activity too.
-  await page.clock.runFor(2600)
+  await idle()
   await expect(controls).toHaveClass(/hidden/)
   await page.keyboard.press('Shift')
   await expect(controls).not.toHaveClass(/hidden/)
 
   // A popover open keeps them.
   await page.getByTestId('open-playback').click()
-  await page.clock.runFor(2600)
+  await idle()
   await expect(controls).not.toHaveClass(/hidden/)
   await page.keyboard.press('Escape')
   // Focus on a playfield panel control keeps them.
@@ -473,7 +478,7 @@ test('@player while playing, idle controls fade out and any activity brings them
   await page.getByTestId('sidebar-tab-look').click()
   await page.getByTestId('accordion-lines').focus()
   await page.mouse.move(640, 400)
-  await page.clock.runFor(2600)
+  await idle()
   await expect(controls).not.toHaveClass(/hidden/)
   await page.getByTestId('play-pause').click()
   await page.clock.runFor(100)

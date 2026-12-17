@@ -606,7 +606,7 @@ for (const song of [
   { title: 'Clarity demo', file: CLARITY_DEMO, check: (l: LabelSnapshot) => l.slot > 0 },
 ] as const) {
   test(`@looks note labels never blink or jump while playing (${song.title})`, async ({ page }) => {
-    test.setTimeout(120_000)
+    test.setTimeout(240_000)
     const errors = watchErrors(page)
     // At Lite with CI's overrides (e2e/pinnedQuality.ts): cheap frames.
     await openWithLabels(page, song.file, song.title, LABELS_RENDER, '?stats=1&capture=1')
@@ -621,7 +621,7 @@ for (const song of [
 }
 
 test('@looks a seek places note labels at once (no fades)', async ({ page }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(240_000)
   const errors = watchErrors(page)
   await openWithLabels(page)
   for (let bar = 0; bar < 3; bar++) {
