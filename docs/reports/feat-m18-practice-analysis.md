@@ -104,9 +104,10 @@ Compared by eye, in the same state. Differences:
 
 ### Checks
 
-- `npm run check`: passes, 1,794 unit tests. New ones cover windows by meter and tempo, the next note of the same pitch, the other hand's notes, each time through judged alone, a loop cut short, notes just before a wrap, phrases with a pickup, the pedal, the developer switch, and the settings migration.
+- `npm run check`: passes, 1,795 unit tests. New ones cover windows by meter and tempo, the next note of the same pitch, the other hand's notes, each time through judged alone, a loop cut short, notes just before a wrap, phrases with a pickup, the pedal, the developer switch, and the settings migration.
 - `npm run test:e2e:affected`: 351 of 351 (chromium and polish). Rewritten or new: the two settings with an unplug mid-song, nothing recorded before calibrating, and a loop below the minimum only noted.
-- **Not checked:** a real keyboard. Frame times weren't measured either: judging runs only when practice is saved (every 30 s, at each loop wrap and at the end), and nothing new runs per frame.
+- **Long stretches:** practice is saved at each loop wrap, also while the song plays. Judging the whole take each time took 93 ms after 30 minutes of a 1-bar loop in the Fantaisie-Impromptu on this PC, over the 50 ms budget. Now only what's new is judged: 2 ms, at most 5. A unit test checks that the result is the same as judging it all at the end.
+- **Not checked:** a real keyboard, and frame times (nothing new runs per frame).
 
 ### For Matt to review
 

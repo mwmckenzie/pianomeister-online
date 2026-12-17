@@ -10,11 +10,11 @@ import { Transport } from '../transport/Transport'
 import type { TransportEvents } from '../transport/TransportEvents'
 import { anchorOf } from './anchorOf'
 import { LiveMatcher } from './LiveMatcher'
-import { judgeTake } from './judgeTake'
 import { matchTake } from './matchTake'
 import type { PractisedHands } from './PractisedHands'
 import type { SongKey } from './SongKey'
 import type { Take } from './Take'
+import { TakeJudge } from './TakeJudge'
 import { takeUnits } from './takeUnits'
 import { makeTake } from '../testing/makeTake'
 import { packTakeInput } from './packTakeInput'
@@ -392,11 +392,10 @@ describe('takes', () => {
       { ppq: PPQ, durationTicks: 4 * BAR, timeSignatureEvents: [] },
       null,
     )
+    const judge = (range: Take['loop']) =>
+      new TakeJudge(KEYS, takeUnits(range, barMap, new TempoMap(PPQ, [])))
     const judged = (raw: Take, rules: { keepFrom?: number; everyLoop?: boolean } = {}) =>
-      judgeTake(raw, KEYS, takeUnits(raw.loop, barMap, new TempoMap(PPQ, [])), {
-        keepFrom: 50,
-        ...rules,
-      })
+      judge(raw.loop).judge(raw, { keepFrom: 50, ...rules })
     const loop = { startBar: 2, endBar: 2 }
     /** One time through bar 2 (E, F, F♯, G, a beat apart), pressing the first `count`. */
     function through(count: number): void {
@@ -520,6 +519,29 @@ describe('takes', () => {
       const { pedals } = unpackTakeInput(judged(take()).input)
       // Three windows of 125 ms before the second time through, at 2.5 s.
       expect(pedals).toEqual([{ at: 21_250, value: 100 }])
+    })
+
+    it('judged as it grows, comes out as judged once at the end', () => {
+      begin({ loop })
+      const growing = judge(loop)
+      press(99)
+      // 30 times through, each with another number of notes, off by up to 120 ms, and the pedal.
+      for (let time = 0; time < 30; time++) {
+        recorder.pedal(time % 3 === 0 ? 0 : 90, clock.now())
+        for (let i = 0; i < 4; i++) {
+          if ((time * 7 + i * 3) % 5 < time % 6) press(64 + i, ((time * 37 + i * 53) % 240) - 120)
+          if (time % 4 === 1) press(64 + i, 200)
+          run(0.5)
+        }
+        const now = take()
+        expect(growing.judge(now, { keepFrom: 50 })).toEqual(judged(now))
+      }
+      // Another minimum judges all of it again.
+      const last = take()
+      expect(growing.judge(last, { keepFrom: 100 })).toEqual(judged(last, { keepFrom: 100 }))
+      const kept = judged(last).loops?.filter((l) => l.kept).length ?? 0
+      expect(kept).toBeGreaterThan(5)
+      expect(kept).toBeLessThan(25)
     })
 
     it('the developer switch keeps everything, and still says what would be kept', () => {

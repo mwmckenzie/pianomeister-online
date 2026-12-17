@@ -13,7 +13,7 @@ export interface TakeAnchor extends Omit<ClockAnchor, 'clock'> {
  * What the player played during one playback stretch (milestone 17): the raw input and what it was
  * played to. Its id is the play record's. The source of truth for the Practice analysis page:
  * matches, offsets and song times are worked out from it (matchTake). From milestone 18 it holds
- * only the times through its loop in which enough was played (judgeTake).
+ * only the times through its loop in which enough was played (TakeJudge).
  */
 export interface Take {
   readonly id: string

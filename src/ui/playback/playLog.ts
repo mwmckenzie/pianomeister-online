@@ -2,6 +2,7 @@ import { watch } from 'vue'
 
 import { anchorOf } from '@/core/play/anchorOf'
 import type { Take } from '@/core/play/Take'
+import type { TakeJudge } from '@/core/play/TakeJudge'
 import { TakeRecorder } from '@/core/play/TakeRecorder'
 import { PlayRecorder } from '@/core/stats/PlayRecorder'
 import type { RecorderEvent } from '@/core/stats/RecorderEvent'
@@ -16,7 +17,7 @@ import { usePlayingAlongStore } from '../stores/playingAlongStore'
 import { everyLoop } from './everyLoop'
 import { packedSongHands } from './packedSongHands'
 import type { PlaybackSession } from './PlaybackSession'
-import { takeJudge } from './takeJudge'
+import { songTakeJudge } from './songTakeJudge'
 
 /** How often a playing stretch is saved, so a crash or closed tab loses at most this much. */
 export const PLAY_LOG_INTERVAL_MS = 30_000
@@ -47,7 +48,7 @@ export function attachPlayLog(session: PlaybackSession): void {
   const takes = new TakeRecorder()
   let takeOf: string | null = null
   /** How each take is judged, by its id, while it can still be written; and which were stored. */
-  const judges = new Map<string, ReturnType<typeof takeJudge>>()
+  const judges = new Map<string, TakeJudge>()
   const stored = new Set<string>()
   let lateTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -84,7 +85,7 @@ export function attachPlayLog(session: PlaybackSession): void {
       judges.delete(id)
       stored.delete(id)
     }
-    judges.set(record.id, takeJudge(song))
+    judges.set(record.id, songTakeJudge(song, record.loop ?? null))
     takes.start(
       {
         id: record.id,
@@ -109,7 +110,7 @@ export function attachPlayLog(session: PlaybackSession): void {
   function judged(raw: readonly Take[]): Take[] {
     return raw.flatMap((take) => {
       const { keepFrom } = settings.settings.midi
-      const kept = judges.get(take.id)?.(take, { keepFrom, everyLoop: everyLoop.on })
+      const kept = judges.get(take.id)?.judge(take, { keepFrom, everyLoop: everyLoop.on })
       if (kept === undefined) return []
       const empty = kept.loops?.length === 0 && kept.everyLoop !== true
       if (empty && !stored.has(take.id)) return []
