@@ -101,7 +101,37 @@ Every test file the CI suite runs was read in full (316 tests). **81 tests conve
 | The nine save tests                                                 | 180 of 180     |
 | The tooltip test in `pages`, a straggler found in the last full run | 20 of 20       |
 
-**The first CI run on this PR failed one converted test,** the idle controls in `player`: on CI's software rendering it drew about a thousand frames and ran out of its 30 s. It now jumps over the time and draws one frame (20 of 20, and 10 of 10 at CPU 4×). A second test ran out of time there and passed on its retry. How long a whole test may take depends on the machine too, so in CI a test now has 60 s, and the note label tests 240 s. These are limits, not waits.
+**The first CI run on this PR, and what it showed.** One converted test failed there, the idle controls in `player`, and one needed its retry, "log sliders step through the dense low end" in `visualPolish`. Both ran out of their 30 s.
+
+- **The idle controls** drew about a thousand frames on CI's software rendering. The test now jumps over the time and draws one frame: 20 of 20, and 10 of 10 at CPU 4×.
+- **Log sliders** hadn't got slower itself: alone it takes 3 s, against 4 s on main. Three other converted tests (both note label tests and "a paused frame settles") drew hundreds of full frames without a pause and starved the test beside them. They now draw about a third as many, and are lighter than on main. Repeated 20 times: 80 of 80.
+- It's marked `test.slow()`, and this was its first flake: the job summary of that run lists it. If it stays near 6 s, the mark can go.
+- The limit per test stays 30 s, in CI too.
+- One conversion was too weak and is redone: "a seek places note labels at once" waited until the scene was at rest, when a fade would be over. It now looks at the first frame after the seek.
+
+**CI times, in seconds,** for the tests over 20 s: before the sweep (#69), with the heavy conversions, and now (`f0a1cb2`, no retries).
+
+| Test                                                    | Limit   | Before | Heavy | Now    |
+| ------------------------------------------------------- | ------- | ------ | ----- | ------ |
+| `visualPolish`: every control in "cages"                | 240     | 58     | 84    | 66     |
+| ... "effects"                                           | 240     | 37     | 60    | 47     |
+| ... "noteStyle"                                         | 240     | 34     | 47    | 38     |
+| ... "lines"                                             | 240     | 30     | 45    | 35     |
+| ... "names"                                             | 240     | 23     | 37    | 30     |
+| ... "render"                                            | 240     | 17     | 28    | 21     |
+| `bench`: a run gives a file                             | its own | 39     | 34    | 34     |
+| `protectedZone`: 1440 × 900, playing                    | 90      | 66     | 35    | 34     |
+| `protectedZone`: 1024 × 768, playing                    | 90      | 58     | 30    | 27     |
+| **`player`: Play before the samples are ready**         | **30**  | 27     | 25    | **27** |
+| `takes`: calibration                                    | 90      | 30     | 28    | 27     |
+| `samples`: the full piano takes over during a crossfade | 150     | 17     | 26    | 26     |
+| `playlists`: the next song in a hidden tab              | 90      | 23     | 25    | 25     |
+| `visualPolish`: note labels never blink (Clarity demo)  | 120     | 12     | 90    | 22     |
+| `visualPolish`: a paused frame settles                  | 90      | 12     | 57    | 20     |
+
+- **One test is close to its limit:** "Play before the samples are ready", 27 of 30 s. It was as slow before the sweep.
+- **Slower than before:** the crossfade test, as its crossfade is longer now (8 s instead of 2); the two label and pause tests at the end; and the "every control" tests by 4 to 10 s, which weren't changed and depend on what runs beside them.
+- **In total** the 370 tests both runs have took 42.8 minutes before and 38.7 now. Log sliders is at 6.4 s (5.9 before).
 
 **Left as they are:** about a dozen tests click Undo on a toast, which stays 6 s. The click comes directly after the toast, so only a stall of 6 s would miss it.
 
