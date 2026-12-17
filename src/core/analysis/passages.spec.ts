@@ -55,10 +55,11 @@ describe('passages', () => {
     ['on', 'on', 'both'],
     ['muted', 'on', 'right'],
     ['on', 'muted', 'left'],
-    // The left hand alone: the right is silent.
-    ['on', 'solo', 'right'],
-    ['solo', 'on', 'left'],
+    // A solo says nothing about the hand practised (Matt, round 3); only a mute does.
+    ['on', 'solo', 'both'],
+    ['solo', 'on', 'both'],
     ['solo', 'solo', 'both'],
+    ['muted', 'solo', 'right'],
     ['muted', 'muted', 'both'],
   ] as const)('without a keyboard, right %s and left %s: %s', (right, left, hands) => {
     expect(passageOf(record({ handAudio: { right, left } }))?.hands).toBe(hands)
