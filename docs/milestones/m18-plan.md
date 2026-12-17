@@ -1,5 +1,12 @@
 # Milestone 18, round 1: the plan
 
+**Approved by Matt on 2026-12-17, A to G.** Where the text below differs, these apply:
+
+- **A:** the beat comes from the song's meter: the dotted beat in compound meters, the half note in cut time. The window is a quarter of it, never under 100 ms, and never reaches the next written note of the same pitch.
+- **F:** a bookmark's own name shows in brackets after the bars where there is room, shortened when long: "Bars 17–32 (B section) · 85%".
+- **G:** the developer switch is off by default.
+- **The findings** about his playing (section 1) are unconfirmed: Matt doesn't remember. Round 6 on the Gram checks them.
+
 For the spec in `m18.md`. Pictures are in `docs/design/m18/`. No app code has changed: the mockups were built in a throwaway copy of the app.
 
 **What the figures come from:** Matt's two backups. The second holds everything in the first: seven takes of the Minuet in G, all from 16 December. So bars, notes and loops are shown on real playing. Views over weeks and months are also shown with simulated data, and those pictures say "EXAMPLE DATA" in an orange label.
@@ -16,7 +23,7 @@ For the spec in `m18.md`. Pictures are in `docs/design/m18/`. No app code has ch
 | F   | A bookmark's own name ("B section")       | **Not on Home or in Stats;** it stays in the bookmark lists. Your display rule doesn't name this case                                 |
 | G   | Tuning on the Gram, round 6               | **A developer switch that keeps every loop,** off by default. Loops below the minimum are otherwise gone and can't be judged again    |
 
-Brief decisions 75 and 142 change with this milestone (You play, what a take keeps). I'll update them in round 2, once this plan is approved.
+Brief decisions 75 and 142 change with this milestone (You play, what a take keeps). Both are updated in round 2.
 
 ## 1. What the takes show
 
