@@ -8,7 +8,7 @@ import { useImportStore } from '../stores/importStore'
 import { useLibraryStore } from '../stores/libraryStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useToastStore } from '../stores/toastStore'
-import { mergeLookOverrides } from '@/core/looks/mergeLookOverrides'
+import { mergeLookEdits } from '@/core/looks/mergeLookEdits'
 import { includeTakes } from './includeTakes'
 
 /**
@@ -42,8 +42,9 @@ export function useLibraryBackup() {
     return run(async () => {
       const bytes = await store.exportArchive(
         settings.noteColourSets,
-        settings.looks.overrides ?? {},
+        settings.looks.edits ?? {},
         withTakes,
+        settings.looks.pins ?? {},
       )
       const url = URL.createObjectURL(new Blob([bytes.slice().buffer], { type: 'application/zip' }))
       const link = document.createElement('a')
@@ -64,13 +65,15 @@ export function useLibraryBackup() {
       if (report === null) return report
       // Saved looks and stages from the backup were written to the database: show them.
       if (report.looksAdded > 0 || report.stagesAdded > 0) await settings.reloadLooks()
-      // The built-ins' overrides: only for a built-in not changed here (milestone 11.6).
+      // Changes to built-ins: only for a built-in not changed here (milestone 11.6). Pins: only
+      // settings not pinned here (fix(m9)); they then apply here too.
       if (Object.keys(report.lookOverrides).length > 0) {
         settings.setLooks({
           ...settings.looks,
-          overrides: mergeLookOverrides(settings.looks.overrides ?? {}, report.lookOverrides),
+          edits: mergeLookEdits(settings.looks.edits ?? {}, report.lookOverrides),
         })
       }
+      if (Object.keys(report.lookPins).length > 0) settings.addPins(report.lookPins)
       const { colourSets } = report
       if (colourSets.added.length > 0 || Object.keys(colourSets.overrides).length > 0) {
         settings.setColourSets(applyColourSetMerge(settings.noteColourSets, colourSets))

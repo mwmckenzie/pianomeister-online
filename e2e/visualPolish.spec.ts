@@ -276,50 +276,139 @@ test('@looks quality levels set their device settings; a tweak shows "modified"'
   expect(errors).toEqual([])
 })
 
-test('@looks looks: apply with Undo, modified, save as new, persist, delete with Undo', async ({
+test('@looks looks: Default first, apply with Undo, changes saved across close and switch, edited, Reset to original', async ({
   page,
 }) => {
   const errors = watchErrors(page)
   await openPlayer(page)
   await page.getByTestId('toggle-sidebar').click()
   const select = page.getByTestId('look-select')
-  await expect(select).toContainText('Defaults')
+  // A new player starts on Default (fix(m9)).
+  await expect(select).toHaveText('Default')
 
   await select.click()
   await page.getByRole('option', { name: 'Classic', exact: true }).click()
-  await expect(select).toContainText('Classic')
-  await expect(select).not.toContainText('modified')
+  await expect(select).toHaveText('Classic')
   await page.getByTestId('toast-undo').click()
-  await expect(select).toContainText('Defaults')
+  await expect(select).toHaveText('Default')
+  // Default stays in the list after switching away (it used to vanish).
+  await select.click()
+  await page.getByRole('option', { name: 'Classic', exact: true }).click()
+  await select.click()
+  await expect(page.getByRole('option', { name: 'Default', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
 
+  // A change is saved into Classic at once: no Save, and "· edited" with Reset to original.
+  await openSidebarSection(page, 'lines')
+  await segment(page, 'lines.nowStyle', 'Neon')
+  await expect(select).toContainText('Classic')
+  await expect(select).toContainText('edited')
+  await expect(page.getByTestId('look-save')).toHaveCount(0)
+  await expect(page.getByTestId('look-reset-original')).toBeVisible()
+  const neon = setting(page, 'lines.nowStyle').locator('[data-value="neon"]')
+  await expect(neon).toHaveAttribute('data-state', 'on')
+
+  // Closing the panel and switching looks lose nothing.
+  await page.getByTestId('close-sidebar').click()
+  await page.getByTestId('toggle-sidebar').click()
+  await expect(select).toContainText('edited')
+  await select.click()
+  await page.getByRole('option', { name: 'Study', exact: true }).click()
+  await expect(neon).not.toHaveAttribute('data-state', 'on')
+  await select.click()
+  await page.getByRole('option', { name: 'Classic · edited', exact: true }).click()
+  await expect(neon).toHaveAttribute('data-state', 'on')
+
+  // Reset to original: Classic as shipped, Undo brings the change back.
+  await page.getByTestId('look-reset-original').click()
+  await expect(neon).not.toHaveAttribute('data-state', 'on')
+  await expect(select).not.toContainText('edited')
+  await page.getByTestId('toast-undo').click()
+  await expect(neon).toHaveAttribute('data-state', 'on')
+  expect(errors).toEqual([])
+})
+
+test('@looks looks: save as new, its own changes are "edited" with Reset to original, persist, delete picks Default', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openPlayer(page)
+  await page.getByTestId('toggle-sidebar').click()
+  const select = page.getByTestId('look-select')
   await select.click()
   await page.getByRole('option', { name: 'Classic', exact: true }).click()
   await openSidebarSection(page, 'lines')
   await segment(page, 'lines.nowStyle', 'Neon')
-  // "· modified" sits in the select itself (milestone 11.6).
-  await expect(select).toContainText('Classic')
-  await expect(select).toContainText('modified')
-  // Built-in looks can't be overwritten: only "Save as new…".
-  await expect(page.getByTestId('look-save')).toBeHidden()
   await page.getByTestId('look-save-new').click()
   await page.getByTestId('look-name').fill('Neon night')
   await page.getByTestId('look-name-save').click()
-  await expect(select).toContainText('Neon night')
-  await expect(select).not.toContainText('modified')
+  await expect(select).toHaveText('Neon night')
 
-  // Straight after the select shows it: the pick waits for the look's database write, so a
-  // reload now finds both (fix(m9.1); before, the pick was stored first and read "Custom").
+  // Its original is what it was saved with: a change is "edited", Reset to original goes back.
+  await segment(page, 'lines.nowStyle', 'Glowing')
+  await expect(select).toContainText('Neon night')
+  await expect(select).toContainText('edited')
+  const actions = page.getByTestId('look-picker').locator('.actions')
+  // The header's actions stay on one line at the panel's width (fix(m9)).
+  const [saveBox, resetBox] = await Promise.all([
+    page.getByTestId('look-save-new').boundingBox(),
+    page.getByTestId('look-reset-original').boundingBox(),
+  ])
+  expect(Math.abs((saveBox?.y ?? 0) - (resetBox?.y ?? 100))).toBeLessThan(2)
+  await expect(actions).toBeVisible()
+  await page.getByTestId('look-reset-original').click()
+  const neon = setting(page, 'lines.nowStyle').locator('[data-value="neon"]')
+  await expect(neon).toHaveAttribute('data-state', 'on')
+  await expect(select).toHaveText('Neon night')
+
+  // A change, then a reload straight away: the look has it (the screen is adopted on load).
+  await segment(page, 'lines.nowStyle', 'Glowing')
   await page.reload()
   await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
-  // The panel's open state is kept across reloads (brief decision 63).
   await expect(page.getByTestId('playfield-sidebar')).toBeVisible()
   await expect(page.getByTestId('look-select')).toContainText('Neon night')
+  await expect(page.getByTestId('look-select')).toContainText('edited')
 
   await page.getByTestId('look-menu').click()
   await page.getByTestId('look-delete').click()
-  await expect(page.getByTestId('look-select')).toContainText('Custom')
+  await expect(page.getByTestId('look-select')).toHaveText('Default')
   await page.getByTestId('toast-undo').click()
   await expect(page.getByTestId('look-select')).toContainText('Neon night')
+  expect(errors).toEqual([])
+})
+
+test('@looks the settings v17 upgrade: overrides become pins, no look picked becomes "My look"', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  // A v16 store as milestone 17 wrote it: no look picked, "Set for all looks" used once.
+  // Over the project's seed: this is the store the page reads.
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'pianomeister.settings',
+      JSON.stringify({
+        version: 16,
+        settings: { lines: { nowGlow: 1.5 }, render: { bloomStrength: 0.45 } },
+        looks: {
+          active: null,
+          saved: [],
+          overrides: {
+            'builtin:classic': { 'render.bloomStrength': 0.45 },
+            'builtin:study': { 'render.bloomStrength': 0.45 },
+          },
+        },
+      }),
+    )
+  })
+  await openPlayer(page)
+  await page.getByTestId('toggle-sidebar').click()
+  await expect(page.getByTestId('look-select')).toHaveText('My look')
+  const pins = page.getByTestId('look-pins')
+  await expect(pins).toBeVisible()
+  await expect(pins.getByTestId('look-pin-render-bloomStrength')).toBeVisible()
+  // What was on screen stays: the old default where the store had nothing (pedal band on).
+  await openSidebarSection(page, 'cages')
+  await expect(setting(page, 'pedal.show').getByRole('checkbox')).toBeChecked()
   expect(errors).toEqual([])
 })
 
@@ -375,7 +464,7 @@ test('@looks looks: save, rename, export, delete, import the file back, Undo; co
 
   await menu.click()
   await page.getByTestId('look-delete').click()
-  await expect(select).toContainText('Custom')
+  await expect(select).toHaveText('Default')
 
   // Pick Classic, then import the exported file back: added, not applied, Apply offered.
   await select.click()
@@ -649,10 +738,13 @@ test('@looks log sliders step through the dense low end; a limited size says why
   await openPlayer(page)
   await openSidebarSection(page, 'lines')
   const glow = page.getByTestId('setting-lines-bordersGlow-value')
-  await expect(glow).toHaveText('0.30×')
-  // Near the low end many slider positions snap to one step: each key press still moves on.
+  // The Default look's (fix(m9)).
+  await expect(glow).toHaveText('0.75×')
+  // Many slider positions snap to one step on a log slider: each key press still moves on.
   await nudge(page, 'lines.bordersGlow', 'ArrowLeft')
-  await expect(glow).toHaveText('0.29×')
+  await expect
+    .poll(async () => Number.parseFloat((await glow.textContent()) ?? ''))
+    .toBeLessThan(0.75)
   await nudge(page, 'lines.bordersGlow', 'Home')
   await expect(glow).toHaveText('0.00×')
   await nudge(page, 'lines.bordersGlow', 'ArrowRight')
@@ -690,8 +782,8 @@ test('@looks note colours recolour the notes and the keys', async ({ page }) => 
       ),
     )
     .toBe('rolling')
-  const before = await stableFrame(page)
   const palette = page.getByTestId('setting-notes-palette-control')
+  const before = await stableFrame(page)
   await choose(page, palette, 'Mono')
   await expect(setting(page, 'notes.paletteMono')).toBeVisible()
   const mono = await frame(page)
@@ -702,8 +794,10 @@ test('@looks note colours recolour the notes and the keys', async ({ page }) => 
   await expect(setting(page, 'notes.paletteWhite')).toBeVisible()
   await expect(setting(page, 'notes.paletteMono')).toBeHidden()
   expect(await changedPixels(page, mono, await frame(page), [0.1, 0.75])).toBeGreaterThan(200)
-  await choose(page, palette, 'Default')
-  expect(await changedPixels(page, before, await frame(page))).toBeLessThan(200)
+  // Back to the Default look's own set (fix(m9)): the frame from before.
+  await choose(page, palette, '7 Color Default')
+  // Taken as `before` was, once the scene is still.
+  expect(await changedPixels(page, before, await stableFrame(page))).toBeLessThan(200)
   expect(errors).toEqual([])
 })
 

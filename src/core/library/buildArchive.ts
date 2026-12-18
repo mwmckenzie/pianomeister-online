@@ -3,7 +3,8 @@ import { strToU8, zipSync, type Zippable } from 'fflate'
 import { EMPTY_COLOUR_SETS } from '../color/EMPTY_COLOUR_SETS'
 import type { NoteColourSets } from '../color/NoteColourSets'
 import type { LookFile } from '../looks/LookFile'
-import type { LookOverrides } from '../looks/LookOverrides'
+import type { LookEdits } from '../looks/LookEdits'
+import type { LookPins } from '../looks/LookPins'
 import type { StageFile } from '../stages/StageFile'
 import type { MeterOverride } from '../timing/MeterOverride'
 import type { LibraryDocument } from './LibraryDocument'
@@ -33,7 +34,8 @@ export function buildArchive(input: {
   readonly looks: LookFile
   readonly noteColourSets?: NoteColourSets
   readonly stages?: StageFile
-  readonly lookOverrides?: LookOverrides
+  readonly lookOverrides?: LookEdits
+  readonly lookPins?: LookPins
   readonly exportedAt: Date
 }): Uint8Array {
   const files: Zippable = {}
@@ -55,6 +57,7 @@ export function buildArchive(input: {
     noteColourSets: input.noteColourSets ?? EMPTY_COLOUR_SETS,
     ...(input.stages !== undefined ? { stages: input.stages } : {}),
     lookOverrides: input.lookOverrides ?? {},
+    lookPins: input.lookPins ?? {},
   }
   const takes = writeTakes(input.practice.takes ?? [])
   if (takes.rows.length > 0) files[TAKES_FILE] = takes.bytes

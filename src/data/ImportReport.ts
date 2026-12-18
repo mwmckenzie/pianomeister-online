@@ -1,7 +1,8 @@
 import type { ColourSetMerge } from '@/core/color/ColourSetMerge'
 import type { BackupMergePlan } from '@/core/library/BackupMergePlan'
 import type { ImportPlan } from '@/core/library/ImportPlan'
-import type { LookOverrides } from '@/core/looks/LookOverrides'
+import type { LookEdits } from '@/core/looks/LookEdits'
+import type { LookPins } from '@/core/looks/LookPins'
 
 import type { UploadResult } from './UploadResult'
 
@@ -15,6 +16,8 @@ export interface ImportReport extends Omit<ImportPlan, 'setMeta' | 'setOverrides
   readonly colourSets: ColourSetMerge
   /** Stages the backup added (milestone 11.6). */
   readonly stagesAdded: number
-  /** The backup's built-in look overrides; the settings store merges them (milestone 11.6). */
-  readonly lookOverrides: LookOverrides
+  /** The backup's changes to built-in looks; the settings store merges them (milestone 11.6). */
+  readonly lookOverrides: LookEdits
+  /** The backup's pins (fix(m9)); the settings store merges them. */
+  readonly lookPins: LookPins
 }

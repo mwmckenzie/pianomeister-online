@@ -58,7 +58,8 @@ describe('looks and colour sets', () => {
     const back = read(file, new Map([[ID, 'custom-b']]))
     expect(back.values['notes.paletteSaved']).toBeNull()
     expect(back.values['notes.palette']).toBe('custom-b')
-    expect(colours(back)).toEqual(colours(BUILT_IN_LOOKS[0]!))
+    // The Default set's colours, as Classic has them.
+    expect(colours(back)).toEqual(colours(BUILT_IN_LOOKS.find((l) => l.id === 'builtin:classic')!))
   })
 
   it('is not modified by editing its set', () => {

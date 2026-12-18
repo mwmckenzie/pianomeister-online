@@ -14,7 +14,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import type { Look } from '@/core/looks/Look'
 import { lookSwatch } from '@/core/looks/lookSwatch'
-import { isCustomised } from '@/core/looks/effectiveLook'
+import { isEdited } from '@/core/looks/lookEditing'
 import { allLooks } from '@/core/looks/lookValues'
 import type { Playlist } from '@/core/playlists/Playlist'
 import type { PlaylistRepeat } from '@/core/playlists/PlaylistRepeat'
@@ -130,11 +130,11 @@ const headerMeta = computed(() =>
     : `${meta(current.value)} · crossfade ${settings.settings.audio.crossfade} s`,
 )
 
-/** Every look, a customised built-in marked so (milestone 11.6), and Missing when needed. */
+/** Every look, an edited one marked so (fix(m9)), and Missing when needed. */
 const lookChoices = computed(() =>
   looks.value.map((l) => ({
     value: l.id,
-    label: isCustomised(l, settings.looks.overrides) ? `${l.name} · customised` : l.name,
+    label: isEdited(l, settings.looks.edits, settings.deviceClass) ? `${l.name} · edited` : l.name,
     group: l.builtIn ? 'Built-in' : 'My looks',
   })),
 )

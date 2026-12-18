@@ -52,7 +52,7 @@ import { RollingCagePlanner } from '../playback/RollingCagePlanner'
 import { runWhenIdle } from '../playback/runWhenIdle'
 import { TimelineBuild } from '../playback/TimelineBuild'
 import type { RollingCageBuild } from '@/engine/model/RollingCageBuild'
-import { allLooks } from '@/core/looks/lookValues'
+import { shownLooks } from '@/core/looks/lookEditing'
 import type { QualityLevel } from '@/core/settings/QualityLevel'
 import { PlaybackSession } from '../playback/PlaybackSession'
 import { judgeInput } from '../playback/judgeInput'
@@ -773,7 +773,8 @@ function listenerFor(playback: PlaybackSession): ListeningController {
     session: playback,
     openSong: (songId) => library.openSong(songId),
     entry: (songId) => library.entries.find((e) => e.songId === songId),
-    looks: () => allLooks(settingsStore.looks),
+    // With their changes, under the pins: a pin wins in a playlist's look too (fix(m9)).
+    looks: () => shownLooks(settingsStore.looks),
     stages: () => settingsStore.stages.saved,
     deviceClass: settingsStore.deviceClass,
     ownSettings: () => settingsStore.ownSettings(),

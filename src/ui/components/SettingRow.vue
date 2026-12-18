@@ -14,8 +14,9 @@ import { useSettingsStore } from '../stores/settingsStore'
 import ColorField from './ColorField.vue'
 import { sectionHintsKey } from './sectionHintsKey'
 import ResetButton from './ResetButton.vue'
-import SetForAllButton from './SetForAllButton.vue'
-import { setForAllKey } from './setForAllKey'
+import PinButton from './PinButton.vue'
+import PinTag from './PinTag.vue'
+import { lookPinsKey } from './lookPinsKey'
 import SegmentedControl from './SegmentedControl.vue'
 import SelectField from './SelectField.vue'
 import SliderField from './SliderField.vue'
@@ -72,13 +73,14 @@ const changed = computed(() =>
   props.override === undefined ? !store.isDefault(props.settingKey) : props.override.changed,
 )
 const testid = computed(() => `setting-${props.settingKey.replace('.', '-')}`)
-/** "Set for all looks" (milestone 11.6): in the playfield panel's Look tab, for look keys. */
-const lookTab = inject(setForAllKey, null)
-const forAll = computed(() =>
+/** Pin for all looks (fix(m9)): in the playfield panel's Look tab, for look keys. */
+const lookTab = inject(lookPinsKey, null)
+const pinning = computed(() =>
   lookTab !== null && props.override === undefined && LOOK_KEYS.includes(props.settingKey)
     ? lookTab
     : null,
 )
+const pinned = computed(() => pinning.value?.pinned(props.settingKey) ?? false)
 const id = useId()
 
 const number = computed(() => {
@@ -116,7 +118,9 @@ function reset(): void {
   >
     <template v-if="number">
       <div class="head">
-        <label class="label" :for="id">{{ def.label }}</label>
+        <label class="label" :for="id"
+          >{{ def.label }}<PinTag v-if="pinned" :testid="`${testid}-all-looks`"
+        /></label>
         <output class="value" :data-testid="`${testid}-value`">{{ number.text }}</output>
         <ResetButton
           :changed="changed"
@@ -124,12 +128,12 @@ function reset(): void {
           :data-testid="`${testid}-reset`"
           @reset="reset"
         />
-        <SetForAllButton
-          v-if="forAll !== null"
-          :differs="forAll.differs(settingKey)"
+        <PinButton
+          v-if="pinning !== null"
+          :pinned="pinned"
           :setting-label="def.label"
-          :data-testid="`${testid}-for-all`"
-          @set="forAll.set(settingKey)"
+          :data-testid="`${testid}-pin`"
+          @toggle="pinning.toggle(settingKey)"
         />
       </div>
       <SliderField
@@ -154,9 +158,11 @@ function reset(): void {
 
     <div v-else class="inline">
       <label v-if="def.kind !== 'choice' || def.control === 'select'" class="label" :for="id">
-        {{ def.label }}
+        {{ def.label }}<PinTag v-if="pinned" :testid="`${testid}-all-looks`" />
       </label>
-      <span v-else class="label">{{ def.label }}</span>
+      <span v-else class="label"
+        >{{ def.label }}<PinTag v-if="pinned" :testid="`${testid}-all-looks`"
+      /></span>
       <!-- Control and reset wrap together, so the reset never sits alone on a line. -->
       <span class="end">
         <span class="control">
@@ -203,12 +209,12 @@ function reset(): void {
           :data-testid="`${testid}-reset`"
           @reset="reset"
         />
-        <SetForAllButton
-          v-if="forAll !== null"
-          :differs="forAll.differs(settingKey)"
+        <PinButton
+          v-if="pinning !== null"
+          :pinned="pinned"
           :setting-label="def.label"
-          :data-testid="`${testid}-for-all`"
-          @set="forAll.set(settingKey)"
+          :data-testid="`${testid}-pin`"
+          @toggle="pinning.toggle(settingKey)"
         />
       </span>
       <p v-if="hint" class="hint" :data-testid="`${testid}-hint`">{{ hint }}</p>

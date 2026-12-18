@@ -63,8 +63,25 @@ function byPitchClass(naturals: readonly string[]): readonly string[] {
   return out
 }
 
+/** "7 Color Default" (fix(m9)): Matt's set, shipped with the Default look; C to B. */
+const SEVEN_COLOUR = [
+  '#FF0000',
+  '#FF0000',
+  '#FFE500',
+  '#FFE500',
+  '#00C2FF',
+  '#FF9D00',
+  '#FF9D00',
+  '#1CFF00',
+  '#1CFF00',
+  '#9500FF',
+  '#9500FF',
+  '#FF00D5',
+] as const
+
 const PITCH_CLASS_PALETTES = {
   default: PITCH_CLASS_COLORS.map((c) => c.hex),
+  sevenColour: SEVEN_COLOUR,
   warm: byPitchClass(NATURALS.warm),
   cool: byPitchClass(NATURALS.cool),
   neon: byPitchClass(NATURALS.neon),

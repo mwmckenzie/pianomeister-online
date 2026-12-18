@@ -1,12 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
-import { mergeLookOverrides } from './mergeLookOverrides'
+import { mergeLookEdits } from './mergeLookEdits'
 
-describe('mergeLookOverrides (backup 1.7, the colour sets’ rule)', () => {
-  it('takes a backup’s overrides only for built-ins not changed here', () => {
+describe('mergeLookEdits (backup 1.7, the colour sets’ rule; edits from fix(m9))', () => {
+  it('takes a backup’s edits only for built-ins not changed here', () => {
     expect(
-      mergeLookOverrides(
+      mergeLookEdits(
         { 'builtin:study': { 'lines.nowGlow': 1 } },
         {
           'builtin:study': { 'lines.nowGlow': 3 },
@@ -21,7 +21,7 @@ describe('mergeLookOverrides (backup 1.7, the colour sets’ rule)', () => {
 
   it('an empty entry here counts as not changed', () => {
     expect(
-      mergeLookOverrides({ 'builtin:study': {} }, { 'builtin:study': { 'lines.nowGlow': 3 } }),
+      mergeLookEdits({ 'builtin:study': {} }, { 'builtin:study': { 'lines.nowGlow': 3 } }),
     ).toEqual({ 'builtin:study': { 'lines.nowGlow': 3 } })
   })
 })

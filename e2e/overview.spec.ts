@@ -377,7 +377,8 @@ test('@loop the piano roll follows the Note colours setting', async ({ page }) =
   const before = await stillShot(roll)
   await choose(page, page.getByTestId('setting-notes-palette-control'), 'Mono')
   await expect.poll(async () => (await roll.screenshot()).equals(before)).toBe(false)
-  await choose(page, page.getByTestId('setting-notes-palette-control'), 'Default')
+  // Back to the Default look's own set (fix(m9)).
+  await choose(page, page.getByTestId('setting-notes-palette-control'), '7 Color Default')
   await expect.poll(async () => (await roll.screenshot()).equals(before)).toBe(true)
   expect(errors).toEqual([])
 })

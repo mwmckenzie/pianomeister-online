@@ -48,7 +48,7 @@ const AREA_MAP = [
   ['src/data/Takes', ['@midi', '@library']],
   ['src/ui/settings/Midi', ['@midi', '@settings']],
   ['src/engine/InputBorders', ['@midi']],
-  ['src/engine', ['@player', '@looks', '@bench']],
+  ['src/engine', ['@player', '@looks', '@cages', '@bench']],
   ['src/data', ['@library', '@bookmarks', '@stats']],
   // Offline (milestone 16): the worker, its build step, the page's side, the update line.
   ['src/sw', ['@offline']],

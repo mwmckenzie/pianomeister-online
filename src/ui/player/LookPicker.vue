@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
-import { BUILT_IN_LOOKS } from '@/core/looks/BUILT_IN_LOOKS'
-import { isCustomised } from '@/core/looks/effectiveLook'
+import { DEFAULT_LOOK_ID } from '@/core/looks/DEFAULT_LOOK_ID'
+import { isEdited, shownLook } from '@/core/looks/lookEditing'
 import type { Look } from '@/core/looks/Look'
 import { lookFileName } from '@/core/looks/lookFileName'
-import { allLooks, captureLook, isDefaultLook, nextLookName } from '@/core/looks/lookValues'
+import { allLooks, captureLook, lookValue, nextLookName, sameSettingValue } from '@/core/looks/lookValues'
+import type { SettingKey } from '@/core/settings/SettingKey'
 import { toLookFile } from '@/core/looks/toLookFile'
 import { withSavedColours } from '@/core/looks/withSavedColours'
 
@@ -18,16 +19,16 @@ import SavedPicker from './SavedPicker.vue'
 import { useLooks } from './useLooks'
 
 /**
- * Looks (brief decisions 121 and 135): pick a built-in or saved look — every look setting,
- * never the stage or device cost — with Undo; see "· modified" when the screen differs from it
- * (Revert to ⟨Look⟩ puts it back) and "· customised" for a built-in that "Set for all looks"
- * changed (Reset to original); save, save as new, rename, delete; copy, paste, export and import
- * `.pmlook.json` files. Built-ins can't be changed, only saved as new.
+ * Looks (brief decisions 121 and 135, fix(m9)): pick a built-in or saved look — every look
+ * setting, never the stage or device cost — with Undo. Changes save as they're made, so there's
+ * no Save and nothing to lose; "· edited" says the picked look differs from its original, and
+ * Reset to original puts it back (pins stay). Save as new, rename, delete; copy, paste, export
+ * and import `.pmlook.json` files, which carry what's on screen.
  */
 const settings = useSettingsStore()
 const toasts = useToastStore()
 const listening = useListeningStore()
-const { active, modified, apply, importText, importFile, exportLooks } = useLooks()
+const { active, edited, apply, importText, importFile, exportLooks } = useLooks()
 
 /**
  * While listening, the playlist's saved look the song shows (milestone 9.5 C): "Update playlist
@@ -39,44 +40,27 @@ const playlistLook = computed(() =>
     : null,
 )
 
-/** The select's value when no look is picked. */
-const NONE = 'none'
-const overrides = computed(() => settings.looks.overrides ?? {})
-const customised = computed(
-  () => active.value !== null && isCustomised(active.value, overrides.value),
-)
-
-const options = computed(() => [
-  ...(active.value === null
-    ? [
-        {
-          value: NONE,
-          label: isDefaultLook(settings.settings, settings.deviceClass) ? 'Defaults' : 'Custom',
-        },
-      ]
-    : []),
-  ...BUILT_IN_LOOKS.map((look) => ({
+const options = computed(() =>
+  allLooks(settings.looks).map((look) => ({
     value: look.id,
-    label: isCustomised(look, overrides.value) ? `${look.name} · customised` : look.name,
+    // The picked one says "edited" after its name in the field (the suffix), not twice.
+    label:
+      look.id !== active.value?.id &&
+      isEdited(look, settings.looks.edits, settings.deviceClass)
+        ? `${look.name} · edited`
+        : look.name,
+    ...(look.builtIn ? {} : { group: 'My looks' }),
   })),
-  ...settings.looks.saved.map((look) => ({ value: look.id, label: look.name, group: 'My looks' })),
-])
-/** After the picked look's name in the select: "· customised", "· modified". */
-const suffix = computed(() => [
-  ...(customised.value ? ['customised'] : []),
-  ...(active.value !== null && modified.value ? ['modified'] : []),
-])
+)
+const suffix = computed(() => (edited.value ? ['edited'] : []))
 const saved = computed(() => (active.value !== null && !active.value.builtIn ? active.value : null))
 
 const naming = ref<'new' | 'rename' | null>(null)
 const name = ref('')
 const menuOpen = ref(false)
-/** On a phone, Save current look… and Copy look move into ⋯ (board phone-land-playfield). */
+/** On a phone, Save as new… and Copy look move into ⋯ (board phone-land-playfield). */
 const form = useFormFactor()
 const inMenu = computed(() => form.value === 'phone-landscape' || form.value === 'phone-portrait')
-const saveLabel = computed(() =>
-  active.value !== null && modified.value ? 'Save as new…' : 'Save current look…',
-)
 function fromMenu(run: () => void): void {
   menuOpen.value = false
   run()
@@ -94,26 +78,12 @@ function updatePlaylistLook(): void {
   const look = playlistLook.value
   if (look === null) return
   const before = settings.looks
-  const updated = capture(look.id, look.name, now(), look.createdAt)
+  const updated: Look = {
+    ...capture(look.id, look.name, now(), look.createdAt),
+    ...(look.original === undefined ? {} : { original: look.original }),
+  }
   settings.setLooks({ ...before, saved: before.saved.map((l) => (l.id === look.id ? updated : l)) })
   toasts.showUndo(`Updated playlist look "${look.name}"`, () => settings.setLooks(before))
-}
-
-/** Saves the current settings over the picked (saved) look. */
-function save(): void {
-  const look = saved.value
-  if (look === null) return
-  const updated = capture(look.id, look.name, now(), look.createdAt)
-  settings.setLooks({
-    ...settings.looks,
-    saved: settings.looks.saved.map((l) => (l.id === look.id ? updated : l)),
-  })
-  toasts.show(`Saved "${look.name}"`)
-}
-
-/** Revert to ⟨Look⟩: applies the picked look again (with Undo). */
-function revert(): void {
-  if (active.value !== null) apply(active.value.id)
 }
 
 function startNaming(mode: 'new' | 'rename'): void {
@@ -146,7 +116,9 @@ function submitName(trimmed: string): void {
     })
     toasts.showUndo(`Renamed to "${trimmed}"`, () => settings.setLooks(before))
   } else {
-    const look = capture(crypto.randomUUID(), trimmed)
+    // What's on screen, pins and all, is the new look and its original.
+    const captured = capture(crypto.randomUUID(), trimmed)
+    const look: Look = { ...captured, original: captured.values }
     settings.setLooks({
       ...settings.looks,
       active: look.id,
@@ -158,18 +130,32 @@ function submitName(trimmed: string): void {
 }
 
 /**
- * What's on screen as a look: unchanged, the picked look itself (its id and name); changed (or
- * none picked) a new look "⟨Name⟩ (modified)", so importing it never clashes with the original.
+ * True when what's on screen differs from the picked look's shipped or first values: its own
+ * changes, or a pin that gives it another value.
  */
-function currentLook(): Look {
-  const picked = active.value
-  if (picked !== null && !modified.value) return picked
-  const label = picked === null ? 'My look' : `${picked.name} (modified)`
-  return capture(crypto.randomUUID(), label)
+function differsFromOriginal(look: Look): boolean {
+  if (edited.value) return true
+  const pins = settings.looks.pins ?? {}
+  return Object.entries(pins).some(
+    ([key, value]) => !sameSettingValue(key as SettingKey, value, lookValue(look, key as SettingKey)),
+  )
+}
+
+/**
+ * A look as a file carries what's on screen: its changes, and pinned settings as its own
+ * values (the pin itself is never written). A saved look keeps its id and name; a built-in
+ * that differs from its shipped values gets a new id and "⟨Name⟩ (edited)", so importing it
+ * never clashes with the original.
+ */
+function fileLook(look: Look): Look {
+  const shown = shownLook(look, settings.looks)
+  if (!look.builtIn || !differsFromOriginal(look)) return shown
+  return { ...shown, id: crypto.randomUUID(), name: `${look.name} (edited)` }
 }
 
 async function copy(): Promise<void> {
-  const look = currentLook()
+  if (active.value === null) return
+  const look = fileLook(active.value)
   try {
     await navigator.clipboard.writeText(
       JSON.stringify(toLookFile([look], settings.noteColourSets), null, 2),
@@ -193,48 +179,48 @@ async function paste(): Promise<void> {
   else importText(text)
 }
 
-/** Export look: the picked look as saved (a built-in too, with its overrides). */
+/** Export look: the picked look as it's shown. */
 function exportPicked(): void {
   menuOpen.value = false
-  if (active.value !== null) exportLooks([active.value], lookFileName(active.value.name))
-}
-
-/** Export current settings: what's on screen, as "⟨Name⟩ (modified)" with a new id. */
-function exportCurrent(): void {
-  menuOpen.value = false
-  const look = currentLook()
+  if (active.value === null) return
+  const look = fileLook(active.value)
   exportLooks([look], lookFileName(look.name))
 }
 
 function exportAll(): void {
   menuOpen.value = false
-  exportLooks(settings.looks.saved, 'pianomeister-looks.pmlook.json')
+  exportLooks(
+    settings.looks.saved.map((look) => shownLook(look, settings.looks)),
+    'pianomeister-looks.pmlook.json',
+  )
 }
 
 async function onFiles(files: readonly File[]): Promise<void> {
   for (const file of files) await importFile(file)
 }
 
-/** Reset to original: a customised built-in without its overrides (with Undo). */
+/** Reset to original: the picked look as it was made; pins stay (with Undo). */
 function resetOriginal(): void {
-  menuOpen.value = false
   const look = active.value
-  if (look === null || !customised.value) return
-  const undo = settings.resetLookToOriginal(look.id)
-  toasts.showUndo(`"${look.name}" reset to original`, () => settings.undoSetForAll(undo))
+  if (look === null || !edited.value) return
+  const undo = settings.resetLook(look.id)
+  toasts.showUndo(`"${look.name}" reset to original`, undo)
 }
 
+/** Deletes the picked saved look; Default is picked instead (a look is always picked). */
 function remove(): void {
   menuOpen.value = false
   const look = saved.value
   if (look === null) return
   const before = settings.looks
-  settings.setLooks({
+  settings.showLooks({
     ...before,
-    active: null,
+    active: DEFAULT_LOOK_ID,
     saved: before.saved.filter((l) => l.id !== look.id),
   })
-  toasts.showUndo(`Deleted look "${look.name}"`, () => settings.setLooks(before))
+  toasts.showUndo(`Deleted look "${look.name}"`, () =>
+    settings.showLooks({ ...settings.looks, active: before.active, saved: before.saved }),
+  )
 }
 </script>
 
@@ -246,7 +232,7 @@ function remove(): void {
     v-model:menu-open="menuOpen"
     label="Look"
     prefix="look"
-    :model-value="active?.id ?? NONE"
+    :model-value="active?.id ?? ''"
     :options="options"
     :suffix="suffix"
     accept=".pmlook.json,.json,application/json"
@@ -263,7 +249,7 @@ function remove(): void {
             data-testid="look-save-new"
             @click="fromMenu(() => startNaming('new'))"
           >
-            {{ saveLabel }}
+            Save as new…
           </button>
         </li>
         <li>
@@ -278,19 +264,9 @@ function remove(): void {
           Rename…
         </button>
       </li>
-      <li v-if="customised">
-        <button type="button" class="item" data-testid="look-reset-original" @click="resetOriginal">
-          Reset to original
-        </button>
-      </li>
       <li v-if="active !== null">
         <button type="button" class="item" data-testid="look-export" @click="exportPicked">
           Export look
-        </button>
-      </li>
-      <li v-if="modified || active === null">
-        <button type="button" class="item" data-testid="look-export-current" @click="exportCurrent">
-          Export current settings
         </button>
       </li>
       <li v-if="settings.looks.saved.length > 0">
@@ -319,9 +295,6 @@ function remove(): void {
       </template>
     </template>
     <template #left>
-      <AppButton v-if="saved !== null && modified" size="sm" data-testid="look-save" @click="save">
-        Save
-      </AppButton>
       <AppButton
         v-if="playlistLook !== null"
         size="sm"
@@ -337,7 +310,7 @@ function remove(): void {
           data-testid="look-save-new"
           @click="startNaming('new')"
         >
-          {{ saveLabel }}
+          Save as new…
         </AppButton>
         <AppButton size="sm" variant="text" data-testid="look-copy" @click="copy">
           Copy look
@@ -346,14 +319,14 @@ function remove(): void {
     </template>
     <template #right>
       <AppButton
-        v-if="active !== null && modified"
+        v-if="edited"
         size="sm"
         variant="text"
         icon="reset"
-        data-testid="look-revert"
-        @click="revert"
+        data-testid="look-reset-original"
+        @click="resetOriginal"
       >
-        Revert to {{ active.name }}
+        Reset to original
       </AppButton>
     </template>
   </SavedPicker>

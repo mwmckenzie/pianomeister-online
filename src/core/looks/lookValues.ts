@@ -12,7 +12,7 @@ import {
   settingDefinition,
 } from '../settings/settingValues'
 import { BUILT_IN_LOOKS } from './BUILT_IN_LOOKS'
-import { effectiveLook } from './effectiveLook'
+import { currentLook } from './currentLook'
 import type { Look } from './Look'
 import { LOOK_KEYS } from './LOOK_KEYS'
 import type { LooksState } from './LooksState'
@@ -119,11 +119,11 @@ function savedHexes(look: Look): string {
 }
 
 /**
- * Every look the picker offers: built-in first (with their overrides, milestone 11.6), then
- * saved ones in the order saved.
+ * Every look the picker offers, with its changes: built-in first (Default first of all, with
+ * their edits, fix(m9)), then saved ones in the order saved.
  */
 export function allLooks(state: LooksState): readonly Look[] {
-  return [...BUILT_IN_LOOKS.map((look) => effectiveLook(look, state.overrides)), ...state.saved]
+  return [...BUILT_IN_LOOKS.map((look) => currentLook(look, state.edits)), ...state.saved]
 }
 
 /** The picked look, if it still exists. */

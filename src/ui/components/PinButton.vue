@@ -7,13 +7,12 @@ import { resetTooltipsKey } from './resetTooltipsKey'
 import { vZoneGuard } from '../zone/vZoneGuard'
 
 /**
- * "Set for all looks" beside a look setting's reset (milestone 11.6, brief decision 135): the
- * layers icon, with the reset's size and opacity rules — dim while every look already has this
- * value, primary when setting it would change one.
+ * Pin for all looks, beside a look setting's reset (fix(m9), brief decision 135): the layers
+ * icon, with the reset's size, lit only while the setting is pinned.
  */
 defineOptions({ inheritAttrs: false })
-defineProps<{ readonly differs: boolean; readonly settingLabel: string }>()
-defineEmits<{ set: [] }>()
+defineProps<{ readonly pinned: boolean; readonly settingLabel: string }>()
+defineEmits<{ toggle: [] }>()
 const withTooltip = inject(resetTooltipsKey, true)
 </script>
 
@@ -22,20 +21,21 @@ const withTooltip = inject(resetTooltipsKey, true)
     <TooltipTrigger as-child>
       <button
         type="button"
-        class="row-icon for-all"
-        :class="{ on: differs }"
-        :aria-label="`Set ${settingLabel} for all looks`"
-        :data-differs="differs"
+        class="row-icon pin"
+        :class="{ on: pinned }"
+        :aria-label="pinned ? `Unpin ${settingLabel}` : `Pin ${settingLabel} for all looks`"
+        :aria-pressed="pinned"
+        :data-pinned="pinned"
         v-bind="$attrs"
-        @click="$emit('set')"
+        @click="$emit('toggle')"
       >
         <AppIcon name="layers" :size="18" />
       </button>
     </TooltipTrigger>
     <TooltipPortal>
-      <TooltipContent v-zone-guard class="tooltip pm-fade" :side-offset="4"
-        >Set for all looks</TooltipContent
-      >
+      <TooltipContent v-zone-guard class="tooltip pm-fade" :side-offset="4">{{
+        pinned ? 'Unpin: each look its own' : 'Pin for all looks'
+      }}</TooltipContent>
     </TooltipPortal>
   </TooltipRoot>
 </template>

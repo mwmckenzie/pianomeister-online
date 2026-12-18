@@ -25,6 +25,7 @@ interface CageInfo {
   style: 'byBar' | 'rolling' | 'none'
   rollingLoop: { startTick: number; endTick: number } | null
   appear: number
+  masked: boolean
 }
 
 const cages = (page: Page) =>
@@ -76,19 +77,21 @@ test('@cages the global and per-hand toggles apply at once, without rebuilding',
   // The toggles are stored.
   await toggle(page, 'handCages.right').uncheck()
   await page.reload()
-  await expect.poll(async () => (await cages(page))?.right.visible).toBe(false)
-  expect((await cages(page))?.left.visible).toBe(true)
+  // Rolling's cages arrive after the song: the left one's first, then the right one is off.
+  await expect.poll(async () => (await cages(page))?.left.visible).toBe(true)
+  expect((await cages(page))?.right.visible).toBe(false)
 })
 
 test('@cages Rolling: drawn once its plan arrives; switching style swaps only the cages', async ({
   page,
 }) => {
   const errors = watchErrors(page)
-  // Seeded settings are from before milestone 11.5: they keep By bar.
   await openPlayer(page)
-  const byBar = await cages(page)
-  expect(byBar?.style).toBe('byBar')
+  // The Default look starts on Rolling.
   await openSidebarSection(page, 'cages')
+  await segment(page, 'handCages.style', 'By bar')
+  await expect.poll(async () => (await cages(page))?.style).toBe('byBar')
+  const byBar = await cages(page)
   await expect(setting(page, 'handCages.comfortSpan')).toBeHidden()
   await segment(page, 'handCages.style', 'Rolling')
   // The plan comes from the hands worker.
@@ -108,6 +111,19 @@ test('@cages Rolling: drawn once its plan arrives; switching style swaps only th
   await page.reload()
   await expect.poll(async () => (await cages(page))?.style).toBe('rolling')
   expect(errors).toEqual([])
+})
+
+// The masks were switched only with the settings, so a plan arriving after the song drew its
+// borders over the notes' edges until the next change; a shown pedal cage hid it (fix(m9)).
+test('@cages Rolling: the notes are masked out of its cages from its arrival, without pedal sections', async ({
+  page,
+}) => {
+  await openPlayer(page)
+  await expect.poll(async () => (await cages(page))?.style).toBe('rolling')
+  expect((await cages(page))?.masked).toBe(true)
+  // The Default look has the pedal sections off: nothing else asks for the masks.
+  await openSidebarSection(page, 'cages')
+  await expect(toggle(page, 'pedal.show')).not.toBeChecked()
 })
 
 test('@cages Rolling: its cages fade in when the plan arrives, and settle fully shown (milestone 15)', async ({

@@ -641,6 +641,8 @@ export class Engine {
     readonly rollingLoop: { readonly startTick: number; readonly endTick: number } | null
     /** How far in their fade-in the hand cages are, 0–1 (milestone 15): 1 when not fading. */
     readonly appear: number
+    /** The notes are masked out of the cages (NoteMask). */
+    readonly masked: boolean
   } | null {
     const song = this.song
     if (song === null) return null
@@ -654,6 +656,7 @@ export class Engine {
       style: song.cageStyles.shown,
       rollingLoop: song.cageStyles.loop,
       appear: song.handCages.right.appear,
+      masked: song.masks.some((m) => m.mesh.visible),
       order: {
         pedal: song.pedals.mesh.renderOrder,
         cages: song.handCages.right.mesh.renderOrder,
@@ -762,6 +765,7 @@ export class Engine {
   private showRolling(song: SongParts, appearing = false): void {
     song.cageStyles.shown = 'none'
     this.applyHandCages(song, this.settings)
+    this.syncStencil(song, this.settings)
     // Arriving where none were (the plan took seconds): a short fade in, not a pop (milestone
     // 15). Never in reduced motion or on a pinned clock (tests, captures): there, at once.
     const fade =
@@ -775,6 +779,24 @@ export class Engine {
     this.setCageAppear(song, fade ? 0 : 1)
     this.syncGlow()
     this.invalidate()
+  }
+
+  /**
+   * The note masks, on while any cage shows (brief decision 115). After every change of what
+   * shows: the settings, and Rolling's cages, whose plan arrives after the song is set.
+   */
+  private syncStencil(song: SongParts, settings: PlayerSettings): void {
+    const { pedal } = settings
+    const cageShown =
+      (pedal.show && (pedal.fillOpacity > 0 || pedal.border)) ||
+      song.handCages.right.mesh.visible ||
+      song.handCages.left.mesh.visible
+    // Minimal draws cages as plain quads behind the notes: no stencil pass, no note masks.
+    const stencil = QUALITY_LEVELS[drawnLevel(settings.render.quality)].draw.cages === 'stencil'
+    for (const cage of [song.pedals, song.handCages.right, song.handCages.left]) {
+      cage.setStencil(stencil)
+    }
+    for (const mask of song.masks) mask.sync(cageShown && stencil)
   }
 
   private setCageAppear(song: SongParts, amount: number): void {
@@ -1178,16 +1200,7 @@ export class Engine {
         layer.setLift(y)
         layer.applySettings(settings.names, headTop)
       }
-      const cageShown =
-        (pedal.show && (pedal.fillOpacity > 0 || pedal.border)) ||
-        song.handCages.right.mesh.visible ||
-        song.handCages.left.mesh.visible
-      // Minimal draws cages as plain quads behind the notes: no stencil pass, no note masks.
-      const stencil = QUALITY_LEVELS[drawnLevel(settings.render.quality)].draw.cages === 'stencil'
-      for (const cage of [song.pedals, song.handCages.right, song.handCages.left]) {
-        cage.setStencil(stencil)
-      }
-      for (const mask of song.masks) mask.sync(cageShown && stencil)
+      this.syncStencil(song, settings)
     }
     if (this.pipeline !== null) {
       this.pipeline.configure(settings.render, settings.highway.vignette)

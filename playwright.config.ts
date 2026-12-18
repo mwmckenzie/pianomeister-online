@@ -1,7 +1,7 @@
 import process from 'node:process'
 import { defineConfig, devices } from '@playwright/test'
 
-import { CHROMIUM_RENDER_V6, POLISH_RENDER } from './e2e/pinnedQuality'
+import { CHROMIUM_RENDER, POLISH_RENDER } from './e2e/pinnedQuality'
 import { SETTINGS_VERSION } from './src/core/settings/loadSettings'
 
 // The production preview by default (what CI and users get). On the dev server every lazy chunk
@@ -31,9 +31,9 @@ const seeded = (value: object) => ({
   ],
 })
 const CHROMIUM_STORAGE = seeded({
-  version: 6,
+  version: SETTINGS_VERSION,
   settings: {
-    render: CHROMIUM_RENDER_V6,
+    render: CHROMIUM_RENDER,
     // Tests seed sessions from hours or days ago; Home on a new session would open
     // over the page they test. homeOnNewSession.spec turns it back on.
     appearance: { homeOnNewSession: false },

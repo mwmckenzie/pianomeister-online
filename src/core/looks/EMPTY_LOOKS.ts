@@ -1,4 +1,4 @@
 import type { LooksState } from './LooksState'
 
-/** No saved looks, none picked, no built-in overrides. */
-export const EMPTY_LOOKS: LooksState = { active: null, saved: [], overrides: {} }
+/** Nothing read: no saved looks, none picked, no edits or pins. */
+export const EMPTY_LOOKS: LooksState = { active: null, saved: [], edits: {}, pins: {} }

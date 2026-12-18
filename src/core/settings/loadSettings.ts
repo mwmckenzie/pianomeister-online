@@ -18,9 +18,10 @@ import { QUALITY_LEVELS } from './QUALITY_LEVELS'
 import type { QualityLevel } from './QualityLevel'
 import { SETTING_KEYS } from './SETTING_KEYS'
 import { defaultValue, settingDefinition } from './settingValues'
+import { V16_LOOK_DEFAULTS } from './V16_LOOK_DEFAULTS'
 
 /** Bump on every schema change and add a migration from the previous version. */
-export const SETTINGS_VERSION = 16
+export const SETTINGS_VERSION = 17
 
 /** The first version that stored shortcut overrides (brief decision 88). */
 const SHORTCUTS_SINCE = 5
@@ -190,6 +191,22 @@ const MIGRATIONS: Record<number, (settings: Raw) => Raw> = {
   },
   // v16 (milestone 17) adds the MIDI section and the colour of the keys the player presses.
   15: (settings) => settings,
+  // v17 (fix(m9)): the look settings' defaults become the Default look's values. Stored settings
+  // hold every key; a look written before may lack some, and it was drawn with the old default,
+  // so that's written in.
+  16: (settings) => withOldLookDefaults(settings),
+}
+
+/** A v16 look's (or settings') missing keys among those whose default changed in v17. */
+function withOldLookDefaults(settings: Raw): Raw {
+  const out: Record<string, unknown> = { ...settings }
+  for (const [key, value] of Object.entries(V16_LOOK_DEFAULTS)) {
+    const [section, field] = key.split('.') as [string, string]
+    const fields = isRecord(out[section]) ? out[section] : {}
+    // An earlier step may have written the key as undefined (it had nothing to carry over).
+    if (fields[field] === undefined) out[section] = { ...fields, [field]: value }
+  }
+  return out
 }
 
 /** Max pixel ratio's default before v14. */

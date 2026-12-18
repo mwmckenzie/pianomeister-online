@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { computed, provide, ref } from 'vue'
 
-import { allLooks, lookValue, sameSettingValue } from '@/core/looks/lookValues'
 import { autoLabel } from '@/core/quality/autoLabel'
 import { qualityLine as qualityLineOf } from '@/core/settings/qualityLine'
 import type { SettingKey } from '@/core/settings/SettingKey'
 import type { SidebarSectionId, SidebarTabId } from '@/core/settings/SettingHome'
 import { settingGroupKeys } from '@/core/settings/settingGroups'
 import { SETTINGS_LAYOUT } from '@/core/settings/SETTINGS_LAYOUT'
-import { readSetting, settingDefinition } from '@/core/settings/settingValues'
+import { settingDefinition } from '@/core/settings/settingValues'
 
 import AppAccordion from '../components/AppAccordion.vue'
 import AppButton from '../components/AppButton.vue'
@@ -19,7 +18,7 @@ import PanelHeader from '../components/PanelHeader.vue'
 import PanelTabs from '../components/PanelTabs.vue'
 import SettingRow from '../components/SettingRow.vue'
 import SettingsSection from '../components/SettingsSection.vue'
-import { setForAllKey } from '../components/setForAllKey'
+import { lookPinsKey } from '../components/lookPinsKey'
 import { useResetWithUndo } from '../settings/useResetWithUndo'
 import { useMidiStore } from '../stores/midiStore'
 import { useQualityStore } from '../stores/qualityStore'
@@ -27,6 +26,7 @@ import { useSettingsStore } from '../stores/settingsStore'
 import { useToastStore } from '../stores/toastStore'
 import { useUiStateStore } from '../stores/uiStateStore'
 import LookPicker from './LookPicker.vue'
+import PinnedList from './PinnedList.vue'
 import NoteColoursRow from './NoteColoursRow.vue'
 import RenderReadout from './RenderReadout.vue'
 import type { RenderStatus } from './RenderStatus'
@@ -97,19 +97,20 @@ const blocks = computed(() =>
   ),
 )
 
-/** "Set for all looks" for the Look tab's rows (brief decision 135). */
-provide(setForAllKey, {
-  differs: (key) => {
-    const now = readSetting(settings.settings, key)
-    return allLooks(settings.looks).some(
-      (look) => !sameSettingValue(key, lookValue(look, key, settings.deviceClass), now),
-    )
-  },
-  set: (key) => {
-    const { count, undo } = settings.setForAll(key)
-    toasts.showUndo(`${settingDefinition(key).label} set for ${count} looks`, () =>
-      settings.undoSetForAll(undo),
-    )
+/** Pin for all looks, for the Look tab's rows (fix(m9), brief decision 135). */
+provide(lookPinsKey, {
+  pinned: (key) => key in settings.pins,
+  toggle: (key) => {
+    const label = settingDefinition(key).label
+    if (key in settings.pins) {
+      const removed = settings.unpin(key)
+      toasts.showUndo(`${label} unpinned: each look has its own again`, () =>
+        settings.addPins(removed),
+      )
+    } else {
+      const keys = settings.pin(key)
+      toasts.showUndo(`${label} pinned for all looks`, () => settings.unpinKeysOnly(keys))
+    }
   },
 })
 
@@ -199,12 +200,14 @@ async function onDrop(event: DragEvent): Promise<void> {
       @close="emit('close')"
     />
     <PanelTabs v-model="ui.sidebarTab" :tabs="tabs" label="Playfield" testid-prefix="sidebar-tab" />
-    <p class="tab-note" data-testid="sidebar-tab-note">{{ note }}</p>
-    <p v-if="settings.overlayActive" class="overlay-note" data-testid="listening-overlay-note">
-      Changes here last until you leave listening
-    </p>
-
     <div class="scroll" :data-testid="`sidebar-${ui.sidebarTab}`">
+      <!-- In the scroll area, so it scrolls away: fixed above it, a row scrolled half out of
+           view was cut right under the line and read as overlapping it (fix(m9)). -->
+      <p class="tab-note" data-testid="sidebar-tab-note">{{ note }}</p>
+      <p v-if="settings.overlayActive" class="overlay-note" data-testid="listening-overlay-note">
+        Changes here last until you leave listening
+      </p>
+
       <!-- Stage: the picker, then its sections, always open. -->
       <template v-if="ui.sidebarTab === 'stage'">
         <StagePicker />
@@ -233,6 +236,7 @@ async function onDrop(event: DragEvent): Promise<void> {
       <template v-else-if="ui.sidebarTab === 'look'">
         <template v-if="drillIn">
           <template v-if="openLookSection === undefined">
+            <PinnedList />
             <LookPicker />
             <nav class="rows" aria-label="Look sections">
               <button
@@ -281,6 +285,7 @@ async function onDrop(event: DragEvent): Promise<void> {
             </div>
           </template>
         </template>
+        <PinnedList v-if="!drillIn" />
         <LookPicker v-if="!drillIn" />
         <AppAccordion
           v-if="!drillIn"
@@ -356,7 +361,9 @@ async function onDrop(event: DragEvent): Promise<void> {
     </div>
 
     <footer class="bottom">
+      <!-- The Look tab has none: Reset to original, under the picker, is its reset (fix(m9)). -->
       <AppButton
+        v-if="ui.sidebarTab !== 'look'"
         variant="text"
         size="sm"
         icon="reset"
