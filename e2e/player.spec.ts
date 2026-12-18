@@ -76,8 +76,10 @@ test('@player Play before the samples are ready waits for them, then plays from 
   await waiting()
   await expect(page.getByTestId('transport-state')).not.toHaveText('playing')
   release()
-  await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 30_000 })
-  await expect(page.getByTestId('transport-state')).toHaveText('playing')
+  // Play needs only the first pass (milestone 14), so the full piano isn't waited for: it's
+  // ~230 more samples, and waiting for them took this test past its 30 s on CI.
+  await expect(page.getByTestId('transport-state')).toHaveText('playing', { timeout: 20_000 })
+  await expect(page.getByTestId('sample-status')).not.toHaveText(/^loading/)
   await notWaiting()
   expect(barOf(await page.getByTestId('hud-bar-beat').textContent())).toBeGreaterThanOrEqual(2)
 })
