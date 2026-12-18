@@ -378,7 +378,8 @@ Approved: the display rule on Home and Stats, the collision fix, the markers, an
   - loops kept;
   - every measure;
   - the sessions' squares and the song list's small lines;
-  - the Tempo, Pedal, Loudness and Chords lenses (Loudness and Chords in shades of it).
+  - the Tempo, Pedal and Chords lenses (Chords in shades of it).
+- **Loudness is neutral** (Matt, on approving the colours): notes from dim grey to bright white by loudness, and white dots, so no blue appears on a lens beside Attack.
 - **Primary for today,** as Home and Stats do: today's session in "Loops below the minimum".
 - **Where early and late are drawn,** nothing else is coloured:
   - the dot chart, the notes coloured by timing, Release and Hands together use only blue and orange, and greys and white;
