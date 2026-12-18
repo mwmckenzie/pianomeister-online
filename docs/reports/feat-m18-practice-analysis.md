@@ -416,3 +416,23 @@ This branch doesn't touch sample loading. Run 4 times locally in CI mode at CPU 
 - **#72 merged into main** (`e7486f7`) and main merged into this branch (`6913a8b`). The fix only changes a test, "@player Play before the samples are ready". It failed on CI on `8bad832` because it ran out of time: it waited for the full piano, which nothing it checks needs (report: `docs/reports/fix-m14-play-before-samples-test.md`). On this run it took 4.2 s.
 - **`npm run check`:** passes, 1,856 unit tests.
 - **CI on `6913a8b`:** every check green on the first attempt, with one test needing a retry: "@looks a seek places note labels at once (no fades)" (`visualPolish.spec.ts`, polish, shard 4). Its first try timed out in `page.goto`, waiting for the page's load event; the retry passed in 16 s. It is the only retry of this test in the last 25 E2E runs, so this counts as its first flake and it is not quarantined.
+
+## Main merged in: look editing, #73 (2026-12-18)
+
+- **Settings:** look editing's migration is v17; this milestone's (You play to the hands practised) moved to **v18** and runs after it. Round 2's "settings v17" above is now v18.
+- **Stores saved by this branch's earlier builds** are at version 17 without look editing's step. They are recognised (`storedVersion` in `loadSettings.ts`: at v17 only those have the hands practised; the live site's v17 still has You play) and go through look editing's step too, so no look picked becomes "My look". The hands practised stay as they are. This only concerns the origins where those builds ran, not the live site.
+- **Brief, decision 75 (backups),** the only text both branches changed: it keeps format 1.9's takes and look editing's edits and pins.
+- **New unit tests:**
+  - a v16 store through v17 and v18 in one go, in the migration and in the settings store: old defaults, "My look", pins, the hands practised, and stored again at v18;
+  - a store from this branch's earlier builds, and the live site's v17 store.
+- **E2e changes:** the stored You play test now seeds a v17 store (it wrote You play into a current one); the menu colours test uses the current version.
+
+**Checks:**
+
+- `npm run check`: passes, 1,875 unit tests.
+- `npm run test:e2e:affected` on the merge: 365 of 368 passed. The three:
+  - "the hand practised shows in the song info, from a stored You play too" (`takes.spec.ts`): the seed above, fixed.
+  - "what rest leaves on screen is what a later frame would show" (`idle.spec.ts`) and "the page frame stays put on every page" at 1440 × 900 (`pageShell.spec.ts`): passed 8 of 8 each when repeated. Counted as a first flake each, cause not proven. In the second, the song played was the first one, not the one clicked.
+- After the early-store change, on a new build: `@midi`, `@looks`, `@settings`, `@smoke` and `@analysis` pass. Two `@midi` tests failed first on a mistake in the test helper, fixed; `@midi` then passed, 24 of 24.
+
+**Next:** round 6, waiting for Matt's backup and the bars he expects to be weak.
