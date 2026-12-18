@@ -3190,9 +3190,6 @@ ${customHint}`
   height: min(67%, calc(100% - 64px));
   border-radius: 20px 20px 0 0;
   overflow: hidden;
-  /* Not even scrollable from code (a scrollIntoView, a focused row): only the panel's own
-     scroll area moves, so nothing slides under its header and tab note (fix(m9)). */
-  overflow: clip;
 }
 
 /* The board's grab handle (a mark only: the panel closes with its ×, or a tap above it). */

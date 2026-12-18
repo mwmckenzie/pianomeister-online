@@ -200,12 +200,14 @@ async function onDrop(event: DragEvent): Promise<void> {
       @close="emit('close')"
     />
     <PanelTabs v-model="ui.sidebarTab" :tabs="tabs" label="Playfield" testid-prefix="sidebar-tab" />
-    <p class="tab-note" data-testid="sidebar-tab-note">{{ note }}</p>
-    <p v-if="settings.overlayActive" class="overlay-note" data-testid="listening-overlay-note">
-      Changes here last until you leave listening
-    </p>
-
     <div class="scroll" :data-testid="`sidebar-${ui.sidebarTab}`">
+      <!-- In the scroll area, so it scrolls away: fixed above it, a row scrolled half out of
+           view was cut right under the line and read as overlapping it (fix(m9)). -->
+      <p class="tab-note" data-testid="sidebar-tab-note">{{ note }}</p>
+      <p v-if="settings.overlayActive" class="overlay-note" data-testid="listening-overlay-note">
+        Changes here last until you leave listening
+      </p>
+
       <!-- Stage: the picker, then its sections, always open. -->
       <template v-if="ui.sidebarTab === 'stage'">
         <StagePicker />
