@@ -1,5 +1,6 @@
 import type { SettingKey } from '../settings/SettingKey'
 import { sliderLevel } from '../settings/sliderLevel'
+import { DEFAULT_LOOK_VALUES } from './DEFAULT_LOOK_VALUES'
 import type { Look } from './Look'
 
 /**
@@ -762,8 +763,12 @@ const builtIn = (id: string, name: string, values: Look['values']): Look => ({
   values,
 })
 
-/** Built-in looks, shown first in the Look picker in this order (milestone 9.1, section C). */
+/**
+ * Built-in looks, shown first in the Look picker in this order: Default (fix(m9)), then the
+ * milestone 9.1 looks (section C).
+ */
 export const BUILT_IN_LOOKS: readonly Look[] = [
+  builtIn('default', 'Default', DEFAULT_LOOK_VALUES),
   builtIn('classic', 'Classic', CLASSIC),
   builtIn('study', 'Study', STUDY),
   builtIn('night-focus', 'Night Focus', NIGHT_FOCUS),

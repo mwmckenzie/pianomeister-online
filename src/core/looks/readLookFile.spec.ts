@@ -125,7 +125,7 @@ describe('readLookFile', () => {
   })
 
   it('reads a built-in exported as a file into a saved look', () => {
-    const classic = BUILT_IN_LOOKS[0]!
+    const classic = BUILT_IN_LOOKS.find((l) => l.id === 'builtin:classic')!
     const [look] = looksOf(JSON.parse(JSON.stringify(toLookFile([classic]))))
     expect(look).toMatchObject({ builtIn: false, name: 'Classic (2)', id: 'new-1' })
     expect(sameLookValues(look!, classic)).toBe(true)

@@ -17,9 +17,21 @@ import {
 } from './loadSettings'
 import { QUALITY_LEVELS } from './QUALITY_LEVELS'
 import { SETTINGS_REGISTRY as R } from './SETTINGS_REGISTRY'
-import { withSetting } from './settingValues'
+import { restoreValues } from './settingGroups'
+import type { SettingKey } from './SettingKey'
+import { V16_LOOK_DEFAULTS } from './V16_LOOK_DEFAULTS'
+import { readSetting, withSetting } from './settingValues'
 
 const stored = (settings: unknown, version = SETTINGS_VERSION) => ({ version, settings })
+
+/**
+ * The defaults before v17 (fix(m9) changed the look settings' to the Default look's): what a
+ * store from before then gets for a key it lacks, so its screen stays as it was.
+ */
+const OLD_DEFAULTS = restoreValues(
+  DEFAULT_SETTINGS,
+  new Map(Object.entries(V16_LOOK_DEFAULTS) as [SettingKey, unknown][]),
+)
 
 describe('loadSettings', () => {
   it('uses the brief defaults when nothing is stored', () => {
@@ -28,8 +40,9 @@ describe('loadSettings', () => {
     expect(loadSettings('garbage')).toEqual(DEFAULT_SETTINGS)
     expect(DEFAULT_SETTINGS.camera.tiltDeg).toBe(35)
     expect(DEFAULT_SETTINGS.highway.lookAheadBeats).toBe(10)
-    expect(DEFAULT_SETTINGS.colors.background).toBe('#03050B')
-    expect(DEFAULT_SETTINGS.colors.highway).toBe('#070B16')
+    // The Default look's (fix(m9)).
+    expect(DEFAULT_SETTINGS.colors.background).toBe('#090E25')
+    expect(DEFAULT_SETTINGS.colors.highway).toBe('#090E25')
   })
 
   it('round-trips stored settings', () => {
@@ -64,7 +77,7 @@ describe('loadSettings', () => {
     )
     expect(loaded.camera.tiltDeg).toBe(35)
     expect(loaded.camera.pan).toBe(0)
-    expect(loaded.colors.background).toBe('#03050B')
+    expect(loaded.colors.background).toBe('#090E25')
     expect(loaded.colors.lane).toBe(DEFAULT_SETTINGS.colors.lane)
     expect(loaded.colors.bar).toBe('#A1B2C3')
     expect(loaded.effects.enabled).toBe(true)
@@ -86,7 +99,7 @@ describe('loadSettings', () => {
     expect(loadSettings(stored({ camera: { tiltDeg: 60 } }, 0))).toEqual(DEFAULT_SETTINGS)
   })
 
-  it('migrates v1 settings: stored values are kept, new keys get their defaults', () => {
+  it('migrates v1 settings: stored values are kept, new keys get the defaults of their time', () => {
     // A complete v1 entry as milestone 4 stored it.
     const v1 = {
       camera: { tiltDeg: 60, distanceOffset: -0.2, pan: 3 },
@@ -99,13 +112,13 @@ describe('loadSettings', () => {
     }
     const loaded = loadSettings(stored(v1, 1))
     expect(loaded.camera).toEqual(v1.camera)
-    expect(loaded.highway).toEqual({ ...DEFAULT_SETTINGS.highway, lookAheadBeats: 12 })
+    expect(loaded.highway).toEqual({ ...OLD_DEFAULTS.highway, lookAheadBeats: 12 })
     expect(loaded.keys).toEqual(v1.keys)
-    expect(loaded.notes).toEqual({ ...DEFAULT_SETTINGS.notes, ...v1.notes })
+    expect(loaded.notes).toEqual({ ...OLD_DEFAULTS.notes, ...v1.notes })
     expect(loaded.colors.lane).toBe('#112233')
-    expect(loaded.effects).toEqual({ ...DEFAULT_SETTINGS.effects, enabled: false })
+    expect(loaded.effects).toEqual({ ...OLD_DEFAULTS.effects, enabled: false })
     expect(loaded.keyboard).toEqual(DEFAULT_SETTINGS.keyboard)
-    expect(loaded.render).toEqual(DEFAULT_SETTINGS.render)
+    expect(loaded.render).toEqual(OLD_DEFAULTS.render)
     expect(loaded.audio).toEqual(DEFAULT_SETTINGS.audio)
     // Saved again, it is a current-version entry that round-trips.
     expect(storedSettings(loaded).version).toBe(SETTINGS_VERSION)
@@ -160,22 +173,22 @@ describe('loadSettings', () => {
     // About twice the black key's visible length (63% of 150 mm) behind it, on the 0.5 step.
     expect(DEFAULT_SETTINGS.keyboard.pivotOffsetBlack).toBe(8)
     expect(DEFAULT_SETTINGS.keyboard.blackHeight).toBeCloseTo(12 / 23.5, 10)
+    // The Default look's notes (fix(m9)): low heads, the same height for black and white.
     expect(DEFAULT_SETTINGS.notes).toMatchObject({
       heads3d: true,
-      whiteHeadHeight: 0.35,
-      // Taller than white (milestone 9.2).
-      blackHeadHeight: 0.6,
+      whiteHeadHeight: 0.3,
+      blackHeadHeight: 0.3,
       headRounded: true,
-      blackSideShading: 0.7,
+      blackSideShading: 0,
       blackRidge: false,
-      blackOutline: true,
+      blackOutline: false,
       blackOutlineStrength: 0.8,
     })
     expect(DEFAULT_SETTINGS.highway).toMatchObject({
       blackLaneShading: true,
-      blackLaneShadingStrength: 0.22,
+      blackLaneShadingStrength: 0.16,
     })
-    expect(DEFAULT_SETTINGS.effects).toMatchObject({ minScale: 0.6, maxScale: 1.7 })
+    expect(DEFAULT_SETTINGS.effects).toMatchObject({ minScale: 0.6, maxScale: 2.35 })
   })
 
   it('migrates v2 settings: all values kept, audio/practice/appearance get their defaults', () => {
@@ -270,14 +283,14 @@ describe('loadSettings', () => {
     }
     const loaded = loadSettings(v5)
     expect(loaded.pedal).toEqual({
-      ...DEFAULT_SETTINGS.pedal,
+      ...OLD_DEFAULTS.pedal,
       fillColor: '#112233',
       fillOpacity: 0.4,
     })
     expect(loaded.colors.background).toBe('#010203')
     expect(loaded.opacity.lane).toBe(0.5)
     expect(loaded.effects.enabled).toBe(false)
-    expect(loaded.lines).toEqual(DEFAULT_SETTINGS.lines)
+    expect(loaded.lines).toEqual(OLD_DEFAULTS.lines)
     expect(loadShortcuts(v5)).toEqual(overrides)
     expect(loadLooks(v5)).toEqual(EMPTY_LOOKS)
   })
@@ -372,11 +385,11 @@ describe('loadSettings', () => {
       stored({ notes: { blackLiftMode: 'manual', blackLift: 0.2, headHeight: 0.6 } }, 8),
     )
     expect(s.notes.whiteHeadHeight).toBe(0.6)
-    expect(s.notes.blackHeadHeight).toBe(R['notes.blackHeadHeight'].default)
+    expect(s.notes.blackHeadHeight).toBe(OLD_DEFAULTS.notes.blackHeadHeight)
     expect(s.notes).not.toHaveProperty('blackLift')
     expect(s.notes).not.toHaveProperty('blackLiftMode')
     expect(s.notes).not.toHaveProperty('headHeight')
-    // Nothing stored: the defaults.
+    // Nothing stored: the defaults of the time (fix(m9) keeps them for an older store).
     expect(loadSettings(stored({ notes: {} }, 8)).notes.whiteHeadHeight).toBe(0.35)
   })
 
@@ -547,9 +560,9 @@ describe('settings v15 (milestone 11 Phase 3b)', () => {
   })
 })
 
-describe('v17: You play becomes the hands practised and their silencing (milestone 18)', () => {
+describe('v18: You play becomes the hands practised and their silencing (milestone 18)', () => {
   const midi = (youPlay: unknown) =>
-    loadSettings({ version: 16, settings: { midi: { youPlay, inputOffset: 50 } } }).midi
+    loadSettings({ version: 17, settings: { midi: { youPlay, inputOffset: 50 } } }).midi
 
   it.each([
     ['none', 'both', false],
@@ -563,5 +576,55 @@ describe('v17: You play becomes the hands practised and their silencing (milesto
 
   it('settings from before MIDI get the defaults', () => {
     expect(loadSettings({ version: 15, settings: {} }).midi).toEqual(DEFAULT_SETTINGS.midi)
+  })
+})
+
+describe('a v16 store through v17 (fix(m9)) and v18 (milestone 18) in one go', () => {
+  const v16 = {
+    version: 16,
+    settings: {
+      midi: { youPlay: 'right', inputOffset: 50 },
+      lines: { nowGlow: 1.5 },
+      camera: { tiltDeg: 60 },
+    },
+    looks: {
+      active: null,
+      saved: [{ id: 'mine', name: 'Mine', values: { 'lines.nowGlow': 2 } }],
+      overrides: { 'builtin:study': { 'render.bloomStrength': 0.45 } },
+    },
+  }
+
+  it('v17: look settings it lacks get their old defaults, what it has stays', () => {
+    const settings = loadSettings(v16)
+    for (const [key, value] of Object.entries(V16_LOOK_DEFAULTS)) {
+      if (key === 'lines.nowGlow') continue
+      expect([key, readSetting(settings, key as SettingKey)]).toEqual([key, value])
+    }
+    expect(settings.lines.nowGlow).toBe(1.5)
+    expect(settings.camera.tiltDeg).toBe(60)
+  })
+
+  it('v18: You play becomes the hands practised, silenced', () => {
+    const { midi } = loadSettings(v16)
+    expect(midi).toMatchObject({ practising: 'right', silencePlayed: true, inputOffset: 50 })
+    expect(midi).not.toHaveProperty('youPlay')
+  })
+
+  it('the looks with them: overrides become pins, a saved look gets the old defaults', () => {
+    const looks = loadLooks(v16)
+    expect(looks.pins).toEqual({ 'render.bloomStrength': 0.45 })
+    expect(looks.saved[0]?.values).toMatchObject({ ...V16_LOOK_DEFAULTS, 'lines.nowGlow': 2 })
+  })
+
+  it('stored at the new version, it reads back the same', () => {
+    const settings = loadSettings(v16)
+    const raw = JSON.parse(JSON.stringify(storedSettings(settings, {}, loadLooks(v16))))
+    expect(raw.version).toBe(18)
+    expect(loadSettings(raw)).toEqual(settings)
+  })
+
+  it("a v17 store from milestone 18's own builds (before the renumbering) keeps its hands", () => {
+    const midi = { practising: 'left', silencePlayed: true, inputOffset: 50 }
+    expect(loadSettings({ version: 17, settings: { midi } }).midi).toMatchObject(midi)
   })
 })

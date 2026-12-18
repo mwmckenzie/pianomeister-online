@@ -52,13 +52,16 @@ export function readLookFile(
       for (const [field, value] of Object.entries(fields)) flat[`${section}.${field}`] = value
     }
     const createdAt = isDate(entry.createdAt) ? entry.createdAt : now
+    const values = followSet(readLookValues(migrateLookValues(flat, version)), colours.idMap)
+    // As imported is its original (fix(m9)): what Reset to original goes back to.
     looks.push({
       id: typeof entry.id === 'string' ? entry.id : '',
       name,
       builtIn: false,
       createdAt,
       updatedAt: now,
-      values: followSet(readLookValues(migrateLookValues(flat, version)), colours.idMap),
+      values,
+      original: values,
     })
   }
   if (looks.length === 0) return { ok: false, error: 'empty' }

@@ -1,14 +1,17 @@
 import type { Look } from './Look'
-import type { LookOverrides } from './LookOverrides'
+import type { LookEdits } from './LookEdits'
+import type { LookPins } from './LookPins'
 
 /**
- * Saved looks and the one picked last (null = none picked since the defaults), device-wide
- * (brief decision 121): saved looks in the database, the picked id beside the settings; and
- * the built-ins' overrides (milestone 11.6), beside the settings too.
+ * Saved looks and the one picked (brief decision 121), device-wide: saved looks in the database,
+ * the rest beside the settings. From fix(m9) a look is always picked (new players: Default);
+ * null only in a store from before that, until it's read.
  */
 export interface LooksState {
   readonly active: string | null
   readonly saved: readonly Look[]
-  /** None when missing. */
-  readonly overrides?: LookOverrides
+  /** Changes to built-ins; none when missing. */
+  readonly edits?: LookEdits
+  /** Settings pinned for all looks; none when missing. */
+  readonly pins?: LookPins
 }

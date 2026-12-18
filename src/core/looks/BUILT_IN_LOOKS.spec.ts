@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { BUILT_IN_LOOKS } from './BUILT_IN_LOOKS'
+import { DEFAULT_LOOK_ID } from './DEFAULT_LOOK_ID'
 import type { SettingKey } from '../settings/SettingKey'
 import { GLOBAL_KEYS } from '../stages/GLOBAL_KEYS'
 import { LOOK_KEYS } from './LOOK_KEYS'
@@ -13,8 +14,9 @@ const byName = (name: string) => {
 }
 
 describe('BUILT_IN_LOOKS (milestone 9.1, section C)', () => {
-  it('lists Classic and the thirteen looks in picker order, with fixed ids', () => {
+  it('lists Default, Classic and the thirteen looks in picker order, with fixed ids', () => {
     expect(BUILT_IN_LOOKS.map((l) => l.name)).toEqual([
+      'Default',
       'Classic',
       'Study',
       'Night Focus',
@@ -30,6 +32,7 @@ describe('BUILT_IN_LOOKS (milestone 9.1, section C)', () => {
       'Fireworks',
       'Hazard',
     ])
+    expect(BUILT_IN_LOOKS[0]?.id).toBe(DEFAULT_LOOK_ID)
     expect(BUILT_IN_LOOKS.map((l) => l.id)).toContain('builtin:night-focus')
     expect(new Set(BUILT_IN_LOOKS.map((l) => l.id)).size).toBe(BUILT_IN_LOOKS.length)
     expect(BUILT_IN_LOOKS.every((l) => l.builtIn && l.id.startsWith('builtin:'))).toBe(true)
@@ -128,7 +131,7 @@ describe('BUILT_IN_LOOKS (milestone 9.1, section C)', () => {
     })
   })
 
-  it('gives each look its note colours (Classic, Study, Night Focus, Fireworks on Default)', () => {
+  it('gives each look its note colours (Default on 7 Color Default; four on the Default set)', () => {
     const palettes = Object.fromEntries(
       BUILT_IN_LOOKS.map((l) => [
         l.name,
@@ -140,6 +143,7 @@ describe('BUILT_IN_LOOKS (milestone 9.1, section C)', () => {
       ]),
     )
     expect(palettes).toEqual({
+      Default: 'sevenColour',
       Classic: 'default',
       Study: 'default',
       'Night Focus': 'default',

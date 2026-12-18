@@ -2,7 +2,7 @@ import { strFromU8, unzipSync } from 'fflate'
 
 import { readColourSets } from '../color/readColourSets'
 import type { LookFile } from '../looks/LookFile'
-import { readLookOverrides } from '../looks/readLooks'
+import { readLookEdits, readLookPins } from '../looks/readLooks'
 import type { StageFile } from '../stages/StageFile'
 import type { MeterOverride } from '../timing/MeterOverride'
 import type { ArchiveContents } from './ArchiveContents'
@@ -75,7 +75,8 @@ export function readArchive(bytes: Uint8Array): ArchiveContents {
       : {}),
     ...(raw.lookOverrides === undefined
       ? {}
-      : { lookOverrides: readLookOverrides(raw.lookOverrides) }),
+      : { lookOverrides: readLookEdits(raw.lookOverrides) }),
+    ...(raw.lookPins === undefined ? {} : { lookPins: readLookPins(raw.lookPins) }),
   }
   return { document, uploads: contents }
 }

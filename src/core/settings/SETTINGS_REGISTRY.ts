@@ -367,24 +367,24 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
     'highway.blackLaneShadingStrength': {
       group: 'Shading',
-      ...num('Lane shading', 0.22, sidebar('highwayStyle'), [0, 1, 0.05]),
+      ...num('Lane shading', 0.16, sidebar('highwayStyle'), [0, 1, 0.05]),
       ...percent,
       visible: (s) => s.highway.blackLaneShading,
     },
     'highway.vignette': {
       group: 'Shading',
-      ...num('Vignette', 0.2, sidebar('highwayStyle'), [0, 1, 0.05]),
+      ...num('Vignette', 0.3, sidebar('highwayStyle'), [0, 1, 0.05]),
       ...percent,
     },
     // Very dark (decision 22, milestone 9): provisional until the tuning session.
     'colors.background': {
-      ...color('Background', '#03050B', sidebar('highwayStyle')),
+      ...color('Background', '#090E25', sidebar('highwayStyle')),
       group: COLORS,
     },
-    'colors.highway': { ...color('Highway', '#070B16', sidebar('highwayStyle')), group: COLORS },
-    'colors.lane': { ...color('Lane lines', '#3A4A6E', sidebar('highwayStyle')), group: COLORS },
+    'colors.highway': { ...color('Highway', '#090E25', sidebar('highwayStyle')), group: COLORS },
+    'colors.lane': { ...color('Lane lines', '#090E25', sidebar('highwayStyle')), group: COLORS },
     'opacity.lane': {
-      ...num('Lane line opacity', 0.35, sidebar('highwayStyle'), [0, 1, 0.05]),
+      ...num('Lane line opacity', 0, sidebar('highwayStyle'), [0, 1, 0.05]),
       ...percent,
       group: COLORS,
     },
@@ -424,16 +424,16 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       options: [...LINE_COLORS, { value: 'pitch', label: 'Pitch (keys underneath)' }],
     },
     'lines.nowCustom': {
-      ...color('Custom colour', '#BFD2FF', sidebar('lines')),
+      ...color('Custom colour', '#FF004C', sidebar('lines')),
       group: 'Now line',
       visible: (s) => s.lines.nowColor === 'custom',
     },
     'lines.nowWidth': {
-      ...num('Width', 0.08, sidebar('lines'), [0.02, 0.3, 0.01], 'mm'),
+      ...num('Width', 0.11, sidebar('lines'), [0.02, 0.3, 0.01], 'mm'),
       ...log,
       group: 'Now line',
     },
-    'lines.nowGlow': { ...glow(0.6), group: 'Now line' },
+    'lines.nowGlow': { ...glow(0.8), group: 'Now line' },
     // Loop visibility (milestone 9.2).
     'loop.dim': {
       ...bool('Dim outside the loop', true, sidebar('loop')),
@@ -499,7 +499,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       group: 'Borders',
       visible: (s) => s.lines.borders,
     },
-    'lines.bordersGlow': { ...glow(0.3), group: 'Borders', visible: (s) => s.lines.borders },
+    'lines.bordersGlow': { ...glow(0.75), group: 'Borders', visible: (s) => s.lines.borders },
     // The playlist seam (milestone 9.5): where the next song starts, with its title.
     'lines.seam': { ...bool('Seam line', true, sidebar('lines')), group: 'Playlist seam' },
     'lines.seamColor': {
@@ -512,38 +512,38 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       group: 'Playlist seam',
       visible: (s) => s.lines.seam && s.lines.seamColor === 'custom',
     },
-    'lines.octaves': { ...bool('Octave lines (B/C)', false, sidebar('lines')), group: 'Octaves' },
+    'lines.octaves': { ...bool('Octave lines (B/C)', true, sidebar('lines')), group: 'Octaves' },
     'lines.octavesEF': {
       ...bool('Also on E/F', false, sidebar('lines')),
       group: 'Octaves',
       visible: (s) => s.lines.octaves,
     },
     'lines.octavesColor': {
-      ...lineColor('secondary'),
+      ...lineColor('custom'),
       group: 'Octaves',
       visible: (s) => s.lines.octaves,
     },
     'lines.octavesCustom': {
-      ...color('Custom colour', '#7EE0C3', sidebar('lines')),
+      ...color('Custom colour', '#232D4D', sidebar('lines')),
       group: 'Octaves',
       visible: (s) => s.lines.octaves && s.lines.octavesColor === 'custom',
     },
     'lines.octavesWidth': {
-      ...num('Width', 0.05, sidebar('lines'), [0.01, 0.3, 0.01], 'mm'),
+      ...num('Width', 0.3, sidebar('lines'), [0.01, 0.3, 0.01], 'mm'),
       ...log,
       group: 'Octaves',
       visible: (s) => s.lines.octaves,
     },
-    'lines.octavesGlow': { ...glow(0.5), group: 'Octaves', visible: (s) => s.lines.octaves },
-    'lines.barGlow': { ...glow(0, 'Bar line glow'), group: 'Bar & beat lines' },
-    'lines.beatGlow': { ...glow(0, 'Beat line glow', 2), group: 'Bar & beat lines' },
+    'lines.octavesGlow': { ...glow(0.05), group: 'Octaves', visible: (s) => s.lines.octaves },
+    'lines.barGlow': { ...glow(0.25, 'Bar line glow'), group: 'Bar & beat lines' },
+    'lines.beatGlow': { ...glow(0.05, 'Beat line glow', 2), group: 'Bar & beat lines' },
 
     // Notes (decisions 19, 39–41) and the key colour fade-in
     // Note colours (milestone 9.1 §C round 2): the palette the whole scene's note colour follows.
     'notes.palette': {
       kind: 'colourSet',
       label: 'Note colours',
-      default: 'default',
+      default: 'sevenColour',
       home: sidebar('notes'),
       group: NOTE_COLOURS,
     },
@@ -573,12 +573,12 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     'notes.heads3d': { ...bool('3D note heads', true, sidebar('notes')), group: 'Heads' },
     'notes.whiteHeadHeight': {
       group: 'Heads',
-      ...num('White note height', 0.35, sidebar('notes'), [0.1, 0.8, 0.05], 'mm'),
+      ...num('White note height', 0.3, sidebar('notes'), [0.1, 0.8, 0.05], 'mm'),
       visible: (s) => s.notes.heads3d,
     },
     'notes.blackHeadHeight': {
       group: 'Heads',
-      ...num('Black note height', 0.6, sidebar('notes'), [0.1, 0.8, 0.05], 'mm'),
+      ...num('Black note height', 0.3, sidebar('notes'), [0.1, 0.8, 0.05], 'mm'),
       visible: (s) => s.notes.heads3d,
     },
     'notes.headRounded': {
@@ -588,7 +588,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
     'notes.blackSideShading': {
       group: 'Heads',
-      ...num('Black side shading', 0.7, sidebar('notes'), [0, 1, 0.05]),
+      ...num('Black side shading', 0, sidebar('notes'), [0, 1, 0.05]),
       ...percent,
       visible: (s) => s.notes.heads3d,
     },
@@ -599,10 +599,10 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
     'notes.blackRidgeHeight': {
       group: 'Heads',
-      ...num('Ridge height', 0.08, sidebar('notes'), [0.02, 0.35, 0.01], 'mm'),
+      ...num('Ridge height', 0.21, sidebar('notes'), [0.02, 0.35, 0.01], 'mm'),
       visible: (s) => s.notes.heads3d && s.notes.blackRidge,
     },
-    'notes.blackOutline': { ...bool('Black note outline', true, sidebar('notes')), group: 'Heads' },
+    'notes.blackOutline': { ...bool('Black note outline', false, sidebar('notes')), group: 'Heads' },
     'notes.blackOutlineStrength': {
       group: 'Heads',
       ...num('Outline strength', 0.8, sidebar('notes'), [0, 1, 0.05]),
@@ -611,21 +611,21 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
     'notes.sustainCenterTransparency': {
       group: 'Sustains',
-      ...num('Sustain transparency, centre', 0.25, sidebar('notes'), [0, 0.85, 0.05]),
+      ...num('Sustain transparency, centre', 0.4, sidebar('notes'), [0, 0.85, 0.05]),
       ...percent,
     },
     'notes.sustainEdgeTransparency': {
       group: 'Sustains',
-      ...num('Sustain transparency, edges', 0.75, sidebar('notes'), [0, 1, 0.05]),
+      ...num('Sustain transparency, edges', 0.2, sidebar('notes'), [0, 1, 0.05]),
       ...percent,
     },
     'keys.fadeBeats': {
-      ...num('Key fade-in', 1, sidebar('notes'), [0, 4, 0.25], 'beats'),
+      ...num('Key fade-in', 1.5, sidebar('notes'), [0, 4, 0.25], 'beats'),
       group: 'Keys',
     },
     'keys.maxApproachAlpha': {
       group: 'Keys',
-      ...num('Key colour before the note', 0.7, sidebar('notes'), [0.1, 1, 0.05]),
+      ...num('Key colour before the note', 0.55, sidebar('notes'), [0.1, 1, 0.05]),
       ...percent,
     },
 
@@ -633,7 +633,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     'noteStyle.headFill': { ...fill('Head fill', sidebar('noteStyle')), group: 'Fill' },
     'noteStyle.sustainFill': { ...fill('Sustain fill', sidebar('noteStyle')), group: 'Fill' },
     'noteStyle.gradientEnd': {
-      ...num('Gradient end brightness', 0.35, sidebar('noteStyle'), [0, 0.8, 0.05]),
+      ...num('Gradient end brightness', 0.5, sidebar('noteStyle'), [0, 0.8, 0.05]),
       ...percent,
       group: 'Fill',
       visible: (s) => s.noteStyle.headFill === 'gradient' || s.noteStyle.sustainFill === 'gradient',
@@ -686,7 +686,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       disabledHint: EDGE_HINT,
     },
     'noteStyle.edgeWidth': {
-      ...num('Edge width', 0.04, sidebar('noteStyle'), [0.02, 0.2, 0.005], 'mm'),
+      ...num('Edge width', 0.085, sidebar('noteStyle'), [0.02, 0.2, 0.005], 'mm'),
       ...log,
       group: 'Edges',
       visible: (s) => s.noteStyle.edgeGlow,
@@ -695,7 +695,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
     'noteStyle.edgeIntensity': {
       // Edge glow has its own switch, so 0 isn't needed as "off": a plain log from 0.1.
-      ...glow(0.5, 'Edge intensity', 3, sidebar('noteStyle')),
+      ...glow(0.6, 'Edge intensity', 3, sidebar('noteStyle')),
       min: 0.1,
       group: 'Edges',
       visible: (s) => s.noteStyle.edgeGlow,
@@ -721,7 +721,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       group: 'Names',
       kind: 'choice',
       label: 'Octave number',
-      default: 'c',
+      default: 'all',
       home: sidebar('names'),
       ...namesOn,
       options: [
@@ -779,7 +779,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       group: 'On notes',
     },
     'names.showWithin': {
-      ...num('Show within', 0.6, sidebar('names'), [0.1, 1, 0.05]),
+      ...num('Show within', 0.4, sidebar('names'), [0.1, 1, 0.05]),
       ...percent,
       ...onNotes,
     },
@@ -819,7 +819,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     'names.repeats': {
       kind: 'choice',
       label: 'Label repeated notes',
-      default: 'bar',
+      default: 'first',
       home: sidebar('names'),
       control: 'select',
       ...onNotes,
@@ -850,21 +850,21 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
 
     // Pedal & cages (decisions 115–116); the defaults are the pre-milestone-9 pedal band.
-    'pedal.show': { ...bool('Pedal sections', true, cages), group: 'Pedal sections' },
-    'pedal.fill': { ...fill('Fill', cages), visible: (s) => s.pedal.show, group: 'Pedal sections' },
+    'pedal.show': { ...bool('Pedal sections', false, cages), group: 'Pedal sections' },
+    'pedal.fill': { ...fill('Fill', cages), default: 'stripes', visible: (s) => s.pedal.show, group: 'Pedal sections' },
     'pedal.fillColor': {
-      ...color('Fill colour', '#4A5468', cages),
+      ...color('Fill colour', '#FEDB5D', cages),
       visible: (s) => s.pedal.show,
       group: 'Pedal sections',
     },
     'pedal.fillOpacity': {
       group: 'Pedal sections',
-      ...num('Fill opacity', 0.22, cages, [0, 0.8, 0.05]),
+      ...num('Fill opacity', 0.05, cages, [0, 0.8, 0.05]),
       ...percent,
       visible: (s) => s.pedal.show,
     },
     'pedal.border': {
-      ...bool('Border', false, cages),
+      ...bool('Border', true, cages),
       visible: (s) => s.pedal.show,
       group: 'Pedal sections',
     },
@@ -893,7 +893,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
     'pedal.cornerRadius': {
       group: 'Pedal sections',
-      ...num('Corner rounding', 0, cages, [0, 2, 0.05], 'mm'),
+      ...num('Corner rounding', 0.75, cages, [0, 2, 0.05], 'mm'),
       ...log,
       visible: (s) => s.pedal.show && s.pedal.border,
     },
@@ -989,14 +989,14 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       visible: handCagesOn,
     },
     'handCages.rightColor': {
-      ...lineColor('primary'),
+      ...lineColor('custom'),
       home: cages,
       label: 'Right colour',
       group: HAND_CAGES,
       visible: handCageOn('right'),
     },
     'handCages.rightCustom': {
-      ...color('Right custom colour', '#8AB4FF', cages),
+      ...color('Right custom colour', '#FE3434', cages),
       group: HAND_CAGES,
       visible: (s) => handCageOn('right')(s) && s.handCages.rightColor === 'custom',
     },
@@ -1006,14 +1006,14 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       visible: handCageOn('right'),
     },
     'handCages.leftColor': {
-      ...lineColor('secondary'),
+      ...lineColor('custom'),
       home: cages,
       label: 'Left colour',
       group: HAND_CAGES,
       visible: handCageOn('left'),
     },
     'handCages.leftCustom': {
-      ...color('Left custom colour', '#7EE0C3', cages),
+      ...color('Left custom colour', '#FFF15C', cages),
       group: HAND_CAGES,
       visible: (s) => handCageOn('left')(s) && s.handCages.leftColor === 'custom',
     },
@@ -1023,7 +1023,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       visible: handCageOn('left'),
     },
     'handCages.fillOpacity': {
-      ...num('Fill opacity', 0.12, cages, [0, 0.5, 0.01]),
+      ...num('Fill opacity', 0.04, cages, [0, 0.5, 0.01]),
       ...percent,
       group: HAND_CAGES,
       visible: handCagesOn,
@@ -1060,7 +1060,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       visible: (s) => handCageBorder('left')(s) && s.handCages.leftBorderColor === 'custom',
     },
     'handCages.borderWidth': {
-      ...num('Border width', 0.04, cages, [0.02, 0.4, 0.01], 'mm'),
+      ...num('Border width', 0.08, cages, [0.02, 0.4, 0.01], 'mm'),
       ...log,
       group: HAND_CAGES,
       visible: (s) => handCagesOn(s) && s.handCages.border,
@@ -1071,7 +1071,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       visible: (s) => handCagesOn(s) && s.handCages.border,
     },
     'handCages.cornerRadius': {
-      ...num('Corner rounding', 0, cages, [0, 2, 0.05], 'mm'),
+      ...num('Corner rounding', 0.08, cages, [0, 2, 0.05], 'mm'),
       ...log,
       group: HAND_CAGES,
       visible: handCagesOn,
@@ -1118,14 +1118,14 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     // Bloom, first in Effects (milestone 11.6): a look setting, the device's render quality
     // aside; it needs a bloom resolution, which the device sets.
     'render.bloomStrength': {
-      ...num('Bloom strength', 0.8, effects, [0, 3, 0.05], 'times'),
+      ...num('Bloom strength', 0.05, effects, [0, 3, 0.05], 'times'),
       ...log,
       group: BLOOM,
       enabled: (s) => s.render.bloomResolution !== 'off',
       disabledHint: BLOOM_HINT,
     },
     'render.bloomRadius': {
-      ...num('Bloom radius', 0.4, effects, [0, 1, 0.1]),
+      ...num('Bloom radius', 0.16, effects, [0, 1, 0.1]),
       ...percent,
       group: BLOOM,
       enabled: (s) => s.render.bloomResolution !== 'off',
@@ -1155,32 +1155,32 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
     'effects.maxScale': {
       group: 'Now-line effects',
-      ...num('Size at loudest', 1.7, effects, [0.5, 3, 0.05], 'times'),
+      ...num('Size at loudest', 2.35, effects, [0.5, 3, 0.05], 'times'),
       ...log,
       visible: (s) => s.effects.enabled && s.effects.velocityScaling,
     },
-    'effects.sparks': onsetToggle('Sparks', true),
+    'effects.sparks': onsetToggle('Sparks', false),
     'effects.sparksSize': sparks.size,
     'effects.sparksCount': sparks.count,
     'effects.sparksLifetime': sparks.lifetime,
     'effects.sparksSpread': sparks.spread,
-    'effects.scalingSparks': onsetToggle('Scaling sparks', false),
-    'effects.scalingSparksSize': scalingSparks.size,
+    'effects.scalingSparks': onsetToggle('Scaling sparks', true),
+    'effects.scalingSparksSize': { ...scalingSparks.size, default: 0.3 },
     'effects.scalingSparksCount': scalingSparks.count,
     'effects.scalingSparksLifetime': scalingSparks.lifetime,
     'effects.scalingSparksSpread': scalingSparks.spread,
     'effects.flame': onsetToggle('Flame burst', false),
-    'effects.flameSize': flame.size,
+    'effects.flameSize': { ...flame.size, default: 0.4 },
     'effects.flameCount': flame.count,
     'effects.flameLifetime': flame.lifetime,
     'effects.flameSpread': flame.spread,
-    'effects.explosion': onsetToggle('Explosion', false),
-    'effects.explosionSize': explosion.size,
+    'effects.explosion': onsetToggle('Explosion', true),
+    'effects.explosionSize': { ...explosion.size, default: 0.4 },
     'effects.explosionCount': explosion.count,
     'effects.explosionLifetime': explosion.lifetime,
     'effects.explosionSpread': explosion.spread,
-    'effects.glitter': onsetToggle('Glitter', false),
-    'effects.glitterSize': glitter.size,
+    'effects.glitter': onsetToggle('Glitter', true),
+    'effects.glitterSize': { ...glitter.size, default: 0.5 },
     'effects.glitterCount': glitter.count,
     'effects.glitterLifetime': glitter.lifetime,
     'effects.glitterSpread': glitter.spread,
@@ -1200,20 +1200,20 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
         { value: 'smoke', label: 'Smoke wisps' },
       ],
     },
-    'effects.sustainSize': sustainKnobs.size,
-    'effects.sustainCount': sustainKnobs.count,
-    'effects.sustainLifetime': sustainKnobs.lifetime,
-    'effects.sustainSpread': sustainKnobs.spread,
+    'effects.sustainSize': { ...sustainKnobs.size, default: 1.2 },
+    'effects.sustainCount': { ...sustainKnobs.count, default: 3 },
+    'effects.sustainLifetime': { ...sustainKnobs.lifetime, default: 0.5 },
+    'effects.sustainSpread': { ...sustainKnobs.spread, default: 1.45 },
     'effects.pulse': { ...bool('Note-on pulse', true, effects), group: 'Notes' },
     'effects.pulseAmount': {
       // Pulse has its own switch: from 0.15 (below, it looks like no pulse) to 1.5 (white keys).
-      ...glow(0.5, 'Pulse amount', 1.5, effects),
+      ...glow(0.4, 'Pulse amount', 1.5, effects),
       min: 0.15,
       group: 'Notes',
       visible: (s) => s.effects.pulse,
     },
     'effects.pulseDecayMs': {
-      ...num('Pulse decay', 200, effects, [100, 1000, 10], 'ms', 0),
+      ...num('Pulse decay', 110, effects, [100, 1000, 10], 'ms', 0),
       ...log,
       group: 'Notes',
       visible: (s) => s.effects.pulse,

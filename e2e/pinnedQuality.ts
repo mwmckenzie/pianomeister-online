@@ -1,5 +1,8 @@
 import process from 'node:process'
 
+import { LOOK_KEYS } from '../src/core/looks/LOOK_KEYS'
+import { loadSettings } from '../src/core/settings/loadSettings'
+import type { SettingKey } from '../src/core/settings/SettingKey'
 import { QUALITY_LEVELS } from '../src/core/settings/QUALITY_LEVELS'
 
 /**
@@ -30,6 +33,19 @@ export const CHROMIUM_RENDER_V6 = {
   // Half the pixels and no anti-aliasing keep the frame cheap there.
   ...(process.env.CI ? { scaleAuto: false, scale: 0.5, maxPixelRatio: 1, antialias: 'off' } : {}),
 } as const
+
+/**
+ * chromium's render settings at the current version: exactly what the v6 seed became, so the
+ * level, pixel ratio and anti-aliasing tests ran with stay the same; without bloom's strength,
+ * radius and threshold, which are look settings (Default's then, as a new player's). Seeds are at the current
+ * version from fix(m9): a store from before v17 with no look picked is an upgrade, and gets
+ * "My look" on the old defaults, where a new player gets Default.
+ */
+export const CHROMIUM_RENDER = Object.fromEntries(
+  Object.entries(
+    loadSettings({ version: 6, settings: { render: CHROMIUM_RENDER_V6 } }).render,
+  ).filter(([field]) => !LOOK_KEYS.includes(`render.${field}` as SettingKey)),
+)
 
 /** polish's render settings, stored at the current version: Balanced with its own details. */
 export const POLISH_RENDER = { quality: 'balanced', ...QUALITY_LEVELS.balanced.cost } as const

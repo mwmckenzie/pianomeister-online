@@ -10,6 +10,8 @@ import { FACTS_VERSION } from '@/core/library/FACTS_VERSION'
 
 import { DEFAULT_PROFILE } from '@/core/profiles/DEFAULT_PROFILE'
 
+import { V16_LOOK_DEFAULTS } from '@/core/settings/V16_LOOK_DEFAULTS'
+
 import { PianoMeisterDb } from './PianoMeisterDb'
 import { factsFailureKey, refreshStaleFacts } from './refreshStaleFacts'
 import type { StoredUpload } from './StoredUpload'
@@ -261,8 +263,10 @@ describe('PianoMeisterDb upgrade to v6', () => {
     v6.close()
     const db = new PianoMeisterDb(name)
     const look = await db.looks.get('look-1')
-    // Settings v12 (milestone 11.5): a look from before keeps By bar cages.
+    // Settings v12 (milestone 11.5): a look from before keeps By bar cages. v17 (fix(m9)): the
+    // keys whose default changed then are written in at their old default.
     expect(look?.values).toEqual({
+      ...V16_LOOK_DEFAULTS,
       'notes.whiteHeadHeight': 0.6,
       'camera.tiltDeg': 30,
       'handCages.style': 'byBar',

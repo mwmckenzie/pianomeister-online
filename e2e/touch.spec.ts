@@ -3,7 +3,8 @@ import { type Locator, type Page } from '@playwright/test'
 import { formFactorOf, PHONE_LANDSCAPE_TOP_BAND } from '../src/core/layout/formFactorOf'
 import { boxMeetsZone } from '../src/core/zone/boxMeetsZone'
 import type { ProtectedZone } from '../src/core/zone/ProtectedZone'
-import { CHROMIUM_RENDER_V6 } from './pinnedQuality'
+import { CHROMIUM_RENDER } from './pinnedQuality'
+import { SETTINGS_VERSION } from '../src/core/settings/loadSettings'
 import { expect, test } from './fixtures'
 import { watchErrors } from './support'
 
@@ -23,9 +24,9 @@ async function seedSettings(page: Page, lookAheadBeats?: number, hide = false): 
   await page.addInitScript(
     (value) => localStorage.setItem('pianomeister.settings', value),
     JSON.stringify({
-      version: 6,
+      version: SETTINGS_VERSION,
       settings: {
-        render: CHROMIUM_RENDER_V6,
+        render: CHROMIUM_RENDER,
         appearance: { homeOnNewSession: false, hideControls: hide, hideControlsAfter: 1 },
         ...(lookAheadBeats === undefined ? {} : { highway: { lookAheadBeats } }),
       },

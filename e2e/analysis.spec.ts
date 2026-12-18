@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 
+import { SETTINGS_VERSION } from '../src/core/settings/loadSettings'
 import type { StoredAnalysis } from '../src/data/StoredAnalysis'
 import { expect, test } from './fixtures'
 import { asRows, practisedTake } from './practisedTakes'
@@ -230,14 +231,12 @@ test('@analysis measures take the menu colours; where early and late are drawn, 
   page,
 }) => {
   // Orchid: Secondary is blue, the colour of early.
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      'pianomeister.settings',
-      JSON.stringify({
-        version: 17,
-        settings: { appearance: { primary: '#D3A6FF', secondary: '#8AB4FF' } },
-      }),
-    ),
+  await page.addInitScript(
+    (value) => localStorage.setItem('pianomeister.settings', value),
+    JSON.stringify({
+      version: SETTINGS_VERSION,
+      settings: { appearance: { primary: '#D3A6FF', secondary: '#8AB4FF' } },
+    }),
   )
   await openAnalysis(page, PRACTICE)
   await page.getByTestId('analysis-passage').first().click()

@@ -259,7 +259,7 @@ describe('suites', () => {
 
   it('covers every look, in the time the page promises', () => {
     const full = buildSuite('full', 'high')
-    expect(new Set(full.map((c) => c.look)).size).toBe(14)
+    expect(new Set(full.map((c) => c.look)).size).toBe(15) // Default joined in fix(m9)
     expect(suiteSec(buildSuite('smoke', 'balanced'))).toBeLessThan(40)
     expect(suiteSec(buildSuite('standard', 'balanced')) / 60).toBeLessThan(17) // five levels since Phase 3 (four presets before: 13)
     expect(suiteSec(full) / 60).toBeLessThan(28)

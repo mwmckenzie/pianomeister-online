@@ -21,7 +21,7 @@ import {
   sameLookValues,
 } from './lookValues'
 
-const classic = BUILT_IN_LOOKS[0]!
+const classic = BUILT_IN_LOOKS.find((l) => l.id === 'builtin:classic')!
 const NOW = '2026-11-22T10:00:00.000Z'
 
 describe('LOOK_KEYS', () => {
@@ -162,9 +162,9 @@ describe('capturing and listing looks', () => {
     const mine = captureLook(DEFAULT_SETTINGS, 'a', 'Mine')
     const state = { active: 'a', saved: [mine] }
     const names = allLooks(state).map((l) => l.name)
-    expect(names[0]).toBe('Classic')
+    expect(names.slice(0, 2)).toEqual(['Default', 'Classic'])
     expect(names[names.length - 1]).toBe('Mine')
-    expect(names).toHaveLength(15)
+    expect(names).toHaveLength(16)
     expect(activeLook(state)).toBe(mine)
     expect(activeLook({ active: 'gone', saved: [] })).toBeNull()
   })
