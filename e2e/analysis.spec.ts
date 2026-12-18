@@ -225,3 +225,32 @@ test('@analysis with one session, only the bars; from the song details; nothing 
     0,
   )
 })
+
+test('@analysis measures take the menu colours; where early and late are drawn, nothing else is coloured', async ({
+  page,
+}) => {
+  // Orchid: Secondary is blue, the colour of early.
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'pianomeister.settings',
+      JSON.stringify({
+        version: 17,
+        settings: { appearance: { primary: '#D3A6FF', secondary: '#8AB4FF' } },
+      }),
+    ),
+  )
+  await openAnalysis(page, PRACTICE)
+  await page.getByTestId('analysis-passage').first().click()
+  const line = page.getByTestId('over-time-line').locator('.ln').first()
+  await expect(line).toHaveCSS('stroke', 'rgb(138, 180, 255)')
+  // The dots are early or late only; the middle marks white.
+  const bars = page.getByTestId('passage-bars')
+  const fills = await bars
+    .getByTestId('press-dot')
+    .evaluateAll((dots) => [...new Set(dots.map((d) => d.getAttribute('fill')))].sort())
+  expect(fills).toEqual(['#6393ea', '#d0853f'])
+  await expect(bars.locator('.mid').first()).toHaveCSS('stroke', 'rgb(255, 255, 255)')
+  // Loudness is a measure only: its dots take Secondary.
+  await page.getByTestId('analysis-lens').getByText('Loudness', { exact: true }).click()
+  await expect(bars.getByTestId('press-dot').first()).toHaveAttribute('fill', '#8AB4FF')
+})

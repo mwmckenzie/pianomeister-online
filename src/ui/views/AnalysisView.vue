@@ -7,7 +7,6 @@ import type { PassageSummary } from '@/core/analysis/PassageSummary'
 import type { SongReport } from '@/core/analysis/SongReport'
 import { oneColumn } from '@/core/layout/formFactorOf'
 
-import { ANALYSIS_COLOURS } from '../analysis/ANALYSIS_COLOURS'
 import { barsLabel } from '@/core/analysis/barsLabel'
 import { bookmarkInBrackets } from '@/core/analysis/bookmarkInBrackets'
 import { handsLabel } from '@/core/analysis/handsLabel'
@@ -277,7 +276,7 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
                   v-if="p.spreads.length >= 3"
                   :d="sparkline(p.spreads)"
                   fill="none"
-                  :stroke="ANALYSIS_COLOURS.data"
+                  :style="{ stroke: 'var(--secondary)' }"
                   stroke-width="2"
                 />
               </svg>
@@ -416,7 +415,7 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
                     :class="c.kept ? 'kept' : 'below'"
                     :style="
                       c.kept
-                        ? { background: ANALYSIS_COLOURS.data, opacity: cellOpacity(c.spread) }
+                        ? { background: 'var(--secondary)', opacity: cellOpacity(c.spread) }
                         : {}
                     "
                   />

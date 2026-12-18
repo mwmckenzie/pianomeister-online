@@ -4,9 +4,9 @@ import { computed } from 'vue'
 import type { MeasureId } from '@/core/analysis/MeasureId'
 import type { PassageReport } from '@/core/analysis/PassageReport'
 
-import { ANALYSIS_COLOURS as C } from './ANALYSIS_COLOURS'
 import { measureText } from './measureText'
 import type { OverTimeKind } from './OverTimeKind'
+import { useMenuColours } from './useMenuColours'
 
 /**
  * One of the passage page's views over time (milestone 18, round 1's catalogue), drawn from the
@@ -23,6 +23,9 @@ const props = defineProps<{
   readonly phone: boolean
 }>()
 
+const menu = useMenuColours()
+/** Today's, in the Primary colour, as Home and Stats mark today. */
+const isToday = (at: number) => new Date(at).toDateString() === new Date().toDateString()
 const DAY_MONTH = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
 const DAY_TIME = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -363,7 +366,7 @@ const small = computed(() =>
           :cx="hx(t.tempoPercent) + (((i * 7) % 9) - 4) * 1.6"
           :cy="hy(v)"
           r="3"
-          :fill="C.data"
+          :fill="menu.secondary"
           opacity="0.45"
         />
         <line
@@ -417,7 +420,7 @@ const small = computed(() =>
                 :x2="bx(f.middle + f.spread)"
                 :y1="j * 14 + 2"
                 :y2="j * 14 + 2"
-                :stroke="j ? C.data : '#7d88a1'"
+                :stroke="j ? '#e8ecf4' : '#7d88a1'"
                 stroke-width="6"
                 stroke-linecap="round"
                 :opacity="j ? 0.75 : 0.6"
@@ -428,7 +431,7 @@ const small = computed(() =>
         </g>
       </svg>
       <p v-if="periods" class="key">
-        <i class="g" />{{ periodNames[0] }} <i class="f" />{{ periodNames[1] }}<br />Bar: how far
+        <i class="g" />{{ periodNames[0] }} <i class="w" />{{ periodNames[1] }}<br />Bar: how far
         the middle half of your presses reaches either side. Dot: the middle one.
       </p>
       <p v-else class="key">Shows once there are two sessions of at least three loops.</p>
@@ -498,7 +501,7 @@ const small = computed(() =>
             :width="bw"
             :height="by(s.kept)"
             rx="2"
-            :fill="C.data"
+            :fill="i === sessions.length - 1 && isToday(s.at) ? menu.primary : menu.secondary"
             opacity="0.85"
           />
           <rect
@@ -582,12 +585,12 @@ svg {
 }
 .ln {
   fill: none;
-  stroke: #7ee0c3;
+  stroke: var(--secondary);
   stroke-width: 2px;
   stroke-linejoin: round;
 }
 .pt {
-  fill: #7ee0c3;
+  fill: var(--secondary);
   stroke: #0a0f1e;
   stroke-width: 2px;
 }
@@ -602,7 +605,7 @@ svg {
   stroke-width: 1.5px;
 }
 .ok {
-  fill: rgb(126 224 195 / 8%);
+  fill: rgb(var(--secondary-rgb) / 8%);
 }
 .key {
   margin: 4px 0 0;
@@ -622,7 +625,11 @@ svg {
 }
 .f,
 .s {
-  background: #7ee0c3;
+  background: var(--secondary);
+}
+/* The later period, where position means early or late: white, not a colour (Matt, round 5). */
+.w {
+  background: #e8ecf4;
 }
 .g {
   background: #7d88a1;

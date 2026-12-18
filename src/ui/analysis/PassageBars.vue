@@ -10,6 +10,7 @@ import type { ReportNote } from '@/core/analysis/ReportNote'
 import { ANALYSIS_COLOURS as C } from './ANALYSIS_COLOURS'
 import { divergeColour } from './divergeColour'
 import { mixColour } from './mixColour'
+import { useMenuColours } from './useMenuColours'
 import { timingLabel } from './timingLabel'
 
 /**
@@ -25,6 +26,12 @@ const props = defineProps<{
 }>()
 
 // Wide enough for a signed label: "−400 ms".
+const menu = useMenuColours()
+/** A measure's own colour, from dark to light: the menu's Secondary. */
+const shade = (t: number) =>
+  t < 0.5
+    ? mixColour('#0a0f1e', menu.value.secondary, 0.35 + t * 1.3)
+    : mixColour(menu.value.secondary, '#ffffff', (t - 0.5) * 1.1)
 const L = computed(() => (props.phone ? 46 : 58))
 const beats = computed(() => props.report.bars.reduce((n, b) => n + b.beats, 0))
 const minBeat = computed(() => (props.phone ? 22 : 30))
@@ -71,11 +78,11 @@ function fill(note: ReportNote): string {
       if (note.hand === 'right') return C.neutral
       return f?.together ? divergeColour(f.together.middle, 60) : C.faint
     case 'chords':
-      return f?.inChord ? C.data : C.faint
+      return f?.inChord ? menu.value.secondary : C.faint
     case 'loudness': {
       if (!f?.loudness) return 'transparent'
       const [lo, hi] = loudRange.value as [number, number]
-      return mixColour('#24463f', '#a5f3da', (f.loudness.middle - lo) / Math.max(1, hi - lo))
+      return shade((f.loudness.middle - lo) / Math.max(1, hi - lo))
     }
     case 'release':
       if (!f?.release) return 'transparent'
@@ -131,7 +138,15 @@ const dots = computed((): Dot[] => {
         return [{ x: at, y: py(v), colour: v < 0 ? C.early : C.late, hollow: false, recent }]
       }
       if (props.lens === 'loudness') {
-        return [{ x: at, y: vy(p.velocity[i] as number), colour: C.data, hollow: false, recent }]
+        return [
+          {
+            x: at,
+            y: vy(p.velocity[i] as number),
+            colour: menu.value.secondary,
+            hollow: false,
+            recent,
+          },
+        ]
       }
       const v = p.release[i]
       const kind = p.releaseKind[i]
@@ -199,7 +214,7 @@ const RP = computed(() => Math.max(5, Math.min(9, 190 / Math.max(1, props.report
 const chordRows = computed(() => props.report.chord?.rows ?? [])
 const chordMax = computed(() => Math.max(60, ...chordRows.value.flat()))
 const cx = (ms: number) => x(0) + (ms / chordMax.value) * Math.min(420, W.value - 10)
-const CHORD_SHADES = ['#4fa88f', '#7ee0c3', '#c9fff0', '#a5f3da', '#2f7d68']
+const CHORD_SHADES = computed(() => [0.3, 0.5, 0.8, 0.65, 0.15].map(shade))
 
 const panelH = computed(() =>
   props.lens === 'pedal'
@@ -510,15 +525,15 @@ const barNarrow = computed(() => Math.min(...props.report.bars.map(barWidth)) < 
 }
 .thin {
   fill: none;
-  stroke: rgb(126 224 195 / 22%);
+  stroke: rgb(var(--secondary-rgb) / 22%);
 }
 .thick {
   fill: none;
-  stroke: #7ee0c3;
+  stroke: var(--secondary);
   stroke-width: 2.5px;
 }
 .ped {
-  fill: rgb(126 224 195 / 38%);
+  fill: rgb(var(--secondary-rgb) / 38%);
 }
 .up {
   fill: #fff;
