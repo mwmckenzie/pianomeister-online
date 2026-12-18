@@ -1,4 +1,4 @@
-import type { PractisedHands } from '@/core/play/PractisedHands'
+import type { PractisedHands } from '../play/PractisedHands'
 
 /** "right hand", "left hand", "both hands". */
 export function handsLabel(hands: PractisedHands): string {

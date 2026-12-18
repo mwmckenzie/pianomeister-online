@@ -8,9 +8,9 @@ import type { SongReport } from '@/core/analysis/SongReport'
 import { oneColumn } from '@/core/layout/formFactorOf'
 
 import { ANALYSIS_COLOURS } from '../analysis/ANALYSIS_COLOURS'
-import { barsLabel } from '../analysis/barsLabel'
-import { bookmarkInBrackets } from '../analysis/bookmarkInBrackets'
-import { handsLabel } from '../analysis/handsLabel'
+import { barsLabel } from '@/core/analysis/barsLabel'
+import { bookmarkInBrackets } from '@/core/analysis/bookmarkInBrackets'
+import { handsLabel } from '@/core/analysis/handsLabel'
 import { LENS_INFO } from '../analysis/LENS_INFO'
 import { measureText } from '../analysis/measureText'
 import type { OverTimeKind } from '../analysis/OverTimeKind'
@@ -211,6 +211,18 @@ onMounted(() => {
   if (body.value !== null) observer.observe(body.value)
 })
 onBeforeUnmount(() => observer?.disconnect())
+// The phone's lens row: which of its ends have tabs out of sight.
+const lensRow = useTemplateRef<HTMLElement>('lensRow')
+const lensMore = ref({ left: false, right: false })
+function updateLensMore(): void {
+  const row = lensRow.value
+  if (row === null) return
+  lensMore.value = {
+    left: row.scrollLeft > 1,
+    right: row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+  }
+}
+watch([lensRow, width], () => requestAnimationFrame(updateLensMore))
 const tileWidth = computed(() => (phone.value ? width.value : width.value / 3 - 34))
 const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 34))
 </script>
@@ -312,7 +324,13 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
                 >
               </span>
             </p>
-            <div v-if="phone" class="lens-scroll">
+            <div
+              v-if="phone"
+              ref="lensRow"
+              class="lens-scroll"
+              :class="{ 'more-left': lensMore.left, 'more-right': lensMore.right }"
+              @scroll.passive="updateLensMore"
+            >
               <SegmentedControl
                 v-model="lens"
                 :options="lensOptions"
@@ -458,6 +476,26 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
 }
 .lens-scroll {
   overflow-x: auto;
+  /* Like the app's other scrolling rows: no scrollbar, the edge fades where more is hidden. */
+  scrollbar-width: none;
+}
+.lens-scroll::-webkit-scrollbar {
+  display: none;
+}
+.lens-scroll.more-right {
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}
+.lens-scroll.more-left {
+  mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent);
+}
+.lens-scroll.more-left.more-right {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 36px,
+    #000 calc(100% - 36px),
+    transparent
+  );
 }
 .lens-scroll :deep(.segmented) {
   flex-wrap: nowrap;

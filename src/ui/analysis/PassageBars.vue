@@ -24,7 +24,8 @@ const props = defineProps<{
   readonly phone: boolean
 }>()
 
-const L = computed(() => (props.phone ? 34 : 52))
+// Wide enough for a signed label: "−400 ms".
+const L = computed(() => (props.phone ? 46 : 58))
 const beats = computed(() => props.report.bars.reduce((n, b) => n + b.beats, 0))
 const minBeat = computed(() => (props.phone ? 22 : 30))
 const svgWidth = computed(() => Math.max(props.width, L.value + 16 + beats.value * minBeat.value))
@@ -208,6 +209,12 @@ const panelH = computed(() =>
       : PH.value,
 )
 const H = computed(() => top.value + panelH.value + 24)
+/** Signed, so the chart reads without its caption (Matt, round 4): −100 ms, on time, +100 ms. */
+function axisLabel(ms: number): string {
+  if (ms === 0)
+    return { release: 'in time', together: 'together' }[props.lens as string] ?? 'on time'
+  return `${ms < 0 ? '−' : '+'}${Math.abs(ms)} ms`
+}
 const axis = computed(() =>
   props.lens === 'release'
     ? [-400, -200, 0, 200, 400]
@@ -220,7 +227,8 @@ const axis = computed(() =>
 function barText(bar: number): readonly [string, string] {
   const f = byBar.value.get(bar)
   if (f === undefined) return ['', '']
-  const notPlayed = `${Math.round(f.notPlayed * 100)}% not played`
+  // "Not matched", never "not played": some were played, outside the window (Matt, round 4).
+  const notPlayed = `${Math.round(f.notPlayed * 100)}% not matched`
   const short = props.phone || barNarrow.value
   if (props.lens === 'pedal') {
     const through = loopsThrough.value.get(bar) ?? 0
@@ -355,7 +363,7 @@ const barNarrow = computed(() => Math.min(...props.report.bars.map(barWidth)) < 
             :y2="py(a)"
             :class="a === 0 ? 'zero' : 'grid'"
           />
-          <text :x="L - 4" :y="py(a) + 4" text-anchor="end" class="ax">{{ Math.abs(a) }}</text>
+          <text :x="L - 4" :y="py(a) + 4" text-anchor="end" class="ax">{{ axisLabel(a) }}</text>
         </g>
         <text :x="L - 4" :y="top - 6" text-anchor="end" class="ax">
           {{ lens === 'together' ? 'left 1st' : 'early' }}

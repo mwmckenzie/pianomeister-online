@@ -249,18 +249,40 @@ describe('topPractice and tempoProgress', () => {
     ).toEqual([null, 'b1'])
   })
 
-  it('takes the highest tempo per week on exactly that range, any setup', () => {
+  it('takes the highest tempo per week on exactly that passage, any other setup', () => {
     const loop = { startBar: 17, endBar: 32 }
     const records = [
       rec('2026-11-03T10:00:00Z', 5, { loop, tempoPercent: 70 }),
       rec('2026-11-04T10:00:00Z', 5, { loop, tempoPercent: 75, bookmarkId: null }),
       rec('2026-11-17T10:00:00Z', 5, { loop, tempoPercent: 85 }),
       rec('2026-11-18T10:00:00Z', 5, { loop: { startBar: 1, endBar: 4 }, tempoPercent: 120 }),
+      // Other hands: another passage.
+      rec('2026-11-18T10:30:00Z', 5, { loop, tempoPercent: 95, practising: 'left' }),
       rec('2026-11-18T11:00:00Z', 5, { loop, tempoPercent: 80 }),
     ]
-    expect(tempoProgress(records, 'minuet', loop, '2026-10-01', MONDAY, UTC)).toEqual([
-      { week: '2026-11-02', tempo: 75 },
-      { week: '2026-11-16', tempo: 85 },
+    const passage = { songId: 'minuet', loop, hands: 'both' } as const
+    expect(tempoProgress(records, passage, '2026-10-01', MONDAY, UTC)).toEqual([
+      { week: '2026-11-02', tempo: 75, keyboard: false },
+      { week: '2026-11-16', tempo: 85, keyboard: false },
+    ])
+  })
+
+  it('with the keyboard, counts only records with a time through kept, and says so', () => {
+    const loop = { startBar: 1, endBar: 4 }
+    const records = [
+      rec('2026-11-03T10:00:00Z', 5, { loop, tempoPercent: 60, practising: 'both', keptLoops: 3 }),
+      // Played along at full speed, but nothing kept: not reached (decision E).
+      rec('2026-11-04T10:00:00Z', 1, { loop, tempoPercent: 100, practising: 'both', keptLoops: 0 }),
+      rec('2026-11-10T10:00:00Z', 5, { loop, tempoPercent: 70 }),
+      rec('2026-11-11T10:00:00Z', 5, { loop, tempoPercent: 70, practising: 'both', keptLoops: 1 }),
+      // Connected but not recording: nothing to judge it by, so it counts.
+      rec('2026-11-17T10:00:00Z', 5, { loop, tempoPercent: 75, practising: 'both' }),
+    ]
+    const passage = { songId: 'minuet', loop, hands: 'both' } as const
+    expect(tempoProgress(records, passage, '2026-10-01', MONDAY, UTC)).toEqual([
+      { week: '2026-11-02', tempo: 60, keyboard: true },
+      { week: '2026-11-09', tempo: 70, keyboard: true },
+      { week: '2026-11-16', tempo: 75, keyboard: true },
     ])
   })
 })
@@ -289,7 +311,7 @@ describe('pickHighlights', () => {
   const loop = { startBar: 17, endBar: 32 }
   const title = (id: string) => ({ minuet: 'Minuet in G', canon: 'Canon in D' })[id] ?? id
 
-  it('puts a tempo rise first, then the favourite song, the top bookmark and the longest session', () => {
+  it('puts a tempo rise first, then the favourite song, the top passage and the longest session', () => {
     const records = [
       rec('2026-11-03T10:00:00Z', 20, { bookmarkId: 'b1', loop, tempoPercent: 70, plays: 4 }),
       rec('2026-11-17T10:00:00Z', 30, { bookmarkId: 'b1', loop, tempoPercent: 85, plays: 6 }),
@@ -306,18 +328,47 @@ describe('pickHighlights', () => {
     expect(highlights.map((h) => h.kind)).toEqual([
       'tempo',
       'favouriteSong',
-      'topBookmark',
+      'topPassage',
       'longestSession',
     ])
     const tempo = highlights[0]
     expect(tempo?.title.map((p) => p.text).join('')).toBe(
-      'B section went from 70% to 85% this month',
+      'Minuet in G, bars 17–32 (B section), went from 70% to 85% this month',
     )
-    expect(tempo?.detail).toBe('Minuet in G · 10 plays since 3 Nov')
+    expect(tempo?.detail).toBe('10 plays since 3 Nov')
     expect(tempo?.trend).toEqual([70, 85])
     expect(highlights[1]?.title.map((p) => p.text).join('')).toBe(
       'Your favourite this month: Minuet in G',
     )
+    expect(highlights[2]?.title.map((p) => p.text).join('')).toBe(
+      'Most practised this week: Minuet in G, bars 17–32 (B section)',
+    )
+  })
+
+  it('goes by passage: the hands named where they tell two apart, and only kept loops with the keyboard', () => {
+    const records = [
+      rec('2026-11-03T10:00:00Z', 20, { bookmarkId: null, loop, tempoPercent: 70 }),
+      rec('2026-11-17T10:00:00Z', 30, { bookmarkId: null, loop, tempoPercent: 85 }),
+      rec('2026-11-03T11:00:00Z', 5, { loop, tempoPercent: 50, practising: 'right', keptLoops: 2 }),
+      // Nothing kept at 100%: not a rise.
+      rec('2026-11-17T11:00:00Z', 5, {
+        loop,
+        tempoPercent: 100,
+        practising: 'right',
+        keptLoops: 0,
+      }),
+    ]
+    const titles = pickHighlights({
+      records,
+      bookmarks: [],
+      songTitle: title,
+      now: NOW,
+      weekStart: MONDAY,
+      timeZone: UTC,
+    })
+      .filter((h) => h.kind === 'tempo')
+      .map((h) => h.title.map((p) => p.text).join(''))
+    expect(titles).toEqual(['Minuet in G, bars 17–32, both hands, went from 70% to 85% this month'])
   })
 
   it('skips a rise under 5 points, and reports a time milestone passed this month', () => {

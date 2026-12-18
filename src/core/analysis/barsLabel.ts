@@ -1,4 +1,4 @@
-import type { LoopRange } from '@/core/transport/LoopRange'
+import type { LoopRange } from '../transport/LoopRange'
 
 /** "Bars 17–32", "Bar 5", or "Full song". */
 export function barsLabel(loop: LoopRange | null): string {

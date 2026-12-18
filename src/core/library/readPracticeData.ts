@@ -123,6 +123,7 @@ function toRecord(v: Rec): PlayRecord | null {
     ...(PRACTISED.includes(v.practising)
       ? { practising: v.practising as PractisedHands, silenced: v.silenced === true }
       : {}),
+    ...(isBar(v.keptLoops) ? { keptLoops: v.keptLoops } : {}),
     ...(SILENT.includes(v.youPlay) ? { youPlay: v.youPlay as SilentHands } : {}),
     ...(typeof v.temporary === 'boolean' ? { temporary: v.temporary } : {}),
   }

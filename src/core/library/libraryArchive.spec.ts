@@ -180,6 +180,10 @@ describe('library archive', () => {
       preRollBeats: 1,
       preRollMode: 'quiet',
       metronomeMode: 'always',
+      // Milestone 18: played along, and how many times through were kept.
+      practising: 'right',
+      silenced: false,
+      keptLoops: 3,
     }
     const current = readArchive(
       zipWith({
