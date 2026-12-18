@@ -314,3 +314,43 @@ Differences:
 - [ ] A pinned setting's own ↺ resets the pin for all looks.
 - [ ] By hand on the dev server, if you like: pick Study, change something, close the panel, switch to Classic and back, and reload. The change stays, and Reset to original clears it.
 - [ ] The edge-rim issue: roadmap item, or fix with this?
+
+## Round 3: the note edges at load, and the PR (2026-12-18)
+
+PR #73 is open. It merges before #71, which then moves its settings migration to 18.
+
+### The "edge rim" difference: a cage bug, fixed here
+
+**Round 2's description was wrong.** It isn't the colours or the rims, and it isn't tied to the colour set: starting on the old default set shows it too (725 pixels).
+
+![Before, fixed, and the difference](../design/fix-m9-look-editing/r3-note-edges.jpg)
+
+- **What a player saw:** where a hand cage's border runs along a note, the border's colour was drawn over the note's edge, and the cage's faint fill over the note. At 900 × 720: 726 pixels, at most 29 of 255 levels, so subtle. It lasted until any look setting was changed, and came back with each song.
+- **Cause:** notes are masked out of the cages (brief decision 115), but the masks were switched only when the settings were applied. Rolling's cages come from a worker after that, and nothing switched the masks on then.
+- **Why it's new:** shown pedal sections also ask for the masks, and the old defaults had them on. Default has them off. Players with pedal sections off already had the bug.
+- **Fix:** `syncStencil` in `Engine.ts` holds the mask switching, and also runs when the cages arrive. At load, 0 pixels now differ from the same set picked again.
+- **Tests:** a new `@cages` test (the masks are on from the cages' arrival). The two tests with a workaround lost it. All three fail with the fix taken out.
+
+### Two cage tests this branch had broken
+
+CI failed on two `@cages` tests, and so did I locally. The e2e seeds start on Default since round 2, which uses Rolling; the tests assumed By bar. Both are updated. Round 2's affected run didn't include `@cages`, so it missed them: `src/engine` now maps to `@cages` too in `scripts/e2e-affected.mjs`.
+
+### Checks
+
+- `npm run check`: passes, 1,763 unit tests. Counters: unchanged.
+- E2e, dev server: `@cages`, `@shortcuts` and `@midi`, 52 passed, plus the two colour tests. The full suite runs in CI on the PR.
+- **Benchmark,** Default's dense passage, engine ms / GPU ms, run 1 and run 2. The PC was in use, so read it as a rough check:
+
+  | GPU, CPU 4× | High                   | Balanced                | Lite                   |
+  | ----------- | ---------------------- | ----------------------- | ---------------------- |
+  | Before      | 7.54 / 9.7, 7.13 / 9.4 | 6.63 / 8.2, 5.72 / 7.1  | 3.85 / 8.3, 3.92 / 7.3 |
+  | Fixed       | 5.12 / 6.6, 6.96 / 9.6 | 3.85 / 6.1, 7.21 / 10.4 | 4.46 / 7.9, 4.59 / 9.9 |
+  | Draw calls  | 43 → 47                | 41 → 45                 | 24 → 28                |
+  - On a GPU: within the noise.
+  - On software WebGL at 1600 × 900, Lite goes from 117 to 167 ms a frame (median, both runs), because the masks are now drawn. Auto picks Minimal there, which has no masks.
+  - Round 2's draw calls for Default were without the masks. With them, Default is about level with the old defaults (Balanced 44 → 45, Lite 29 → 28).
+
+### For you to review
+
+- [ ] The Look tab on the production build.
+- [ ] The picture above.
