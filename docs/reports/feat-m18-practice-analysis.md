@@ -264,3 +264,102 @@ The other lenses, which the round 1 mockups showed in one picture (`measures.jpg
 - [ ] Each lens, and More comparisons.
 - [ ] The phone layout.
 - [ ] The wording of "A tempo holds within" in Settings → MIDI → Advanced.
+
+## Round 4 approved (2026-12-18)
+
+Approved, with the choices: the views follow the lens; your best is at the same tempo or faster; 30 days count back from the last loop; hands are named only where they decide; the bookmark name is left out on a phone; the session fix. Matt reviews the pictures separately; changes come as notes for round 6.
+
+**Design notes from Matt, folded into round 5:**
+
+1. **Keep the existing colours on Home and Stats.** I made no colour change. Those charts draw in the Primary and Secondary colours of Settings → Appearance. Every mockup and build picture comes from a fresh browser profile, so they show the defaults: green (#7EE0C3) with blue (#8AB4FF) for today. Your own app has your colours. This round changes no chart colour. The analysis page's green is fixed and doesn't follow the setting.
+2. **"not matched"**, never "not played", on the bar labels. Done.
+3. **The dot chart's axis is signed:** "−100 ms / on time / +100 ms" ("in time" for release, "together" for hands together). The gutter is a little wider to fit it. Done.
+4. **The lens tabs on a phone:** no scrollbar, and the edge fades where more tabs are hidden, at either end. Done.
+
+![The analysis page on a phone, round 4 and now](../design/m18/r5-analysis-notes.jpg)
+
+## Round 5: Home and Stats under the display rule (2026-12-18)
+
+**Done:**
+
+- Home and Stats name practice by passage: song, then bars, the bookmark's own name in brackets where there is room, and the hands only where they tell two passages apart.
+- Stats marks practice with the keyboard apart from practice without.
+- Tempo counts only kept loops with the keyboard (decision E).
+- The Home collision is fixed.
+
+### What changed
+
+- **Shared rules, in `src/core/analysis/`:**
+  - `passageLabel`;
+  - `handsDecide`: hands only where two passages share the song and bars;
+  - `passageBookmarkName`: the last record's bookmark; never Full song, a deleted bookmark or an app-made name;
+  - `barsLabel`, `bookmarkInBrackets` and `handsLabel`, moved here from the page.
+- **Records:**
+  - `PlayRecord.keptLoops`: a recorded record says how many times through were kept. The play log writes it with each save. It goes into backups (still format 1.9).
+  - `countsForTempo`: recorded, a tempo counts only with a time through kept.
+  - `withKeyboard`: a record with `practising`.
+- **Stats:**
+  - **Top passages** replaces "Top bookmarks" once a song is chosen, plus "Other setups" for records from before setups were kept.
+  - **Tempo progress** follows a passage: Song · Bars · Hands. Each week's point is filled when its best was with the keyboard and hollow without. A key under the chart and a "Practised" column in its table appear once there is keyboard practice. `tempoProgress` now takes a passage.
+- **Home:**
+  - **Pick up:** "Bars 17–32 (B section) · 85%".
+  - **Maybe next:** "Minuet in G · Bars 1–8 (name)". On a phone the name is left out.
+  - **The highlights go by passage:** "Minuet in G, bars 17–32 (B section), went from 70% to 85% this month", and "Most practised this week: Minuet in G, bars 17–32". The highlight kind `topBookmark` is now `topPassage`.
+  - **The collision:** the highlight and Maybe next are stacked in one column at the bottom instead of placed at fixed heights, so two lines of chips push the highlight up instead of reaching it.
+- **Brief:** decisions 94, 95, 96 and 98.
+
+### Build and mockup side by side
+
+Same size and state: 1280 × 720 (Stats 1280 × 900) at 1.5×, the e2e suite's example history, with the keyboard from 23 November, as in round 1.
+
+![Home](../design/m18/r5-home.jpg)
+
+- **The highlight** now has the bookmark's name, "(B section)" (decision F came after the mockup), so it takes two lines at this width. The stacked layout keeps it clear of the chips.
+- Otherwise the same: "Bars 17–32 (B section) · 85%" (the mockup had no brackets yet), the chips, and the rest of the page.
+
+![Home on a phone](../design/m18/r5-home-phone.jpg)
+
+On a phone, no difference: the bookmark's name is left out there.
+
+![Stats](../design/m18/r5-stats.jpg)
+
+- **Top passages** has the names in brackets: "Bars 17–32 (B section)", "Bars 33–48 (Left hand …)" (cut short by the row's width).
+- **A "Practice analysis" button** beside the song, from round 4.
+- **The tempo selector** names Song · Bars · Hands without the bookmark's name: there's no room in it.
+
+![Tempo progress as a table](../design/m18/r5-stats-table.jpg)
+
+The same, row by row.
+
+![Stats with your practice](../design/m18/r5-stats-real.jpg)
+
+**One difference:** tempo progress needs two weeks before it draws, as it always has. The mockup drew the single point to show the markers. Your backup has one day, so the build shows the empty state.
+
+### Choices that weren't in the instructions
+
+- **Milestone 17 records count as "without".** Nothing on them says the keyboard was connected; You play was stored either way. Your practice on 16 December therefore shows hollow points.
+- **Connected but not recording** (not calibrated, or recording off): the record counts as keyboard practice, and its tempo counts, as there is nothing to judge it by.
+- **Markers only once there is keyboard practice.** Someone who never plugs in a keyboard sees the chart as before: filled points, no key.
+- **Tempo** is shown on Pick up unless it is 100%.
+- **The highlights go by passage,** not by bookmark: a loop without a bookmark can be one now. The "most practised this week" highlight counts bars only, not the full song.
+- **The tempo selector's default** is the most recently practised passage.
+
+### Checks
+
+- `npm run check`: passes, 1,856 unit tests. New or changed:
+  - tempo progress by passage, with the hands, kept loops and the keyboard flag;
+  - the highlights by passage;
+  - the label rules;
+  - `keptLoops` through a backup.
+- `npm run test:e2e:affected`: 357 of 357 (chromium and polish), no retries.
+- **New e2e:**
+  - `@stats`: Top passages, with names and hands; the selector; filled and hollow points; a loop with the keyboard and nothing kept left out; the table's "Practised" column.
+  - `@welcome`: the Pick up line, the highlight and a shortened chip name; at 1100 px the highlight stays clear of two lines of chips.
+- **Updated:** the Home and Stats tests that read "B section went from…" and "Top bookmarks".
+- **Not checked:** a real keyboard.
+
+### For Matt to review
+
+- [ ] Home and Stats, with your own colours.
+- [ ] Milestone 17 records counted as "without".
+- [ ] Optional: practise a loop with the keyboard, then Stats → Minuet in G → tempo progress (a filled point next week).
