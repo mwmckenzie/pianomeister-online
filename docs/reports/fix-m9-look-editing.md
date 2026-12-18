@@ -162,3 +162,151 @@ The database write waits until a slider stops for 300 ms, so a drag isn't hundre
 - [ ] The pinned list hidden when empty.
 - [ ] Questions 1 to 7.
 - [ ] "Reset look settings": is there a case where it really deleted a look? If you have the steps, I'll reproduce it before the build.
+
+## Round 1 answers (2026-12-18)
+
+1. **↺ and Reset to original** go back to the look's own original:
+   - for a built-in, its shipped values;
+   - for your own look, the values it had when it was made (from the look it was saved from, or as imported), stored with it.
+
+   So your own looks also show "edited" and get Reset to original. A setting put back to its original drops out of "edited".
+
+2. The app's defaults become Default's values. Tests are updated, with the benchmark before and after.
+3. No look picked at the upgrade: "My look", picked, its original being what's on screen.
+4. Unsaved changes at the upgrade: what's on screen is kept.
+5. "7 Color Default" ships as a built-in colour set.
+6. Copy look and Export carry exactly what's on screen: pinned values are written in as the look's own values, and the pin itself is never written.
+7. Pins also apply over a playlist's look.
+
+Also: the pinned list is hidden while empty, and the tag on its own line on a phone is fine. Fix the phone overlap under "Saved in looks". Show the header for an edited own look, then build.
+
+## Round 2: the build (2026-12-18)
+
+### What changed
+
+- **Core** (`src/core/looks/`):
+  - `lookEditing.ts`, all pure:
+    - where a change goes (pin, built-in edits, own look);
+    - "edited";
+    - what's shown (pins written in);
+    - Reset to original;
+    - pin and unpin;
+    - adopting what's on screen at load;
+    - originals for looks from before;
+    - names freed from built-ins.
+  - `currentLook.ts` replaces `effectiveLook.ts`.
+  - `LookEdits` and `LookPins` replace `LookOverrides`, and `mergeLookEdits` replaces `mergeLookOverrides`.
+  - `setForAllLooks.ts` is gone.
+  - `Look.original` is new.
+- **Default:**
+  - `DEFAULT_LOOK_VALUES.ts` is your file, with "Keys you press (MIDI)" at its cyan. It's first in `BUILT_IN_LOOKS`, with `DEFAULT_LOOK_ID`.
+  - "7 Color Default" is a built-in note colour set (`sevenColour`).
+  - 63 registry defaults changed. A unit test holds every look setting's default equal to Default's value.
+- **Settings v17** (`loadSettings.ts`, `V16_LOOK_DEFAULTS.ts`):
+  - A look or store from before that lacks one of the changed keys gets its old default. This runs for files, localStorage, the database upgrade path, and saved looks the first time they're read.
+  - Overrides become pins.
+  - A pre-v17 store with no look picked gets "My look".
+  - A saved look named "Default" becomes "Default (2)".
+- **Store** (`settingsStore.ts`):
+  - Every change to a look setting goes through one `commit`. That excludes listening and the benchmark, where changes stay temporary.
+  - Saved looks are written 300 ms after a change stops, and on `pagehide`. On load, what's on screen is adopted, so a write cut short loses nothing.
+  - Picking a look, Reset to original and unpinning recompute the screen from the state.
+  - New: `pickLook`, `resetLook`, `pin`, `unpin`, `addPins`.
+- **UI:**
+  - `LookPicker`: no Save, Revert or "Export current settings"; Reset to original; Delete picks Default.
+  - New: `PinnedList`, `PinButton` (was `SetForAllButton`), `PinTag`.
+  - `PlayfieldSidebar` provides pinning. Its Look tab has no footer reset, and the tab note now scrolls with the content.
+  - Playlists and the Welcome card use the looks as shown, with pins written in.
+- **Backups:**
+  - Built-ins' edits keep the `lookOverrides` field.
+  - Pins go in an optional `lookPins`, so there's no new format version. Only settings not pinned here are added.
+- **Brief:**
+  - Decisions 121, 122 and 135 rewritten.
+  - Decision 22 points at Default.
+  - Decision 75 names edits and pins.
+
+### Decisions not in the instructions
+
+- **A pinned setting's own ↺ resets the pin** to the picked look's original value, for all looks. It's an explicit action on that setting. A group's reset, like Reset to original, skips pins.
+- **Save as new… from an edited built-in** keeps that built-in's edits. They were already saved, so nothing is lost. Reset to original clears them.
+- **"My look" only for stores from before v17.** A v17 store with no look picked (the app never writes one; the e2e seeds did) gets Default, keeping what's on screen as Default's edits.
+- **Note colours can't be pinned from its row.** It has its own row component, which had no "Set for all looks" either; unchanged.
+- **The phone overlap:**
+  - Nothing slid under the line. The scroll area began right under "Saved in looks", so a row scrolled half out of view was cut at its top edge and read as overlapping.
+  - The line now scrolls away with the content, on desktop too.
+  - I tried `overflow: clip` on the sheet first. It fixed nothing, so it's reverted.
+- **Version numbers:**
+  - #71 (m18) already uses settings version 17 with its own migration 16. Whichever merges second renumbers its step to 18.
+  - The backup format isn't bumped here, so it can't collide with #71's 1.9.
+
+### Mockup and build
+
+Same panel width, same pins (Bloom strength, Note names), same looks. Pixel diffs count pixels that differ by more than 24/255.
+
+![Header](../design/fix-m9-look-editing/r2-desktop-header.jpg)
+
+![Menus, list, pinned row](../design/fix-m9-look-editing/r2-desktop-menus.jpg)
+
+![Phone](../design/fix-m9-look-editing/r2-phone.jpg)
+
+Differences:
+
+- **The dots after section names** (135 and 180 pixels in the two header pairs: all of the difference):
+  - The mockup's compared against the app's defaults.
+  - The build's compare against the picked look's original, so only the section actually changed (Lines & glow) has one.
+  - Intended: the dot now means what "edited" means.
+- **The edited own look:** no mockup; shown here as asked. "Recital practice · edited" and Reset to original, as for a built-in.
+- **The list:** the build shows "Study · edited"; the mockup had nothing changed.
+- **The desktop pinned row** (36,430 pixels): a different scroll position. The mockup was scrolled to Effects, the build captured with the list on top. The row itself (lit icon, "All looks") matches.
+- **Phone, scrolled to the picker:** "Saved in looks…" scrolls away (the fix). Otherwise the same.
+
+### Checks
+
+- `npm run check`: passes, 1,763 unit tests. Lint: 0 errors, the same 31 warnings as main.
+- **New unit tests:**
+  - `lookEditing.spec.ts`, 14: Default equals the registry, where changes go, edited, originals, reset, pins, adopting the screen, old looks' originals, freed names.
+  - `settingsStore.spec.ts`, 10: autosave across switch and reload, ↺ to the original, Reset to original skipping a pin, pin and unpin, the v16 upgrades, Default always listed.
+  - Existing tests updated for Default's values and for the defaults an old store gets. They caught one bug in the new migration: an earlier step writes a missing key as `undefined`. Fixed.
+- **E2e (`test:e2e:affected`, chromium and polish):** see "Final e2e run" below.
+  - **New tests:**
+    - a pin: lit only while pinned, one value across looks, unpin restores each look's own;
+    - Reset to original skips a pin;
+    - Default first, Undo, changes kept across closing the panel and a switch;
+    - an own look's "edited" and Reset to original, the actions on one line, reload, delete picks Default;
+    - the v16 → v17 upgrade.
+  - **Seeds:** the chromium seeds are now at the current version, with exactly the render settings the old v6 seed became, minus bloom's three look settings. As v6 stores with no look, they had become "My look" on the old defaults, so tests weren't running what a new player gets.
+- **Counters:** unchanged (`--project=counters`, 1 passed).
+- **Benchmark,** the dense passage at every level. Before = main with the same cells added in a scratch build (drawing main's defaults); after = this branch, whose Default cells are in the full suite. Two runs each, run 1 / run 2:
+
+  | GPU, engine ms  | Ultra       | High        | Balanced    | Lite        | Minimal     |
+  | --------------- | ----------- | ----------- | ----------- | ----------- | ----------- |
+  | Before (old)    | 0.56 / 0.53 | 0.48 / 0.48 | 0.49 / 0.50 | 0.58 / 0.57 | 0.42 / 0.56 |
+  | After (Default) | 0.68 / 0.55 | 0.60 / 0.50 | 0.57 / 0.49 | 0.51 / 0.49 | 0.49 / 0.58 |
+  | Draw calls      | 48 → 45     | 46 → 43     | 44 → 41     | 29 → 24     | 21 → 20     |
+
+  | CPU 4×, engine ms | Ultra       | High        | Balanced    | Lite        | Minimal     |
+  | ----------------- | ----------- | ----------- | ----------- | ----------- | ----------- |
+  | Before (old)      | 2.81 / 2.57 | 2.02 / 2.51 | 2.34 / 2.41 | 1.94 / 1.95 | 1.74 / 1.78 |
+  | After (Default)   | 2.83 / 2.44 | 2.40 / 2.40 | 2.29 / 2.45 | 1.96 / 1.98 | 1.85 / 1.75 |
+  - Every cell held its cap (120 fps vsync, 30 at Lite and Minimal) with p95 8.4 / 33.5 ms. No note was late or lost.
+  - At CPU 4× both builds had one run with 0.7 % dropped at Minimal.
+  - **Floor** (no GPU, CPU 4×, 1280×720, Minimal, one run each): before 23 fps, p95 50.1 ms, 9.1 % dropped; after 28 fps, p95 41.7 ms, 0 % dropped.
+  - Read: no measurable cost; Default draws a few calls fewer.
+
+### Known issues
+
+- **Note edge rims at load** (engine, not changed here):
+  - Starting on any colour set but the old default, the note edge rims are drawn slightly differently at load than after the same set is picked again: about 725 pixels, a rim a touch lighter.
+  - It never showed before, because everyone started on the colours the engine starts with. Now every new player starts on "7 Color Default".
+  - Two tests (`visualPolish` note colours, `overview` piano roll) take their baseline after one recolouring, with a comment naming this.
+  - It's outside this fix's goal, so it's not fixed here. Proposed for the roadmap.
+- **Merging with #71:** the settings version (above).
+
+### For you to review
+
+- [ ] The build against the mockups, above; the dots meaning "edited".
+- [ ] The edited own look's header.
+- [ ] The phone: the line now scrolls away.
+- [ ] A pinned setting's own ↺ resets the pin for all looks.
+- [ ] By hand on the dev server, if you like: pick Study, change something, close the panel, switch to Classic and back, and reload. The change stays, and Reset to original clears it.
+- [ ] The edge-rim issue: roadmap item, or fix with this?
