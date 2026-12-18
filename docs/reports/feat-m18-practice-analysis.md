@@ -403,3 +403,10 @@ Under Orchid, blue appears in the dot chart only as early. The measure charts be
 - **New e2e (`@analysis`):** under Orchid, a line over time is Secondary; the dots are only early blue and late orange, with white middle marks; Loudness takes Secondary.
 
 **Round 6:** Matt practises on the Gram over the next days, exports a backup to Downloads, and says which bars and notes he expects to be weak before I look.
+
+**CI on `8bad832`:** green after re-running one shard. "@player Play before the samples are ready waits for them, then plays from where it is" (`player.spec.ts`) failed on both tries in shard 2:
+
+- **First try:** the samples loaded, but playback hadn't started before the test's 30 s limit.
+- **Retry:** the samples stopped at 28 of 29 within the 30 s, so the piano went to Basic.
+
+This branch doesn't touch sample loading. Run 4 times locally in CI mode at CPU 8×, it always passed. The re-run of that shard passed: 99 of 99. It's the first time this test has failed since the flake rule began, so it isn't in quarantine. If it fails again, it gets looked at: a sample that never arrives could be an app bug.
