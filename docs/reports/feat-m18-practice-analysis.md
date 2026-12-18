@@ -363,3 +363,42 @@ The same, row by row.
 - [ ] Home and Stats, with your own colours.
 - [ ] Milestone 17 records counted as "without".
 - [ ] Optional: practise a loop with the keyboard, then Stats → Minuet in G → tempo progress (a filled point next week).
+
+## Round 5 approved; the analysis page's colours (2026-12-18)
+
+Approved: the display rule on Home and Stats, the collision fix, the markers, and on the phone the signed axis, "not matched" and the fading tabs. "Bars 33–48 (Left hand …)" in Top passages is a bookmark's name ("Left hand alone"), cut short by the row's width; hands never go in brackets.
+
+**The analysis page now takes the menu colours, as Matt asked:**
+
+- **Marks that stand only for a measure use Secondary:**
+  - the lines and points over time;
+  - "last, the one before and your best";
+  - the tempo it holds at;
+  - note by note, then and now;
+  - loops kept;
+  - every measure;
+  - the sessions' squares and the song list's small lines;
+  - the Tempo, Pedal, Loudness and Chords lenses (Loudness and Chords in shades of it).
+- **Primary for today,** as Home and Stats do: today's session in "Loops below the minimum".
+- **Where early and late are drawn,** nothing else is coloured:
+  - the dot chart, the notes coloured by timing, Release and Hands together use only blue and orange, and greys and white;
+  - "One session against the other", whose position means early or late, now draws the later period in white, not Secondary.
+- Code: `useMenuColours`; `ANALYSIS_COLOURS` keeps only the fixed colours.
+- Brief: a sentence on colours in "The analysis page".
+
+Under Glacier (the default) and Orchid (yours, Secondary blue), your real takes:
+
+![The passage page](../design/m18/r5-colours-page.jpg)
+![Release](../design/m18/r5-colours-release.jpg)
+![Loudness](../design/m18/r5-colours-lenses.jpg)
+![More comparisons](../design/m18/r5-colours-more.jpg)
+
+Under Orchid, blue appears in the dot chart only as early. The measure charts below it are blue too, but each is a chart of its own, with its own key.
+
+**Checks:**
+
+- `npm run check`: passes, 1,856 unit tests.
+- `npm run test:e2e:affected`: 358 of 358 (chromium and polish), no retries.
+- **New e2e (`@analysis`):** under Orchid, a line over time is Secondary; the dots are only early blue and late orange, with white middle marks; Loudness takes Secondary.
+
+**Round 6:** Matt practises on the Gram over the next days, exports a backup to Downloads, and says which bars and notes he expects to be weak before I look.
