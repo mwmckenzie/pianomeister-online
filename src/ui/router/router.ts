@@ -49,6 +49,12 @@ export const router = createRouter({
       component: () => import('../views/PlaylistsView.vue'),
     },
     { path: '/stats', name: 'stats', component: () => import('../views/StatsView.vue') },
+    // The practice analysis (milestone 18): from the song's details, Stats and the player's menu.
+    {
+      path: '/analysis/:songId',
+      name: 'analysis',
+      component: () => import('../views/AnalysisView.vue'),
+    },
     // Developer tool, deliberately not linked from the player. Lazy so it stays out of the main bundle.
     { path: '/debug', name: 'debug', component: () => import('../views/DebugView.vue') },
   ],

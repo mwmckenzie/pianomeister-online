@@ -106,3 +106,122 @@ test('@analysis the debug page shows the measures of the takes, and keeps them',
   expect(await readStore(page, 'analyses')).toEqual(rows)
   expect(errors).toEqual([])
 })
+
+const DAY = 86_400_000
+/** Three days of the right hand, getting steadier and faster; then once both hands. */
+const PRACTICE = [
+  ...[60, 70, 80].map((tempoPercent, day) =>
+    practisedTake({
+      id: `right-${day}`,
+      startedAt: NOW + day * DAY,
+      loop: LOOP,
+      times: 6,
+      tempoPercent,
+      // Bar 3 late; the steadiness grows day by day.
+      play: (note, time) => ({
+        late: (note.bar === 3 ? 60 : 0) + (((note.midi + time) % 5) - 2) * (30 - day * 10),
+      }),
+    }),
+  ),
+  practisedTake({
+    id: 'both',
+    startedAt: NOW - DAY,
+    loop: LOOP,
+    times: 4,
+    practising: 'both',
+    play: (note) => ({ late: note.hand === 'left' ? 25 : 0 }),
+  }),
+]
+
+async function openAnalysis(page: Page, takes: Parameters<typeof asRows>[0]): Promise<void> {
+  await page.clock.setFixedTime(NOW + 3 * DAY)
+  await page.goto('./#/debug')
+  await expect(page.getByTestId('fixture-select')).toBeVisible()
+  await seedTakes(page, takes)
+  await page.goto(`./#/analysis/${SONG_IDS.minuet}`)
+}
+
+test('@analysis a song lists its passages; a passage shows its bars, notes and presses by lens', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(String(e)))
+  await openAnalysis(page, PRACTICE)
+  const rows = page.getByTestId('analysis-passage')
+  // The most recent first; the hands are named, as the bars are the same.
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(0)).toContainText('Bars 1–4 · right hand')
+  await expect(rows.nth(0)).toContainText('18 loops')
+  await expect(rows.nth(1)).toContainText('Bars 1–4 · both hands')
+
+  await rows.nth(0).click()
+  const bars = page.getByTestId('passage-bars')
+  await expect(bars).toHaveAttribute('data-lens', 'attack')
+  await expect(page.getByTestId('analysis-headline')).toContainText('attack spread at 80%')
+  await expect(page.getByTestId('analysis-headline')).toContainText('18 loops in 3 sessions')
+  // Bar 3 is late: its figure says so, and its notes are coloured late, not grey.
+  await expect(bars.getByTestId('bar-3').getByTestId('bar-figure')).toContainText('60 ms late')
+  await expect(bars.getByTestId('bar-1').getByTestId('bar-figure')).toContainText('on time')
+  const fills = await bars
+    .getByTestId('lens-note')
+    .evaluateAll((notes) => notes.map((n) => n.getAttribute('data-fill')))
+  expect(fills.every((f) => f !== null && f !== 'transparent')).toBe(true)
+  // One dot a press: up to 18 notes in each of 18 loops, less the few too late to match.
+  const dots = await bars.getByTestId('press-dot').count()
+  expect(dots).toBeGreaterThan(18 * 17)
+  expect(dots).toBeLessThanOrEqual(18 * 18)
+
+  await page.getByTestId('analysis-lens').getByText('Release', { exact: true }).click()
+  await expect(bars).toHaveAttribute('data-lens', 'release')
+  await expect(bars.getByTestId('bar-1').getByTestId('bar-figure')).toContainText('in time')
+  await page.getByTestId('analysis-lens').getByText('Tempo', { exact: true }).click()
+  await expect(bars.getByTestId('tempo-middle')).toBeVisible()
+  // Practising one hand: hands together isn't a lens.
+  await expect(page.getByTestId('analysis-lens').getByText('Hands together')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('@analysis every view over time draws, the first three and those behind More', async ({
+  page,
+}) => {
+  await openAnalysis(page, PRACTICE)
+  await page.getByTestId('analysis-passage').first().click()
+  for (const kind of ['line', 'best', 'holds']) {
+    await expect(page.getByTestId(`over-time-${kind}`)).toBeVisible()
+  }
+  // Steady enough at every tempo but the first: it holds at the fastest.
+  await expect(page.getByTestId('holds-at')).toContainText('Holds at 80%')
+  await expect(page.getByTestId('analysis-more')).toHaveCount(0)
+  await page.getByTestId('analysis-more-toggle').click()
+  for (const kind of ['period', 'pernote', 'holdline', 'below', 'small']) {
+    await expect(page.getByTestId(`over-time-${kind}`)).toBeVisible()
+  }
+  await expect(page.getByTestId('analysis-session')).toHaveCount(3)
+})
+
+test('@analysis with one session, only the bars; from the song details; nothing in the player', async ({
+  page,
+}) => {
+  await openAnalysis(page, PRACTICE.slice(3))
+  await page.getByTestId('analysis-passage').first().click()
+  await expect(page.getByTestId('analysis-few')).toContainText('Only 4 loops so far')
+  await expect(page.getByTestId('analysis-more-toggle')).toHaveCount(0)
+  await expect(page.getByTestId('over-time-line')).toHaveCount(0)
+  // Both hands: their lens is there, and the left lands 25 ms after the right.
+  await page.getByTestId('analysis-lens').getByText('Hands together', { exact: true }).click()
+  await expect(
+    page.getByTestId('passage-bars').getByTestId('bar-1').getByTestId('bar-figure'),
+  ).toContainText('left 25 ms after')
+
+  await page.goto('./#/library')
+  await page.getByTestId('song-row').filter({ hasText: 'Minuet in G' }).first().click()
+  await page.getByTestId('details-analysis').click()
+  await expect(page.getByTestId('analysis-passage')).toHaveCount(1)
+  await page.getByTestId('analysis-close').click()
+  await expect(page.getByTestId('analysis')).toHaveCount(0)
+  await page.goto('./#/')
+  await expect(page.getByTestId('hud-title')).toBeVisible()
+  await expect(page.locator('[data-testid^="analysis"], [data-testid="passage-bars"]')).toHaveCount(
+    0,
+  )
+})

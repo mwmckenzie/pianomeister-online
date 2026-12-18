@@ -6,6 +6,7 @@ export type AppDrawerItem =
   | 'bookmarks'
   | 'playlists'
   | 'stats'
+  | 'analysis'
   | 'playfield'
   | 'settings'
   | 'profile'

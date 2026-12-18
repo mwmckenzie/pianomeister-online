@@ -362,6 +362,13 @@ function close(): void {
           label="Song"
           data-testid="stats-song"
         />
+        <AppButton
+          v-if="songFilter !== ALL"
+          data-testid="stats-analysis"
+          @click="router.push({ name: 'analysis', params: { songId: songFilter } })"
+        >
+          Practice analysis
+        </AppButton>
         <span v-if="!phone" class="spacer" />
         <AppButton
           v-if="!phone"

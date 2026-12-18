@@ -69,6 +69,7 @@ const AREA_MAP = [
   ['src/ui/views/BookmarkManagerView.vue', ['@bookmarks']],
   ['src/ui/stats', ['@stats']],
   ['src/ui/views/StatsView.vue', ['@stats']],
+  ['src/ui/views/AnalysisView.vue', ['@analysis']],
   ['src/ui/welcome', ['@welcome']],
   ['src/ui/views/WelcomeView.vue', ['@welcome']],
   ['src/ui/router', ['@welcome', '@player']],

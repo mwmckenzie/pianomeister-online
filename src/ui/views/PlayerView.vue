@@ -480,6 +480,8 @@ async function openSong(songId?: string, bookmarkId: string | null = null): Prom
   }
   // The picker lists the whole library: load it now, so its keys work the moment it opens.
   if (!library.loaded) void library.refresh().catch(() => undefined)
+  // Asked for on the analysis page, which the player wasn't under.
+  if (calibration.waiting) void startCalibration()
 }
 
 /** A start-up time for the benchmark (milestone 11). */
@@ -1218,6 +1220,12 @@ function openStats(): void {
   void router.push({ name: 'stats' })
 }
 
+/** The practice analysis of the song loaded (milestone 18). */
+function openAnalysis(): void {
+  const songId = practice.songId
+  if (songId !== null) void router.push({ name: 'analysis', params: { songId } })
+}
+
 /** Welcome is shown over the player (m7-7 decision 12): the scene, paused, is its backdrop. */
 const onWelcome = computed(() => route.name === 'welcome')
 /** The loop editor too (brief decision 106), but playback keeps running under it. */
@@ -1530,6 +1538,9 @@ function goFromDrawer(item: AppDrawerItem): void {
       return
     case 'stats':
       openStats()
+      return
+    case 'analysis':
+      openAnalysis()
       return
     case 'playfield':
       toggleSidebar()
@@ -2298,6 +2309,13 @@ ${customHint}`
               :shortcut="shortcutLabel('openStats')"
               data-testid="menu-stats"
               @click="openStats"
+            />
+            <HudMenuButton
+              icon="analysis"
+              label="Practice analysis"
+              shortcut=""
+              data-testid="menu-analysis"
+              @click="openAnalysis"
             />
             <HudMenuButton
               icon="sliders"

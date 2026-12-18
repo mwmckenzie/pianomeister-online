@@ -21,11 +21,21 @@ export const useCalibrationStore = defineStore('calibration', () => {
   /** The last one's, until the tab closes. */
   const result = shallowRef<CalibrationResult | null>(null)
 
+  /** Asked for on another page: the player starts it once it's ready. */
+  const waiting = ref(false)
+
   function request(): void {
     requests.value++
   }
 
+  /** From a page that isn't over the player (the analysis): it opens, then calibrates. */
+  function requestOnPlayer(): void {
+    waiting.value = true
+    requests.value++
+  }
+
   function begin(): void {
+    waiting.value = false
     running.value = true
     landed.value = 0
     result.value = null
@@ -40,5 +50,5 @@ export const useCalibrationStore = defineStore('calibration', () => {
     midi.rememberCalibration({ offsetMs: found.offsetMs, spreadMs: found.spreadMs })
   }
 
-  return { requests, running, landed, result, request, begin, end }
+  return { requests, waiting, running, landed, result, request, requestOnPlayer, begin, end }
 })
