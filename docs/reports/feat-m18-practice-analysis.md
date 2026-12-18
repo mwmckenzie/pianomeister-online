@@ -410,3 +410,9 @@ Under Orchid, blue appears in the dot chart only as early. The measure charts be
 - **Retry:** the samples stopped at 28 of 29 within the 30 s, so the piano went to Basic.
 
 This branch doesn't touch sample loading. Run 4 times locally in CI mode at CPU 8×, it always passed. The re-run of that shard passed: 99 of 99. It's the first time this test has failed since the flake rule began, so it isn't in quarantine. If it fails again, it gets looked at: a sample that never arrives could be an app bug.
+
+## Main merged in; CI on `6913a8b` (2026-12-18)
+
+- **#72 merged into main** (`e7486f7`) and main merged into this branch (`6913a8b`). The fix only changes a test, "@player Play before the samples are ready". It failed on CI on `8bad832` because it ran out of time: it waited for the full piano, which nothing it checks needs (report: `docs/reports/fix-m14-play-before-samples-test.md`). On this run it took 4.2 s.
+- **`npm run check`:** passes, 1,856 unit tests.
+- **CI on `6913a8b`:** every check green on the first attempt, with one test needing a retry: "@looks a seek places note labels at once (no fades)" (`visualPolish.spec.ts`, polish, shard 4). Its first try timed out in `page.goto`, waiting for the page's load event; the retry passed in 16 s. It is the only retry of this test in the last 25 E2E runs, so this counts as its first flake and it is not quarantined.
