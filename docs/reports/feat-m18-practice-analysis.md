@@ -179,3 +179,88 @@ The app's own code on the second backup's takes, at 50 ms, gives the round 1 fig
 - [ ] The solo question above.
 - [ ] The Advanced settings' wording.
 - [ ] Optional: `#/debug`, choose a song you've practised since round 2, then "Analyse this song's takes".
+
+## Round 3 approved (2026-12-18)
+
+Approved as built, including the double press (the first press brightens; the analysis keeps the nearer one). **Solo without a keyboard:** it counts as both hands. Only a muted hand says which hand was practised (brief: "A passage"). The review-hands retry stays as it is, under the rule. `blob-report/` is now in `.gitignore`.
+
+## Round 4: the analysis page (2026-12-18)
+
+**Done:** `#/analysis/⟨song⟩` lists a song's passages; `?passage=⟨key⟩` opens one, with its bars and notes by lens, the presses as dots, the three first views over time, the five behind "More comparisons", and its sessions. **Every figure is worked out in the analysis worker:** it has a second job now, the report. The page sends it the takes' loop lines and their analyses, without the recorded input, and only draws what comes back.
+
+### What changed
+
+- **`src/core/analysis/`:** `reportSong` and `reportPassage` give everything the page shows (`SongReport`, `PassageReport`, `PassageSummary`). Helpers: `passageSessions`, which groups takes into sessions by the "New session after" setting; `passageGeometry`, which places notes in beats; `holdsAt`; `loopValues` and `groupValues`; the limits in `REPORT`. Tests are in `report.spec.ts`.
+- **The worker:** `WorkerJob` is analyse or report (`answerWorkerJob`, `answerReportRequest`). The client has `analyse` and `report`, and still does the work on the page where no worker runs. `analysisStore.report(song, passage)` waits for `idle()` as before.
+- **The page:** `views/AnalysisView.vue`, `analysis/PassageBars.vue` (the lenses), `analysis/OverTimeView.vue` (the eight views), with small helpers for labels and colours.
+- **Ways in:** "Practice analysis…" in the song's details, under Your playing, when there are takes. "Practice analysis" in Stats once a song is chosen, in the player's menu and in the phone's app drawer, for the song loaded. A new `analysis` icon.
+- **A new setting:** Settings → MIDI → Advanced → "A tempo holds within", 50 ms (20–150).
+- **Calibrate** on the page opens the player and starts calibrating once the player is ready (`calibrationStore.requestOnPlayer`).
+- **Brief:** a bullet for "The analysis page" in decision 142.
+
+### Build and mockup side by side
+
+Same size and state: 1280 × 1060 at 1.5×, your real takes (bars 1–4, right hand, 16 December).
+
+![The passage](../design/m18/r4-passage.jpg)
+
+Differences, checked by eye:
+
+- **The loop-by-loop line and "the tempo it holds at"** go to ±150, not ±100. One loop's spread is over 100 ms. The mockup cut it off at 110; the build shows it.
+- **"last 16 Dec"** instead of "last yesterday": the mockup was made on the 17th.
+- The mockup's tempo axis read "80% / 60%"; the build labels the two tempi played, 75% and 60%.
+- Nothing else differs: the bar figures, dots, middle lines, headline and sessions are the same numbers.
+
+![The phone](../design/m18/r4-phone.jpg)
+
+On the phone, the same two axis differences.
+
+![The song's passages](../design/m18/r4-song.jpg)
+
+The mockup also listed two full-song passages from your backup. The takes I loaded here are the four loop takes, so the build lists one passage.
+
+![Very little data](../design/m18/r4-little-data.jpg)
+
+One session: the mockup used its first 4 loops, the build its whole take of 8 loops. So no note is outlined; each has at least 3 presses.
+
+![More comparisons](../design/m18/r4-more.jpg)
+
+- **"Loops below the minimum"** puts the session times under the bars, not as text beside them.
+- **"One session against the other":** each bar reaches its middle ± the spread. The mockup drew the two quartiles, which needn't sit evenly around the middle. Hence "how far the middle half reaches either side" in the key.
+
+The other lenses, which the round 1 mockups showed in one picture (`measures.jpg`):
+
+![Release and tempo](../design/m18/r4-lenses.jpg)
+![Pedal and loudness](../design/m18/r4-lenses-2.jpg)
+
+### Choices that weren't in the instructions
+
+- **Sessions on the page follow the "New session after" setting**, like Stats. A take with nothing kept still starts a session, for the take after it. Without that, your 19:10 take had joined the 17:08 session: the empty 100% take just before it bridged the gap.
+- **The views over time follow the lens** where they have a measure (attack spread, release, tempo evenness, pedal changes, loudness evenness, hands together, chord spread). "The tempo it holds at", "Note by note" and "This month against the one before" stay with attack, as in the mockup.
+- **"Your best"** is the earlier session with the lowest attack spread, at the last session's tempo or faster.
+- **"This month against the one before"** counts the 30 days back from your last loop, not from today, so a break doesn't empty it. With too little in either 30 days, the last two sessions are compared ("One session against the other").
+- **The hands:** the passage page always names them; the song's list names them only when two passages share the bars.
+- **A long passage, or the full song,** scrolls sideways: a beat never gets narrower than 30 px (22 on a phone).
+- **"Calibrate again"** counts all of this song's loops since the last calibration, and shows from 6 loops with most of them below the minimum.
+- **A bookmark's name** comes from the last take of the passage. It's in brackets on desktop and left out on a phone (decision F's "space permitting").
+
+### Checks
+
+- `npm run check`: passes, 1,850 unit tests. New: the report (passages, sessions and the gap, an empty take, the comparisons, the tempo it holds at, the periods, the dots of the last 40 loops, the lenses, the calibration note) and the bookmark name.
+- `npm run test:e2e:affected`: 355 of 355 (chromium and polish), no retries.
+- **New e2e (`@analysis`)**, on made-up takes with the clock pinned:
+  - the song lists its passages;
+  - a lens colours the bars and notes, and the presses show as dots;
+  - all eight views over time draw;
+  - a single session shows only the bars;
+  - the page opens from the song's details;
+  - nothing of it appears in the player.
+- **Cost, on 1,008 loops** (your takes copied 42 times over 84 days), production build: the passage page opens in 305 ms the first time, analyses included, and in 189 ms from the cache. The main thread had no task over 50 ms. In Node the report itself takes 10 ms; it sends 371 KiB back.
+- **Not checked:** a real keyboard; the Calibrate button with a real keyboard (the hand-off to the player is new); frame times (nothing new runs in the player).
+
+### For Matt to review
+
+- [ ] `#/analysis/…` from the song's details of the Minuet in the Library, on your own takes.
+- [ ] Each lens, and More comparisons.
+- [ ] The phone layout.
+- [ ] The wording of "A tempo holds within" in Settings → MIDI → Advanced.
