@@ -119,7 +119,7 @@ function read(): Stored {
     return {
       settings,
       shortcuts: loadShortcuts(parsed),
-      looks: parsed === null ? NEW_PLAYER_LOOKS : withLookPicked(loadLooks(parsed), settings),
+      looks: parsed === null ? NEW_PLAYER_LOOKS : withLookPicked(loadLooks(parsed), settings, parsed),
       deviceClass,
       noteColourSets: loadColourSets(parsed),
       stages: loadStages(parsed),
@@ -137,16 +137,25 @@ function read(): Stored {
   }
 }
 
+/** The settings version from which a look is always picked (fix(m9)). */
+const LOOKS_ALWAYS_PICKED = 17
+
 /** A new player starts with the Default look, whose values are the defaults (fix(m9)). */
 const NEW_PLAYER_LOOKS: LooksState = { ...EMPTY_LOOKS, active: DEFAULT_LOOK_ID }
 
 /**
- * A look is always picked from fix(m9). A store with none (the list read "Defaults" or "Custom")
- * gets what's on screen as a saved look, "My look", picked, so nothing on screen changes; it
- * waits in localStorage until the database has it, as looks from before milestone 9.1 did.
+ * A look is always picked from fix(m9). A store from before then with none (the list read
+ * "Defaults" or "Custom") gets what's on screen as a saved look, "My look", picked, so nothing on
+ * screen changes; it waits in localStorage until the database has it, as looks from before
+ * milestone 9.1 did. A later store without one (the app never writes that) gets Default, and
+ * what's on screen is adopted into it once the looks are read.
  */
-function withLookPicked(looks: LooksState, settings: PlayerSettings): LooksState {
+function withLookPicked(looks: LooksState, settings: PlayerSettings, raw: unknown): LooksState {
   if (looks.active !== null) return looks
+  const version = (raw as { version?: unknown } | null)?.version
+  if (typeof version === 'number' && version >= LOOKS_ALWAYS_PICKED) {
+    return { ...looks, active: DEFAULT_LOOK_ID }
+  }
   const captured = captureLook(settings, crypto.randomUUID(), nextLookName(looks))
   const look: Look = { ...captured, original: captured.values }
   return { ...looks, active: look.id, saved: [...looks.saved, look] }

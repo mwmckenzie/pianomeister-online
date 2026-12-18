@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test'
 
-import { CHROMIUM_RENDER_V6 } from './pinnedQuality'
+import { CHROMIUM_RENDER } from './pinnedQuality'
+import { SETTINGS_VERSION } from '../src/core/settings/loadSettings'
 import { expect, test } from './fixtures'
 import { practiceHistory } from './practiceHistory'
 import { emulateSafeAreas } from './safeAreas'
@@ -28,8 +29,8 @@ async function seeded(page: Page): Promise<void> {
   await page.addInitScript(
     (value) => localStorage.setItem('pianomeister.settings', value),
     JSON.stringify({
-      version: 6,
-      settings: { render: CHROMIUM_RENDER_V6, appearance: { homeOnNewSession: false } },
+      version: SETTINGS_VERSION,
+      settings: { render: CHROMIUM_RENDER, appearance: { homeOnNewSession: false } },
     }),
   )
   await page.goto('./#/')

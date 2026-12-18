@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test'
 
 import { expect, test } from './fixtures'
-import { CHROMIUM_RENDER_V6 } from './pinnedQuality'
+import { CHROMIUM_RENDER } from './pinnedQuality'
+import { SETTINGS_VERSION } from '../src/core/settings/loadSettings'
 import {
   holdClock,
   nudge,
@@ -52,7 +53,7 @@ async function open(page: Page, look: 'default' | 'particles' = 'default'): Prom
   // Before the frame counter below, which then counts this clock's frames.
   await page.clock.install()
   await page.addInitScript(
-    ({ particles, render }) => {
+    ({ particles, render, version }) => {
       const raf = window.requestAnimationFrame.bind(window)
       let requests = 0
       window.requestAnimationFrame = (run) => {
@@ -65,12 +66,12 @@ async function open(page: Page, look: 'default' | 'particles' = 'default'): Prom
       localStorage.setItem(
         'pianomeister.settings',
         JSON.stringify({
-          version: 6,
+          version,
           settings: { effects, render, appearance: { homeOnNewSession: false } },
         }),
       )
     },
-    { particles: look === 'particles', render: CHROMIUM_RENDER_V6 },
+    { particles: look === 'particles', render: CHROMIUM_RENDER, version: SETTINGS_VERSION },
   )
   await page.goto('./#/?stats=1')
   await settled(page)

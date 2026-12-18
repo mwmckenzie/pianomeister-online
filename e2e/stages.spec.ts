@@ -109,40 +109,67 @@ test('@stages a stage is saved, picked again with Undo, and shows modified with 
   expect(errors).toEqual([])
 })
 
-test('@stages @looks Set for all looks sets every look, marks built-ins customised, and Undo puts them back', async ({
+test('@stages @looks a pin: lit only while pinned, the same value in every look; unpin gives each its own', async ({
   page,
 }) => {
   const errors = watchErrors(page)
   await openPlayer(page)
   await openTab(page, 'look')
+  await pickLook(page, 'Classic')
   await page.getByTestId('accordion-lines').click()
+  const classicGlow = await shown(page, 'lines-nowGlow').textContent()
+  const pin = page.getByTestId('setting-lines-nowGlow-pin')
+  const tag = page.getByTestId('setting-lines-nowGlow-all-looks')
+  const list = page.getByTestId('look-pins')
+  // Nothing pinned: dim, no tag, no list (fix(m9): it used to be lit whenever looks differed).
+  await expect(pin).toHaveAttribute('data-pinned', 'false')
+  await expect(tag).toBeHidden()
+  await expect(list).toBeHidden()
+
+  // Pinned, then changed: the change is the pin's, not Classic's.
+  await pin.click()
+  await expect(pin).toHaveAttribute('data-pinned', 'true')
   await nudgeSlider(page, 'lines-nowGlow', 3)
-  const forAll = page.getByTestId('setting-lines-nowGlow-for-all')
-  await expect(forAll).toHaveAttribute('data-differs', 'true')
-  await forAll.click()
-  const notice = page.getByText(/ set for \d+ looks$/)
-  await expect(notice).toBeVisible()
-  // Every look has it now: nothing left to set; Study is "customised".
-  await expect(forAll).toHaveAttribute('data-differs', 'false')
-  await expect(page.getByTestId('toast-undo')).toBeVisible()
+  const pinnedGlow = await shown(page, 'lines-nowGlow').textContent()
+  await expect(tag).toHaveText('All looks')
+  await expect(list).toBeVisible()
+  await expect(list.getByTestId('look-pin-value')).toHaveText(pinnedGlow ?? '')
 
-  // Undo (straight away, while the notice shows): every look and override as before.
-  await page.getByTestId('toast-undo').click()
-  await expect(forAll).toHaveAttribute('data-differs', 'true')
-  await page.getByTestId('look-select').click()
-  await expect(page.getByRole('option', { name: 'Study', exact: true })).toBeVisible()
-  await page.keyboard.press('Escape')
+  // Another look: the pinned value, still lit; Classic isn't "edited" by the pin or its change.
+  await pickLook(page, 'Study')
+  await expect(shown(page, 'lines-nowGlow')).toHaveText(pinnedGlow ?? '')
+  await expect(pin).toHaveAttribute('data-pinned', 'true')
+  await pickLook(page, 'Classic')
+  await expect(page.getByTestId('look-select')).not.toContainText('edited')
 
-  // Again, then Study picked: "customised", not modified; Reset to original clears it.
-  await forAll.click()
-  await page.getByTestId('look-select').click()
-  await expect(page.getByRole('option', { name: 'Study · customised' })).toBeVisible()
-  await page.getByRole('option', { name: 'Study · customised' }).click()
-  await expect(page.getByTestId('look-select')).toContainText('customised')
-  await expect(page.getByTestId('look-select')).not.toContainText('modified')
-  await page.getByTestId('look-menu').click()
+  // Unpinned from the list: Classic's own value again, the icon dim, the list gone.
+  await list.getByTestId('look-pin-remove').click()
+  await expect(shown(page, 'lines-nowGlow')).toHaveText(classicGlow ?? '')
+  await expect(pin).toHaveAttribute('data-pinned', 'false')
+  await expect(list).toBeHidden()
+  expect(errors).toEqual([])
+})
+
+test('@stages @looks Reset to original puts the look back but never a pinned setting', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openPlayer(page)
+  await openTab(page, 'look')
+  await pickLook(page, 'Study')
+  await page.getByTestId('accordion-lines').click()
+  const width = await shown(page, 'lines-nowWidth').textContent()
+  await nudgeSlider(page, 'lines-nowGlow', 3)
+  const pinnedGlow = await shown(page, 'lines-nowGlow').textContent()
+  await page.getByTestId('setting-lines-nowGlow-pin').click()
+  await nudgeSlider(page, 'lines-nowWidth', 4)
+  await expect(page.getByTestId('look-select')).toContainText('edited')
+
   await page.getByTestId('look-reset-original').click()
-  await expect(page.getByTestId('look-select')).not.toContainText('customised')
+  await expect(shown(page, 'lines-nowWidth')).toHaveText(width ?? '')
+  await expect(shown(page, 'lines-nowGlow')).toHaveText(pinnedGlow ?? '')
+  await expect(page.getByTestId('look-select')).not.toContainText('edited')
+  await expect(page.getByTestId('look-reset-original')).toBeHidden()
   expect(errors).toEqual([])
 })
 
