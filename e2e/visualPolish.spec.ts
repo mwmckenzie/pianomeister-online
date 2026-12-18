@@ -783,12 +783,6 @@ test('@looks note colours recolour the notes and the keys', async ({ page }) => 
     )
     .toBe('rolling')
   const palette = page.getByTestId('setting-notes-palette-control')
-  // The baseline after one recolouring: the edge rims drawn at load differ by a few hundred
-  // pixels from the same set recoloured (an engine issue found in fix(m9), in its report; it
-  // showed once the default set stopped being the engine's starting colours).
-  await choose(page, palette, 'Default')
-  await stableFrame(page)
-  await choose(page, palette, '7 Color Default')
   const before = await stableFrame(page)
   await choose(page, palette, 'Mono')
   await expect(setting(page, 'notes.paletteMono')).toBeVisible()

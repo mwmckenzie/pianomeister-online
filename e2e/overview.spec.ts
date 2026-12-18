@@ -373,12 +373,6 @@ test('@loop the piano roll follows the Note colours setting', async ({ page }) =
   await openSidebarSection(page, 'notes')
   await openStrip(page)
   const roll = page.getByTestId('overview-strip').getByTestId('roll')
-  // The baseline after one recolouring: the scene shows through the strip, and its note edge
-  // rims drawn at load differ slightly from the same set recoloured (an engine issue found in
-  // fix(m9), in its report).
-  const palette = page.getByTestId('setting-notes-palette-control')
-  await choose(page, palette, 'Default')
-  await choose(page, palette, '7 Color Default')
   await sceneAtRest(page)
   const before = await stillShot(roll)
   await choose(page, page.getByTestId('setting-notes-palette-control'), 'Mono')
