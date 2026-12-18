@@ -221,6 +221,22 @@ function withOldLookDefaults(settings: Raw): Raw {
   return out
 }
 
+/**
+ * The version whose shape a store has. Milestone 18's builds before it was renumbered stored
+ * their You play step as v17, without fix(m9)'s: those are v16 to the steps here (v18's then
+ * finds nothing left to do). Told by the hands practised, which no other v17 store has.
+ */
+export function storedVersion(raw: unknown): number | null {
+  if (!isRecord(raw) || typeof raw.version !== 'number') return null
+  const { settings, version } = raw
+  const early =
+    version === 17 &&
+    isRecord(settings) &&
+    isRecord(settings.midi) &&
+    settings.midi.practising !== undefined
+  return early ? 16 : version
+}
+
 /** Max pixel ratio's default before v14. */
 const OLD_MAX_PIXEL_RATIO = 2
 
@@ -318,7 +334,9 @@ export function loadShortcuts(raw: unknown): ShortcutOverrides {
  */
 export function loadLooks(raw: unknown): LooksState {
   if (!isKnownVersion(raw, 6)) return EMPTY_LOOKS
-  return readLooks(raw.looks, (values) => migrateLookValues(values, raw.version as number))
+  return readLooks(raw.looks, (values) =>
+    migrateLookValues(values, storedVersion(raw) ?? SETTINGS_VERSION),
+  )
 }
 
 /** The note colour sets (milestone 10.6): none before v11 or from a newer version. */
@@ -344,10 +362,8 @@ export function loadDeviceClass(raw: unknown, detected: DeviceClass): DeviceClas
  */
 export function loadSettings(raw: unknown, device: DeviceClass = 'desktop'): PlayerSettings {
   const defaults = defaultSettings(device)
-  if (!isRecord(raw) || typeof raw.version !== 'number' || !isRecord(raw.settings)) {
-    return defaults
-  }
-  let version = raw.version
+  let version = storedVersion(raw)
+  if (version === null || !isRecord(raw) || !isRecord(raw.settings)) return defaults
   let stored: Raw = raw.settings
   while (version < SETTINGS_VERSION) {
     const migrate = MIGRATIONS[version]

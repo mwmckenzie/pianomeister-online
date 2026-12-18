@@ -93,13 +93,16 @@ async function setPlayingAlong(
   await expect(page.getByTestId('settings-window')).toBeHidden()
 }
 
-/** Stored MIDI settings, from before the page opens. */
-const storeMidi = (page: Page, midi: object) =>
-  page.addInitScript((values) => {
-    const raw = JSON.parse(localStorage.getItem('pianomeister.settings') ?? '{}')
-    raw.settings = { ...raw.settings, midi: { ...raw.settings?.midi, ...values } }
-    localStorage.setItem('pianomeister.settings', JSON.stringify(raw))
-  }, midi)
+/** Stored MIDI settings, from before the page opens; `version`: of an older store. */
+const storeMidi = (page: Page, midi: object, version?: number) =>
+  page.addInitScript(
+    ([values, store]) => {
+      const raw = JSON.parse(localStorage.getItem('pianomeister.settings') ?? '{}')
+      raw.settings = { ...raw.settings, midi: { ...raw.settings?.midi, ...values } }
+      localStorage.setItem('pianomeister.settings', JSON.stringify({ ...raw, ...store }))
+    },
+    [midi, version === undefined ? {} : { version }] as const,
+  )
 
 test('@midi which hand is practised, and silencing it, apply while the keyboard is connected', async ({
   page,
@@ -570,8 +573,8 @@ test.describe('on a phone', () => {
   test('@midi @touch the hand practised shows in the song info, from a stored You play too', async ({
     page,
   }) => {
-    // Milestone 17's setting: that hand, silenced.
-    await storeMidi(page, { youPlay: 'left' })
+    // Milestone 17's setting, stored up to v17: that hand, silenced.
+    await storeMidi(page, { youPlay: 'left' }, 17)
     await fakeMidi(page, { picked: PIANO })
     await page.goto('./#/')
     await expect(page.getByTestId('hud-playing-along')).toHaveText(

@@ -14,6 +14,7 @@ import {
   loadStages,
   SETTINGS_VERSION,
   storedSettings,
+  storedVersion,
 } from './loadSettings'
 import { QUALITY_LEVELS } from './QUALITY_LEVELS'
 import { SETTINGS_REGISTRY as R } from './SETTINGS_REGISTRY'
@@ -623,8 +624,17 @@ describe('a v16 store through v17 (fix(m9)) and v18 (milestone 18) in one go', (
     expect(loadSettings(raw)).toEqual(settings)
   })
 
-  it("a v17 store from milestone 18's own builds (before the renumbering) keeps its hands", () => {
+  it("a v17 store from milestone 18's builds before the renumbering: v17's step runs, its hands stay", () => {
     const midi = { practising: 'left', silencePlayed: true, inputOffset: 50 }
-    expect(loadSettings({ version: 17, settings: { midi } }).midi).toMatchObject(midi)
+    const early = { version: 17, settings: { midi } }
+    expect(storedVersion(early)).toBe(16)
+    const settings = loadSettings(early)
+    expect(settings.midi).toMatchObject(midi)
+    expect(settings.lines.nowGlow).toBe(V16_LOOK_DEFAULTS['lines.nowGlow'])
+    // The live site's v17 store still has You play: v17's step doesn't run on it again.
+    const live = { version: 17, settings: { midi: { youPlay: 'left' } } }
+    expect(storedVersion(live)).toBe(17)
+    expect(loadSettings(live).lines.nowGlow).toBe(DEFAULT_SETTINGS.lines.nowGlow)
+    expect(loadSettings(live).midi).toMatchObject({ practising: 'left', silencePlayed: true })
   })
 })

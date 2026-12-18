@@ -206,6 +206,29 @@ describe('settings store: look editing (fix(m9))', () => {
     })
   })
 
+  it("upgrades a store from milestone 18's builds before the renumbering (v17 without pins)", async () => {
+    const { midi, ...rest } = withSetting(DEFAULT_SETTINGS, 'lines.nowGlow', 1.75)
+    localStorage.setItem(
+      'pianomeister.settings',
+      JSON.stringify({
+        version: 17,
+        settings: { ...rest, midi: { ...midi, practising: 'right', silencePlayed: true } },
+        looks: {
+          active: null,
+          saved: [],
+          overrides: { [STUDY]: { 'render.bloomStrength': 0.45 } },
+        },
+      }),
+    )
+    const store = useSettingsStore()
+    expect(activeLook(store.looks)?.name).toBe('My look')
+    expect(store.settings.lines.nowGlow).toBe(1.75)
+    expect(store.pins).toEqual({ 'render.bloomStrength': 0.45 })
+    expect(store.settings.midi).toMatchObject({ practising: 'right', silencePlayed: true })
+    const id = store.looks.active
+    await vi.waitFor(() => expect(storedPicks().look).toBe(id))
+  })
+
   it('always lists Default; deleting the picked saved look picks it', () => {
     const store = useSettingsStore()
     const mine = captureLook(store.settings, 'gone', 'Gone')
