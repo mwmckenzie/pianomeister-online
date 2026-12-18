@@ -56,7 +56,8 @@ import { clearProfileData } from './Profiles'
 import type { UploadFile } from './UploadFile'
 import type { UploadResult } from './UploadResult'
 import { factsFailureKey, refreshStaleFacts } from './refreshStaleFacts'
-import type { LookOverrides } from '@/core/looks/LookOverrides'
+import type { LookEdits } from '@/core/looks/LookEdits'
+import type { LookPins } from '@/core/looks/LookPins'
 import { writeAtOnce } from './writeAtOnce'
 
 /** appState key: the DETECTOR_VERSION whose background pass has finished. */
@@ -493,8 +494,9 @@ export class Library {
   async exportArchive(
     now = new Date(),
     noteColourSets: NoteColourSets = EMPTY_COLOUR_SETS,
-    lookOverrides: LookOverrides = {},
+    lookOverrides: LookEdits = {},
     includeTakes = true,
+    lookPins: LookPins = {},
   ): Promise<Uint8Array> {
     // Loaded on demand: the zip code is only needed for backups, not for playing.
     const [{ buildArchive }, { toLookFile }, { toStageFile }] = await Promise.all([
@@ -520,6 +522,7 @@ export class Library {
       noteColourSets,
       stages: toStageFile(stages),
       lookOverrides,
+      lookPins,
       exportedAt: now,
     })
   }
@@ -621,6 +624,7 @@ export class Library {
       colourSets,
       stagesAdded: await this.mergeStages(archive.document.stages, newId),
       lookOverrides: archive.document.lookOverrides ?? {},
+      lookPins: archive.document.lookPins ?? {},
       metaApplied: plan.metaApplied,
       metaKept: plan.metaKept,
       overridesApplied: plan.overridesApplied,

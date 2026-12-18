@@ -4,7 +4,8 @@ import { BUILT_IN_LOOKS } from './BUILT_IN_LOOKS'
 import { EMPTY_LOOKS } from './EMPTY_LOOKS'
 import type { Look } from './Look'
 import { LOOK_KEYS } from './LOOK_KEYS'
-import type { LookOverrides } from './LookOverrides'
+import type { LookEdits } from './LookEdits'
+import type { LookPins } from './LookPins'
 import type { LooksState } from './LooksState'
 import { readLookValues } from './readLookValues'
 
@@ -44,15 +45,37 @@ export function readLooks(
   return {
     active: typeof raw.active === 'string' ? raw.active : null,
     saved,
-    overrides: readLookOverrides(raw.overrides),
+    edits: readLookEdits(raw.edits),
+    // "Set for all looks" (milestone 11.6) wrote overrides; from fix(m9) they're pins.
+    pins: { ...pinsFromOverrides(readLookEdits(raw.overrides)), ...readLookPins(raw.pins) },
   }
 }
 
+/** Settings pinned for all looks (fix(m9)), each value validated like a look's. */
+export function readLookPins(raw: unknown): LookPins {
+  return isRecord(raw) ? readLookValues(raw) : {}
+}
+
 /**
- * The built-ins' overrides (milestone 11.6): only for built-in ids, each value validated like a
- * look's (unknown, stage and cost keys dropped, numbers clamped).
+ * Milestone 11.6's overrides as pins: "Set for all looks" gave every built-in the same value, so
+ * each setting in them is pinned at it (the first built-in's, when a reset left them apart; the
+ * screen's value is adopted once the state is read).
  */
-export function readLookOverrides(raw: unknown): LookOverrides {
+function pinsFromOverrides(overrides: LookEdits): LookPins {
+  const pins: Partial<Record<SettingKey, unknown>> = {}
+  for (const look of BUILT_IN_LOOKS) {
+    for (const [key, value] of Object.entries(overrides[look.id] ?? {})) {
+      if (!(key in pins)) pins[key as SettingKey] = value
+    }
+  }
+  return pins
+}
+
+/**
+ * Changes to built-in looks (milestone 11.6's overrides, fix(m9)'s edits): only for built-in ids,
+ * each value validated like a look's (unknown, stage and cost keys dropped, numbers clamped).
+ */
+export function readLookEdits(raw: unknown): LookEdits {
   if (!isRecord(raw)) return {}
   const builtIns = new Set(BUILT_IN_LOOKS.map((look) => look.id))
   const out: Record<string, Partial<Record<SettingKey, unknown>>> = {}

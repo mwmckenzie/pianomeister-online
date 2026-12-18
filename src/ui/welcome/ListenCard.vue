@@ -2,7 +2,7 @@
 import { computed, onMounted } from 'vue'
 
 import { lookSwatch } from '@/core/looks/lookSwatch'
-import { allLooks } from '@/core/looks/lookValues'
+import { shownLooks } from '@/core/looks/lookEditing'
 import type { Playlist } from '@/core/playlists/Playlist'
 import { recentPlaylists } from '@/core/playlists/recentPlaylists'
 import { resolvePlaylist } from '@/core/playlists/resolvePlaylist'
@@ -23,7 +23,8 @@ const library = useLibraryStore()
 const settings = useSettingsStore()
 const actions = usePlaylistActions()
 
-const looks = computed(() => new Map(allLooks(settings.looks).map((l) => [l.id, l])))
+// As playlists show them: with their changes, under the pins (fix(m9)).
+const looks = computed(() => new Map(shownLooks(settings.looks).map((l) => [l.id, l])))
 const durations = computed(
   () => new Map(library.entries.map((e) => [e.songId, { durationSec: e.facts.durationSeconds }])),
 )

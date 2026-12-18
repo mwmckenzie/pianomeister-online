@@ -8,11 +8,31 @@ import { isCustomSetId } from '@/core/color/isNoteColourSetId'
 import type { NoteColourSets } from '@/core/color/NoteColourSets'
 import type { SavedColours } from '@/core/color/SavedColours'
 import { savedColoursOf } from '@/core/color/savedColoursOf'
+import { DEFAULT_LOOK_ID } from '@/core/looks/DEFAULT_LOOK_ID'
 import { EMPTY_LOOKS } from '@/core/looks/EMPTY_LOOKS'
 import type { Look } from '@/core/looks/Look'
+import {
+  adoptScreen,
+  originalValues,
+  pinValues,
+  resetToOriginal,
+  shownLook,
+  unpinKeys,
+  withFreeNames,
+  withOriginal,
+  writeLookValues,
+} from '@/core/looks/lookEditing'
+import type { LookPins } from '@/core/looks/LookPins'
 import { LOOK_KEYS } from '@/core/looks/LOOK_KEYS'
+import {
+  activeLook,
+  captureLook,
+  lookSettings,
+  lookValue,
+  nextLookName,
+  sameSettingValue,
+} from '@/core/looks/lookValues'
 import { linkedLookKeys } from '@/core/looks/linkedLookKeys'
-import { resetToOriginal, setForAllLooks } from '@/core/looks/setForAllLooks'
 import { EMPTY_STAGES } from '@/core/stages/EMPTY_STAGES'
 import { migrateLooksToStages } from '@/core/stages/migrateLooksToStages'
 import type { Stage } from '@/core/stages/Stage'
@@ -47,9 +67,9 @@ import {
 import type { PlayerSettings } from '@/core/settings/PlayerSettings'
 import type { SettingGroup } from '@/core/settings/SettingGroup'
 import {
-  changedCount as countChanged,
   resetGroup as resetGroupValues,
   restoreValues,
+  settingGroupKeys,
   type SettingValues,
 } from '@/core/settings/settingGroups'
 import type { SettingKey } from '@/core/settings/SettingKey'
@@ -67,8 +87,11 @@ const STORAGE_KEY = 'pianomeister.settings'
 /** Under a listening overlay, what stays the user's own: the look's and the stage's keys. */
 const OVERLAID = [...LOOK_KEYS, ...STAGE_KEYS]
 
-/** What Undo of "Set for all looks" puts back (milestone 11.6). */
-type SetForAllUndo = ReturnType<typeof setForAllLooks>['undo']
+/** Look settings, for "is this key a look's" (fix(m9)). */
+const LOOK_KEY_SET: ReadonlySet<SettingKey> = new Set(LOOK_KEYS)
+
+/** How long a look's database write waits for more changes (a slider being dragged). */
+const SAVE_DELAY_MS = 300
 
 /** The picked stage and the saved stages (milestone 11.6). */
 interface StagesList extends StagesState {
@@ -92,10 +115,11 @@ function read(): Stored {
     const raw = localStorage.getItem(STORAGE_KEY)
     const parsed: unknown = raw === null ? null : JSON.parse(raw)
     const deviceClass = loadDeviceClass(parsed, detected)
+    const settings = loadSettings(parsed, deviceClass)
     return {
-      settings: loadSettings(parsed, deviceClass),
+      settings,
       shortcuts: loadShortcuts(parsed),
-      looks: loadLooks(parsed),
+      looks: parsed === null ? NEW_PLAYER_LOOKS : withLookPicked(loadLooks(parsed), settings),
       deviceClass,
       noteColourSets: loadColourSets(parsed),
       stages: loadStages(parsed),
@@ -105,12 +129,27 @@ function read(): Stored {
     return {
       settings: defaultSettings(detected),
       shortcuts: {},
-      looks: EMPTY_LOOKS,
+      looks: NEW_PLAYER_LOOKS,
       deviceClass: detected,
       noteColourSets: EMPTY_COLOUR_SETS,
       stages: EMPTY_STAGES,
     }
   }
+}
+
+/** A new player starts with the Default look, whose values are the defaults (fix(m9)). */
+const NEW_PLAYER_LOOKS: LooksState = { ...EMPTY_LOOKS, active: DEFAULT_LOOK_ID }
+
+/**
+ * A look is always picked from fix(m9). A store with none (the list read "Defaults" or "Custom")
+ * gets what's on screen as a saved look, "My look", picked, so nothing on screen changes; it
+ * waits in localStorage until the database has it, as looks from before milestone 9.1 did.
+ */
+function withLookPicked(looks: LooksState, settings: PlayerSettings): LooksState {
+  if (looks.active !== null) return looks
+  const captured = captureLook(settings, crypto.randomUUID(), nextLookName(looks))
+  const look: Look = { ...captured, original: captured.values }
+  return { ...looks, active: look.id, saved: [...looks.saved, look] }
 }
 
 function write(stored: Stored): void {
@@ -226,7 +265,12 @@ export const useSettingsStore = defineStore('settings', () => {
     write({
       settings: benchBase.value ?? ownSettings(),
       shortcuts: shortcuts.value,
-      looks: { active: looks.value.active, saved: unmoved, overrides: looks.value.overrides ?? {} },
+      looks: {
+        active: looks.value.active,
+        saved: unmoved,
+        edits: looks.value.edits ?? {},
+        pins: looks.value.pins ?? {},
+      },
       deviceClass,
       noteColourSets: noteColourSets.value,
       stages: { active: stages.value.active },
@@ -258,9 +302,14 @@ export const useSettingsStore = defineStore('settings', () => {
       const [saved, savedStageList] = await Promise.all([savedLooks().list(), savedStages().list()])
       looks.value = { ...looks.value, saved }
       stages.value = { ...stages.value, saved: savedStageList }
+      // fix(m9): looks from before it get their original; the state takes what's on screen (a
+      // change whose write didn't finish, or the upgrade's "keep what's on screen").
+      const fixed = withFreeNames(saved.map(withOriginal))
+      setLooks(adoptScreen({ ...looks.value, saved: fixed }, ownSettings(), deviceClass))
     } catch (error) {
       // No database (private mode, blocked storage): looks stay as read for this session.
       console.error('Looks could not be loaded', error)
+      looks.value = adoptScreen(looks.value, ownSettings(), deviceClass)
     }
   }
   void reloadLooks()
@@ -311,26 +360,61 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   function set<K extends SettingKey>(key: K, value: SettingValue<K>): void {
-    settings.value = withSetting(settings.value, key, value)
+    commit(withSetting(settings.value, key, value))
+  }
+
+  /**
+   * Puts settings on screen and saves the look settings among them where they belong (fix(m9),
+   * autosave): a pinned one into its pin, the others into the picked look. Not while a playlist
+   * or the benchmark shows its own look: changes there are temporary.
+   */
+  function commit(next: PlayerSettings): void {
+    const before = settings.value
+    settings.value = next
+    if (overlayBase.value !== null || benchBase.value !== null) return
+    const changed = new Map(
+      LOOK_KEYS.filter(
+        (key) => JSON.stringify(readSetting(before, key)) !== JSON.stringify(readSetting(next, key)),
+      ).map((key) => [key, readSetting(next, key)]),
+    )
+    if (changed.size === 0) return
+    setLooks(writeLookValues(looks.value, changed, deviceClass), { soon: true })
+  }
+
+  /**
+   * What a setting's reset goes back to: a look setting, the picked look's original value
+   * (fix(m9)); any other, its default (Auto's level's for a detail under Auto).
+   */
+  function resetValue(key: SettingKey): unknown {
+    const look = LOOK_KEY_SET.has(key) ? pickedOriginal() : null
+    if (look !== null) return lookValue(look, key, deviceClass)
+    return autoDetail(key) ?? readSetting(defaultSettings(deviceClass), key)
+  }
+
+  /** The picked look as it was made (its original values), or null without one. */
+  function pickedOriginal(): Look | null {
+    const look = activeLook(looks.value)
+    return look === null ? null : { ...look, values: originalValues(look) }
   }
 
   function isDefault(key: SettingKey): boolean {
+    if (LOOK_KEY_SET.has(key) && pickedOriginal() !== null) {
+      return sameSettingValue(key, readSetting(settings.value, key), resetValue(key))
+    }
     return isDefaultValue(key, readSetting(asSeen(), key), deviceClass)
   }
 
   function reset(key: SettingKey): void {
-    const auto = autoDetail(key)
-    settings.value = withSetting(
-      settings.value,
-      key,
-      (auto ?? readSetting(defaultSettings(deviceClass), key)) as never,
-    )
+    commit(withSetting(settings.value, key, resetValue(key) as never))
   }
 
-  /** Resets a section, tab or the sidebar; returns the replaced values for Undo. */
+  /**
+   * Resets a section, tab or the sidebar; returns the replaced values for Undo. Look settings go
+   * back to the picked look's original, except pinned ones (a pin always wins; fix(m9)).
+   */
   function resetGroup(group: SettingGroup): SettingValues {
-    const { settings: next, previous } = resetGroupValues(settings.value, group, deviceClass)
-    settings.value = next
+    const { settings: reset, previous } = resetGroupValues(settings.value, group, deviceClass)
+    let next = reset
     // Under Auto, a reset detail takes Auto's level's value, not High's (the default).
     if (next.render.quality === 'auto') {
       const cost = QUALITY_LEVELS[autoBase.value].cost
@@ -338,17 +422,28 @@ export const useSettingsStore = defineStore('settings', () => {
       for (const key of Object.keys(cost) as (keyof QualityCost)[]) {
         if (previous.has(`render.${key}` as SettingKey)) render[key] = cost[key]
       }
-      settings.value = { ...next, render: render as PlayerSettings['render'] }
+      next = { ...next, render: render as PlayerSettings['render'] }
     }
+    const pins = looks.value.pins ?? {}
+    const lookKeys = [...previous.keys()].filter((key) => LOOK_KEY_SET.has(key))
+    next = restoreValues(
+      next,
+      new Map(
+        lookKeys.map((key) => [key, key in pins ? previous.get(key) : resetValue(key)] as const),
+      ),
+    )
+    commit(next)
     return previous
   }
 
   function restore(values: SettingValues): void {
-    settings.value = restoreValues(settings.value, values)
+    commit(restoreValues(settings.value, values))
   }
 
   function changedCount(group: SettingGroup): number {
-    return countChanged(asSeen(), group, deviceClass) + changedSets(group)
+    const pins = looks.value.pins ?? {}
+    const changed = settingGroupKeys(group).filter((key) => !(key in pins) && !isDefault(key))
+    return changed.length + changedSets(group)
   }
 
   /** Built-in colour sets changed by the player count in Appearance and its section. */
@@ -372,19 +467,21 @@ export const useSettingsStore = defineStore('settings', () => {
   function restoreEverywhere(change: (notes: PlayerSettings['notes']) => SettingValues): void {
     const base = overlayBase.value
     if (base !== null) overlayBase.value = restoreValues(base, change(base.notes))
-    settings.value = restoreValues(settings.value, change(settings.value.notes))
+    commit(restoreValues(settings.value, change(settings.value.notes)))
   }
 
   /** Picks the set the playfield uses, with the copy its look carries. */
   function chooseColourSet(id: NoteColourSetId): void {
     const { paletteSaved } = settings.value.notes
     const saved = savedColoursOf(noteColourSets.value, id, paletteSaved)
-    settings.value = restoreValues(
-      settings.value,
+    commit(
+      restoreValues(
+        settings.value,
       new Map<SettingKey, unknown>([
         ['notes.palette', id],
-        ['notes.paletteSaved', saved],
-      ]),
+          ['notes.paletteSaved', saved],
+        ]),
+      ),
     )
   }
 
@@ -451,21 +548,52 @@ export const useSettingsStore = defineStore('settings', () => {
     settings.value = next
   }
 
+  /** Saved looks waiting for their database write (autosave, fix(m9)), by id. */
+  const pendingLooks = new Map<string, Look>()
+  let pendingTimer: ReturnType<typeof setTimeout> | null = null
+
+  function flushLooks(): void {
+    if (pendingTimer !== null) clearTimeout(pendingTimer)
+    pendingTimer = null
+    const looksToWrite = [...pendingLooks.values()]
+    pendingLooks.clear()
+    for (const look of looksToWrite) {
+      savedLooks()
+        .put(look)
+        .catch((error: unknown) => console.error('Look not saved', error))
+    }
+  }
+  // Closing the tab mid-drag still writes; and a reload adopts what's on screen anyway.
+  addEventListener('pagehide', flushLooks)
+
   /**
-   * Replaces the looks state (pick, save, rename, delete, import, and Undo of each); saved looks
-   * that changed are written to the database and removed ones deleted. A pick of a look still
-   * being written waits for its write (fix(m9.1)): the pick is stored in localStorage at once,
-   * so a reload before the database had the look left the pick pointing at nothing ("Custom").
+   * Replaces the looks state (pick, save, rename, delete, import, autosave, and Undo of each);
+   * saved looks that changed are written to the database and removed ones deleted. A pick of a
+   * look still being written waits for its write (fix(m9.1)): the pick is stored in localStorage
+   * at once, so a reload before the database had the look left the pick pointing at nothing.
+   * `soon` (autosave): the writes wait until changes stop for a moment.
    */
-  function setLooks(next: LooksState): void {
+  function setLooks(next: LooksState, options: { readonly soon?: boolean } = {}): void {
     const before = new Map(looks.value.saved.map((look) => [look.id, look]))
     const after = new Set(next.saved.map((look) => look.id))
     const changed = next.saved.filter((look) => before.get(look.id) !== look)
+    const removed = [...before.keys()].filter((id) => !after.has(id))
+    for (const id of [...changed.map((look) => look.id), ...removed]) pendingLooks.delete(id)
+    if (options.soon === true) {
+      for (const look of changed) pendingLooks.set(look.id, look)
+      if (pendingTimer !== null) clearTimeout(pendingTimer)
+      pendingTimer = setTimeout(flushLooks, SAVE_DELAY_MS)
+      looks.value = next
+      void Promise.all(removed.map((id) => savedLooks().delete(id))).catch((error: unknown) =>
+        console.error('Looks not saved', error),
+      )
+      return
+    }
     const writes = [
       ...changed.map((look) => savedLooks().put(look)),
-      ...[...before.keys()].filter((id) => !after.has(id)).map((id) => savedLooks().delete(id)),
+      ...removed.map((id) => savedLooks().delete(id)),
     ]
-    const held = changed.some((look) => look.id === next.active)
+    const held = changed.some((look) => look.id === next.active && !before.has(look.id))
     const waiting = looks.value.active
     looks.value = held ? { ...next, active: waiting } : next
     void Promise.all(writes)
@@ -478,44 +606,91 @@ export const useSettingsStore = defineStore('settings', () => {
       .catch((error: unknown) => console.error('Looks not saved', error))
   }
 
+  /** The screen a looks state gives: its picked look, with its changes, under the pins. */
+  function screenOf(state: LooksState): PlayerSettings {
+    const look = activeLook(state)
+    if (look === null) return settings.value
+    return lookSettings(settings.value, shownLook(look, state), deviceClass)
+  }
+
+  /** Replaces the looks state and shows it (a pick, a reset, an unpin, and Undo of each). */
+  function showLooks(next: LooksState): void {
+    setLooks(next)
+    settings.value = screenOf(next)
+  }
+
+  /** Picks a look; returns what Undo needs (the look picked before). */
+  function pickLook(id: string): string | null {
+    const before = looks.value.active
+    showLooks({ ...looks.value, active: id })
+    return before
+  }
+
   /**
-   * "Set for all looks" (milestone 11.6, brief decision 135): the setting on screen, with the
-   * keys that go with it, into every saved look and, as overrides, every built-in. Returns how
-   * many looks it set and what Undo needs.
+   * Reset to original (fix(m9)): the look as it was made, pins kept; returns Undo, which puts the
+   * look's changes back as they were (nothing else).
    */
-  function setForAll(key: SettingKey): { readonly count: number; readonly undo: SetForAllUndo } {
+  function resetLook(id: string): () => void {
+    const before = looks.value
+    showLooks(resetToOriginal(before, id))
+    return () => {
+      const now = looks.value
+      const look = before.saved.find((l) => l.id === id)
+      const edits: Record<string, LooksState['saved'][number]['values']> = { ...now.edits }
+      const entry = before.edits?.[id]
+      if (entry === undefined) delete edits[id]
+      else edits[id] = entry
+      showLooks({
+        ...now,
+        edits,
+        saved: now.saved.map((l) => (l.id === id && look !== undefined ? look : l)),
+      })
+    }
+  }
+
+  /** The settings pinned for all looks (fix(m9)). */
+  const pins = computed<LookPins>(() => looks.value.pins ?? {})
+
+  /**
+   * Pins a setting for all looks at its value on screen, with the settings that go with it (a
+   * Custom colour's colour, Note colours' copy of a set); returns the keys pinned, for Undo.
+   */
+  function pin(key: SettingKey): readonly SettingKey[] {
     const now = settings.value
-    const values = new Map(linkedLookKeys(key, now).map((k) => [k, readSetting(now, k)]))
-    // A custom set's copy as it is now, so a look on another device still has its colours.
+    const keys = linkedLookKeys(key, now).filter((k) => !(k in pins.value))
+    const values = new Map<SettingKey, unknown>(keys.map((k) => [k, readSetting(now, k)]))
+    // A custom set's copy as it is now, so the pin still has its colours if the set goes.
     if (values.has('notes.paletteSaved')) {
       values.set(
         'notes.paletteSaved',
         savedColoursOf(noteColourSets.value, now.notes.palette, now.notes.paletteSaved),
       )
     }
-    const result = setForAllLooks(values, looks.value.saved, looks.value.overrides ?? {})
-    setLooks({ ...looks.value, saved: result.saved, overrides: result.overrides })
-    return { count: result.count, undo: result.undo }
+    setLooks(pinValues(looks.value, values))
+    return keys
   }
 
   /**
-   * Undo of "Set for all looks" or Reset to original: every look as it was (by id, so a look
-   * saved or deleted since is left so) and the overrides exactly as they were.
+   * Unpins settings (with those pinned with them): each look's own value shows again. Returns
+   * the pins removed, for Undo (`addPins`).
    */
-  function undoSetForAll(undo: SetForAllUndo): void {
-    const before = new Map(undo.saved.map((look) => [look.id, look]))
-    setLooks({
-      ...looks.value,
-      saved: looks.value.saved.map((look) => before.get(look.id) ?? look),
-      overrides: undo.overrides,
-    })
+  function unpin(key: SettingKey): LookPins {
+    const keys = linkedLookKeys(key, settings.value).filter((k) => k in pins.value)
+    const removed = Object.fromEntries(keys.map((k) => [k, pins.value[k]]))
+    showLooks(unpinKeys(looks.value, keys))
+    return removed
   }
 
-  /** Reset to original (milestone 11.6): a built-in without its overrides; Undo puts them back. */
-  function resetLookToOriginal(id: string): SetForAllUndo {
-    const undo = { saved: looks.value.saved, overrides: looks.value.overrides ?? {} }
-    setLooks({ ...looks.value, overrides: resetToOriginal(undo.overrides, id) })
-    return undo
+  /** Pins these settings at these values (Undo of an unpin; a backup's pins not pinned here). */
+  function addPins(values: LookPins): void {
+    const fresh = Object.entries(values).filter(([key]) => !(key in pins.value))
+    if (fresh.length === 0) return
+    showLooks(pinValues(looks.value, new Map(fresh as [SettingKey, unknown][])))
+  }
+
+  /** Undo of a pin: the settings stop being pinned; what's on screen stays the look's own. */
+  function unpinKeysOnly(keys: readonly SettingKey[]): void {
+    showLooks(unpinKeys(looks.value, keys))
   }
 
   /**
@@ -570,12 +745,18 @@ export const useSettingsStore = defineStore('settings', () => {
     changedCount,
     replace,
     setLooks,
+    showLooks,
+    pickLook,
+    resetLook,
+    pins,
+    pin,
+    unpin,
+    addPins,
+    unpinKeysOnly,
+    flushLooks,
     reloadLooks,
     stages,
     setStages,
-    setForAll,
-    undoSetForAll,
-    resetLookToOriginal,
     snapshot,
     overlayActive,
     ownSettings,

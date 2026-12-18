@@ -1,7 +1,8 @@
 import { computed } from 'vue'
 
 import type { Look } from '@/core/looks/Look'
-import { activeLook, allLooks, applyLook, isLookModified } from '@/core/looks/lookValues'
+import { isEdited } from '@/core/looks/lookEditing'
+import { activeLook, allLooks } from '@/core/looks/lookValues'
 import { readLookFile } from '@/core/looks/readLookFile'
 import { toLookFile } from '@/core/looks/toLookFile'
 
@@ -22,24 +23,25 @@ export function useLooks() {
   const settings = useSettingsStore()
   const toasts = useToastStore()
 
+  /** The picked look, with its changes (a built-in's edits; fix(m9)). */
   const active = computed(() => activeLook(settings.looks))
-  const modified = computed(() =>
-    active.value === null
-      ? false
-      : isLookModified(settings.settings, active.value, settings.deviceClass),
+  /** "⟨Name⟩ · edited": the picked look differs from its original (pins don't count). */
+  const edited = computed(
+    () =>
+      active.value !== null &&
+      isEdited(active.value, settings.looks.edits, settings.deviceClass),
   )
 
-  /** Applies a look (every playfield setting, never device cost), with Undo. */
+  /**
+   * Picks a look: its values (with its changes, under the pins) on screen, never the stage or
+   * device cost; Undo picks the one before. Nothing is lost either way: changes are saved.
+   */
   function apply(id: string): void {
     const look = allLooks(settings.looks).find((l) => l.id === id)
     if (look === undefined) return
-    const before = settings.looks
-    const { settings: next, previous } = applyLook(settings.settings, look, settings.deviceClass)
-    settings.replace(next)
-    settings.setLooks({ ...settings.looks, active: look.id })
+    const before = settings.pickLook(look.id)
     toasts.showUndo(`Look "${look.name}" applied`, () => {
-      settings.restore(previous)
-      settings.setLooks(before)
+      if (before !== null) settings.pickLook(before)
     })
   }
 
@@ -86,5 +88,5 @@ export function useLooks() {
     setTimeout(() => URL.revokeObjectURL(url), 10_000)
   }
 
-  return { active, modified, apply, importText, importFile, exportLooks }
+  return { active, edited, apply, importText, importFile, exportLooks }
 }

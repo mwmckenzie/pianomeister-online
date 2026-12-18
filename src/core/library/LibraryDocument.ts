@@ -1,6 +1,7 @@
 import type { NoteColourSets } from '../color/NoteColourSets'
 import type { LookFile } from '../looks/LookFile'
-import type { LookOverrides } from '../looks/LookOverrides'
+import type { LookEdits } from '../looks/LookEdits'
+import type { LookPins } from '../looks/LookPins'
 import type { StageFile } from '../stages/StageFile'
 import type { MeterOverride } from '../timing/MeterOverride'
 import type { PracticeData } from './PracticeData'
@@ -34,6 +35,14 @@ export interface LibraryDocument {
   readonly noteColourSets?: NoteColourSets
   /** From 1.7: the saved stages, as a stage file (milestone 11.6). */
   readonly stages?: StageFile
-  /** From 1.7: the built-in looks' overrides ("Set for all looks", milestone 11.6). */
-  readonly lookOverrides?: LookOverrides
+  /**
+   * From 1.7: changes to the built-in looks ("Set for all looks" in milestone 11.6, any change
+   * from fix(m9)).
+   */
+  readonly lookOverrides?: LookEdits
+  /**
+   * Settings pinned for all looks (fix(m9)); optional, so it came without a new format version:
+   * an older app ignores it.
+   */
+  readonly lookPins?: LookPins
 }
