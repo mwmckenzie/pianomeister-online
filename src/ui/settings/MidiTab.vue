@@ -162,6 +162,10 @@ onBeforeUnmount(() => window.clearTimeout(timer))
         <p class="hint">Of the note's own length, where that is less.</p>
         <SettingRow setting-key="midi.releaseMin" />
         <p class="hint">So very short notes aren't judged too closely.</p>
+        <SettingRow setting-key="midi.holdLimit" />
+        <p class="hint">
+          Of attack spread: the analysis shows the fastest tempo your middle loop stays within it.
+        </p>
       </SettingsSection>
     </details>
     <SettingsSection section-id="midiSound" title="Sound">

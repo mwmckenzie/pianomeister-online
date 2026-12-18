@@ -4,15 +4,18 @@ import { computed, watch } from 'vue'
 import type { AnalysisRules } from '@/core/analysis/AnalysisRules'
 import type { AnalysisSong } from '@/core/analysis/AnalysisSong'
 import { buildAnalysisSong } from '@/core/analysis/buildAnalysisSong'
+import type { SongReport } from '@/core/analysis/SongReport'
 import type { TakeAnalysis } from '@/core/analysis/TakeAnalysis'
 import type { Take } from '@/core/play/Take'
 import { Analyses } from '@/data/Analyses'
+import { sessionGapMs } from '@/core/stats/sessionGapMs'
 import { Takes } from '@/data/Takes'
 
 import { analyseSong } from '../analysis/analyseSong'
 import { AnalysisWorkerClient } from '../analysis/AnalysisWorkerClient'
 import { appDatabase } from './appDatabase'
 import { useLibraryStore } from './libraryStore'
+import { useMidiStore } from './midiStore'
 import { useProfileStore } from './profileStore'
 import { useSettingsStore } from './settingsStore'
 import { useStatsStore } from './statsStore'
@@ -35,6 +38,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
   const profiles = useProfileStore()
   const settings = useSettingsStore()
   const stats = useStatsStore()
+  const midi = useMidiStore()
 
   const rules = computed<AnalysisRules>(() => {
     const { releaseBeat, releaseShare, releaseMin } = settings.settings.midi
@@ -59,8 +63,8 @@ export const useAnalysisStore = defineStore('analysis', () => {
     })
   }
 
-  /** The active profile's takes of a song, analysed with the song's hands and bars as they are now. */
-  async function analyse(songId: string): Promise<AnalysedSong> {
+  /** The active profile's takes of a song, each with its analysis as the song's hands and bars are now. */
+  async function analysed(songId: string) {
     const { song, handOf, override } = await library.openSong(songId)
     const hands = song.notes
       .map((n) => ({ right: 'R', left: 'L', none: '-' })[handOf(n) ?? 'none'])
@@ -79,14 +83,49 @@ export const useAnalysisStore = defineStore('analysis', () => {
       { windowBeats: matchWindow / 100, keepFrom },
     )
     const byTake = new Map(found.map((a) => [a.takeId, a]))
-    return {
-      song: buildAnalysisSong(song, hands, override),
-      takes: own.flatMap((take) => {
-        const analysis = byTake.get(take.id)
-        return analysis === undefined ? [] : [{ take, analysis }]
-      }),
-    }
+    const pairs = own.flatMap((take) => {
+      const analysis = byTake.get(take.id)
+      return analysis === undefined ? [] : [{ take, analysis }]
+    })
+    return { song, hands, override, pairs }
   }
 
-  return { rules, analyse }
+  /** For the debug view: the analyses, with the song as the measures need it, on this thread. */
+  async function analyse(songId: string): Promise<AnalysedSong> {
+    const { song, hands, override, pairs } = await analysed(songId)
+    return { song: buildAnalysisSong(song, hands, override), takes: pairs }
+  }
+
+  /**
+   * The analysis page's figures for a song, and for one of its passages if `passage` names it:
+   * all worked out in the worker, never while a song plays.
+   */
+  async function report(songId: string, passage: string | null): Promise<SongReport> {
+    const { song, hands, override, pairs } = await analysed(songId)
+    await idle()
+    return worker.report({
+      song,
+      hands,
+      override,
+      takes: pairs.map(({ take: t }) => ({
+        id: t.id,
+        songId: t.songId,
+        bookmarkId: t.bookmarkId,
+        startedAt: t.startedAt,
+        end: t.end,
+        tempoPercent: t.tempoPercent,
+        loop: t.loop,
+        practising: t.practising,
+        loops: t.loops,
+      })),
+      analyses: pairs.map((p) => p.analysis),
+      rules: rules.value,
+      gapMs: sessionGapMs(settings.settings.appearance),
+      holdLimitMs: settings.settings.midi.holdLimit,
+      calibratedAt: midi.calibrated?.at ?? null,
+      passage,
+    })
+  }
+
+  return { rules, analyse, report }
 })

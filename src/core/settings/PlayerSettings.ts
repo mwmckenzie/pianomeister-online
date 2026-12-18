@@ -429,6 +429,8 @@ export interface PlayerSettings {
     readonly releaseShare: number
     /** …and at least this, ms. */
     readonly releaseMin: number
+    /** The attack spread, ms, a tempo must hold within for "the tempo it holds at". */
+    readonly holdLimit: number
     /** Their notes through the app's piano, for keyboards without sound. */
     readonly echo: boolean
     /** How late the keyboard's notes arrive, ms, from calibration; negative for early. */

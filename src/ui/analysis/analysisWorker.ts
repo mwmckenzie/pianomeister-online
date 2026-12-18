@@ -1,12 +1,14 @@
-// Takes are matched and measured off the main thread (milestone 18).
-import type { AnalysisReply, AnalysisRequest } from './AnalysisRequest'
-import { answerAnalysisRequest } from './answerAnalysisRequest'
+// Takes are matched and measured, and the analysis page's figures worked out, off the main
+// thread (milestone 18).
+import { answerWorkerJob } from './answerWorkerJob'
+import type { WorkerJob } from './WorkerJob'
+import type { WorkerReply } from './WorkerReply'
 
-onmessage = (event: MessageEvent<AnalysisRequest & { readonly id: number }>) => {
-  const { id, ...request } = event.data
-  let reply: AnalysisReply
+onmessage = (event: MessageEvent<WorkerJob & { readonly id: number }>) => {
+  const { id, ...job } = event.data
+  let reply: WorkerReply
   try {
-    reply = { id, result: answerAnalysisRequest(request) }
+    reply = { id, result: answerWorkerJob(job as WorkerJob) }
   } catch (e) {
     reply = { id, error: e instanceof Error ? e.message : String(e) }
   }

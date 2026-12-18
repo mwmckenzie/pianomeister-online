@@ -1,5 +1,4 @@
 import type { AnalysisOptions } from '@/core/analysis/analyseTake'
-import type { TakeAnalysis } from '@/core/analysis/TakeAnalysis'
 import type { Take } from '@/core/play/Take'
 import type { Song } from '@/core/song/Song'
 import type { MeterOverride } from '@/core/timing/MeterOverride'
@@ -13,7 +12,3 @@ export interface AnalysisRequest {
   readonly takes: readonly Take[]
   readonly options: AnalysisOptions
 }
-
-export type AnalysisReply =
-  | { readonly id: number; readonly result: readonly TakeAnalysis[] }
-  | { readonly id: number; readonly error: string }
