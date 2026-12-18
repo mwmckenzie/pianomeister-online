@@ -15,15 +15,19 @@ import { recordsInWindow } from '@/core/insights/recordsInWindow'
 import { shiftDayKey } from '@/core/insights/shiftDayKey'
 import type { StatsRange } from '@/core/insights/StatsRange'
 import { tempoProgress } from '@/core/insights/tempoProgress'
+import { groupPassages } from '@/core/analysis/groupPassages'
+import { handsDecide } from '@/core/analysis/handsDecide'
+import { passageBookmarkName } from '@/core/analysis/passageBookmarkName'
+import { passageLabel } from '@/core/analysis/passageLabel'
+import { passageOf } from '@/core/analysis/passageOf'
+import type { PlayRecord } from '@/core/stats/PlayRecord'
 import { TIME_BANDS } from '@/core/insights/TIME_BANDS'
 import { timeOfDayGrid } from '@/core/insights/timeOfDayGrid'
 import { topPractice } from '@/core/insights/topPractice'
 import { weekStartKey } from '@/core/insights/weekStartKey'
-import { isFullSongId } from '@/core/practice/fullSongId'
 import { formatPracticeTime } from '@/core/stats/formatPracticeTime'
 
 import AppButton from '../components/AppButton.vue'
-import AppIcon from '../components/AppIcon.vue'
 import AppPopover from '../components/AppPopover.vue'
 import { useFormFactor } from '../layout/useFormFactor'
 import PageLayout from '../components/PageLayout.vue'
@@ -88,7 +92,7 @@ const ALL = '__all__'
 
 const range = ref<StatsRange>('30d')
 const songFilter = ref<string>(ALL)
-const tempoBookmarkId = ref<string>('')
+const tempoPassageKey = ref<string>('')
 
 onMounted(() => {
   void bookmarks.refresh()
@@ -226,8 +230,10 @@ const chartTitle = computed(() =>
       : 'Minutes per month',
 )
 
-// Top songs, or one song's bookmarks, Full song and other setups.
+// Top songs, or one song's passages (milestone 18: song, bars and hands), and other setups.
 const bookmarkName = (id: string) => bookmarks.byId.get(id)?.name ?? null
+const ownName = (records: readonly PlayRecord[]) =>
+  passageBookmarkName(records, (id) => bookmarks.byId.get(id))
 const top = computed(() => {
   if (songFilter.value === ALL) {
     return topPractice(inWindow.value, (r) => r.songId)
@@ -239,20 +245,31 @@ const top = computed(() => {
         valueText: formatPracticeTime(t.ms),
       }))
   }
-  return topPractice(inWindow.value, (r) => r.bookmarkId)
-    .slice(0, 6)
-    .map((t) => ({
-      key: t.key ?? 'other',
-      name:
-        t.key === null
-          ? 'Other setups'
-          : isFullSongId(t.key)
-            ? 'Full song'
-            : (bookmarkName(t.key) ?? 'Deleted bookmark'),
-      ms: t.ms,
-      valueText: formatPracticeTime(t.ms),
-      muted: t.key === null,
-    }))
+  const groups = groupPassages(inWindow.value)
+  const hands = handsDecide(groups.map((g) => g.passage))
+  const rows = groups.map((g) => ({
+    key: g.key,
+    name: passageLabel(g.passage, {
+      bookmarkName: phone.value ? null : ownName(g.records),
+      hands: hands(g.passage),
+    }),
+    ms: g.playedMs,
+    valueText: formatPracticeTime(g.playedMs),
+    muted: false,
+  }))
+  // From before records kept their setup: no passage to put them in.
+  const other = inWindow.value.filter((r) => passageOf(r) === null)
+  const otherMs = other.reduce((n, r) => n + r.playedMs, 0)
+  if (otherMs > 0) {
+    rows.push({
+      key: 'other',
+      name: 'Other setups',
+      ms: otherMs,
+      valueText: formatPracticeTime(otherMs),
+      muted: true,
+    })
+  }
+  return rows.sort((a, b) => b.ms - a.ms).slice(0, 6)
 })
 
 // The calendar: 6 months, or 12 for the long ranges.
@@ -270,17 +287,26 @@ const calendarDays = computed(() =>
 const weekdayGrid = computed(() => timeOfDayGrid(inWindow.value))
 const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-// Tempo progress for a bookmark (any setup with its range).
-const tempoBookmarks = computed(() =>
-  bookmarks.bookmarks
-    .filter((b) => songFilter.value === ALL || b.songId === songFilter.value)
-    .filter((b) => stats.records.some((r) => r.bookmarkId === b.id))
-    .map((b) => ({ value: b.id, label: b.name, bookmark: b })),
-)
-const tempoBookmark = computed(
+// Tempo progress for a passage of bars (milestone 18: song, bars and hands, any other setup).
+const tempoPassages = computed(() => {
+  const groups = groupPassages(
+    stats.records.filter((r) => songFilter.value === ALL || r.songId === songFilter.value),
+  ).filter((g) => g.passage.loop !== null)
+  const hands = handsDecide(groups.map((g) => g.passage))
+  return groups.map((g) => ({
+    value: g.key,
+    label: passageLabel(g.passage, {
+      songTitle: songFilter.value === ALL ? songTitle(g.passage.songId) : undefined,
+      // No room in the selector for the bookmark's name (decision F: space permitting).
+      hands: hands(g.passage),
+    }),
+    passage: g.passage,
+  }))
+})
+const tempoPassage = computed(
   () =>
-    tempoBookmarks.value.find((b) => b.value === tempoBookmarkId.value)?.bookmark ??
-    tempoBookmarks.value[0]?.bookmark ??
+    tempoPassages.value.find((p) => p.value === tempoPassageKey.value) ??
+    tempoPassages.value[0] ??
     null,
 )
 /** From the window's start, but at least 12 weeks back, so a short range still shows a trend. */
@@ -289,11 +315,11 @@ const tempoFrom = computed(() => {
   return windows.value.current.from < twelveWeeks ? windows.value.current.from : twelveWeeks
 })
 const tempoPoints = computed(() => {
-  const b = tempoBookmark.value
-  return b === null
-    ? []
-    : tempoProgress(stats.records, b.songId, b.config.loop, tempoFrom.value, weekStart)
+  const p = tempoPassage.value
+  return p === null ? [] : tempoProgress(stats.records, p.passage, tempoFrom.value, weekStart)
 })
+/** Keyboard and non-keyboard practice marked apart, once there is some with the keyboard. */
+const tempoMarked = computed(() => tempoPoints.value.some((p) => p.keyboard))
 
 /** The records of the range and filter, as CSV (m7-7 decision 22). */
 function exportCsv(): void {
@@ -426,7 +452,7 @@ function close(): void {
           </ChartCard>
 
           <ChartCard
-            :title="songFilter === ALL ? 'Top songs' : 'Top bookmarks'"
+            :title="songFilter === ALL ? 'Top songs' : 'Top passages'"
             data-testid="top-card"
           >
             <template #aside>by time</template>
@@ -436,7 +462,7 @@ function close(): void {
               <table>
                 <thead>
                   <tr>
-                    <th>{{ songFilter === ALL ? 'Song' : 'Bookmark' }}</th>
+                    <th>{{ songFilter === ALL ? 'Song' : 'Passage' }}</th>
                     <th class="num">Practice</th>
                   </tr>
                 </thead>
@@ -508,27 +534,27 @@ function close(): void {
           </ChartCard>
 
           <ChartCard title="Tempo progress" data-testid="tempo-card">
-            <template v-if="tempoBookmarks.length > 0" #aside>
-              <AppIcon name="bookmark" :size="14" class="tempo-icon" />
+            <template v-if="tempoPassages.length > 0" #aside>
               <SelectField
-                :model-value="tempoBookmark?.id ?? ''"
-                :options="tempoBookmarks"
-                label="Bookmark"
+                :model-value="tempoPassage?.value ?? ''"
+                :options="tempoPassages"
+                label="Passage"
                 class="tempo-select"
-                data-testid="tempo-bookmark"
-                @update:model-value="tempoBookmarkId = $event"
+                data-testid="tempo-passage"
+                @update:model-value="tempoPassageKey = $event"
               />
             </template>
             <TempoLine
-              v-if="tempoPoints.length >= 2 && tempoBookmark"
+              v-if="tempoPoints.length >= 2 && tempoPassage"
               :points="tempoPoints"
-              :label="`${tempoBookmark.name} tempo per week`"
+              :marked="tempoMarked"
+              :label="`${tempoPassage.label} tempo per week`"
             />
             <p v-else class="empty" data-testid="tempo-empty">
               {{
-                tempoBookmark
-                  ? 'Practise this bookmark in a few different weeks to see its tempo over time.'
-                  : 'Practise a bookmark to see its tempo over time.'
+                tempoPassage
+                  ? 'Practise these bars in a few different weeks to see their tempo over time.'
+                  : 'Practise a loop to see its tempo over time.'
               }}
             </p>
             <template v-if="tempoPoints.length > 0" #table>
@@ -536,12 +562,14 @@ function close(): void {
                 <thead>
                   <tr>
                     <th>Week</th>
+                    <th v-if="tempoMarked">Practised</th>
                     <th class="num">Highest tempo</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr v-for="p in tempoPoints" :key="p.week">
                     <td>Week of {{ shortDayLabel(p.week) }}</td>
+                    <td v-if="tempoMarked">{{ p.keyboard ? 'With keyboard' : 'Without' }}</td>
                     <td class="num">{{ p.tempo }}%</td>
                   </tr>
                 </tbody>
@@ -613,14 +641,8 @@ function close(): void {
   flex-shrink: 0;
 }
 
-.tempo-icon {
-  flex-shrink: 0;
-  margin-right: 4px;
-  color: var(--secondary);
-}
-
 .tempo-select {
-  max-width: 180px;
+  max-width: 230px;
 }
 
 .empty,

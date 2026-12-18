@@ -78,7 +78,7 @@ test('@stats @smoke the range and the song filter change the numbers', async ({ 
   // One song: Canon only.
   await choose(page, page.getByTestId('stats-song'), 'Canon in D')
   await expect(time).toHaveText('30')
-  await expect(page.getByTestId('top-card')).toContainText('Top bookmarks')
+  await expect(page.getByTestId('top-card')).toContainText('Top passages')
   await expect(page.getByTestId('top-card').getByTestId('top-row')).toHaveText([/Full song/])
   expect(errors).toEqual([])
 })
@@ -133,5 +133,66 @@ test('@stats with no history the page says so and nothing can be exported', asyn
   await expect(page.getByTestId('stats-empty')).toBeVisible()
   await expect(page.getByTestId('export-csv')).toBeDisabled()
   await expect(headline(page, 'Practice time').getByTestId('headline-value')).toHaveText('0')
+  expect(errors).toEqual([])
+})
+
+test('@stats passages by the display rule, and practice with the keyboard marked apart', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await page.goto('./#/')
+  await expect(page.getByTestId('hud-bars')).toHaveText('64')
+  const now = Date.now()
+  const loop = { startBar: 17, endBar: 32 }
+  const record = (id: string, weeksAgo: number, tempoPercent: number, fields = {}) => ({
+    id,
+    profileId: 'default',
+    sessionId: id,
+    songId: SONG_IDS.minuet,
+    bookmarkId: 'b',
+    startedAt: middayDaysAgo(weeksAgo * 7 + 1, now),
+    playedMs: 10 * MIN,
+    plays: 3,
+    tempoPercent,
+    loop,
+    handAudio: { right: 'on', left: 'on' },
+    ...fields,
+  })
+  await seedPractice(page, {
+    bookmarks: [seedBookmark('b', 'B section', loop)],
+    playRecords: [
+      record('w3', 3, 60),
+      record('w2', 2, 70, { practising: 'both', silenced: false, keptLoops: 4 }),
+      // With the keyboard at 100%, but no time through kept: not reached (decision E).
+      record('w2-fast', 2, 100, { practising: 'both', silenced: false, keptLoops: 0 }),
+      record('w1', 1, 80, { practising: 'both', silenced: false, keptLoops: 2 }),
+      // The left hand muted, to play it: a passage of its own, so both are named by their hands.
+      record('right', 1, 90, { handAudio: { right: 'on', left: 'muted' } }),
+    ],
+  })
+  await page.goto('./#/stats')
+  await choose(page, page.getByTestId('stats-song'), 'Minuet in G')
+  // Bars, the bookmark's own name in brackets, the hands where two passages share the bars.
+  await expect(page.getByTestId('top-card').getByTestId('top-row')).toHaveText([
+    /Bars 17–32 \(B section\) · both hands/,
+    /Bars 17–32 \(B section\) · left hand/,
+  ])
+  const card = page.getByTestId('tempo-card')
+  // The selector names Song · Bars · Hands, not the bookmark: there's no room for it.
+  await choose(page, card.getByTestId('tempo-passage'), 'Bars 17–32 · both hands')
+  // 60% without, then 70% and 80% with the keyboard; the 100% loop with nothing kept isn't there.
+  const points = card.getByTestId('tempo-point')
+  await expect(points).toHaveCount(3)
+  expect(
+    await points.evaluateAll((all) => all.map((p) => p.getAttribute('data-keyboard'))),
+  ).toEqual(['false', 'true', 'true'])
+  await expect(card.getByTestId('tempo-latest')).toHaveText('80%')
+  await expect(card.getByTestId('tempo-key')).toContainText('with your keyboard')
+  await card.getByTestId('show-table').click()
+  await expect(card.getByTestId('chart-table').locator('tbody tr')).toHaveText([
+    /Without.*60%/,
+    /With keyboard.*70%/,
+    /With keyboard.*80%/,
+  ])
   expect(errors).toEqual([])
 })

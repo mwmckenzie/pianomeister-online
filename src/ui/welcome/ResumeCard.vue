@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onMounted, shallowRef, useTemplateRef } from 'vue'
 
-import { bookmarkSummary } from '@/core/practice/bookmarkSummary'
+import { passageLabel } from '@/core/analysis/passageLabel'
+import { oneColumn } from '@/core/layout/formFactorOf'
 import { clampRange } from '@/core/practice/clampRange'
 import { fullSongId } from '@/core/practice/fullSongId'
 import { formatPracticeTime } from '@/core/stats/formatPracticeTime'
@@ -9,6 +10,7 @@ import type { LastOpened } from '@/data/LastOpened'
 
 import AppIcon from '../components/AppIcon.vue'
 import { lastPlayedPhrase } from '../format/lastPlayedPhrase'
+import { useFormFactor } from '../layout/useFormFactor'
 import { playerActionsKey } from '../player/playerActionsKey'
 import { useBookmarkStore } from '../stores/bookmarkStore'
 import { useLibraryStore } from '../stores/libraryStore'
@@ -26,6 +28,8 @@ const bookmarks = useBookmarkStore()
 const stats = useStatsStore()
 const settings = useSettingsStore()
 const player = inject(playerActionsKey)
+const form = useFormFactor()
+const phone = computed(() => oneColumn(form.value))
 const resumeButton = useTemplateRef<HTMLButtonElement>('resumeButton')
 
 const last = shallowRef<LastOpened | null>(null)
@@ -66,11 +70,19 @@ const range = computed(() => {
   const b = bookmark.value
   return b === null ? { startBar: 1, endBar: bars.value } : clampRange(b.config.loop, 1, bars.value)
 })
+/**
+ * The display rule (milestone 18): the bars, the bookmark's own name in brackets where there is
+ * room, then the tempo where it isn't the song's. Hands, pre-roll and metronome are left out.
+ */
 const entryLine = computed(() => {
   const b = bookmark.value
   if (b === null) return 'Full song'
-  if (b.autoName) return b.name
-  return `${b.name} · ${bookmarkSummary({ ...b.config, loop: range.value }, bars.value, { alwaysHands: true })}`
+  const bars = passageLabel(
+    { loop: range.value, hands: 'both' },
+    { bookmarkName: b.autoName || phone.value ? null : b.name },
+  )
+  const tempo = b.config.tempoPercent
+  return tempo === 100 ? bars : `${bars} · ${tempo}%`
 })
 const marker = computed(() => {
   const bar = last.value?.bar

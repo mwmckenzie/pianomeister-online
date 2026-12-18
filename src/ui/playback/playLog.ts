@@ -50,6 +50,8 @@ export function attachPlayLog(session: PlaybackSession): void {
   /** How each take is judged, by its id, while it can still be written; and which were stored. */
   const judges = new Map<string, TakeJudge>()
   const stored = new Set<string>()
+  /** Of each recorded record, how many times through were kept, for its tempo (decision E). */
+  const keptLoops = new Map<string, number>()
   let lateTimer: ReturnType<typeof setTimeout> | undefined
 
   /** A recorder with the current session gap and tracking state. */
@@ -84,8 +86,10 @@ export function attachPlayLog(session: PlaybackSession): void {
     for (const id of [...judges.keys()].slice(0, -1)) {
       judges.delete(id)
       stored.delete(id)
+      keptLoops.delete(id)
     }
     judges.set(record.id, songTakeJudge(song, record.loop ?? null))
+    keptLoops.set(record.id, 0)
     takes.start(
       {
         id: record.id,
@@ -114,6 +118,7 @@ export function attachPlayLog(session: PlaybackSession): void {
       const kept = judges.get(take.id)?.judge(take, rules)
       if (kept === undefined) return []
       const empty = kept.loops?.length === 0 && kept.everyLoop !== true
+      keptLoops.set(take.id, (kept.loops ?? []).filter((l) => l.kept).length)
       if (empty && !stored.has(take.id)) return []
       stored.add(take.id)
       return [kept]
@@ -121,8 +126,12 @@ export function attachPlayLog(session: PlaybackSession): void {
   }
 
   function store(write: RecorderWrite): void {
+    const written = judged(takes.flush(session.context.currentTime))
+    // Recorded: its tempo counts only with a time through kept (decision E).
+    const kept = keptLoops.get(write.record.id)
+    const record = kept === undefined ? write.record : { ...write.record, keptLoops: kept }
     stats
-      .record(write, judged(takes.flush(session.context.currentTime)))
+      .record({ ...write, record }, written)
       .catch((e: unknown) => console.error("[stats] Couldn't save practice:", e))
   }
 
