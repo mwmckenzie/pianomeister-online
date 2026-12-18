@@ -20,7 +20,7 @@
 - Locally, `CI=1 PW_CPU_THROTTLE=8`, `--repeat-each=5 --retries=0`: 5 of 5 passed, 6.9–8.6 s each (was 19.5–26 s on CI).
 - Deliberately broken (the auto-play call in `PlayerView`'s ready handler removed): the test fails at the `playing` check, `Received: "stopped"`. Restored afterwards.
 - `npm run check`: passes, 1,751 unit tests. Lint: 0 errors, 31 warnings, the same 31 as main.
-- CI time: see this PR's E2E run.
+- **CI time:** 3.3 s on this PR's E2E run 50320308363, first try (was 19.5–26 s passing, 30 s+ when it failed). The whole run is green.
 
 **Review checklist:**
 
