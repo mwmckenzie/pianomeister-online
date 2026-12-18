@@ -293,6 +293,10 @@ Differences:
   - **Floor** (no GPU, CPU 4×, 1280×720, Minimal, one run each): before 23 fps, p95 50.1 ms, 9.1 % dropped; after 28 fps, p95 41.7 ms, 0 % dropped.
   - Read: no measurable cost; Default draws a few calls fewer.
 
+### Final e2e run
+
+`npm run test:e2e:affected` on a clean build of `b8e77a8`: **344 passed** (chromium and polish), no failures and no retries, 4.8 minutes. It ran on 2026-12-18, after the PC's BIOS update and restart.
+
 ### Known issues
 
 - **Note edge rims at load** (engine, not changed here):
