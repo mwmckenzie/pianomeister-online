@@ -250,7 +250,10 @@ test('@analysis measures take the menu colours; where early and late are drawn, 
     .evaluateAll((dots) => [...new Set(dots.map((d) => d.getAttribute('fill')))].sort())
   expect(fills).toEqual(['#6393ea', '#d0853f'])
   await expect(bars.locator('.mid').first()).toHaveCSS('stroke', 'rgb(255, 255, 255)')
-  // Loudness is a measure only: its dots take Secondary.
+  // Loudness, beside Attack, stays neutral: no blue that could read as early.
   await page.getByTestId('analysis-lens').getByText('Loudness', { exact: true }).click()
-  await expect(bars.getByTestId('press-dot').first()).toHaveAttribute('fill', '#8AB4FF')
+  await expect(bars.getByTestId('press-dot').first()).toHaveAttribute('fill', '#dfe4ee')
+  // Tempo is a measure only: its middle line takes Secondary.
+  await page.getByTestId('analysis-lens').getByText('Tempo', { exact: true }).click()
+  await expect(bars.getByTestId('tempo-middle')).toHaveCSS('stroke', 'rgb(138, 180, 255)')
 })

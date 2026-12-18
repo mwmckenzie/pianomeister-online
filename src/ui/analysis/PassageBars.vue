@@ -82,7 +82,8 @@ function fill(note: ReportNote): string {
     case 'loudness': {
       if (!f?.loudness) return 'transparent'
       const [lo, hi] = loudRange.value as [number, number]
-      return shade((f.loudness.middle - lo) / Math.max(1, hi - lo))
+      // Neutral, dim to bright white: blue beside Attack could read as early (Matt, round 5).
+      return mixColour('#3a4252', '#ffffff', (f.loudness.middle - lo) / Math.max(1, hi - lo))
     }
     case 'release':
       if (!f?.release) return 'transparent'
@@ -142,7 +143,7 @@ const dots = computed((): Dot[] => {
           {
             x: at,
             y: vy(p.velocity[i] as number),
-            colour: menu.value.secondary,
+            colour: '#dfe4ee',
             hollow: false,
             recent,
           },
