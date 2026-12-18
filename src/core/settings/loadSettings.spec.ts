@@ -14,13 +14,14 @@ import {
   loadStages,
   SETTINGS_VERSION,
   storedSettings,
+  storedVersion,
 } from './loadSettings'
 import { QUALITY_LEVELS } from './QUALITY_LEVELS'
 import { SETTINGS_REGISTRY as R } from './SETTINGS_REGISTRY'
 import { restoreValues } from './settingGroups'
 import type { SettingKey } from './SettingKey'
 import { V16_LOOK_DEFAULTS } from './V16_LOOK_DEFAULTS'
-import { withSetting } from './settingValues'
+import { readSetting, withSetting } from './settingValues'
 
 const stored = (settings: unknown, version = SETTINGS_VERSION) => ({ version, settings })
 
@@ -557,5 +558,83 @@ describe('settings v15 (milestone 11 Phase 3b)', () => {
     const balanced = { quality: 'balanced', ...QUALITY_LEVELS.balanced.cost }
     expect(loadSettings(v14(balanced)).render.quality).toBe('balanced')
     expect(loadSettings(v14({ quality: 'ultra' })).render.quality).toBe('ultra')
+  })
+})
+
+describe('v18: You play becomes the hands practised and their silencing (milestone 18)', () => {
+  const midi = (youPlay: unknown) =>
+    loadSettings({ version: 17, settings: { midi: { youPlay, inputOffset: 50 } } }).midi
+
+  it.each([
+    ['none', 'both', false],
+    ['left', 'left', true],
+    ['right', 'right', true],
+    ['both', 'both', true],
+    ['x', 'both', false],
+  ])('%s', (youPlay, practising, silencePlayed) => {
+    expect(midi(youPlay)).toMatchObject({ practising, silencePlayed, inputOffset: 50 })
+  })
+
+  it('settings from before MIDI get the defaults', () => {
+    expect(loadSettings({ version: 15, settings: {} }).midi).toEqual(DEFAULT_SETTINGS.midi)
+  })
+})
+
+describe('a v16 store through v17 (fix(m9)) and v18 (milestone 18) in one go', () => {
+  const v16 = {
+    version: 16,
+    settings: {
+      midi: { youPlay: 'right', inputOffset: 50 },
+      lines: { nowGlow: 1.5 },
+      camera: { tiltDeg: 60 },
+    },
+    looks: {
+      active: null,
+      saved: [{ id: 'mine', name: 'Mine', values: { 'lines.nowGlow': 2 } }],
+      overrides: { 'builtin:study': { 'render.bloomStrength': 0.45 } },
+    },
+  }
+
+  it('v17: look settings it lacks get their old defaults, what it has stays', () => {
+    const settings = loadSettings(v16)
+    for (const [key, value] of Object.entries(V16_LOOK_DEFAULTS)) {
+      if (key === 'lines.nowGlow') continue
+      expect([key, readSetting(settings, key as SettingKey)]).toEqual([key, value])
+    }
+    expect(settings.lines.nowGlow).toBe(1.5)
+    expect(settings.camera.tiltDeg).toBe(60)
+  })
+
+  it('v18: You play becomes the hands practised, silenced', () => {
+    const { midi } = loadSettings(v16)
+    expect(midi).toMatchObject({ practising: 'right', silencePlayed: true, inputOffset: 50 })
+    expect(midi).not.toHaveProperty('youPlay')
+  })
+
+  it('the looks with them: overrides become pins, a saved look gets the old defaults', () => {
+    const looks = loadLooks(v16)
+    expect(looks.pins).toEqual({ 'render.bloomStrength': 0.45 })
+    expect(looks.saved[0]?.values).toMatchObject({ ...V16_LOOK_DEFAULTS, 'lines.nowGlow': 2 })
+  })
+
+  it('stored at the new version, it reads back the same', () => {
+    const settings = loadSettings(v16)
+    const raw = JSON.parse(JSON.stringify(storedSettings(settings, {}, loadLooks(v16))))
+    expect(raw.version).toBe(18)
+    expect(loadSettings(raw)).toEqual(settings)
+  })
+
+  it("a v17 store from milestone 18's builds before the renumbering: v17's step runs, its hands stay", () => {
+    const midi = { practising: 'left', silencePlayed: true, inputOffset: 50 }
+    const early = { version: 17, settings: { midi } }
+    expect(storedVersion(early)).toBe(16)
+    const settings = loadSettings(early)
+    expect(settings.midi).toMatchObject(midi)
+    expect(settings.lines.nowGlow).toBe(V16_LOOK_DEFAULTS['lines.nowGlow'])
+    // The live site's v17 store still has You play: v17's step doesn't run on it again.
+    const live = { version: 17, settings: { midi: { youPlay: 'left' } } }
+    expect(storedVersion(live)).toBe(17)
+    expect(loadSettings(live).lines.nowGlow).toBe(DEFAULT_SETTINGS.lines.nowGlow)
+    expect(loadSettings(live).midi).toMatchObject({ practising: 'left', silencePlayed: true })
   })
 })

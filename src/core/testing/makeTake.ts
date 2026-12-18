@@ -8,7 +8,7 @@ export function makeTake(fields: Partial<Take> & { readonly id: string }): Take 
     songId: 'song',
     bookmarkId: 'full:song',
     startedAt: 0,
-    youPlay: 'right',
+    practising: 'right',
     tempoPercent: 80,
     loop: { startBar: 1, endBar: 2 },
     hands: new Uint8Array([9, 1]),

@@ -72,16 +72,32 @@ describe('PlayRecorder', () => {
     ])
   })
 
-  it('splits on a change of You play, which the record keeps', () => {
+  it('splits on a change of the hands practised or their silencing, which the record keeps', () => {
     const { load, send, ev, records, r } = recorder()
     load(0)
     ev('play', 0)
-    expect(r.currentRecord(10)?.youPlay).toBeUndefined()
-    send({ type: 'setup', setup: { ...B1, youPlay: 'right' }, entryId: 'b1', now: MIN })
-    expect(r.currentRecord(MIN)).toMatchObject({ youPlay: 'right', bookmarkId: 'b1', playedMs: 0 })
-    ev('pause', 2 * MIN)
-    expect(records().map((x) => x.youPlay)).toEqual([undefined, 'right'])
-    expect(r.currentRecord(2 * MIN)).toBeNull()
+    expect(r.currentRecord(10)?.practising).toBeUndefined()
+    const practise = (silenced: boolean, now: number) =>
+      send({
+        type: 'setup',
+        setup: { ...B1, practising: 'right', silenced },
+        entryId: 'b1',
+        now,
+      })
+    practise(false, MIN)
+    expect(r.currentRecord(MIN)).toMatchObject({
+      practising: 'right',
+      bookmarkId: 'b1',
+      playedMs: 0,
+    })
+    practise(true, 2 * MIN)
+    ev('pause', 3 * MIN)
+    expect(records().map((x) => [x.practising, x.silenced])).toEqual([
+      [undefined, undefined],
+      ['right', false],
+      ['right', true],
+    ])
+    expect(r.currentRecord(3 * MIN)).toBeNull()
   })
 
   describe('a play is a start (decision 70)', () => {

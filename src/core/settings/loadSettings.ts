@@ -21,7 +21,7 @@ import { defaultValue, settingDefinition } from './settingValues'
 import { V16_LOOK_DEFAULTS } from './V16_LOOK_DEFAULTS'
 
 /** Bump on every schema change and add a migration from the previous version. */
-export const SETTINGS_VERSION = 17
+export const SETTINGS_VERSION = 18
 
 /** The first version that stored shortcut overrides (brief decision 88). */
 const SHORTCUTS_SINCE = 5
@@ -195,6 +195,18 @@ const MIGRATIONS: Record<number, (settings: Raw) => Raw> = {
   // hold every key; a look written before may lack some, and it was drawn with the old default,
   // so that's written in.
   16: (settings) => withOldLookDefaults(settings),
+  // v18 (milestone 18): You play becomes the hands practised, and whether the song leaves them
+  // silent, which it always did. None practised either hand and silenced nothing.
+  17: (settings) => {
+    if (!isRecord(settings.midi)) return settings
+    const { youPlay, ...midi } = settings.midi
+    if (youPlay === undefined) return settings
+    const hand = youPlay === 'left' || youPlay === 'right' || youPlay === 'both'
+    return {
+      ...settings,
+      midi: { ...midi, practising: hand ? youPlay : 'both', silencePlayed: hand },
+    }
+  },
 }
 
 /** A v16 look's (or settings') missing keys among those whose default changed in v17. */
@@ -207,6 +219,22 @@ function withOldLookDefaults(settings: Raw): Raw {
     if (fields[field] === undefined) out[section] = { ...fields, [field]: value }
   }
   return out
+}
+
+/**
+ * The version whose shape a store has. Milestone 18's builds before it was renumbered stored
+ * their You play step as v17, without fix(m9)'s: those are v16 to the steps here (v18's then
+ * finds nothing left to do). Told by the hands practised, which no other v17 store has.
+ */
+export function storedVersion(raw: unknown): number | null {
+  if (!isRecord(raw) || typeof raw.version !== 'number') return null
+  const { settings, version } = raw
+  const early =
+    version === 17 &&
+    isRecord(settings) &&
+    isRecord(settings.midi) &&
+    settings.midi.practising !== undefined
+  return early ? 16 : version
 }
 
 /** Max pixel ratio's default before v14. */
@@ -306,7 +334,9 @@ export function loadShortcuts(raw: unknown): ShortcutOverrides {
  */
 export function loadLooks(raw: unknown): LooksState {
   if (!isKnownVersion(raw, 6)) return EMPTY_LOOKS
-  return readLooks(raw.looks, (values) => migrateLookValues(values, raw.version as number))
+  return readLooks(raw.looks, (values) =>
+    migrateLookValues(values, storedVersion(raw) ?? SETTINGS_VERSION),
+  )
 }
 
 /** The note colour sets (milestone 10.6): none before v11 or from a newer version. */
@@ -332,10 +362,8 @@ export function loadDeviceClass(raw: unknown, detected: DeviceClass): DeviceClas
  */
 export function loadSettings(raw: unknown, device: DeviceClass = 'desktop'): PlayerSettings {
   const defaults = defaultSettings(device)
-  if (!isRecord(raw) || typeof raw.version !== 'number' || !isRecord(raw.settings)) {
-    return defaults
-  }
-  let version = raw.version
+  let version = storedVersion(raw)
+  if (version === null || !isRecord(raw) || !isRecord(raw.settings)) return defaults
   let stored: Raw = raw.settings
   while (version < SETTINGS_VERSION) {
     const migrate = MIGRATIONS[version]

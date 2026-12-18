@@ -24,7 +24,6 @@ import type { CalibrationResult } from '@/core/input/calibrate'
 import { calibrationSong } from '@/core/input/calibrationSong'
 import { PEDAL_DOWN } from '@/core/input/InputPedal'
 import { noteName } from '@/core/noteName'
-import { youPlayLabel } from '@/core/play/youPlayLabel'
 import type { TransportState } from '@/core/transport/TransportState'
 import { commandForEvent } from '@/core/commands/shortcutBindings'
 import { tempoSliderRange } from '@/core/practice/tempoSliderRange'
@@ -104,7 +103,7 @@ import { useReducedMotion } from '../theme/useReducedMotion'
 import { useToastStore } from '../stores/toastStore'
 import { useUiStateStore } from '../stores/uiStateStore'
 import { useCalibrationStore } from '../stores/calibrationStore'
-import { useYouPlayStore } from '../stores/youPlayStore'
+import { usePlayingAlongStore } from '../stores/playingAlongStore'
 import { useAutoQuality } from '../quality/useAutoQuality'
 
 // Dialogs aren't needed to play: separate chunks (keeps the main bundle small), fetched when the
@@ -130,7 +129,7 @@ const toasts = useToastStore()
 const ui = useUiStateStore()
 const practice = usePracticeStore()
 const midi = useMidiStore()
-const youPlay = useYouPlayStore()
+const playingAlong = usePlayingAlongStore()
 const calibration = useCalibrationStore()
 const bookmarks = useBookmarkStore()
 const profiles = useProfileStore()
@@ -357,11 +356,11 @@ function trackSidebarFocus(event: FocusEvent): void {
 const title = computed(() => entry.value?.title ?? '')
 const composer = computed(() => entry.value?.composer ?? '')
 /**
- * On a phone held sideways "You play" takes the composer's line: one more line would push
+ * On a phone held sideways the playing-along line takes the composer's line: one more line would push
  * bar:beat down into the protected zone.
  */
 const composerShown = computed(
-  () => composer.value !== '' && !(phoneLandscape.value && youPlay.value !== 'none'),
+  () => composer.value !== '' && !(phoneLandscape.value && playingAlong.line !== null),
 )
 /** What's playing now, under the composer (decision 60): a bookmark, Full song, or the setup. */
 const nowPlaying = computed(() => practice.now)
@@ -481,6 +480,8 @@ async function openSong(songId?: string, bookmarkId: string | null = null): Prom
   }
   // The picker lists the whole library: load it now, so its keys work the moment it opens.
   if (!library.loaded) void library.refresh().catch(() => undefined)
+  // Asked for on the analysis page, which the player wasn't under.
+  if (calibration.waiting) void startCalibration()
 }
 
 /** A start-up time for the benchmark (milestone 11). */
@@ -1088,8 +1089,8 @@ function applyAudio(): void {
         leftAudio: handAudio.left,
         metronomeMode,
       },
-      // A playlist plays both hands: You play is for practice.
-      listening.active ? 'none' : youPlay.value,
+      // A playlist plays both hands: silencing one is for practice.
+      listening.active ? 'none' : playingAlong.silent,
     ),
   )
 }
@@ -1218,6 +1219,12 @@ function goHome(): void {
 
 function openStats(): void {
   void router.push({ name: 'stats' })
+}
+
+/** The practice analysis of the song loaded (milestone 18). */
+function openAnalysis(): void {
+  const songId = practice.songId
+  if (songId !== null) void router.push({ name: 'analysis', params: { songId } })
 }
 
 /** Welcome is shown over the player (m7-7 decision 12): the scene, paused, is its backdrop. */
@@ -1533,6 +1540,9 @@ function goFromDrawer(item: AppDrawerItem): void {
     case 'stats':
       openStats()
       return
+    case 'analysis':
+      openAnalysis()
+      return
     case 'playfield':
       toggleSidebar()
       return
@@ -1809,7 +1819,7 @@ function renderStatus(): RenderStatus | null {
 }
 
 watch(() => [practice.current, practice.loopJump], applyPractice)
-watch(() => youPlay.value, applyAudio)
+watch(() => playingAlong.silent, applyAudio)
 watch(
   () => midi.connected,
   (connected) => {
@@ -1902,7 +1912,7 @@ onMounted(() => {
       // MIDI input (milestone 17): the hands left silent, and the optional effects drawn so far.
       pianomeisterInput: {
         connected: () => midi.connected,
-        silent: () => session?.audioSettings.youPlay ?? null,
+        silent: () => session?.audioSettings.silent ?? null,
         marks: () => engine?.inputMarks() ?? null,
         shown: () => engine?.inputShown() ?? null,
       },
@@ -2213,9 +2223,14 @@ ${customHint}`
               <span v-else data-testid="hud-custom">{{ nowPlaying.label }}</span>
             </p>
             <!-- A remembered setting that silences a hand is never invisible (milestone 17). -->
-            <p v-if="youPlay.value !== 'none'" class="composer you-play" data-testid="hud-you-play">
+            <p
+              v-if="playingAlong.line !== null"
+              class="composer playing-along"
+              :title="playingAlong.line"
+              data-testid="hud-playing-along"
+            >
               <AppIcon name="hand" :size="15" class="entry-icon" />
-              <span>You play: {{ youPlayLabel(youPlay.value) }}</span>
+              <span>{{ playingAlong.line }}</span>
             </p>
             <BarBeatCounter
               ref="counterBlock"
@@ -2295,6 +2310,13 @@ ${customHint}`
               :shortcut="shortcutLabel('openStats')"
               data-testid="menu-stats"
               @click="openStats"
+            />
+            <HudMenuButton
+              icon="analysis"
+              label="Practice analysis"
+              shortcut=""
+              data-testid="menu-analysis"
+              @click="openAnalysis"
             />
             <HudMenuButton
               icon="sliders"
@@ -2760,7 +2782,7 @@ ${customHint}`
 /* What's playing (decision 60): a matching bookmark or Full song with the bookmark icon, in the
    secondary colour like the loop region; any other setup in plain dim text. */
 .composer.entry,
-.composer.you-play {
+.composer.playing-along {
   display: flex;
   align-items: center;
 }
@@ -2770,7 +2792,7 @@ ${customHint}`
 }
 
 .composer.entry > span,
-.composer.you-play > span {
+.composer.playing-along > span {
   overflow: hidden;
   text-overflow: ellipsis;
 }

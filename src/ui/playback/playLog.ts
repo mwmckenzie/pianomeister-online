@@ -1,6 +1,8 @@
 import { watch } from 'vue'
 
 import { anchorOf } from '@/core/play/anchorOf'
+import type { Take } from '@/core/play/Take'
+import type { TakeJudge } from '@/core/play/TakeJudge'
 import { TakeRecorder } from '@/core/play/TakeRecorder'
 import { PlayRecorder } from '@/core/stats/PlayRecorder'
 import type { RecorderEvent } from '@/core/stats/RecorderEvent'
@@ -11,9 +13,11 @@ import { usePracticeStore } from '../stores/practiceStore'
 import { useProfileStore } from '../stores/profileStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useStatsStore } from '../stores/statsStore'
-import { useYouPlayStore } from '../stores/youPlayStore'
+import { usePlayingAlongStore } from '../stores/playingAlongStore'
+import { everyLoop } from './everyLoop'
 import { packedSongHands } from './packedSongHands'
 import type { PlaybackSession } from './PlaybackSession'
+import { songTakeJudge } from './songTakeJudge'
 
 /** How often a playing stretch is saved, so a crash or closed tab loses at most this much. */
 export const PLAY_LOG_INTERVAL_MS = 30_000
@@ -35,7 +39,7 @@ export function attachPlayLog(session: PlaybackSession): void {
   const profiles = useProfileStore()
   const stats = useStatsStore()
   const settings = useSettingsStore()
-  const youPlay = useYouPlayStore()
+  const playingAlong = usePlayingAlongStore()
   const { transport } = session
 
   let recorder = newRecorder(null)
@@ -43,6 +47,11 @@ export function attachPlayLog(session: PlaybackSession): void {
   // What the player plays goes into takes, one per play record, under its id (milestone 17).
   const takes = new TakeRecorder()
   let takeOf: string | null = null
+  /** How each take is judged, by its id, while it can still be written; and which were stored. */
+  const judges = new Map<string, TakeJudge>()
+  const stored = new Set<string>()
+  /** Of each recorded record, how many times through were kept, for its tempo (decision E). */
+  const keptLoops = new Map<string, number>()
   let lateTimer: ReturnType<typeof setTimeout> | undefined
 
   /** A recorder with the current session gap and tracking state. */
@@ -68,10 +77,19 @@ export function attachPlayLog(session: PlaybackSession): void {
     takeOf = record?.id ?? null
     const clock = session.context.currentTime
     const { song } = session
-    if (record === null || song === null || !settings.settings.midi.record) {
+    const { practising, recording } = playingAlong
+    if (record === null || song === null || practising === null || !recording) {
       takes.end(clock)
       return
     }
+    // This one and the one before, which may still get a late note.
+    for (const id of [...judges.keys()].slice(0, -1)) {
+      judges.delete(id)
+      stored.delete(id)
+      keptLoops.delete(id)
+    }
+    judges.set(record.id, songTakeJudge(song, record.loop ?? null))
+    keptLoops.set(record.id, 0)
     takes.start(
       {
         id: record.id,
@@ -79,7 +97,7 @@ export function attachPlayLog(session: PlaybackSession): void {
         songId: record.songId,
         bookmarkId: record.bookmarkId,
         startedAt: record.startedAt,
-        youPlay: record.youPlay ?? 'none',
+        practising,
         tempoPercent: record.tempoPercent ?? 100,
         loop: record.loop ?? null,
         hands: packedSongHands(song),
@@ -89,9 +107,31 @@ export function attachPlayLog(session: PlaybackSession): void {
     )
   }
 
+  /**
+   * What is kept of raw takes (milestone 18): judged again at each write, as they grow. One of which
+   * nothing is left isn't written, unless it was before.
+   */
+  function judged(raw: readonly Take[]): Take[] {
+    return raw.flatMap((take) => {
+      const { keepFrom, matchWindow } = settings.settings.midi
+      const rules = { keepFrom, windowBeats: matchWindow / 100, everyLoop: everyLoop.on }
+      const kept = judges.get(take.id)?.judge(take, rules)
+      if (kept === undefined) return []
+      const empty = kept.loops?.length === 0 && kept.everyLoop !== true
+      keptLoops.set(take.id, (kept.loops ?? []).filter((l) => l.kept).length)
+      if (empty && !stored.has(take.id)) return []
+      stored.add(take.id)
+      return [kept]
+    })
+  }
+
   function store(write: RecorderWrite): void {
+    const written = judged(takes.flush(session.context.currentTime))
+    // Recorded: its tempo counts only with a time through kept (decision E).
+    const kept = keptLoops.get(write.record.id)
+    const record = kept === undefined ? write.record : { ...write.record, keptLoops: kept }
     stats
-      .record(write, takes.flush(session.context.currentTime))
+      .record({ ...write, record }, written)
       .catch((e: unknown) => console.error("[stats] Couldn't save practice:", e))
   }
 
@@ -100,8 +140,10 @@ export function attachPlayLog(session: PlaybackSession): void {
     if (!takes.late) return
     clearTimeout(lateTimer)
     lateTimer = setTimeout(() => {
+      const late = judged(takes.flushLate())
+      if (late.length === 0) return
       stats
-        .recordTakes(takes.flushLate())
+        .recordTakes(late)
         .catch((e: unknown) => console.error("[stats] Couldn't save a take:", e))
     }, LATE_MS)
   }
@@ -124,7 +166,12 @@ export function attachPlayLog(session: PlaybackSession): void {
   function sendSetup(): void {
     send({
       type: 'setup',
-      setup: { ...practice.current, youPlay: youPlay.value },
+      setup: {
+        ...practice.current,
+        ...(playingAlong.practising === null
+          ? {}
+          : { practising: playingAlong.practising, silenced: playingAlong.silent !== 'none' }),
+      },
       entryId: practice.now?.entryId ?? null,
       now: Date.now(),
     })
@@ -173,10 +220,19 @@ export function attachPlayLog(session: PlaybackSession): void {
   })
 
   // Registered first, so a loop change reaches the recorder (a new record) before its jump.
-  watch(() => [practice.current, practice.now?.entryId, youPlay.value] as const, sendSetup)
+  watch(
+    () =>
+      [
+        practice.current,
+        practice.now?.entryId,
+        playingAlong.practising,
+        playingAlong.silent,
+      ] as const,
+    sendSetup,
+  )
   // Turned off, the take ends there and keeps what it has; turned on, the next stretch has one.
   watch(
-    () => settings.settings.midi.record,
+    () => playingAlong.recording,
     (on) => {
       if (!on) takes.end(session.context.currentTime)
     },

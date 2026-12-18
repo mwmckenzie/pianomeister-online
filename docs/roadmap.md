@@ -542,6 +542,7 @@ The section of that name at the end of this file.
 ## Other ideas (unscheduled)
 
 - **Record playing while the song is stopped** _(from milestone 17, round 5)_: takes cover only practice stretches, where there is a song position to set the notes against. Free playing would need a take of its own kind.
+- **Home says "Nothing played yet" after a backup import** _(found in milestone 18, round 1)_: in a new browser, Home shows it next to "10 min this week". The backup doesn't hold the last opened song, so the resume card has none. Fix: fall back to the song of the newest play record.
 - **Touch polish** _(milestone 13, round 6)_: what the touch audit left open, each small:
   - the custom-setup hint ("Doesn't match a bookmark …") is only in a hover title (finding 6);
   - the timeline's bar numbers are 10 px (finding 9);

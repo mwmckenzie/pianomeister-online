@@ -740,7 +740,7 @@ for (const viewport of M6_VIEWPORTS) {
 
         await page.getByTestId('stats-range').getByText('12 months', { exact: true }).click()
         await choose(page, page.getByTestId('stats-song'), 'Minuet in G')
-        await expect(page.getByTestId('top-card')).toContainText('Top bookmarks')
+        await expect(page.getByTestId('top-card')).toContainText('Top passages')
         await settle(page, 30)
         await shoot(page, `m7-7-stats-12-months-minuet-${suffix}`)
       })

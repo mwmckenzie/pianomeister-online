@@ -1,0 +1,15 @@
+/** A figure that can be followed over time: a loop's, or a session's middle loop's. */
+export type MeasureId =
+  | 'attack'
+  | 'attackSpread'
+  | 'release'
+  | 'releaseSpread'
+  | 'tempoVariation'
+  | 'tempoDrift'
+  | 'loudness'
+  | 'loudnessSpread'
+  | 'together'
+  | 'togetherSpread'
+  | 'chords'
+  | 'pedalChanges'
+  | 'pedalUpMs'

@@ -1,0 +1,438 @@
+# Milestone 18: Practice analysis
+
+## Round 1: the plan and mockups (2026-12-17)
+
+**Done:** the plan, `docs/milestones/m18-plan.md`, with the formulas and thresholds, the answers to the five plan questions, and mockups in `docs/design/m18/`. **Seven decisions, A to G, are for Matt.** No app code has changed.
+
+### What was measured
+
+- **The data:** the second backup, which contains the first. Seven takes, one song, one afternoon and evening. 51 times through bars 1–4: 24 kept, 22 below the minimum, 5 without a match.
+- **How:** scratch scripts that read the takes with the app's own code (song import, bar map, take format). Neither the backups nor the scripts are in the repo. The pictures do show figures from the takes.
+- **The library:** the 45 bundled songs, for window sizes, loudness and pedal marks.
+
+### My choices, beyond the spec
+
+- **An offset of 50 ms for all takes,** where the app stored 0 or 104. It's the last and steadiest calibration.
+- **Medians and the middle half** instead of averages, so that one wild note doesn't move a figure.
+- **"Loudness", "Hands together" and "Chords"** as names on the page, for dynamics, hand sync and chord evenness.
+- **The last 40 loops as dots.** With 199 loops they ran together into solid columns.
+- **The other hand's presses** aren't counted as extra notes.
+
+### What the mockups don't show
+
+- **Real playing over weeks:** there is one day of it. Those views use simulated data, with a label in the picture.
+- **A real full-song phrase:** none reached 50%.
+- **Both hands practised on purpose:** Hands together and Chords use the left hand Matt played while You play was on Right.
+- **In Stats with your practice,** the "kept loops only" rule (decision E) was applied by hand, by leaving out the 100% loops.
+- **Details the build gets from shared parts:** "Show as table" on each chart, tooltips, reset buttons on the two new settings, the way into the page from the song's details, Library, Stats and the player's menu.
+- **A tablet, and a phone held sideways.** They come with the build in round 4.
+
+### Found along the way
+
+- **Home after importing a backup in a new browser** says "Nothing played yet" next to "10 min this week". It comes from before this milestone: the backup doesn't hold the last opened song. Proposed for the roadmap.
+
+### Checks
+
+Only documents and pictures changed, so `npm run check`, the build and the e2e tests weren't run. The mockups were looked at one by one; the blue and orange pass the check for colour-blind readers.
+
+### Left for the close-out
+
+The roadmap: this milestone's history row, milestones 19 and 20, free play as its own item, and the Home finding above if Matt agrees.
+
+### For Matt to review
+
+- [ ] Decisions A to G at the top of the plan.
+- [ ] Do the findings fit what you know: bars 3 and 4 least steady, slower at bar 3's ornament, the B in bar 1 held too long?
+- [ ] The passage page: can you read the dots, and are the first three views the right ones?
+- [ ] Release: hollow dots for "early, but the pedal held it".
+- [ ] Home and Stats, today against new.
+- [ ] The wording in the MIDI tab and the song info line.
+
+## Round 1: approved (2026-12-17)
+
+Decisions A to G are approved; F with a change: a bookmark's own name in brackets, shortened when long. The spec, the plan and brief decisions 75 and 142 say so. The Home finding is on the roadmap. Matt doesn't remember his playing well enough to confirm the findings, so round 6 on the Gram checks them.
+
+## Round 2: what is recorded (2026-12-17)
+
+**Done:** the two settings, calibration first, matching, and keeping or discarding each time through a loop. The analysis page comes in round 4, so most of this isn't visible yet.
+
+### What changed
+
+- **Settings → MIDI → Playing along:** "I'm practising" and "Silence the hands I play" replace You play. A stored You play carries over: Right becomes Right and silenced, None becomes Both and not silenced (settings v17).
+- **Calibration first:** nothing is recorded until the picked keyboard is calibrated. The MIDI tab says so, with a Calibrate button, and so does the song info line.
+- **Matching:** a quarter of the meter's beat either way, at least 100 ms, never reaching the next note of the same pitch. Notes of the other hand aren't extra notes.
+- **Keeping:** each time through the loop, or each 4-bar phrase without one, is judged on its own. "Keep a loop from" sets the minimum, 50% by default.
+- **The developer switch:** on the debug page (`#/debug`, Takes): "Keep every loop".
+- **Backups** are format 1.9; older ones still import.
+
+### Checked on your takes
+
+The new code was run on the seven takes of the second backup, at 50 ms as in round 1:
+
+- **The same result as round 1:** 24 loops kept, 22 only noted. In the three full-song takes, 7 phrases are only noted.
+- **Trimming changes nothing:** in every kept loop the notes match exactly as they did in the whole take.
+- **Size:** the three long takes go from 8.9 to 4.8 KB. Judging one takes up to 3 ms.
+
+### The build against the mockup
+
+![The MIDI tab](../design/m18/r2-midi-tab.jpg)
+
+Compared by eye, in the same state. Differences:
+
+- **"Keep a loop from"** has its slider on a line of its own, like every slider in the settings.
+- **The Calibrate button** is at the right, like the other buttons there.
+- **Reset buttons** on the new settings, which the mockup left out.
+- **The hints** are worded a little differently.
+- **The song info line,** with a hand silenced and no calibration, reads "Right hand silenced · calibrate to record". The longer version was cut off on an upright phone.
+
+![Phone, tablet and desktop](../design/m18/r2-sizes.jpg)
+
+![A phone on its side](../design/m18/r2-phone-sideways.jpg)
+
+### Choices that weren't in the instructions
+
+- **Calibration belongs to one keyboard.** Picking another one asks for its own. A calibration from milestone 17 counts for the keyboard picked now, **so the Gram won't ask again.** Calibrate once more there anyway, if the offset isn't 50 ms.
+- **Resetting the input offset to 0** (also through "Reset all MIDI settings") means calibrating again. Otherwise recording would go on with a wrong offset.
+- **Going back in the song starts a new time through;** skipping ahead doesn't.
+- **6/4 counts as a compound meter** (Liebestraum No. 3), so its beat is the dotted half.
+- **A song's details count only takes with playing in them,** not those with nothing but loops below the minimum.
+- **The two optional effects** (right and wrong keys) keep their fixed ±200 ms, so in rare cases they can disagree with the analysis.
+
+### Not done yet
+
+- **The window has no setting of its own yet.** It comes in round 3 under "Advanced", together with the limits of the measures.
+
+### Checks
+
+- `npm run check`: passes, 1,795 unit tests. New ones cover windows by meter and tempo, the next note of the same pitch, the other hand's notes, each time through judged alone, a loop cut short, notes just before a wrap, phrases with a pickup, the pedal, the developer switch, and the settings migration.
+- `npm run test:e2e:affected`: 351 of 351 (chromium and polish). Rewritten or new: the two settings with an unplug mid-song, nothing recorded before calibrating, and a loop below the minimum only noted.
+- **Long stretches:** practice is saved at each loop wrap, also while the song plays. Judging the whole take each time took 93 ms after 30 minutes of a 1-bar loop in the Fantaisie-Impromptu on this PC, over the 50 ms budget. Now only what's new is judged: 2 ms, at most 5. A unit test checks that the result is the same as judging it all at the end.
+- **Not checked:** a real keyboard, and frame times (nothing new runs per frame).
+
+### For Matt to review
+
+- [ ] The MIDI tab's wording, and the song info line.
+- [ ] Calibration tied to one keyboard, and asked for again after a reset.
+- [ ] Optional, on the Gram: practise a loop, then look at the song's details: "1 take recorded". With fewer than half the notes played it isn't counted.
+
+## Round 2: approved (2026-12-17)
+
+Approved, with the four choices: calibration per keyboard, a reset means calibrating again, going back starts a new time through, and the shorter song info line. One change, below: the key effects match as the analysis does. For round 6: the Gram's calibration belongs to the LAN preview's address, so the live site will ask for its own.
+
+## Round 3: the measures (2026-12-17)
+
+**Done:** the key effects' matching, and every measure, worked out in a worker and kept in a cache. They show as plain tables on the debug page only; the analysis page is round 4.
+
+### The key effects match as the analysis does
+
+- **The same code now works out the windows** for both: a quarter of the meter's beat, at least 100 ms, never reaching the next note of the same pitch. The other hand's notes are set aside.
+- **It isn't costly:** a press takes 0.04 ms on the largest bundled song (3,050 notes), at most 1 ms.
+- **Tested against each other:** 20 made-up practice stretches with loops, a tempo change and a jump back. With each note pressed once, the verdicts are exactly what the analysis finds.
+- **One difference can't be avoided: the same note pressed twice.** The first press brightens, as the app can't know a second one is coming. The analysis then takes the press nearer to the note, which may be the second. The note counts as played either way. Making them agree would mean brightening only once the note's window has closed, up to a quarter beat too late to be of use.
+
+### The measures
+
+- **All seven,** per note, per bar and hand, per loop, and per session or period: attack, release, tempo, pedal, loudness, hands together, chords. The formulas are the plan's.
+- **Too little playing gives no figure:** 3 presses for a note, 3 loops for a bar, session or period.
+- **Passages** have one definition, ready for Home and Stats in round 5: song, bars and hands.
+- **Settings → MIDI → Advanced,** closed by default: the matching window and the three limits for a release in time.
+
+![Advanced](../design/m18/r3-advanced.jpg)
+
+### Checked on your takes
+
+The app's own code on the second backup's takes, at 50 ms, gives the round 1 figures:
+
+| Bars 1–4, right hand | Round 1         | Now                 |
+| -------------------- | --------------- | ------------------- |
+| Attack spread, 60%   | ±63 ms          | ±62.7 ms            |
+| Attack spread, 75%   | ±35 ms          | ±34.6 ms            |
+| Bar 1                | 17 ms late, ±56 | 16.8 ms late, ±55.8 |
+| Bar 2                | 9 ms early, ±52 | 9.2 ms early, ±52.0 |
+| Bar 3                | 8 ms early, ±69 | 7.6 ms early, ±68.5 |
+| Bar 4                | 45 ms late, ±72 | 45.4 ms late, ±72.1 |
+
+![The debug view with your takes](../design/m18/r3-debug.jpg)
+
+- **New, from the tempo measure:** at 60% your tempo drops by about 4% from the first half of a loop to the second; at 75% by less than 1%.
+- **Every early release was with the pedal down** (171 of 171), so all of them will get the hollow dot.
+
+### Choices that weren't in the instructions
+
+- **The cache keeps raw offsets, not figures.** A changed release limit shows at once. A changed matching window works everything out again.
+- **A changed matching window doesn't bring back loops.** Those below the minimum are gone; only with the developer switch can they be judged again.
+- **The analysis uses the song's hands as they are now,** not as they were when you played. Correct a hand, and earlier takes follow.
+- **A tempo needs at least two beats of playing.** Without that, a few quick notes of an ornament gave one loop a drift of −42%.
+- **Practice without a keyboard, with one hand on solo,** counts as practising the other hand, since that one is silent. That follows your rule to the letter. If you use solo to play along with that same hand, it's the wrong way round: tell me if so.
+
+### Checks
+
+- `npm run check`: passes, 1,838 unit tests. The spec's list is covered with made-up players: steady but late, a gradual slowdown, releases in time, early and held over, a repeated note, hands together with its sign, chords, loudness, loops without a match or below the minimum, only the hands practised, passages, and the cache with a new version and a changed hand.
+- `npm run test:e2e:affected`: 352 of 352 (chromium and polish), with a new one (`@analysis`) for the measures and the cache.
+- **Time:** analysing your four loop takes takes 7 ms, in the worker.
+- **For round 4:** turning 1,000 loops into figures takes about 200 ms on this PC. The debug page does that on the main thread; the analysis page has to do it in the worker too.
+- **Not checked:** a real keyboard, and frame times (nothing new runs per frame).
+- **CI:** green, with one test that needed a retry: "@hands methods, parameters, compare and reset" (`reviewHands.spec.ts`). After Enter on a note it still said "No flips". That page isn't touched by this branch, and nothing is saved there before Save, so nothing was lost: most likely the note button was drawn again while hands were being worked out, and the key press went nowhere. It's this test's first retry since the rule began (17 December), so it isn't in quarantine. Run 20 times locally at CPU 6×, it never failed that way.
+
+### For Matt to review
+
+- [ ] The solo question above.
+- [ ] The Advanced settings' wording.
+- [ ] Optional: `#/debug`, choose a song you've practised since round 2, then "Analyse this song's takes".
+
+## Round 3 approved (2026-12-18)
+
+Approved as built, including the double press (the first press brightens; the analysis keeps the nearer one). **Solo without a keyboard:** it counts as both hands. Only a muted hand says which hand was practised (brief: "A passage"). The review-hands retry stays as it is, under the rule. `blob-report/` is now in `.gitignore`.
+
+## Round 4: the analysis page (2026-12-18)
+
+**Done:** `#/analysis/⟨song⟩` lists a song's passages; `?passage=⟨key⟩` opens one, with its bars and notes by lens, the presses as dots, the three first views over time, the five behind "More comparisons", and its sessions. **Every figure is worked out in the analysis worker:** it has a second job now, the report. The page sends it the takes' loop lines and their analyses, without the recorded input, and only draws what comes back.
+
+### What changed
+
+- **`src/core/analysis/`:** `reportSong` and `reportPassage` give everything the page shows (`SongReport`, `PassageReport`, `PassageSummary`). Helpers: `passageSessions`, which groups takes into sessions by the "New session after" setting; `passageGeometry`, which places notes in beats; `holdsAt`; `loopValues` and `groupValues`; the limits in `REPORT`. Tests are in `report.spec.ts`.
+- **The worker:** `WorkerJob` is analyse or report (`answerWorkerJob`, `answerReportRequest`). The client has `analyse` and `report`, and still does the work on the page where no worker runs. `analysisStore.report(song, passage)` waits for `idle()` as before.
+- **The page:** `views/AnalysisView.vue`, `analysis/PassageBars.vue` (the lenses), `analysis/OverTimeView.vue` (the eight views), with small helpers for labels and colours.
+- **Ways in:** "Practice analysis…" in the song's details, under Your playing, when there are takes. "Practice analysis" in Stats once a song is chosen, in the player's menu and in the phone's app drawer, for the song loaded. A new `analysis` icon.
+- **A new setting:** Settings → MIDI → Advanced → "A tempo holds within", 50 ms (20–150).
+- **Calibrate** on the page opens the player and starts calibrating once the player is ready (`calibrationStore.requestOnPlayer`).
+- **Brief:** a bullet for "The analysis page" in decision 142.
+
+### Build and mockup side by side
+
+Same size and state: 1280 × 1060 at 1.5×, your real takes (bars 1–4, right hand, 16 December).
+
+![The passage](../design/m18/r4-passage.jpg)
+
+Differences, checked by eye:
+
+- **The loop-by-loop line and "the tempo it holds at"** go to ±150, not ±100. One loop's spread is over 100 ms. The mockup cut it off at 110; the build shows it.
+- **"last 16 Dec"** instead of "last yesterday": the mockup was made on the 17th.
+- The mockup's tempo axis read "80% / 60%"; the build labels the two tempi played, 75% and 60%.
+- Nothing else differs: the bar figures, dots, middle lines, headline and sessions are the same numbers.
+
+![The phone](../design/m18/r4-phone.jpg)
+
+On the phone, the same two axis differences.
+
+![The song's passages](../design/m18/r4-song.jpg)
+
+The mockup also listed two full-song passages from your backup. The takes I loaded here are the four loop takes, so the build lists one passage.
+
+![Very little data](../design/m18/r4-little-data.jpg)
+
+One session: the mockup used its first 4 loops, the build its whole take of 8 loops. So no note is outlined; each has at least 3 presses.
+
+![More comparisons](../design/m18/r4-more.jpg)
+
+- **"Loops below the minimum"** puts the session times under the bars, not as text beside them.
+- **"One session against the other":** each bar reaches its middle ± the spread. The mockup drew the two quartiles, which needn't sit evenly around the middle. Hence "how far the middle half reaches either side" in the key.
+
+The other lenses, which the round 1 mockups showed in one picture (`measures.jpg`):
+
+![Release and tempo](../design/m18/r4-lenses.jpg)
+![Pedal and loudness](../design/m18/r4-lenses-2.jpg)
+
+### Choices that weren't in the instructions
+
+- **Sessions on the page follow the "New session after" setting**, like Stats. A take with nothing kept still starts a session, for the take after it. Without that, your 19:10 take had joined the 17:08 session: the empty 100% take just before it bridged the gap.
+- **The views over time follow the lens** where they have a measure (attack spread, release, tempo evenness, pedal changes, loudness evenness, hands together, chord spread). "The tempo it holds at", "Note by note" and "This month against the one before" stay with attack, as in the mockup.
+- **"Your best"** is the earlier session with the lowest attack spread, at the last session's tempo or faster.
+- **"This month against the one before"** counts the 30 days back from your last loop, not from today, so a break doesn't empty it. With too little in either 30 days, the last two sessions are compared ("One session against the other").
+- **The hands:** the passage page always names them; the song's list names them only when two passages share the bars.
+- **A long passage, or the full song,** scrolls sideways: a beat never gets narrower than 30 px (22 on a phone).
+- **"Calibrate again"** counts all of this song's loops since the last calibration, and shows from 6 loops with most of them below the minimum.
+- **A bookmark's name** comes from the last take of the passage. It's in brackets on desktop and left out on a phone (decision F's "space permitting").
+
+### Checks
+
+- `npm run check`: passes, 1,850 unit tests. New: the report (passages, sessions and the gap, an empty take, the comparisons, the tempo it holds at, the periods, the dots of the last 40 loops, the lenses, the calibration note) and the bookmark name.
+- `npm run test:e2e:affected`: 355 of 355 (chromium and polish), no retries.
+- **New e2e (`@analysis`)**, on made-up takes with the clock pinned:
+  - the song lists its passages;
+  - a lens colours the bars and notes, and the presses show as dots;
+  - all eight views over time draw;
+  - a single session shows only the bars;
+  - the page opens from the song's details;
+  - nothing of it appears in the player.
+- **Cost, on 1,008 loops** (your takes copied 42 times over 84 days), production build: the passage page opens in 305 ms the first time, analyses included, and in 189 ms from the cache. The main thread had no task over 50 ms. In Node the report itself takes 10 ms; it sends 371 KiB back.
+- **Not checked:** a real keyboard; the Calibrate button with a real keyboard (the hand-off to the player is new); frame times (nothing new runs in the player).
+
+### For Matt to review
+
+- [ ] `#/analysis/…` from the song's details of the Minuet in the Library, on your own takes.
+- [ ] Each lens, and More comparisons.
+- [ ] The phone layout.
+- [ ] The wording of "A tempo holds within" in Settings → MIDI → Advanced.
+
+## Round 4 approved (2026-12-18)
+
+Approved, with the choices: the views follow the lens; your best is at the same tempo or faster; 30 days count back from the last loop; hands are named only where they decide; the bookmark name is left out on a phone; the session fix. Matt reviews the pictures separately; changes come as notes for round 6.
+
+**Design notes from Matt, folded into round 5:**
+
+1. **Keep the existing colours on Home and Stats.** I made no colour change. Those charts draw in the Primary and Secondary colours of Settings → Appearance. Every mockup and build picture comes from a fresh browser profile, so they show the defaults: green (#7EE0C3) with blue (#8AB4FF) for today. Your own app has your colours. This round changes no chart colour. The analysis page's green is fixed and doesn't follow the setting.
+2. **"not matched"**, never "not played", on the bar labels. Done.
+3. **The dot chart's axis is signed:** "−100 ms / on time / +100 ms" ("in time" for release, "together" for hands together). The gutter is a little wider to fit it. Done.
+4. **The lens tabs on a phone:** no scrollbar, and the edge fades where more tabs are hidden, at either end. Done.
+
+![The analysis page on a phone, round 4 and now](../design/m18/r5-analysis-notes.jpg)
+
+## Round 5: Home and Stats under the display rule (2026-12-18)
+
+**Done:**
+
+- Home and Stats name practice by passage: song, then bars, the bookmark's own name in brackets where there is room, and the hands only where they tell two passages apart.
+- Stats marks practice with the keyboard apart from practice without.
+- Tempo counts only kept loops with the keyboard (decision E).
+- The Home collision is fixed.
+
+### What changed
+
+- **Shared rules, in `src/core/analysis/`:**
+  - `passageLabel`;
+  - `handsDecide`: hands only where two passages share the song and bars;
+  - `passageBookmarkName`: the last record's bookmark; never Full song, a deleted bookmark or an app-made name;
+  - `barsLabel`, `bookmarkInBrackets` and `handsLabel`, moved here from the page.
+- **Records:**
+  - `PlayRecord.keptLoops`: a recorded record says how many times through were kept. The play log writes it with each save. It goes into backups (still format 1.9).
+  - `countsForTempo`: recorded, a tempo counts only with a time through kept.
+  - `withKeyboard`: a record with `practising`.
+- **Stats:**
+  - **Top passages** replaces "Top bookmarks" once a song is chosen, plus "Other setups" for records from before setups were kept.
+  - **Tempo progress** follows a passage: Song · Bars · Hands. Each week's point is filled when its best was with the keyboard and hollow without. A key under the chart and a "Practised" column in its table appear once there is keyboard practice. `tempoProgress` now takes a passage.
+- **Home:**
+  - **Pick up:** "Bars 17–32 (B section) · 85%".
+  - **Maybe next:** "Minuet in G · Bars 1–8 (name)". On a phone the name is left out.
+  - **The highlights go by passage:** "Minuet in G, bars 17–32 (B section), went from 70% to 85% this month", and "Most practised this week: Minuet in G, bars 17–32". The highlight kind `topBookmark` is now `topPassage`.
+  - **The collision:** the highlight and Maybe next are stacked in one column at the bottom instead of placed at fixed heights, so two lines of chips push the highlight up instead of reaching it.
+- **Brief:** decisions 94, 95, 96 and 98.
+
+### Build and mockup side by side
+
+Same size and state: 1280 × 720 (Stats 1280 × 900) at 1.5×, the e2e suite's example history, with the keyboard from 23 November, as in round 1.
+
+![Home](../design/m18/r5-home.jpg)
+
+- **The highlight** now has the bookmark's name, "(B section)" (decision F came after the mockup), so it takes two lines at this width. The stacked layout keeps it clear of the chips.
+- Otherwise the same: "Bars 17–32 (B section) · 85%" (the mockup had no brackets yet), the chips, and the rest of the page.
+
+![Home on a phone](../design/m18/r5-home-phone.jpg)
+
+On a phone, no difference: the bookmark's name is left out there.
+
+![Stats](../design/m18/r5-stats.jpg)
+
+- **Top passages** has the names in brackets: "Bars 17–32 (B section)", "Bars 33–48 (Left hand …)" (cut short by the row's width).
+- **A "Practice analysis" button** beside the song, from round 4.
+- **The tempo selector** names Song · Bars · Hands without the bookmark's name: there's no room in it.
+
+![Tempo progress as a table](../design/m18/r5-stats-table.jpg)
+
+The same, row by row.
+
+![Stats with your practice](../design/m18/r5-stats-real.jpg)
+
+**One difference:** tempo progress needs two weeks before it draws, as it always has. The mockup drew the single point to show the markers. Your backup has one day, so the build shows the empty state.
+
+### Choices that weren't in the instructions
+
+- **Milestone 17 records count as "without".** Nothing on them says the keyboard was connected; You play was stored either way. Your practice on 16 December therefore shows hollow points.
+- **Connected but not recording** (not calibrated, or recording off): the record counts as keyboard practice, and its tempo counts, as there is nothing to judge it by.
+- **Markers only once there is keyboard practice.** Someone who never plugs in a keyboard sees the chart as before: filled points, no key.
+- **Tempo** is shown on Pick up unless it is 100%.
+- **The highlights go by passage,** not by bookmark: a loop without a bookmark can be one now. The "most practised this week" highlight counts bars only, not the full song.
+- **The tempo selector's default** is the most recently practised passage.
+
+### Checks
+
+- `npm run check`: passes, 1,856 unit tests. New or changed:
+  - tempo progress by passage, with the hands, kept loops and the keyboard flag;
+  - the highlights by passage;
+  - the label rules;
+  - `keptLoops` through a backup.
+- `npm run test:e2e:affected`: 357 of 357 (chromium and polish), no retries.
+- **New e2e:**
+  - `@stats`: Top passages, with names and hands; the selector; filled and hollow points; a loop with the keyboard and nothing kept left out; the table's "Practised" column.
+  - `@welcome`: the Pick up line, the highlight and a shortened chip name; at 1100 px the highlight stays clear of two lines of chips.
+- **Updated:** the Home and Stats tests that read "B section went from…" and "Top bookmarks".
+- **Not checked:** a real keyboard.
+
+### For Matt to review
+
+- [ ] Home and Stats, with your own colours.
+- [ ] Milestone 17 records counted as "without".
+- [ ] Optional: practise a loop with the keyboard, then Stats → Minuet in G → tempo progress (a filled point next week).
+
+## Round 5 approved; the analysis page's colours (2026-12-18)
+
+Approved: the display rule on Home and Stats, the collision fix, the markers, and on the phone the signed axis, "not matched" and the fading tabs. "Bars 33–48 (Left hand …)" in Top passages is a bookmark's name ("Left hand alone"), cut short by the row's width; hands never go in brackets.
+
+**The analysis page now takes the menu colours, as Matt asked:**
+
+- **Marks that stand only for a measure use Secondary:**
+  - the lines and points over time;
+  - "last, the one before and your best";
+  - the tempo it holds at;
+  - note by note, then and now;
+  - loops kept;
+  - every measure;
+  - the sessions' squares and the song list's small lines;
+  - the Tempo, Pedal and Chords lenses (Chords in shades of it).
+- **Loudness is neutral** (Matt, on approving the colours): notes from dim grey to bright white by loudness, and white dots, so no blue appears on a lens beside Attack.
+- **Primary for today,** as Home and Stats do: today's session in "Loops below the minimum".
+- **Where early and late are drawn,** nothing else is coloured:
+  - the dot chart, the notes coloured by timing, Release and Hands together use only blue and orange, and greys and white;
+  - "One session against the other", whose position means early or late, now draws the later period in white, not Secondary.
+- Code: `useMenuColours`; `ANALYSIS_COLOURS` keeps only the fixed colours.
+- Brief: a sentence on colours in "The analysis page".
+
+Under Glacier (the default) and Orchid (yours, Secondary blue), your real takes:
+
+![The passage page](../design/m18/r5-colours-page.jpg)
+![Release](../design/m18/r5-colours-release.jpg)
+![Loudness](../design/m18/r5-colours-lenses.jpg)
+![More comparisons](../design/m18/r5-colours-more.jpg)
+
+Under Orchid, blue appears in the dot chart only as early. The measure charts below it are blue too, but each is a chart of its own, with its own key.
+
+**Checks:**
+
+- `npm run check`: passes, 1,856 unit tests.
+- `npm run test:e2e:affected`: 358 of 358 (chromium and polish), no retries.
+- **New e2e (`@analysis`):** under Orchid, a line over time is Secondary; the dots are only early blue and late orange, with white middle marks; Loudness takes Secondary.
+
+**Round 6:** Matt practises on the Gram over the next days, exports a backup to Downloads, and says which bars and notes he expects to be weak before I look.
+
+**CI on `8bad832`:** green after re-running one shard. "@player Play before the samples are ready waits for them, then plays from where it is" (`player.spec.ts`) failed on both tries in shard 2:
+
+- **First try:** the samples loaded, but playback hadn't started before the test's 30 s limit.
+- **Retry:** the samples stopped at 28 of 29 within the 30 s, so the piano went to Basic.
+
+This branch doesn't touch sample loading. Run 4 times locally in CI mode at CPU 8×, it always passed. The re-run of that shard passed: 99 of 99. It's the first time this test has failed since the flake rule began, so it isn't in quarantine. If it fails again, it gets looked at: a sample that never arrives could be an app bug.
+
+## Main merged in; CI on `6913a8b` (2026-12-18)
+
+- **#72 merged into main** (`e7486f7`) and main merged into this branch (`6913a8b`). The fix only changes a test, "@player Play before the samples are ready". It failed on CI on `8bad832` because it ran out of time: it waited for the full piano, which nothing it checks needs (report: `docs/reports/fix-m14-play-before-samples-test.md`). On this run it took 4.2 s.
+- **`npm run check`:** passes, 1,856 unit tests.
+- **CI on `6913a8b`:** every check green on the first attempt, with one test needing a retry: "@looks a seek places note labels at once (no fades)" (`visualPolish.spec.ts`, polish, shard 4). Its first try timed out in `page.goto`, waiting for the page's load event; the retry passed in 16 s. It is the only retry of this test in the last 25 E2E runs, so this counts as its first flake and it is not quarantined.
+
+## Main merged in: look editing, #73 (2026-12-18)
+
+- **Settings:** look editing's migration is v17; this milestone's (You play to the hands practised) moved to **v18** and runs after it. Round 2's "settings v17" above is now v18.
+- **Stores saved by this branch's earlier builds** are at version 17 without look editing's step. They are recognised (`storedVersion` in `loadSettings.ts`: at v17 only those have the hands practised; the live site's v17 still has You play) and go through look editing's step too, so no look picked becomes "My look". The hands practised stay as they are. This only concerns the origins where those builds ran, not the live site.
+- **Brief, decision 75 (backups),** the only text both branches changed: it keeps format 1.9's takes and look editing's edits and pins.
+- **New unit tests:**
+  - a v16 store through v17 and v18 in one go, in the migration and in the settings store: old defaults, "My look", pins, the hands practised, and stored again at v18;
+  - a store from this branch's earlier builds, and the live site's v17 store.
+- **E2e changes:** the stored You play test now seeds a v17 store (it wrote You play into a current one); the menu colours test uses the current version.
+
+**Checks:**
+
+- `npm run check`: passes, 1,875 unit tests.
+- `npm run test:e2e:affected` on the merge: 365 of 368 passed. The three:
+  - "the hand practised shows in the song info, from a stored You play too" (`takes.spec.ts`): the seed above, fixed.
+  - "what rest leaves on screen is what a later frame would show" (`idle.spec.ts`) and "the page frame stays put on every page" at 1440 × 900 (`pageShell.spec.ts`): passed 8 of 8 each when repeated. Counted as a first flake each, cause not proven. In the second, the song played was the first one, not the one clicked.
+- After the early-store change, on a new build: `@midi`, `@looks`, `@settings`, `@smoke` and `@analysis` pass. Two `@midi` tests failed first on a mistake in the test helper, fixed; `@midi` then passed, 24 of 24.
+
+**Next:** round 6, waiting for Matt's backup and the bars he expects to be weak.
