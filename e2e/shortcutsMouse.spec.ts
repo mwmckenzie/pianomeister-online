@@ -3,7 +3,7 @@ import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { openSidebarSection, watchErrors } from './support'
 
-// Mouse shortcuts and recording (fix/m7-5-mouse-shortcuts): brief decisions 80, 83, 84 and 87.
+// Mouse shortcuts and recording (fix/m7-5-mouse-shortcuts): brief decisions 80, 83 and 84.
 
 const row = (page: Page, id: string) => page.getByTestId(`shortcut-${id}`)
 const keysOf = (page: Page, id: string) => row(page, id).getByTestId('shortcut-key')
@@ -352,4 +352,35 @@ test('@shortcuts text fields keep bound keys', async ({ page }) => {
   await page.keyboard.press('0')
   await expect(field).toHaveValue(/0/)
   await expect(page.getByTestId('hud-bar')).toHaveText(bar ?? '')
+})
+
+test('@shortcuts long mouse shortcuts fit the tab on a phone', async ({ page }) => {
+  await openPlayer(page)
+  await openShortcutsTab(page)
+  for (const index of [0, 1]) {
+    if (index === 0) await keysOf(page, 'nextBar').first().click()
+    else await row(page, 'nextBar').getByTestId('shortcut-add').click()
+    await expect(page.getByTestId('shortcut-recording')).toBeFocused()
+    await page.keyboard.down('Shift')
+    await page.mouse.wheel(0, index === 0 ? 100 : -100)
+    await page.keyboard.up('Shift')
+    await expect(keysOf(page, 'nextBar')).toHaveCount(index + 1)
+    await expect(page.getByTestId('shortcut-recording')).toHaveCount(0)
+  }
+  await expect(keysOf(page, 'nextBar')).toHaveText(['Shift + Wheel down', 'Shift + Wheel up'])
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.reload()
+  await page.getByTestId('open-app-drawer').click()
+  await page.getByTestId('drawer-settings').click()
+  await page.getByTestId('tab-shortcuts').click()
+  await expect(row(page, 'nextBar')).toBeVisible()
+  const overflow = await row(page, 'nextBar').evaluate((el) => {
+    const chips = [...el.querySelectorAll('button')].map((b) => b.getBoundingClientRect())
+    return {
+      right: Math.max(...chips.map((r) => r.right)) - innerWidth,
+      left: Math.min(...chips.map((r) => r.left)),
+    }
+  })
+  expect(overflow.right).toBeLessThanOrEqual(0)
+  expect(overflow.left).toBeGreaterThanOrEqual(0)
 })

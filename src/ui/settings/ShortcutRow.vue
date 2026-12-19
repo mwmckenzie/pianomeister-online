@@ -244,7 +244,8 @@ const conflictLabel = computed(() =>
 
 <style scoped>
 /* Never wider than the tab: the label takes what's left and wraps; the chips and reset icon
-   never shrink, and move under the label (right-aligned) when they don't fit beside it. */
+   move under the label (right-aligned) when they don't fit beside it, and two long chips
+   ("Shift + Wheel down") under each other on a phone. */
 .shortcut-row {
   display: flex;
   flex-wrap: wrap;
@@ -268,12 +269,14 @@ const conflictLabel = computed(() =>
   flex-shrink: 0;
   align-items: center;
   gap: var(--space-3);
+  max-width: 100%;
   margin-left: auto;
 }
 
 .chips {
   display: flex;
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;

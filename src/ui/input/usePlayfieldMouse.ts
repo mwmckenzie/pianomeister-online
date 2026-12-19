@@ -10,7 +10,7 @@ import { layers } from './layers'
 import { pressMouseInput } from './pressMouseInput'
 
 /**
- * The wheel and the left, middle and right buttons over the playfield (brief decision 87): a
+ * The wheel and the left, middle and right buttons over the playfield (brief decision 83): a
  * bound one does its command and nothing else there (no scrolling or zooming, no context menu).
  * Only on the canvas itself, so panels, menus and the HUD's controls keep theirs.
  */

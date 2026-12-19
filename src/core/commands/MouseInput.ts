@@ -1,4 +1,4 @@
-/** The mouse inputs a command can have (brief decision 87): five buttons and four wheel directions. */
+/** The mouse inputs a command can have (brief decision 83): five buttons and four wheel directions. */
 export type MouseInput =
   | 'left'
   | 'middle'

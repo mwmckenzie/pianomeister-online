@@ -7,7 +7,7 @@ import { useSettingsStore } from '../stores/settingsStore'
 import { pressMouseInput } from './pressMouseInput'
 
 /**
- * The mouse's Back and Forward buttons, on every page (brief decision 87): bound, they do their
+ * The mouse's Back and Forward buttons, on every page (brief decision 83): bound, they do their
  * command and never navigate; unbound, they stay the browser's.
  */
 export function useSideButtons(): void {
