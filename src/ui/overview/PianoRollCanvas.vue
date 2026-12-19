@@ -598,6 +598,7 @@ watch(
     ref="box"
     class="roll"
     tabindex="0"
+    data-keeps-keys
     role="group"
     :aria-label="label"
     aria-roledescription="piano roll"

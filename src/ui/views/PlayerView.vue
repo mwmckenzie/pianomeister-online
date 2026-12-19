@@ -2042,9 +2042,8 @@ onMounted(() => {
     resizeObserver = new ResizeObserver(() => engine?.resize())
     resizeObserver.observe(canvas.value)
   }
-  // Before the player's own: Ctrl+Alt+P would reach it as AltGr+P.
-  window.addEventListener('keydown', onPerfKey, true)
   window.addEventListener('keydown', onKeyFirst, true)
+  window.addEventListener('keydown', onPerfKey, true)
   window.addEventListener('keyup', onKeyUp, true)
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('pointerdown', onGesture)

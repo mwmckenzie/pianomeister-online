@@ -188,11 +188,11 @@ test('@player sidebar sections: one open at a time, scrolled to the top, remembe
   await page.getByTestId('accordion-effects').click()
   await expect(sidebar.locator('[aria-expanded="true"][data-testid^="accordion-"]')).toHaveCount(0)
 
-  // Keyboard: a focused header toggles with Enter and Space.
+  // Keyboard: a focused header toggles with Enter; Space plays (brief decision 80).
   await page.getByTestId('accordion-names').focus()
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('accordion-names')).toHaveAttribute('aria-expanded', 'true')
-  await page.keyboard.press('Space')
+  await page.keyboard.press('Enter')
   await expect(page.getByTestId('accordion-names')).toHaveAttribute('aria-expanded', 'false')
   expect(errors).toEqual([])
 })
@@ -264,7 +264,7 @@ test('@player visual-clarity and render settings apply, persist, and show the re
   await segment(page, 'keyboard.edgeProfile', 'Rounded')
   await nudge(page, 'keyboard.gap', 'Shift+ArrowRight', 6)
   await openSidebarSection(page, 'notes')
-  await nudge(page, 'notes.sustainCenterTransparency', 'Home')
+  await nudge(page, 'notes.sustainCenterTransparency', 'PageDown', 12)
   await setting(page, 'notes.heads3d').getByRole('checkbox').uncheck()
 
   await page.reload()
@@ -375,9 +375,9 @@ test('@player tempo and loop popovers: tempo %, a bar loop on the timeline, pre-
   await page.getByTestId('open-playback').click()
   const tempo = page.getByTestId('tempo-slider').getByRole('slider')
   await tempo.focus()
-  await tempo.press('ArrowLeft')
-  await tempo.press('ArrowLeft')
-  await tempo.press('ArrowLeft')
+  await tempo.press('ArrowDown')
+  await tempo.press('ArrowDown')
+  await tempo.press('ArrowDown')
   await expect(page.getByTestId('hud-tempo-percent')).toHaveText('85%')
   await expect(page.getByTestId('tempo-value')).toHaveText('85%')
   await page.keyboard.press('Escape')
@@ -392,8 +392,8 @@ test('@player tempo and loop popovers: tempo %, a bar loop on the timeline, pre-
   // A stopped transport parks at the loop start.
   await expect(page.getByTestId('hud-bar-beat')).toHaveText('3:1')
   // Pre-roll is the same registry setting as in the Practice tab, with its reset icon.
-  // Inverted: it counts back from the loop's first bar, so ArrowLeft adds beats.
-  await nudge(page, 'practice.preRollBeats', 'ArrowLeft', 2)
+  // Inverted: it counts back from the loop's first bar, so ArrowUp adds beats.
+  await nudge(page, 'practice.preRollBeats', 'ArrowUp', 2)
   await expect(shownValue(page, 'practice.preRollBeats')).toHaveText('2 beats before bar 3')
   await expect(resetButton(page, 'practice.preRollBeats')).toHaveAttribute('data-changed', 'true')
   await page.keyboard.press('Escape')
@@ -511,8 +511,8 @@ test('@player loop range: slider and fields stay in sync and never allow an inva
 
   // The end thumb moves the "To" field.
   await end.focus()
-  await end.press('ArrowRight')
-  await end.press('ArrowRight')
+  await end.press('ArrowUp')
+  await end.press('ArrowUp')
   await expect(to).toHaveValue('12')
   await expect(shown).toHaveText('10–12')
 
@@ -529,7 +529,7 @@ test('@player loop range: slider and fields stay in sync and never allow an inva
   await expect(from).toHaveValue('5')
   // With the thumbs together, the focused one moves and pushes the other.
   await end.focus()
-  await end.press('ArrowLeft')
+  await end.press('ArrowDown')
   await expect(shown).toHaveText('bar 4')
   await expect(end).toBeFocused()
   await to.fill('99')
@@ -537,7 +537,7 @@ test('@player loop range: slider and fields stay in sync and never allow an inva
   await expect(shown).toHaveText('4–64')
 
   // Without a loop, pre-roll leads into wherever play starts.
-  await nudge(page, 'practice.preRollBeats', 'ArrowLeft', 4)
+  await nudge(page, 'practice.preRollBeats', 'ArrowUp', 4)
   await expect(shownValue(page, 'practice.preRollBeats')).toHaveText(
     '4 beats before the play position',
   )
@@ -627,7 +627,7 @@ test('@player the HUD: bar:beat with upward beat dots, tempo and time, values be
   await page.getByTestId('open-playback').click()
   const tempo = page.getByTestId('tempo-slider').getByRole('slider')
   await tempo.focus()
-  await tempo.press('ArrowLeft')
+  await tempo.press('ArrowDown')
   await expect(page.getByTestId('tempo-value')).toHaveText('95%')
   await expect(page.getByTestId('hud-tempo-percent')).toHaveClass(/accent/)
   await page.keyboard.press('Escape')
@@ -708,7 +708,7 @@ test('@player during a count-in the HUD shows the target bar dimmed and the dots
   await page.getByTestId('loop-from').press('Enter')
   await page.getByTestId('loop-set').click()
   // 8 beats of pre-roll: about 3.8 s at 126 bpm.
-  await nudge(page, 'practice.preRollBeats', 'ArrowLeft', 8)
+  await nudge(page, 'practice.preRollBeats', 'ArrowUp', 8)
   await page.keyboard.press('Escape')
   await page.getByTestId('play-pause').click()
   const counter = page.getByTestId('hud-counter')
@@ -814,10 +814,10 @@ test('@player the tempo step (Practice tab) sets how far the tempo slider moves'
   await page.getByTestId('open-playback').click()
   const slider = page.getByTestId('tempo-slider').getByRole('slider')
   await slider.focus()
-  await slider.press('ArrowRight')
+  await slider.press('ArrowUp')
   await expect(page.getByTestId('hud-tempo-percent')).toHaveText('102%')
-  await slider.press('ArrowLeft')
-  await slider.press('ArrowLeft')
+  await slider.press('ArrowDown')
+  await slider.press('ArrowDown')
   await expect(page.getByTestId('hud-tempo-percent')).toHaveText('98%')
   expect(errors).toEqual([])
 })

@@ -37,8 +37,7 @@ async function setTempo(page: Page, steps: number): Promise<void> {
   await page.getByTestId('open-playback').click()
   const slider = page.getByTestId('tempo-slider').getByRole('slider')
   await slider.focus()
-  for (let i = 0; i < Math.abs(steps); i++)
-    await slider.press(steps < 0 ? 'ArrowLeft' : 'ArrowRight')
+  for (let i = 0; i < Math.abs(steps); i++) await slider.press(steps < 0 ? 'ArrowDown' : 'ArrowUp')
   await page.keyboard.press('Escape')
 }
 

@@ -229,6 +229,7 @@ test('@shortcuts bound side buttons do their command on every page and never nav
 }) => {
   const errors = watchErrors(page)
   await page.goto('./#/stats')
+  await expect(page.getByRole('heading', { name: /^Stats/ })).toBeVisible()
   await page.goto('./#/library')
   await expect(page.getByTestId('song-row').first()).toBeVisible()
   await openPlayer(page)

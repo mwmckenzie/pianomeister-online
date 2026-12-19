@@ -283,9 +283,9 @@ test('@loop arrow keys on the range slider apply the loop once they settle, or o
   await start.focus()
   await holdClock(page)
   // Three quick steps: the thumbs move, the loop and playhead wait…
-  await start.press('ArrowRight')
-  await start.press('ArrowRight')
-  await start.press('ArrowRight')
+  await start.press('ArrowUp')
+  await start.press('ArrowUp')
+  await start.press('ArrowUp')
   await expect(page.getByTestId('loop-range')).toHaveText('43–44')
   await expect(page.getByTestId('loop-value')).toHaveText('bars 40–44')
   expect(await barNow(page)).toBe(40)
@@ -299,7 +299,7 @@ test('@loop arrow keys on the range slider apply the loop once they settle, or o
   await expect(page.getByTestId('hud-bar-beat')).toHaveText('43:1')
 
   // A step followed by focus leaving the thumb applies at once.
-  await start.press('ArrowLeft')
+  await start.press('ArrowDown')
   await expect(page.getByTestId('loop-value')).toHaveText('bars 43–44')
   await page.getByTestId('loop-from').focus()
   // No clock time passes: the blur alone applies it.
