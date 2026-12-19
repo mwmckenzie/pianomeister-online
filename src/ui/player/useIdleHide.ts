@@ -35,12 +35,17 @@ export function useIdleHide(
   })
 
   onMounted(() => {
-    for (const type of ACTIVITY) window.addEventListener(type, onActivity, { passive: true })
+    for (const type of ACTIVITY) {
+      // A bound key is taken before it reaches the page's controls (PlayerView), so on its way in.
+      window.addEventListener(type, onActivity, { passive: true, capture: type === 'keydown' })
+    }
     schedule()
   })
 
   onBeforeUnmount(() => {
-    for (const type of ACTIVITY) window.removeEventListener(type, onActivity)
+    for (const type of ACTIVITY) {
+      window.removeEventListener(type, onActivity, { capture: type === 'keydown' })
+    }
     clearTimeout(timer)
   })
 

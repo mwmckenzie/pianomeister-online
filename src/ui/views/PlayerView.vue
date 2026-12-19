@@ -45,6 +45,7 @@ import { CalibrationRun } from '../calibration/CalibrationRun'
 import IconButton from '../components/IconButton.vue'
 import { formatTime } from '../format/formatTime'
 import { isTypingTarget } from '../input/isTypingTarget'
+import { keepsOwnKeys } from '../input/keepsOwnKeys'
 import { keyCapture } from '../input/keyCapture'
 import type { PlaylistTimeline } from '@/core/playlists/PlaylistTimeline'
 import type { LoadedSong } from '../playback/LoadedSong'
@@ -83,6 +84,7 @@ import { hudTextDue } from '../player/hudTextDue'
 import { sameFields } from '../player/sameFields'
 import PlayfieldSidebar from '../player/PlayfieldSidebar.vue'
 import type { RenderStatus } from '../player/RenderStatus'
+import { usePlayfieldMouse } from '../input/usePlayfieldMouse'
 import { useIdleHide } from '../player/useIdleHide'
 import ProfileMenu from '../player/ProfileMenu.vue'
 import { protectedZone } from '../zone/protectedZone'
@@ -1589,14 +1591,6 @@ function onKeyDown(event: KeyboardEvent): void {
     }
     return
   }
-  // Controls that own Space and Enter (accordion headers toggle with them).
-  if (
-    (event.key === ' ' || event.key === 'Enter') &&
-    event.target instanceof HTMLElement &&
-    event.target.closest('[data-own-keys]') !== null
-  ) {
-    return
-  }
   // Behind Welcome the player's keys rest; Welcome has its own (Enter resumes).
   if (onWelcome.value || onBench.value) return
   if (keyCapture.value || pickerOpen.value || settingsOpen.value || ui.shortcutsOpen) return
@@ -1618,6 +1612,29 @@ function onKeyDown(event: KeyboardEvent): void {
   event.preventDefault()
   action()
 }
+
+/** The key the player took: its release mustn't press the focused button (Firefox). */
+let takenKey: string | null = null
+
+/**
+ * On the player a bound key does its command whatever has focus (brief decision 80): it's taken
+ * here, before a focused slider, tab or section header sees it. Menus and dialogs, the loop
+ * editor, text fields and Esc keep theirs, and get them first as everywhere else.
+ */
+function onKeyFirst(event: KeyboardEvent): void {
+  takenKey = null
+  if (event.key === 'Escape' || onEditor.value || keepsOwnKeys(event.target)) return
+  onKeyDown(event)
+  if (!event.defaultPrevented) return
+  event.stopPropagation()
+  takenKey = event.code
+}
+
+function onKeyUp(event: KeyboardEvent): void {
+  if (event.code === takenKey) event.preventDefault()
+}
+
+usePlayfieldMouse(canvas)
 
 const onGesture = () => void session?.unlock()
 
@@ -2025,8 +2042,11 @@ onMounted(() => {
     resizeObserver = new ResizeObserver(() => engine?.resize())
     resizeObserver.observe(canvas.value)
   }
+  // Before the player's own: Ctrl+Alt+P would reach it as AltGr+P.
+  window.addEventListener('keydown', onPerfKey, true)
+  window.addEventListener('keydown', onKeyFirst, true)
+  window.addEventListener('keyup', onKeyUp, true)
   window.addEventListener('keydown', onKeyDown)
-  window.addEventListener('keydown', onPerfKey)
   window.addEventListener('pointerdown', onGesture)
   wakeHud()
   // Ask for the picker and settings chunks before the session starts ~230 sample downloads:
@@ -2054,8 +2074,10 @@ onBeforeUnmount(() => {
   if (listening.active) listener?.leave()
   // The library shows the scene's last frame behind its glass.
   sceneSnapshot.value = engine?.captureFrame() ?? sceneSnapshot.value
+  window.removeEventListener('keydown', onPerfKey, true)
+  window.removeEventListener('keydown', onKeyFirst, true)
+  window.removeEventListener('keyup', onKeyUp, true)
   window.removeEventListener('keydown', onKeyDown)
-  window.removeEventListener('keydown', onPerfKey)
   window.removeEventListener('pointerdown', onGesture)
   cancelAnimationFrame(hudFrame)
   resizeObserver?.disconnect()

@@ -4,7 +4,8 @@ import { nextTick, useTemplateRef } from 'vue'
 /**
  * Text tabs with an accent underline under the current one, as the pages' tabs (milestone 11
  * Phase 1e) at a panel's size (milestone 11.6, the playfield panel's Stage, Look and Device).
- * A tablist: ←/→ move between tabs and choose, Home/End the first and last.
+ * A tablist: the arrows move between tabs and choose, Home/End the first and last. On the player
+ * ←/→ are the song's (brief decision 80), so ↑/↓ do it too.
  */
 const props = defineProps<{
   readonly tabs: readonly { readonly id: V; readonly title: string }[]
@@ -19,9 +20,9 @@ async function step(event: KeyboardEvent): Promise<void> {
   const index = props.tabs.findIndex((t) => t.id === current.value)
   const last = props.tabs.length - 1
   const next =
-    event.key === 'ArrowRight'
+    event.key === 'ArrowRight' || event.key === 'ArrowDown'
       ? (index + 1) % props.tabs.length
-      : event.key === 'ArrowLeft'
+      : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
         ? (index + last) % props.tabs.length
         : event.key === 'Home'
           ? 0

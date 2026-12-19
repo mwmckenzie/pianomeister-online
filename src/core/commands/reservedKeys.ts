@@ -14,7 +14,7 @@ export function reservedReason(
   binding: Binding,
   format: (binding: Binding) => string = formatBinding,
 ): string | null {
-  if (binding.match !== 'code') return null
+  if (binding.kind !== 'key' || binding.match !== 'code') return null
   const { value } = binding
   if (value === 'Escape') return 'Esc is reserved for closing'
   if (value === 'Tab' && !binding.ctrl && !binding.meta && !binding.alt) return 'Tab moves focus'

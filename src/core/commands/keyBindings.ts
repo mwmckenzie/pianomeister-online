@@ -1,6 +1,7 @@
 import type { Binding } from './Binding'
 import type { KeyBinding } from './KeyBinding'
 import type { KeyEventLike } from './KeyEventLike'
+import { mouseCode } from './mouseBindings'
 
 const NO_MODIFIERS = { ctrl: false, alt: false, shift: false, meta: false } as const
 
@@ -42,9 +43,9 @@ export function bindingFromEvent(event: KeyEventLike): KeyBinding | null {
   })
 }
 
-/** Whether a key press triggers a binding. */
+/** Whether a key press (or a mouse input travelling as one) triggers a binding. */
 export function matchesEvent(binding: Binding, event: KeyEventLike): boolean {
-  if (binding.match === 'char') {
+  if (binding.kind === 'key' && binding.match === 'char') {
     return (
       !event.ctrlKey &&
       !event.altKey &&
@@ -54,7 +55,7 @@ export function matchesEvent(binding: Binding, event: KeyEventLike): boolean {
     )
   }
   return (
-    event.code === binding.value &&
+    event.code === (binding.kind === 'mouse' ? mouseCode(binding.input) : binding.value) &&
     event.ctrlKey === binding.ctrl &&
     event.altKey === binding.alt &&
     event.shiftKey === binding.shift &&
@@ -69,6 +70,7 @@ export function matchesEvent(binding: Binding, event: KeyEventLike): boolean {
  */
 export function matchesAltGrCharacter(binding: Binding, event: KeyEventLike): boolean {
   return (
+    binding.kind === 'key' &&
     binding.match === 'char' &&
     event.ctrlKey &&
     event.altKey &&
@@ -79,13 +81,11 @@ export function matchesAltGrCharacter(binding: Binding, event: KeyEventLike): bo
 }
 
 export function sameBinding(a: Binding, b: Binding): boolean {
+  const sameInput =
+    a.kind === 'key'
+      ? b.kind === 'key' && a.match === b.match && a.value === b.value
+      : b.kind === 'mouse' && a.input === b.input
   return (
-    a.kind === b.kind &&
-    a.match === b.match &&
-    a.value === b.value &&
-    a.ctrl === b.ctrl &&
-    a.alt === b.alt &&
-    a.shift === b.shift &&
-    a.meta === b.meta
+    sameInput && a.ctrl === b.ctrl && a.alt === b.alt && a.shift === b.shift && a.meta === b.meta
   )
 }

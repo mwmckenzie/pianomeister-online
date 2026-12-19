@@ -40,6 +40,11 @@ export function scopesConflict(a: CommandScope, b: CommandScope): boolean {
   return (a === 'lists' && b === 'tabs') || (a === 'tabs' && b === 'lists')
 }
 
+/** Whether any command answers to this binding. */
+export function isBound(bindings: EffectiveBindings, binding: Binding): boolean {
+  return [...bindings.values()].some((keys) => keys.some((b) => sameBinding(b, binding)))
+}
+
 /** The commands (other than `except`) that already use this key where `scope`'s keys apply. */
 export function findConflicts(
   bindings: EffectiveBindings,
