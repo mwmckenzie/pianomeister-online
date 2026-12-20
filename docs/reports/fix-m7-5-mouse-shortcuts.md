@@ -159,3 +159,12 @@ After a click in the strip, Space started playback but the strip kept focus, so 
 - **Checks:** `npm run check` passes (1,784 unit tests); the smoke, loop, shortcuts and bookmarks browser tests: 133 passed. CI on round 3's commit was green, 413 browser tests without a retry.
 
 - [ ] While playing, click in the strip, then turn the ←/→ dial: the player changes bar.
+
+## 2026-12-20 — Round 5: the strip lets go once a selection is used or cleared
+
+- **While playing,** Enter, Save as bookmark (`B`) or Esc on selected bars lets go of focus at once, so ←/→ are the player's without another click. This replaces the end of round 4's exception.
+- **Stopped or paused,** nothing changes: the strip keeps focus.
+- **After `B`** the bars stay marked, as before. A second `B` then saves what the player has loaded.
+- **Not changed:** ←/→ before any of those keys still belong to the strip. They drop the selection and move its cursor, and focus stays.
+- **Tests:** added to the existing click and stopped tests in `overview.spec.ts`. The click test fails without the fix; both pass 4 of 4 at an eighth of the CPU speed.
+- **Checks:** `npm run check` passes (1,784 unit tests); the smoke, loop, shortcuts and bookmarks browser tests: 133 passed. CI on round 4's commit was green.

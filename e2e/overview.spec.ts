@@ -274,6 +274,12 @@ test('@loop @shortcuts the strip keeps ←/→ while stopped, and lets go of the
   await page.keyboard.press('ArrowLeft')
   await expect(cursor).toHaveText('Bar 20')
   await expect(roll).toBeFocused()
+  // Bars selected and cleared: the strip keeps focus.
+  await page.keyboard.press('Shift+ArrowRight')
+  await page.keyboard.press('Escape')
+  await expect(roll).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(cursor).toHaveText('Bar 20')
   await expect(bar).toHaveText('20')
 
   await page.keyboard.press('Space')
@@ -322,6 +328,28 @@ test('@loop @shortcuts a click on the strip while playing seeks and leaves ←/�
   await expect.poll(() => barNow(page)).toBeGreaterThanOrEqual(20)
   await expect(strip.getByTestId('roll')).not.toBeFocused()
   await tenBarsOn(page, 20)
+
+  // Bars dragged out keep focus for the keys that act on them, and each of those lets go of it.
+  const roll = strip.getByTestId('roll')
+  const actions = strip.getByTestId('selection-actions')
+  const select = async () => {
+    await drag(page, await barPoint(page, 41), await barPoint(page, 60))
+    await expect(actions).toBeVisible()
+    await expect(roll).toBeFocused()
+  }
+  await select()
+  await page.keyboard.press('Escape')
+  await expect(actions).toHaveCount(0)
+  await expect(roll).not.toBeFocused()
+  await select()
+  await page.keyboard.press('b')
+  await expect(page.getByTestId('toast')).toContainText('Bars 41–60')
+  await expect(roll).not.toBeFocused()
+  await select()
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('loop-value')).toHaveText('bars 41–60')
+  await expect(roll).not.toBeFocused()
+  await tenBarsOn(page, 41)
 
   // Reached with Tab, from the control before it, the notes have focus and their own arrows.
   await strip.locator('button:not([data-keeps-keys] button)').last().focus()

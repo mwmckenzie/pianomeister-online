@@ -56,6 +56,8 @@ const emit = defineEmits<{
   select: [range: LoopRange | null]
   loopSelection: [range: LoopRange]
   saveSelection: [range: LoopRange]
+  /** Esc cleared the selection. */
+  selectionCleared: []
   /** The keyboard bar cursor moved (the editor's "Play from bar N" falls back to it). */
   cursor: [bar: number]
 }>()
@@ -566,6 +568,7 @@ function onKeyDown(event: KeyboardEvent): void {
     event.preventDefault()
     if (cursor.value !== null) cursor.value = { bar: cursor.value.bar, anchor: null }
     emit('select', null)
+    emit('selectionCleared')
     return
   }
   // Save as bookmark (its key, B by default) saves the selection while the roll has focus.

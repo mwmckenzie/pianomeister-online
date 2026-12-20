@@ -81,7 +81,7 @@ watch(
 function onClick(event: MouseEvent): void {
   // A key pressing a button clicks too, with no click count.
   if (!props.playing || event.detail === 0) return
-  // Bars just dragged out: Enter, Save as bookmark and Esc act on them while the notes have focus.
+  // Bars just dragged out keep focus for Enter, Save as bookmark and Esc (selectionDone).
   const onNotes = event.target instanceof Element && event.target.closest('.lanes') === null
   if (selection.value !== null && onNotes) return
   letGo()
@@ -130,13 +130,21 @@ const actionsLeft = computed(() => {
   return Math.max(0, Math.min(x, size.value.width - ACTION_BAR_WIDTH))
 })
 
+/** Selected bars used (Enter, Save as bookmark) or cleared (Esc): while playing, that was its last key. */
+function selectionDone(): void {
+  if (props.playing) letGo()
+}
+
 function loopSelection(range: LoopRange): void {
+  // Enter with only the bar cursor loops its bar: nothing was selected, so focus stays.
+  if (selection.value !== null) selectionDone()
   selection.value = null
   emit('setLoop', range)
 }
 
 function saveSelection(range: LoopRange): void {
   emit('saveSelection', range)
+  selectionDone()
 }
 </script>
 
@@ -217,6 +225,7 @@ function saveSelection(range: LoopRange): void {
       @seek-bar="emit('seekBar', $event)"
       @loop-change="emit('setLoop', $event)"
       @select="selection = $event"
+      @selection-cleared="selectionDone"
       @loop-selection="loopSelection"
       @save-selection="saveSelection"
     />
