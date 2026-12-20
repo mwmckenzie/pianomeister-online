@@ -143,9 +143,19 @@ The test (`takes.spec.ts`) failed on the old build, and fails again with only th
 
 After a click in the strip, Space started playback but the strip kept focus, so ←/→ still moved its bar cursor instead of changing bar. Now its notes and bookmark lane let go of focus when playback starts (`OverviewStrip.vue`, brief decision 105). Stopped or paused, they keep ←/→ while they have focus, as agreed.
 
-- **A click in the strip during playback** gives it focus again, and then it keeps ←/→ until a click elsewhere or the next start. Not changed.
+- **A click in the strip during playback** gives it focus again, and then it keeps ←/→ until a click elsewhere or the next start. Changed in round 4.
 - **The loop editor's roll** isn't affected.
 - **Test:** `overview.spec.ts`, "the strip keeps ←/→ while stopped, and lets go of them when playback starts". It fails without the fix; with it, 4 of 4 at an eighth of the CPU speed.
 - **Checks:** `npm run check` passes (1,784 unit tests); the smoke, loop, shortcuts and bookmarks browser tests: 131 passed.
 
 - [ ] Click in the strip, press Play, turn the ←/→ dial: the player changes bar.
+
+## 2026-12-20 — Round 4: a click on the strip while playing doesn't keep focus
+
+- **A click on the notes or on a bookmark in the lane while playing** seeks or loads as before, and ←/→ stay the player's.
+- **Tab** still gives the strip focus and its own arrows, playing or not.
+- **My decision:** after dragging out bars while playing, the notes keep focus, because Enter, Save as bookmark (`B`) and Esc act on those bars. ←/→ then stay with the strip until the bars are used or cleared and you click, or playback next starts.
+- **Tests:** two new ones in `overview.spec.ts`. The click test failed without the fix; both pass 4 of 4 at an eighth of the CPU speed.
+- **Checks:** `npm run check` passes (1,784 unit tests); the smoke, loop, shortcuts and bookmarks browser tests: 133 passed. CI on round 3's commit was green, 413 browser tests without a retry.
+
+- [ ] While playing, click in the strip, then turn the ←/→ dial: the player changes bar.

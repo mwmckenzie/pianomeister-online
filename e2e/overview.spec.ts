@@ -293,6 +293,65 @@ test('@loop @shortcuts the strip keeps ←/→ while stopped, and lets go of the
   expect(errors).toEqual([])
 })
 
+/** The strip open and the song playing. */
+async function playWithStrip(page: Page) {
+  await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 30_000 })
+  await openStrip(page)
+  await page.getByTestId('play-pause').click()
+  await expect(page.getByTestId('transport-state')).toHaveText('playing')
+  return page.getByTestId('overview-strip')
+}
+
+const barNow = async (page: Page) => Number(await page.getByTestId('hud-bar').textContent())
+
+/** → ten times: ten bars on, more than playing alone gets to before the wait gives up. */
+async function tenBarsOn(page: Page, from: number): Promise<void> {
+  for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight')
+  await expect.poll(() => barNow(page)).toBeGreaterThanOrEqual(from + 10)
+  await expect(page.getByTestId('transport-state')).toHaveText('playing')
+}
+
+test('@loop @shortcuts a click on the strip while playing seeks and leaves ←/→ to the player', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openPlayer(page)
+  const strip = await playWithStrip(page)
+  const at = await barPoint(page, 20)
+  await page.mouse.click(at.x, at.y)
+  await expect.poll(() => barNow(page)).toBeGreaterThanOrEqual(20)
+  await expect(strip.getByTestId('roll')).not.toBeFocused()
+  await tenBarsOn(page, 20)
+
+  // Reached with Tab, from the control before it, the notes have focus and their own arrows.
+  await strip.locator('button:not([data-keeps-keys] button)').last().focus()
+  await page.keyboard.press('Tab')
+  await expect(strip.getByTestId('roll')).toBeFocused()
+  const cursor = strip.getByTestId('roll-live')
+  await page.keyboard.press('ArrowRight')
+  await expect(cursor).toHaveText(/^Bar \d+$/)
+  const shown = Number((await cursor.textContent())?.replace('Bar ', ''))
+  await page.keyboard.press('ArrowRight')
+  await expect(cursor).toHaveText(`Bar ${shown + 1}`)
+  await expect(page.getByTestId('transport-state')).toHaveText('playing')
+  expect(errors).toEqual([])
+})
+
+test('@loop @shortcuts a bookmark clicked in the strip while playing leaves ←/→ to the player', async ({
+  page,
+}) => {
+  await openPlayer(page)
+  await seedPractice(page, {
+    bookmarks: [seedBookmark('b', 'B section', { startBar: 17, endBar: 64 })],
+  })
+  const strip = await playWithStrip(page)
+  const bookmark = strip.getByTestId('lane-item').getByRole('button')
+  await bookmark.click()
+  await expect(page.getByTestId('hud-bookmark')).toHaveText('B section')
+  await expect(bookmark).not.toBeFocused()
+  await tenBarsOn(page, 17)
+})
+
 test('@loop zoom: the slider down to 4 bars, Ctrl+wheel around the pointer, the wheel pans', async ({
   page,
 }) => {

@@ -61,17 +61,31 @@ watch(
 )
 
 /*
- * Its notes and lane keep ←/→ while they have focus (decision 80). Once playback starts those keys
- * are the player's again, so a click in the strip doesn't hold them for the rest of the practice.
+ * The notes and the lane keep ←/→ while they have focus (decision 80). While playing those keys are
+ * the player's, so focus doesn't stay behind after a click: the strip lets go of it when playback
+ * starts, and after each click while it runs. Reached with Tab, it keeps focus.
  */
+function letGo(): void {
+  const focused = document.activeElement
+  if (!(focused instanceof HTMLElement) || !strip.value?.contains(focused)) return
+  if (focused.closest('[data-keeps-keys]') !== null) focused.blur()
+}
+
 watch(
   () => props.playing,
   (playing) => {
-    const focused = document.activeElement
-    if (!playing || !(focused instanceof HTMLElement) || !strip.value?.contains(focused)) return
-    if (focused.closest('[data-keeps-keys]') !== null) focused.blur()
+    if (playing) letGo()
   },
 )
+
+function onClick(event: MouseEvent): void {
+  // A key pressing a button clicks too, with no click count.
+  if (!props.playing || event.detail === 0) return
+  // Bars just dragged out: Enter, Save as bookmark and Esc act on them while the notes have focus.
+  const onNotes = event.target instanceof Element && event.target.closest('.lanes') === null
+  if (selection.value !== null && onNotes) return
+  letGo()
+}
 
 /** Lane rows: QGOverviewA's 22 px row, a second one when bookmarks overlap (at most 2). */
 const LANE_ROW = 22
@@ -127,7 +141,13 @@ function saveSelection(range: LoopRange): void {
 </script>
 
 <template>
-  <section ref="strip" class="strip" aria-label="Song overview" data-testid="overview-strip">
+  <section
+    ref="strip"
+    class="strip"
+    aria-label="Song overview"
+    data-testid="overview-strip"
+    @click="onClick"
+  >
     <header class="head fades" :class="{ hidden: controlsHidden }">
       <span class="cap">Overview</span>
       <span class="song" :title="`${title} · ${layout.lastBar} bars`">
