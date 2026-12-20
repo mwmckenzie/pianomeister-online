@@ -69,3 +69,72 @@ A mouse input travels through the pages' existing key handling as a key press wi
    - **The new side-button test (1):** it moved on before the first page had loaded. Fixed in the test.
    - **`playbackOptions.spec.ts`, "in the panel only the × has a tooltip" (1):** passed when re-run and in the second run. Cause not found; recorded as a first flake.
 2. **Second run, all of it, with the fixes: 344 passed,** no failures (chromium and polish, 4.9 minutes). It has more tests because the overview's files add their area.
+
+## 2026-12-20 — Round 2: the picker's focus and keys, and Next / Previous bookmark
+
+Found with a TourBox preset that sends the app's own keys. The first two are fixes; the bookmark commands are a small addition.
+
+### What was wrong
+
+1. **The picker typed the keys.** It put focus in its search box on every opening (decisions 91 and 125, deliberate then), so `B` typed "b".
+2. **↑/↓ never reached the bookmarks.** They always moved the songs, also with focus on the Load list, and that dropped the chosen bookmark.
+3. **The player's keys were off** while the picker was open, so `B` did nothing there even without the search box.
+
+### What was done
+
+| Area              | Files                                                                | Change                                                                                                                    |
+| ----------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Search boxes      | `SearchField`, `AppPage`                                             | No focus by itself; `/` (new command Search) or a click. First Esc leaves it, keeping the text; the next closes the page. |
+| Keys in the box   | `pageListCommand`                                                    | ↑/↓ and Enter go to the list; ←/→, Home and End always stay with the text, whatever they're bound to.                     |
+| Picker            | `SongPicker`                                                         | Opens on the songs; ↑/↓ move the list in use, which is marked.                                                            |
+| Player keys there | `leavesToPlayer` (new), `PlayerView`                                 | Keys the picker doesn't use do their player command; one that shows something else closes it first.                       |
+| Playlists         | `PlaylistsView`                                                      | "Add songs" takes ↑/↓ and Enter.                                                                                          |
+| Bookmark steps    | `stepBookmark`, `useBookmarkSteps` (new), `toastStore`, `PlayerView` | `]` / `[` on the player.                                                                                                  |
+| Takes             | `playLog`                                                            | See below.                                                                                                                |
+| Brief             | decisions 86, 89, 90, 91, 125                                        | 91 and 125 say the focus on opening is reversed by Matt's decision.                                                       |
+
+### Takes when a bookmark of the same song opens while playing
+
+**It was a bug, though a take never carried on under the other loop.** The take did end at the switch, but only after the player had jumped, and through an empty record in between:
+
+- **A note heard just before the switch that arrived just after it** (the sound is behind the clock) went into a stray take, filed under the new bookmark and its loop.
+- The old take got the jump to the new loop as its last clock point, and the practice log an empty 0 ms record.
+- **A second bug beside it:** such a late note was lost when the next take ended within about a second, after any pause or change of setup.
+
+**Fixed:** a load ends the take and its record at once, before the jump, and saves them through #70's immediate write; the new take starts in the new loop. A late note is written before the next take ends. The picker still plays on, as before.
+
+The test (`takes.spec.ts`) failed on the old build, and fails again with only the first fix taken out.
+
+### Decisions I made that weren't in the instructions
+
+1. **The load waits for a 400 ms pause in stepping,** as loop nudges do. The notice doesn't wait.
+2. **Play, `B` or any player key right after a step loads that bookmark first,** so nothing acts on the one before it.
+3. **Over Welcome the picker's player keys rest,** as they do on Welcome itself. Home, Stats and Show shortcuts work.
+4. **`O` in the open picker does nothing.**
+5. **Only the newest opening of a song is shown.** Two openings close together could finish in the wrong order.
+6. **A key you had already given another player command keeps it** when it's `[`, `]`.
+
+7. **The Library no longer pulls focus out of its search box.** On a slow device it did when `/` came before its songs had loaded. Found by this round's test.
+
+### Test and check results
+
+- New browser tests: `e2e/pickerKeys.spec.ts` (8) and `e2e/bookmarkSteps.spec.ts` (6), and one for takes. Four older tests now expect the new focus and keys.
+- `npm run test:e2e:affected`: 379 passed, 1 failed, the Library bug in point 7. Fixed; that test then passed 6 of 6 at an eighth of the CPU speed (1 of 4 before).
+- After the fix, the Library, shortcuts, bookmarks, playlists and MIDI areas again: 157 passed. The new bookmark and take tests twice each at an eighth of the CPU speed: 14 passed.
+- `npm run check`: passes, 1,784 unit tests.
+- Checked in Chromium only.
+
+### Known issues and open questions
+
+- From a changed setup, Next skips a bookmark that starts on the same bar as the loop (the rule as given).
+- On an upright phone the notice covers part of the song title and tempo for its 2 seconds, as other messages do.
+- #71 changes the same player file; a trial merge of the first round had no conflicts. This round needs the same check when #71 takes main in.
+- The TourBox log is still needed before the merge (notch counting).
+
+### Manual review checklist
+
+- [ ] TourBox, picker open: the Bookmark key saves a bookmark; nothing is typed.
+- [ ] The dial moves the songs; after `]` it moves the bookmarks; Enter opens the marked one.
+- [ ] `/`, type, Esc: the text stays and the lists work; Esc again closes.
+- [ ] `]` and `[` on the player: the notice follows a fast dial, and only the last bookmark loads.
+- [ ] `]` while playing: it stops, loads and waits for Play; "Last bookmark" doesn't stop it.
