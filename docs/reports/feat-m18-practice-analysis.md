@@ -436,3 +436,24 @@ This branch doesn't touch sample loading. Run 4 times locally in CI mode at CPU 
 - After the early-store change, on a new build: `@midi`, `@looks`, `@settings`, `@smoke` and `@analysis` pass. Two `@midi` tests failed first on a mistake in the test helper, fixed; `@midi` then passed, 24 of 24.
 
 **Next:** round 6, waiting for Matt's backup and the bars he expects to be weak.
+
+## Main merged in: mouse shortcuts, picker keys, bookmark steps and take fixes, #75 (2026-12-20)
+
+Three conflicts:
+
+- **`playLog.ts`:** #75 writes a late note's take before the next take starts or ends; that write now goes through this milestone's minimum too (`judged`), and nothing is written when nothing is left of the take.
+- **`PlayerView.vue`,** the end of `openSong`: both kept, the calibration asked for on the analysis page and #75's result.
+- **`takes.spec.ts`:** both branches added a test in the same place; both kept.
+
+Two of #75's take tests play one or two notes, below the minimum. They now use the developer switch that keeps every loop: "a bookmark of the same song opened while playing …" (`takes.spec.ts`) and "a step while playing …" (`bookmarkSteps.spec.ts`).
+
+The roadmap has a new item, "Controller follow-ups".
+
+**Checks:**
+
+- `npm run check`: passes, 1,899 unit tests.
+- `npm run test:e2e:affected`: 376 of 378 passed. The two:
+  - "a step while playing …": the minimum, as above. Fixed; then 3 of 3, and 4 of 4 at an eighth of the CPU speed.
+  - "listening, paused, rests; its HUD follows a seek" (`idle.spec.ts`): 22 frames drawn where more than 65 were expected. Not reproduced: 3 of 3 at normal speed and 5 of 5 at a quarter of it. At an eighth it fails on main's build too (3 of 5; here 5 of 5), mostly by running out of time. Counted as a first flake, cause not proven.
+
+**Next:** still round 6, waiting for Matt's backup and the bars they expect to be weak.
