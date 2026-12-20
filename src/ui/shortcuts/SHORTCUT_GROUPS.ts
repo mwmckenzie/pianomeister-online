@@ -6,9 +6,13 @@ export const SHORTCUT_GROUPS: readonly {
   readonly title: string
   readonly where: string
 }[] = [
-  { scope: 'player', title: 'Player', where: 'While the player (or the loop editor) has the keyboard' },
+  {
+    scope: 'player',
+    title: 'Player',
+    where: 'The player and the loop editor; in the song picker too, after its own keys',
+  },
   { scope: 'listening', title: 'Listening', where: 'While a playlist plays (listening mode)' },
-  { scope: 'lists', title: 'Lists', where: 'Song picker, library and bookmark manager' },
+  { scope: 'lists', title: 'Lists', where: 'Song picker, library, bookmark manager and playlists' },
   {
     scope: 'tabs',
     title: 'Tabs',

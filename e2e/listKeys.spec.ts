@@ -141,7 +141,7 @@ test('@shortcuts bookmark manager: ↑/↓ bookmarks, Shift+↑/↓ the song fil
   expect(errors).toEqual([])
 })
 
-test('@shortcuts picker: ↑/↓ the songs and Shift+↑/↓ the Load list from anywhere; Enter loads', async ({
+test('@shortcuts picker: ↑/↓ the list in use and Shift+↑/↓ the Load list from anywhere; Enter loads', async ({
   page,
 }) => {
   const errors = watchErrors(page)
@@ -149,7 +149,7 @@ test('@shortcuts picker: ↑/↓ the songs and Shift+↑/↓ the Load list from 
   await seedTwoSongs(page)
   await page.getByTestId('open-picker').click()
   const search = page.getByTestId('picker-search')
-  await expect(search).toBeFocused()
+  await expect(page.getByRole('listbox', { name: 'Songs' })).toBeFocused()
   const song = page.locator('[data-testid="picker-song"][aria-selected="true"]')
   // A–Z: Minuet in F, K. 2 comes just before Minuet in G (the one with bookmarks), selected.
   await page.getByTestId('picker-sort-title').click()
@@ -169,10 +169,10 @@ test('@shortcuts picker: ↑/↓ the songs and Shift+↑/↓ the Load list from 
   await page.keyboard.press('ArrowDown')
   await expect(song).toContainText('Minuet')
   await expect(page.getByTestId('picker-entry-name')).toHaveText('Full song')
-  // Even with the Load list focused, ↓ is the songs' and Shift+↓ the Load list's.
+  // With the Load list in use, ↓ and Shift+↓ are both the Load list's.
   await page.keyboard.press(']')
   await expect(page.getByRole('listbox', { name: 'What to load' })).toBeFocused()
-  await page.keyboard.press('Shift+ArrowDown')
+  await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Shift+ArrowDown')
   await expect(page.getByTestId('picker-entry-name')).toHaveText('Middle')
   await page.keyboard.press('[')

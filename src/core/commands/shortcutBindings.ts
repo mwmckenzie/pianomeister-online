@@ -28,7 +28,7 @@ export function effectiveBindings(overrides: ShortcutOverrides): EffectiveBindin
 
 /**
  * Two scopes compete for the same keys (decision 86): equal scopes do; lists and tabs run on the
- * same pages; player runs with neither; dialogs run on top of everything and app keys work on
+ * same pages; player gives way to both in the song picker; dialogs run on top of everything and app keys work on
  * every page, so those conflict with everything.
  */
 export function scopesConflict(a: CommandScope, b: CommandScope): boolean {

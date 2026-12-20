@@ -50,7 +50,7 @@ const groups = computed(() =>
     <p class="where">{{ group.where }}</p>
     <p v-if="group.scope === 'lists'" class="where">
       List keys work wherever the focus is on these pages, except while typing (a search field still
-      passes on keys that type nothing), on a focused slider or other control that uses the key, or
+      passes on ↑/↓ and Enter, and Esc leaves it), on a focused slider or other control that uses the key, or
       while another dialog is open. Which list each key moves: see "Lists on each page" below.
     </p>
     <ShortcutRow v-for="command in group.commands" :key="command.id" :command="command" />

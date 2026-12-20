@@ -47,8 +47,10 @@ test('@library O opens the picker; arrows move, Enter loads; typing in search tr
   await page.keyboard.press('KeyO')
   const picker = page.getByTestId('song-picker')
   await expect(picker).toBeVisible()
-  await expect(page.getByTestId('picker-search')).toBeFocused()
+  await expect(page.getByRole('listbox', { name: 'Songs' })).toBeFocused()
   await expect(page.getByTestId('picker-song')).toHaveCount(45)
+  await page.keyboard.press('/')
+  await expect(page.getByTestId('picker-search')).toBeFocused()
 
   // "o" and "p" are shortcuts elsewhere (picker, playfield panel): here they're just text.
   await page.keyboard.type('op')

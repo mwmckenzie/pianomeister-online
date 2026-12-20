@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test'
 
 import { expect, test } from './fixtures'
-import { openSidebarSection, watchErrors } from './support'
+import { openSidebarSection, sideButton, watchErrors } from './support'
 
 // Mouse shortcuts and recording (fix/m7-5-mouse-shortcuts): brief decisions 80, 83 and 84.
 
@@ -31,16 +31,6 @@ async function startRecording(page: Page, id: string): Promise<void> {
   if ((await keysOf(page, id).count()) > 0) await keysOf(page, id).first().click()
   else await r.getByTestId('shortcut-add').click()
   await expect(r.getByTestId('shortcut-recording')).toBeFocused()
-}
-
-/** A press of a mouse side button, which Playwright's mouse doesn't have. */
-async function sideButton(page: Page, button: 'back' | 'forward'): Promise<void> {
-  const cdp = await page.context().newCDPSession(page)
-  const buttons = button === 'back' ? 8 : 16
-  const at = { x: 640, y: 300, button, clickCount: 1 }
-  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', buttons, ...at })
-  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', buttons: 0, ...at })
-  await cdp.detach()
 }
 
 /** The pointer over the highway, clear of the HUD. */

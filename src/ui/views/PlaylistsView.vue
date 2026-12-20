@@ -565,6 +565,26 @@ function movePlaylist(by: number): void {
   if (next !== undefined && next.id !== current.value?.id) void select(next.id)
 }
 
+const searchField = useTemplateRef<{ focus: () => void }>('searchField')
+/**
+ * "Add songs" (brief decision 91): while its search box has focus ↑/↓ move through what it found
+ * and Enter adds the marked song.
+ */
+const searching = ref(false)
+const markedId = ref<string | null>(null)
+const marked = computed(
+  () => addable.value.find((s) => s.songId === markedId.value) ?? addable.value[0] ?? null,
+)
+
+function moveMarked(by: number): void {
+  const list = addable.value
+  const at = list.findIndex((s) => s.songId === marked.value?.songId)
+  markedId.value = list[Math.min(list.length - 1, Math.max(0, at + by))]?.songId ?? null
+  void nextTick(() =>
+    document.querySelector('.add-row.marked')?.scrollIntoView({ block: 'nearest' }),
+  )
+}
+
 /** List keys by role (brief decisions 90–91): songs are the main list, playlists the side. */
 function onPageKeyDown(event: KeyboardEvent): void {
   if (event.defaultPrevented || pending.value !== null) return
@@ -572,14 +592,22 @@ function onPageKeyDown(event: KeyboardEvent): void {
   switch (command) {
     case 'listNext':
     case 'listPrevious':
-      moveRow(command === 'listNext' ? 1 : -1)
+      if (searching.value) moveMarked(command === 'listNext' ? 1 : -1)
+      else moveRow(command === 'listNext' ? 1 : -1)
       break
     case 'secondaryNext':
     case 'secondaryPrevious':
       movePlaylist(command === 'secondaryNext' ? 1 : -1)
       break
+    case 'focusSearch':
+      searchField.value?.focus()
+      break
     case 'listOpen':
       if (current.value === null) return
+      if (searching.value) {
+        if (marked.value !== null) void addSong(marked.value.songId)
+        break
+      }
       void actions.play(current.value.id, selectedRow.value)
       break
     case 'nextTab':
@@ -964,16 +992,23 @@ onMounted(async () => {
           </button>
           <h2 class="section-caps">Add songs</h2>
           <SearchField
+            ref="searchField"
             v-model="search"
             label="Search the library"
             placeholder="Search the library"
             data-testid="playlist-add-search"
+            @focus="searching = true"
+            @blur="searching = false"
           />
+          <p class="visually-hidden" aria-live="polite">
+            {{ searching && marked ? marked.title : '' }}
+          </p>
           <div class="add-list">
             <div
               v-for="s in addable"
               :key="s.songId"
               class="add-row"
+              :class="{ marked: searching && s.songId === marked?.songId }"
               data-testid="playlist-add-song"
             >
               <span class="song">
@@ -1476,6 +1511,10 @@ onMounted(async () => {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+}
+
+.add-row.marked {
+  background: rgb(var(--primary-rgb) / 14%);
 }
 
 .add-row {

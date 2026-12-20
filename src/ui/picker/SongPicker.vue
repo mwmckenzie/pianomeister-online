@@ -39,6 +39,7 @@ import { formatTime } from '../format/formatTime'
 import { useBookmarkStore } from '../stores/bookmarkStore'
 import { useLibraryStore } from '../stores/libraryStore'
 import { useSettingsStore } from '../stores/settingsStore'
+import { leavesToPlayer } from '../input/leavesToPlayer'
 import { pageListCommand } from '../input/pageListCommand'
 import { useWindowKeys } from '../input/useWindowKeys'
 import { useStatsStore } from '../stores/statsStore'
@@ -73,6 +74,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   load: [songId: string, bookmarkId: string | null]
   openLibrary: []
+  /** A key the picker has no use for: the player's commands may. */
+  playerKey: [event: KeyboardEvent]
 }>()
 const open = defineModel<boolean>('open', { required: true })
 
@@ -96,9 +99,22 @@ const form = useFormFactor()
 const phone = computed(() => oneColumn(form.value))
 const upright = computed(() => form.value === 'phone-portrait')
 const phoneStep = ref<'songs' | 'load' | 'details'>('songs')
+/**
+ * The list in use: ↑/↓ move it (brief decision 90). The one that had focus last, the songs while
+ * the search box has it.
+ */
+const inUse = ref<'songs' | 'load'>('songs')
+function useList(list: 'songs' | 'load'): void {
+  inUse.value = list
+  // Upright on a phone only one of them shows.
+  if (upright.value) phoneStep.value = list
+  void nextTick(() =>
+    (list === 'songs' ? songList : loadList).value?.focus({ preventScroll: true }),
+  )
+}
 function pickSong(songId: string): void {
   highlightedId.value = songId
-  if (upright.value) phoneStep.value = 'load'
+  if (upright.value) useList('load')
 }
 function phoneBack(): void {
   phoneStep.value =
@@ -249,6 +265,8 @@ watch(
   async (isOpen) => {
     if (!isOpen) return
     search.value = ''
+    inUse.value = 'songs'
+    phoneStep.value = 'songs'
     highlightedId.value = props.currentSongId
     selectedEntryId.value = null
     if (!store.loaded) await store.refresh()
@@ -262,8 +280,6 @@ watch(
     for (const list of [songList.value, loadList.value]) {
       list?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'center' })
     }
-    // Focus stays in the search field: typing searches, and the list keys work from there.
-    searchField.value?.focus()
   },
   { immediate: true },
 )
@@ -328,16 +344,17 @@ function load(): void {
 }
 
 /**
- * List keys by role (brief decisions 90–91), wherever focus is in the picker: ↑/↓ move the
- * songs, Shift+↑/↓ the Load list, ←/→ and [ / ] move focus between the two lists, Enter loads
- * the selected Load-list entry (Esc is the dialog's).
+ * List keys (brief decisions 90–91), wherever focus is in the picker: ↑/↓ move the list in use,
+ * Shift+↑/↓ the Load list, ←/→ and [ / ] go from one list to the other, Enter loads the selected
+ * Load-list entry (Esc is the dialog's). Any other key goes on to the player's commands.
  */
 function onKeyDown(event: KeyboardEvent): void {
   const command = pageListCommand(event, settings.bindings, root.value)
   switch (command) {
     case 'listNext':
     case 'listPrevious':
-      move(command === 'listNext' ? 1 : -1)
+      if (inUse.value === 'songs') move(command === 'listNext' ? 1 : -1)
+      else moveEntry(command === 'listNext' ? 1 : -1)
       break
     case 'secondaryNext':
     case 'secondaryPrevious':
@@ -345,16 +362,20 @@ function onKeyDown(event: KeyboardEvent): void {
       break
     case 'listFocusNext':
     case 'nextTab':
-      loadList.value?.focus()
+      useList('load')
       break
     case 'listFocusPrevious':
     case 'previousTab':
-      songList.value?.focus()
+      useList('songs')
+      break
+    case 'focusSearch':
+      searchField.value?.focus()
       break
     case 'listOpen':
       load()
       break
     default:
+      if (leavesToPlayer(event, settings.bindings, root.value)) emit('playerKey', event)
       return
   }
   event.preventDefault()
@@ -384,8 +405,9 @@ const LOAD_SORTS = SONG_SORTS
             ref="searchField"
             v-model="search"
             label="Search songs"
-            data-list-search
             data-testid="picker-search"
+            @focus="inUse = 'songs'"
+            @leave="useList('songs')"
           />
         </template>
         <div class="columns">
@@ -435,9 +457,12 @@ const LOAD_SORTS = SONG_SORTS
             <ul
               ref="songList"
               class="list"
+              :class="{ 'in-use': inUse === 'songs' }"
+              data-page-focus
               role="listbox"
               tabindex="0"
               aria-label="Songs"
+              @focusin="inUse = 'songs'"
               :aria-activedescendant="highlighted ? `pick-${highlighted.songId}` : undefined"
             >
               <SongRow
@@ -623,9 +648,12 @@ const LOAD_SORTS = SONG_SORTS
             <ul
               ref="loadList"
               class="list"
+              :class="{ 'in-use': inUse === 'load' }"
+              data-page-focus
               role="listbox"
               tabindex="0"
               aria-label="What to load"
+              @focusin="inUse = 'load'"
               :aria-activedescendant="selectedEntry ? `load-${selectedEntry.id}` : undefined"
             >
               <template v-for="(item, index) in entries" :key="item.id">
@@ -796,7 +824,16 @@ const LOAD_SORTS = SONG_SORTS
 }
 
 .list:focus-visible {
-  box-shadow: inset var(--focus-ring-field);
+  outline: none;
+}
+
+/* The list ↑/↓ move: a bar along its selected row, and the other list's selection fainter. */
+.list.in-use :deep([aria-selected='true']) {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.list:not(.in-use) :deep([aria-selected='true']) {
+  background: rgb(var(--primary-rgb) / 7%);
 }
 
 .empty {
