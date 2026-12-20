@@ -106,7 +106,8 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 6. ✅ **MIDI input:** milestone 17, #68 (spec `docs/milestones/m17.md`).
 7. **Practice analysis page.**
 8. **MIDI out and pedal/foot-switch mapping.**
-9. **Device validation:** last; Piano memory is under it now (deferred 2026-12-15: only if a current phone runs out of memory).
+9. **Controller follow-ups.**
+10. **Device validation:** last; Piano memory is under it now (deferred 2026-12-15: only if a current phone runs out of memory).
 
 Details for each are under "Planned work" below.
 
@@ -534,6 +535,14 @@ Spec first.
 ### MIDI out and pedal/foot-switch mapping
 
 MIDI out (through milestone 17's adapter, per-hand routing), and MIDI pedals and foot switches as command bindings on the Shortcuts tab (brief decision 88: `Binding` is a tagged union so a `{ kind: 'midi', … }` binding can be added).
+
+### Controller follow-ups
+
+From using a TourBox with `fix(m7.5)` (#75). Not started.
+
+- **Right-hand and left-hand sound on/off as commands,** so they can have a key or a mouse input. Today they're only in Playback options.
+- **Saving a bookmark identical to an existing one highlights the existing one.** Most of this is there (brief decision 69): no duplicate is made, the existing one is loaded, and a message says "Already saved as …" with Show. What's left is to make it stand out more, if that isn't enough.
+- **An easy way to set up a controller's shortcuts:** export and import of the shortcuts as a file. It fits the code better than a built-in "TourBox" set: shortcuts are stored as a small list of changes from the defaults that is already checked when read, and looks, stages and playlists have files already. A built-in set would also have to match one person's controller preset, and a file works for any controller. Settings have no export of their own today, and the library backup leaves shortcuts out (decision 88).
 
 ### Device validation _(last)_
 
