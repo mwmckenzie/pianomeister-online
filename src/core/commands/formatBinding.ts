@@ -1,4 +1,5 @@
 import type { Binding } from './Binding'
+import { MOUSE_NAMES } from './MOUSE_NAMES'
 
 /** Names for keys that type nothing, or type something the UI shouldn't show raw. */
 const KEY_NAMES: Readonly<Record<string, string>> = {
@@ -18,6 +19,8 @@ const KEY_NAMES: Readonly<Record<string, string>> = {
   End: 'End',
   PageUp: 'Page Up',
   PageDown: 'Page Down',
+  BrowserBack: 'Browser Back',
+  BrowserForward: 'Browser Forward',
 }
 
 /** What the physical keys type on a US layout, when the browser can't tell us the real one. */
@@ -55,7 +58,7 @@ function physicalKeyName(code: string, layout?: ReadonlyMap<string, string>): st
 
 /**
  * How a binding is written everywhere in the app (chips, hints, tooltips, the cheat sheet):
- * "Space", "←", "Home", "Ctrl+Shift+K", "?", "B". Physical keys are named by what they type on
+ * "Space", "←", "Home", "Ctrl+Shift+K", "?", "B", "Shift + Wheel down". Physical keys are named by what they type on
  * the user's layout when a layout map is given, else on a US layout; the Meta key by the
  * platform's name for it (`metaKeyLabel`: ⌘, Win or Meta). Ctrl is always "Ctrl".
  */
@@ -64,7 +67,7 @@ export function formatBinding(
   layout?: ReadonlyMap<string, string>,
   metaLabel = 'Meta',
 ): string {
-  if (binding.match === 'char') {
+  if (binding.kind === 'key' && binding.match === 'char') {
     return binding.value === ' ' ? 'Space' : binding.value.toUpperCase()
   }
   const parts: string[] = []
@@ -72,6 +75,7 @@ export function formatBinding(
   if (binding.alt) parts.push('Alt')
   if (binding.shift) parts.push('Shift')
   if (binding.meta) parts.push(metaLabel)
+  if (binding.kind === 'mouse') return [...parts, MOUSE_NAMES[binding.input]].join(' + ')
   parts.push(physicalKeyName(binding.value, layout))
   return parts.join('+')
 }

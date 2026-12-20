@@ -28,7 +28,7 @@ export function effectiveBindings(overrides: ShortcutOverrides): EffectiveBindin
 
 /**
  * Two scopes compete for the same keys (decision 86): equal scopes do; lists and tabs run on the
- * same pages; player runs with neither; dialogs run on top of everything and app keys work on
+ * same pages; player gives way to both in the song picker; dialogs run on top of everything and app keys work on
  * every page, so those conflict with everything.
  */
 export function scopesConflict(a: CommandScope, b: CommandScope): boolean {
@@ -38,6 +38,11 @@ export function scopesConflict(a: CommandScope, b: CommandScope): boolean {
   if (pair.has('listening') && (pair.has('player') || pair.has('dialogs'))) return false
   if (a === 'dialogs' || b === 'dialogs' || a === 'app' || b === 'app') return true
   return (a === 'lists' && b === 'tabs') || (a === 'tabs' && b === 'lists')
+}
+
+/** Whether any command answers to this binding. */
+export function isBound(bindings: EffectiveBindings, binding: Binding): boolean {
+  return [...bindings.values()].some((keys) => keys.some((b) => sameBinding(b, binding)))
 }
 
 /** The commands (other than `except`) that already use this key where `scope`'s keys apply. */

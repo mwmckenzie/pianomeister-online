@@ -42,6 +42,7 @@ import { useLibraryStore } from '../stores/libraryStore'
 import { usePracticeStore } from '../stores/practiceStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useStatsStore } from '../stores/statsStore'
+import { isTypingTarget } from '../input/isTypingTarget'
 import { pageListCommand } from '../input/pageListCommand'
 import { useFormFactor } from '../layout/useFormFactor'
 import { useToastStore } from '../stores/toastStore'
@@ -197,13 +198,16 @@ watch(
   { immediate: true },
 )
 
-/** Scrolls the selected song to the middle of the list and puts focus there. */
+/**
+ * Scrolls the selected song to the middle of the list and puts focus there; not away from the search
+ * box, when the player got there before the songs had loaded.
+ */
 async function revealSelected(): Promise<void> {
   await nextTick()
   songList.value
     ?.querySelector(`#song-${CSS.escape(selectedId.value ?? '')}`)
     ?.scrollIntoView({ block: 'center' })
-  songList.value?.focus({ preventScroll: true })
+  if (!isTypingTarget(document.activeElement)) songList.value?.focus({ preventScroll: true })
 }
 
 /** "Show": clears what hides the current song, then selects and reveals it. */
@@ -384,6 +388,8 @@ const emptyText = computed(() => {
     : `No songs match these filters · ${key} to All songs`
 })
 
+const searchField = useTemplateRef<{ focus: () => void }>('searchField')
+
 /** List keys by role, wherever focus is on the page (brief decisions 90–91). */
 function onPageKeyDown(event: KeyboardEvent): void {
   const command = pageListCommand(event, settings.bindings)
@@ -395,6 +401,9 @@ function onPageKeyDown(event: KeyboardEvent): void {
     case 'secondaryNext':
     case 'secondaryPrevious':
       moveFilter(command === 'secondaryNext' ? 1 : -1)
+      break
+    case 'focusSearch':
+      searchField.value?.focus()
       break
     case 'listOpen':
       if (selectedId.value === null) return
@@ -496,11 +505,12 @@ onBeforeUnmount(() => {
       <template #title><ManageTabs active="library" /></template>
       <template #actions>
         <SearchField
+          ref="searchField"
           v-if="!phone || step === 'list'"
           v-model="search"
           label="Search library"
-          data-list-search
           data-testid="search"
+          @leave="songList?.focus({ preventScroll: true })"
         />
         <!-- A phone: sorting and the storage line behind ⋯; the buttons are pinned below. -->
         <AppPopover

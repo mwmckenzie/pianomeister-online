@@ -239,6 +239,9 @@ test('@shortcuts @smoke ? shows the shortcuts on the player, library and bookmar
   await page.keyboard.press('?')
   await expect(sheet).toBeHidden()
   await expect(page.getByTestId('picker-search')).toHaveValue('?')
+  // The first Esc only leaves the search box.
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('picker-search')).not.toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('song-picker')).toBeHidden()
 

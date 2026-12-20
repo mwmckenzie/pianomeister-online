@@ -273,6 +273,8 @@ async function moveFilter(by: number): Promise<void> {
   )
 }
 
+const searchField = useTemplateRef<{ focus: () => void }>('searchField')
+
 /** List keys by role, wherever focus is on the page (brief decisions 90–91). */
 function onPageKeyDown(event: KeyboardEvent): void {
   const command = pageListCommand(event, settings.bindings)
@@ -284,6 +286,9 @@ function onPageKeyDown(event: KeyboardEvent): void {
     case 'secondaryNext':
     case 'secondaryPrevious':
       void moveFilter(command === 'secondaryNext' ? 1 : -1)
+      break
+    case 'focusSearch':
+      searchField.value?.focus()
       break
     case 'listOpen':
       void loadInPlayer()
@@ -413,11 +418,11 @@ onMounted(async () => {
       <template #title><ManageTabs active="bookmarks" /></template>
       <template #actions>
         <SearchField
+          ref="searchField"
           v-if="!phone || step === 'list'"
           v-model="search"
           label="Search bookmarks or songs"
           placeholder="Search bookmarks or songs"
-          data-list-search
           data-testid="bookmark-search"
         />
       </template>

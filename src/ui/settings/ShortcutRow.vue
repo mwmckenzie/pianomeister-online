@@ -4,20 +4,23 @@ import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from 'vue'
 import type { Binding } from '@/core/commands/Binding'
 import type { Command } from '@/core/commands/Command'
 import type { CommandId } from '@/core/commands/CommandId'
-import { bindingFromEvent, sameBinding } from '@/core/commands/keyBindings'
+import { sameBinding } from '@/core/commands/keyBindings'
+import { scopeRefusal } from '@/core/commands/mouseBindings'
 import { reservedReason } from '@/core/commands/reservedKeys'
 import { commandById, findConflicts } from '@/core/commands/shortcutBindings'
 import { MAX_KEYS } from '@/core/commands/applyShortcutEdit'
 
 import ResetButton from '../components/ResetButton.vue'
+import { InputRecorder } from '../input/InputRecorder'
 import { keyCapture } from '../input/keyCapture'
 import { useSettingsStore } from '../stores/settingsStore'
 
 /**
  * One command in Settings → Shortcuts (brief decisions 84–86): its key chips (click one to
- * record a new key, × removes it), "+" for a second key, and the reset icon. Recording takes
- * the next key press, modifiers included; Esc cancels and leaving the chip stops. A reserved key
- * is refused with the reason; a key another command uses asks Replace or Cancel, and nothing
+ * record a new one, × removes it), "+" for a second, and the reset icon. Recording takes the
+ * next key press, mouse button or wheel turn, modifiers included, and nothing else happens
+ * meanwhile (InputRecorder); Esc or Cancel ends it. A reserved key, or a mouse input this command
+ * can't have, is refused with the reason; a key another command uses asks Replace or Cancel, and nothing
  * changes until then.
  */
 const props = defineProps<{ readonly command: Command }>()
@@ -42,21 +45,24 @@ async function startRecording(index: number): Promise<void> {
   message.value = ''
   recording.value = index
   keyCapture.value = true
+  recorder.start()
   await nextTick()
   row.value?.querySelector<HTMLElement>('[data-recording="true"]')?.focus()
 }
 
 function stopRecording(): void {
+  if (recording.value === null) return
   recording.value = null
   keyCapture.value = false
+  recorder.stop()
 }
 
-/** Esc cancels: release the keys a tick later, so the dialog's own Esc handling (which runs
- *  after ours) still sees the capture and doesn't close the window. */
-function cancelRecording(): void {
-  recording.value = null
-  setTimeout(() => (keyCapture.value = recording.value !== null), 0)
-}
+const recorder = new InputRecorder({
+  input: onRecorded,
+  cancel: stopRecording,
+  isCancel: (target) =>
+    target instanceof Element && target.closest('[data-cancel-recording]') !== null,
+})
 
 function showMessage(text: string): void {
   message.value = text
@@ -64,25 +70,17 @@ function showMessage(text: string): void {
   messageTimer = setTimeout(() => (message.value = ''), 2500)
 }
 
-function onRecordKey(event: KeyboardEvent): void {
+function onRecorded(binding: Binding): void {
   const index = recording.value
   if (index === null) return
-  event.preventDefault()
-  event.stopPropagation()
-  if (event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.metaKey) {
-    cancelRecording()
-    return
-  }
-  const binding = bindingFromEvent(event)
-  // A modifier on its own: keep waiting for the key.
-  if (binding === null) return
-  const refused = reservedReason(binding, (b) => settings.keyLabel(b))
+  stopRecording()
+  const refused =
+    scopeRefusal(binding, props.command.scope) ??
+    reservedReason(binding, (b) => settings.keyLabel(b))
   if (refused !== null) {
     showMessage(refused)
-    stopRecording()
     return
   }
-  stopRecording()
   // Already one of this command's keys: nothing to do.
   if (keys.value.some((k, i) => i !== index && sameBinding(k, binding))) return
   const others = findConflicts(settings.bindings, binding, props.command.scope, id.value)
@@ -119,7 +117,7 @@ function reset(): void {
 
 onBeforeUnmount(() => {
   clearTimeout(messageTimer)
-  if (recording.value !== null) keyCapture.value = false
+  stopRecording()
 })
 
 const conflictLabel = computed(() =>
@@ -138,17 +136,27 @@ const conflictLabel = computed(() =>
     <span class="side">
       <span class="chips">
         <template v-for="(key, index) in keys" :key="index">
-          <button
-            v-if="recording === index"
-            type="button"
-            class="chip recording"
-            data-recording="true"
-            data-testid="shortcut-recording"
-            @keydown="onRecordKey"
-            @blur="stopRecording"
-          >
-            Press a key… <span class="hint">Esc to cancel</span>
-          </button>
+          <span v-if="recording === index" class="recording-group">
+            <button
+              type="button"
+              class="chip recording"
+              data-recording="true"
+              data-testid="shortcut-recording"
+              @blur="stopRecording"
+            >
+              Press a key or mouse button…
+            </button>
+            <button
+              type="button"
+              class="link"
+              title="Cancel (Esc)"
+              data-cancel-recording
+              data-testid="shortcut-cancel-recording"
+              @click="stopRecording"
+            >
+              Cancel
+            </button>
+          </span>
           <span v-else class="chip-group">
             <button
               type="button"
@@ -178,17 +186,27 @@ const conflictLabel = computed(() =>
           data-testid="shortcut-none"
           >—</span
         >
-        <button
-          v-if="recording !== null && recording === keys.length"
-          type="button"
-          class="chip recording"
-          data-recording="true"
-          data-testid="shortcut-recording"
-          @keydown="onRecordKey"
-          @blur="stopRecording"
-        >
-          Press a key… <span class="hint">Esc to cancel</span>
-        </button>
+        <span v-if="recording !== null && recording === keys.length" class="recording-group">
+          <button
+            type="button"
+            class="chip recording"
+            data-recording="true"
+            data-testid="shortcut-recording"
+            @blur="stopRecording"
+          >
+            Press a key or mouse button…
+          </button>
+          <button
+            type="button"
+            class="link"
+            title="Cancel (Esc)"
+            data-cancel-recording
+            data-testid="shortcut-cancel-recording"
+            @click="stopRecording"
+          >
+            Cancel
+          </button>
+        </span>
         <button
           v-else-if="!fixed && keys.length < MAX_KEYS"
           type="button"
@@ -226,7 +244,8 @@ const conflictLabel = computed(() =>
 
 <style scoped>
 /* Never wider than the tab: the label takes what's left and wraps; the chips and reset icon
-   never shrink, and move under the label (right-aligned) when they don't fit beside it. */
+   move under the label (right-aligned) when they don't fit beside it, and two long chips
+   ("Shift + Wheel down") under each other on a phone. */
 .shortcut-row {
   display: flex;
   flex-wrap: wrap;
@@ -250,12 +269,14 @@ const conflictLabel = computed(() =>
   flex-shrink: 0;
   align-items: center;
   gap: var(--space-3);
+  max-width: 100%;
   margin-left: auto;
 }
 
 .chips {
   display: flex;
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
@@ -297,10 +318,14 @@ const conflictLabel = computed(() =>
   color: var(--text-strong);
 }
 
-.hint {
-  margin-left: 6px;
-  color: var(--text-3);
-  font-size: var(--text-xs);
+.recording-group {
+  display: inline-flex;
+  align-items: center;
+}
+
+.recording-group .link {
+  min-height: var(--target-min);
+  font-size: var(--text-sm);
 }
 
 /* × shows on hover or focus, at the chip's corner. */

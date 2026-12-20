@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { codeKey } from '@/core/commands/keyBindings'
 import { effectiveBindings } from '@/core/commands/shortcutBindings'
 
 import { keyCapture } from './keyCapture'
@@ -15,9 +16,15 @@ function element(html: string): HTMLElement {
 }
 
 /** Dispatches a key press at `target` and returns the command the page would run. */
-function press(target: HTMLElement, key: string, code: string, shiftKey = false): string | null {
+function press(
+  target: HTMLElement,
+  key: string,
+  code: string,
+  shiftKey = false,
+  bindings = BINDINGS,
+): string | null {
   let result: string | null = null
-  const listener = (event: KeyboardEvent) => (result = pageListCommand(event, BINDINGS))
+  const listener = (event: KeyboardEvent) => (result = pageListCommand(event, bindings))
   window.addEventListener('keydown', listener)
   target.dispatchEvent(new KeyboardEvent('keydown', { key, code, shiftKey, bubbles: true }))
   window.removeEventListener('keydown', listener)
@@ -45,8 +52,24 @@ describe('pageListCommand', () => {
     expect(press(search, ']', 'BracketRight')).toBeNull()
     // ←/→ move the caret.
     expect(press(search, 'ArrowRight', 'ArrowRight')).toBeNull()
+    expect(press(search, '/', 'Slash')).toBeNull()
     // Any other text field keeps every key.
     expect(press(element('<input type="text">'), 'ArrowDown', 'ArrowDown')).toBeNull()
+  })
+
+  it('keeps the caret keys in the search field, whatever they are bound to', () => {
+    const bindings = effectiveBindings({
+      listNext: [codeKey('ArrowRight')],
+      listPrevious: [codeKey('Home')],
+    })
+    const search = element('<input type="search" data-list-search>')
+    expect(press(search, 'ArrowRight', 'ArrowRight', false, bindings)).toBeNull()
+    expect(press(search, 'Home', 'Home', false, bindings)).toBeNull()
+    expect(press(document.body, 'Home', 'Home', false, bindings)).toBe('listPrevious')
+  })
+
+  it('/ goes to the search field', () => {
+    expect(press(document.body, '/', 'Slash')).toBe('focusSearch')
   })
 
   it('leaves arrows to a focused control that uses them, and Enter to buttons', () => {

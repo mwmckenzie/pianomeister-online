@@ -15,7 +15,15 @@ import { BarMap } from '../src/core/timing/BarMap'
 import { TempoMap } from '../src/core/timing/TempoMap'
 import { fakeMidi } from './fakeMidi'
 import { expect, test } from './fixtures'
-import { readStore, segment, setLoopBars, setting, SONG_IDS } from './support'
+import {
+  readStore,
+  seedBookmark,
+  seedPractice,
+  segment,
+  setLoopBars,
+  setting,
+  SONG_IDS,
+} from './support'
 
 /** Playing along (milestones 17 and 18): the hands practised, takes, calibration and the optional effects. No sound. */
 const PIANO = 'NV10S'
@@ -289,6 +297,84 @@ test('@midi a loop below the minimum is only noted, and one without a match is g
   await page.getByTestId('menu-library').click()
   await page.getByTestId('song-row').filter({ hasText: 'Minuet in G' }).first().click()
   await expect(page.getByTestId('details-takes')).toHaveCount(0)
+})
+
+test('@midi a bookmark of the same song opened while playing ends the take and starts another', async ({
+  page,
+}) => {
+  await fakeMidi(page, { picked: PIANO })
+  // Every loop's notes are kept, however few were played.
+  await page.addInitScript(() => localStorage.setItem('pianomeister.everyLoop', 'on'))
+  await page.goto('./#/?stats=1')
+  await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
+  await seedPractice(page, {
+    bookmarks: [
+      seedBookmark('a', 'Opening', { startBar: 1, endBar: 2 }),
+      seedBookmark('b', 'Middle', { startBar: 17, endBar: 18 }),
+    ],
+  })
+  await connected(page)
+  const pick = async (name: string) => {
+    await page.getByTestId('open-picker').click()
+    await page.getByTestId('picker-bookmark').filter({ hasText: name }).click()
+  }
+  await pick('Opening')
+  await page.getByTestId('picker-load').click()
+  await expect(page.getByTestId('hud-bookmark')).toHaveText('Opening')
+  await play(page)
+  await playAt(page, 74, 0, 1)
+  await pick('Middle')
+  // Loaded while it plays; a note heard just before the switch only arrives after it, as one does
+  // behind the sound's delay.
+  await page.evaluate(
+    (name) =>
+      new Promise<void>((resolve) => {
+        const w = window as unknown as Seams
+        const before = performance.now()
+        document.querySelector<HTMLElement>('[data-testid="picker-load"]')?.click()
+        const wait = () => {
+          if (document.querySelector('[data-testid="hud-bookmark"]')?.textContent !== 'Middle') {
+            requestAnimationFrame(wait)
+            return
+          }
+          w.fakeMidi.send(name, [0x90, 60, 80], before - 20)
+          w.fakeMidi.send(name, [0x80, 60, 0], before - 10)
+          resolve()
+        }
+        wait()
+      }),
+    PIANO,
+  )
+  // The picker's way stays: it plays on in the new loop.
+  await expect(page.getByTestId('transport-state')).toHaveText('playing')
+  const middle = await page.evaluate(() =>
+    (window as unknown as Seams).pianomeisterTiming.position(),
+  )
+  await playAt(page, 76, middle + 0.5, 1)
+  await page.getByTestId('play-pause').click()
+  await expect(page.getByTestId('transport-state')).toHaveText('paused')
+
+  const stored = async () =>
+    (await readStore<Take>(page, 'takes'))
+      .sort((x, y) => x.startedAt - y.startedAt)
+      .map((take) => ({
+        bookmark: take.bookmarkId,
+        loop: take.loop,
+        notes: unpackTakeInput(Uint8Array.from(take.input)).notes.map((n) => n.midi),
+      }))
+  // The late note is written once no more can come.
+  await expect.poll(stored).toEqual([
+    { bookmark: 'a', loop: { startBar: 1, endBar: 2 }, notes: [74, 60] },
+    { bookmark: 'b', loop: { startBar: 17, endBar: 18 }, notes: [76] },
+  ])
+  // Each take's clock stays inside its own loop: the jump belongs to the second.
+  const [first, second] = (await readStore<Take>(page, 'takes')).sort(
+    (x, y) => x.startedAt - y.startedAt,
+  )
+  expect(Math.max(...(first?.anchors ?? []).map((a) => a.songSec))).toBeLessThan(middle - 5)
+  expect(Math.min(...(second?.anchors ?? []).map((a) => a.songSec))).toBeGreaterThan(middle - 5)
+  // And no empty record in between.
+  expect(await readStore(page, 'playRecords')).toHaveLength(2)
 })
 
 test('@midi no take without a note, nor with recording off', async ({ page }) => {

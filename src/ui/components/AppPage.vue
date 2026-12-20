@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, useId, useTemplateRef, watch } from 'vue'
 
+import { isTypingTarget } from '../input/isTypingTarget'
 import { useUiStateStore } from '../stores/uiStateStore'
 import AppDialog from './AppDialog.vue'
 
@@ -31,15 +32,18 @@ const TABBABLE =
   'input, select, textarea, a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
 const content = useTemplateRef<HTMLElement>('content')
 /**
- * Focus on open: the first control that isn't the page's ×, so its tooltip doesn't greet you;
- * the page itself if there's none (a page may then move focus on, as the picker does to its
- * search).
+ * Focus on open: the part the page marks with `data-page-focus` (the picker's list in use), else
+ * the first control that isn't the page's ×, so its tooltip doesn't greet you, nor a text field,
+ * which would take every key (brief decision 91); the page itself if there's none.
  */
 function onOpenAutoFocus(event: Event): void {
   event.preventDefault()
-  const first = [...(content.value?.querySelectorAll<HTMLElement>(TABBABLE) ?? [])].find(
-    (el) => el.closest('[data-page-close]') === null,
-  )
+  const all = (selector: string) => [
+    ...(content.value?.querySelectorAll<HTMLElement>(selector) ?? []),
+  ]
+  const first =
+    all('[data-page-focus]').find((el) => el.getClientRects().length > 0) ??
+    all(TABBABLE).find((el) => el.closest('[data-page-close]') === null && !isTypingTarget(el))
   ;(first ?? content.value)?.focus()
 }
 onBeforeUnmount(() => ui.setPageOpen(name, false))

@@ -25,10 +25,12 @@ const groups = computed(() =>
 
 <template>
   <p class="hint">
-    Click a key to change it, × to remove it, + to add a second one. Letters and symbols work by the
-    character they type, so they follow your keyboard layout; Shift+letter isn't a separate
-    shortcut, but Ctrl and Alt combos are. Arrow keys on a focused slider or the timeline, and Enter
-    in a text field, stay with that control.
+    Click a key to change it, × to remove it, + to add a second one. Mouse buttons and the wheel
+    work too: Back and Forward anywhere, the wheel and clicks over the playfield, for Player and
+    Listening commands. Letters and symbols work by the character they type, so they follow your
+    keyboard layout; Shift+letter isn't a separate shortcut, but Ctrl and Alt combos are. On the
+    player a shortcut works even when a slider or button has focus; text fields, open menus and the
+    loop editor keep their own keys.
     <button
       type="button"
       class="link touch-hit"
@@ -48,7 +50,7 @@ const groups = computed(() =>
     <p class="where">{{ group.where }}</p>
     <p v-if="group.scope === 'lists'" class="where">
       List keys work wherever the focus is on these pages, except while typing (a search field still
-      passes on keys that type nothing), on a focused slider or other control that uses the key, or
+      passes on ↑/↓ and Enter, and Esc leaves it), on a focused slider or other control that uses the key, or
       while another dialog is open. Which list each key moves: see "Lists on each page" below.
     </p>
     <ShortcutRow v-for="command in group.commands" :key="command.id" :command="command" />

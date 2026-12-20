@@ -53,8 +53,8 @@ test('@library @smoke Change song opens on the current song and its bookmark, wh
     const ending = page.getByTestId('picker-bookmark').filter({ hasText: 'Ending' })
     await expect(ending, sort).toHaveAttribute('aria-selected', 'true')
     await expect(ending, sort).toBeInViewport()
-    // Focus stays in the search field: typing searches.
-    await expect(page.getByTestId('picker-search')).toBeFocused()
+    // Focus is on the songs, never in the search box by itself (fix(m7.5)).
+    await expect(page.getByRole('listbox', { name: 'Songs' })).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(picker).toBeHidden()
   }

@@ -60,6 +60,33 @@ watch(
   () => (selection.value = null),
 )
 
+/*
+ * The notes and the lane keep ←/→ while they have focus (decision 80). While playing those keys are
+ * the player's, so focus doesn't stay behind after a click: the strip lets go of it when playback
+ * starts, and after each click while it runs. Reached with Tab, it keeps focus.
+ */
+function letGo(): void {
+  const focused = document.activeElement
+  if (!(focused instanceof HTMLElement) || !strip.value?.contains(focused)) return
+  if (focused.closest('[data-keeps-keys]') !== null) focused.blur()
+}
+
+watch(
+  () => props.playing,
+  (playing) => {
+    if (playing) letGo()
+  },
+)
+
+function onClick(event: MouseEvent): void {
+  // A key pressing a button clicks too, with no click count.
+  if (!props.playing || event.detail === 0) return
+  // Bars just dragged out keep focus for Enter, Save as bookmark and Esc (selectionDone).
+  const onNotes = event.target instanceof Element && event.target.closest('.lanes') === null
+  if (selection.value !== null && onNotes) return
+  letGo()
+}
+
 /** Lane rows: QGOverviewA's 22 px row, a second one when bookmarks overlap (at most 2). */
 const LANE_ROW = 22
 const LANE_PITCH = 26
@@ -103,18 +130,32 @@ const actionsLeft = computed(() => {
   return Math.max(0, Math.min(x, size.value.width - ACTION_BAR_WIDTH))
 })
 
+/** Selected bars used (Enter, Save as bookmark) or cleared (Esc, ←/→): while playing, that was its last key. */
+function selectionDone(): void {
+  if (props.playing) letGo()
+}
+
 function loopSelection(range: LoopRange): void {
+  // Enter with only the bar cursor loops its bar: nothing was selected, so focus stays.
+  if (selection.value !== null) selectionDone()
   selection.value = null
   emit('setLoop', range)
 }
 
 function saveSelection(range: LoopRange): void {
   emit('saveSelection', range)
+  selectionDone()
 }
 </script>
 
 <template>
-  <section ref="strip" class="strip" aria-label="Song overview" data-testid="overview-strip">
+  <section
+    ref="strip"
+    class="strip"
+    aria-label="Song overview"
+    data-testid="overview-strip"
+    @click="onClick"
+  >
     <header class="head fades" :class="{ hidden: controlsHidden }">
       <span class="cap">Overview</span>
       <span class="song" :title="`${title} · ${layout.lastBar} bars`">
@@ -178,12 +219,14 @@ function saveSelection(range: LoopRange): void {
       :hands="hands"
       :loop="loop"
       :selection="selection"
+      :arrows-pass-on="playing"
       :tick="tick"
       :label="`Overview, bars ${layout.firstBar}–${layout.lastBar}`"
       @view="overview.set($event, true)"
       @seek-bar="emit('seekBar', $event)"
       @loop-change="emit('setLoop', $event)"
       @select="selection = $event"
+      @selection-cleared="selectionDone"
       @loop-selection="loopSelection"
       @save-selection="saveSelection"
     />

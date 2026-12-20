@@ -254,7 +254,7 @@ test('@looks quality levels set their device settings; a tweak shows "modified"'
   await expect(page.getByTestId('render-readout')).not.toContainText('bloom')
   // The line under the level says what it sets, and "modified" once something differs.
   await expect(page.getByTestId('quality-status')).not.toContainText('modified')
-  await nudge(page, 'render.particleBudget', 'ArrowRight')
+  await nudge(page, 'render.particleBudget', 'ArrowUp')
   await expect(page.getByTestId('quality-status')).toContainText('Lite · modified')
   await choose(page, quality, 'Balanced')
   await expect(page.getByTestId('quality-status')).not.toContainText('modified')
@@ -741,13 +741,13 @@ test('@looks log sliders step through the dense low end; a limited size says why
   // The Default look's (fix(m9)).
   await expect(glow).toHaveText('0.75×')
   // Many slider positions snap to one step on a log slider: each key press still moves on.
-  await nudge(page, 'lines.bordersGlow', 'ArrowLeft')
+  await nudge(page, 'lines.bordersGlow', 'ArrowDown')
   await expect
     .poll(async () => Number.parseFloat((await glow.textContent()) ?? ''))
     .toBeLessThan(0.75)
-  await nudge(page, 'lines.bordersGlow', 'Home')
+  await nudge(page, 'lines.bordersGlow', 'PageDown', 20)
   await expect(glow).toHaveText('0.00×')
-  await nudge(page, 'lines.bordersGlow', 'ArrowRight')
+  await nudge(page, 'lines.bordersGlow', 'ArrowUp')
   await expect(glow).toHaveText('0.05×')
   await nudge(page, 'lines.bordersGlow', 'End')
   await expect(glow).toHaveText('3.00×')
@@ -756,7 +756,7 @@ test('@looks log sliders step through the dense low end; a limited size says why
   const limit = page.getByTestId('setting-effects-minScale-limit')
   await expect(limit).toBeHidden()
   // Size at loudest down to 0.5×, below Size at softest (0.6×): the engine clamps the softest.
-  await nudge(page, 'effects.maxScale', 'Home')
+  await nudge(page, 'effects.maxScale', 'PageDown', 20)
   await expect(page.getByTestId('setting-effects-maxScale-value')).toHaveText('0.50×')
   await expect(limit).toHaveText('Limited by Size at loudest')
   // The stored softest size stays as set.

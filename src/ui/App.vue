@@ -9,6 +9,7 @@ import { commandForEvent } from '@/core/commands/shortcutBindings'
 import ToastHost from './components/ToastHost.vue'
 import { isTypingTarget } from './input/isTypingTarget'
 import { keyCapture } from './input/keyCapture'
+import { useSideButtons } from './input/useSideButtons'
 import { useFormFactor } from './layout/useFormFactor'
 import { useImportStore } from './stores/importStore'
 import { useSettingsStore } from './stores/settingsStore'
@@ -19,6 +20,7 @@ const settings = useSettingsStore()
 const imports = useImportStore()
 // The form factor on the document root before anything renders (milestone 13).
 useFormFactor()
+useSideButtons()
 // Only needed when a backup's profile collides with a local one.
 const ProfileCollisionDialog = defineAsyncComponent(
   () => import('./library/ProfileCollisionDialog.vue'),

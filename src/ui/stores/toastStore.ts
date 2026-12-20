@@ -4,12 +4,16 @@ import { ref } from 'vue'
 /** How long an Undo toast stays (brief decision 51). */
 export const UNDO_MS = 6000
 const MESSAGE_MS = 5000
+/** How long a notice stays (stepping through bookmarks). */
+export const NOTICE_MS = 2000
 
 export interface ToastItem {
   readonly id: number
   readonly message: string
   readonly kind: 'info' | 'error' | 'undo'
   readonly duration: number
+  /** A short notice: the next one takes its place. */
+  readonly notice?: true
   /** Runs Undo; present on undo toasts only. */
   readonly undo?: () => void
   /** Buttons before Undo (e.g. "Rename", "Show"); each closes the toast. */
@@ -27,6 +31,16 @@ export const useToastStore = defineStore('toasts', () => {
   function show(message: string, kind: 'info' | 'error' = 'info'): number {
     const id = nextId++
     toasts.value = [...toasts.value, { id, message, kind, duration: MESSAGE_MS }]
+    return id
+  }
+
+  /** A short notice; a newer one replaces it, so a run of them shows only the last. */
+  function showNotice(message: string): number {
+    const id = nextId++
+    toasts.value = [
+      ...toasts.value.filter((t) => t.notice !== true),
+      { id, message, kind: 'info', duration: NOTICE_MS, notice: true },
+    ]
     return id
   }
 
@@ -80,5 +94,5 @@ export const useToastStore = defineStore('toasts', () => {
     toasts.value = toasts.value.filter((t) => t.id !== id)
   }
 
-  return { toasts, show, showUndo, showActions, dismiss }
+  return { toasts, show, showNotice, showUndo, showActions, dismiss }
 })

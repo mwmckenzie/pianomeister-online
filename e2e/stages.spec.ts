@@ -19,8 +19,7 @@ async function openPlayer(page: Page): Promise<void> {
 /** Moves a number setting's slider by `steps` (keyboard). */
 async function nudgeSlider(page: Page, key: string, steps: number): Promise<void> {
   const slider = page.getByTestId(`setting-${key}-control`).getByRole('slider')
-  for (let i = 0; i < Math.abs(steps); i++)
-    await slider.press(steps > 0 ? 'ArrowRight' : 'ArrowLeft')
+  for (let i = 0; i < Math.abs(steps); i++) await slider.press(steps > 0 ? 'ArrowUp' : 'ArrowDown')
 }
 
 const shown = (page: Page, key: string) => page.getByTestId(`setting-${key}-value`)

@@ -1,7 +1,10 @@
 import type { Binding } from './Binding'
+import { MOUSE_NAMES } from './MOUSE_NAMES'
+import type { MouseInput } from './MouseInput'
 import type { CommandId } from './CommandId'
 import { COMMANDS } from './COMMANDS'
 import { MAX_KEYS } from './applyShortcutEdit'
+import { scopeRefusal } from './mouseBindings'
 import type { ShortcutOverrides } from './ShortcutOverrides'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -9,10 +12,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function toBinding(value: unknown): Binding | null {
-  if (!isRecord(value) || value.kind !== 'key') return null
+  if (!isRecord(value)) return null
+  const flag = (name: string) => value[name] === true
+  const modifiers = {
+    ctrl: flag('ctrl'),
+    alt: flag('alt'),
+    shift: flag('shift'),
+    meta: flag('meta'),
+  }
+  if (value.kind === 'mouse') {
+    if (typeof value.input !== 'string' || !Object.keys(MOUSE_NAMES).includes(value.input))
+      return null
+    return { kind: 'mouse', input: value.input as MouseInput, ...modifiers }
+  }
+  if (value.kind !== 'key') return null
   if (value.match !== 'char' && value.match !== 'code') return null
   if (typeof value.value !== 'string' || value.value === '') return null
-  const flag = (name: string) => value[name] === true
   if (value.match === 'char') {
     // Characters never carry modifiers (decision 87).
     return {
@@ -29,10 +44,7 @@ function toBinding(value: unknown): Binding | null {
     kind: 'key',
     match: 'code',
     value: value.value,
-    ctrl: flag('ctrl'),
-    alt: flag('alt'),
-    shift: flag('shift'),
-    meta: flag('meta'),
+    ...modifiers,
   }
 }
 
@@ -48,7 +60,7 @@ export function readShortcutOverrides(value: unknown): ShortcutOverrides {
     if (!Array.isArray(raw) || ('fixed' in command && command.fixed)) continue
     out[command.id] = raw
       .map(toBinding)
-      .filter((b): b is Binding => b !== null)
+      .filter((b): b is Binding => b !== null && scopeRefusal(b, command.scope) === null)
       .slice(0, MAX_KEYS)
   }
   return out
