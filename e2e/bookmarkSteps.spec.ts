@@ -191,6 +191,8 @@ test('@bookmarks @midi a step while playing stops, loads and saves the take; the
   page,
 }) => {
   const midi = await fakeMidi(page, { picked: PIANO })
+  // Every loop's notes are kept, however few were played.
+  await page.addInitScript(() => localStorage.setItem('pianomeister.everyLoop', 'on'))
   await openPlayer(page, MARKS.slice(1), './#/?stats=1')
   await page.waitForFunction(() =>
     (
