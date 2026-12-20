@@ -8,7 +8,12 @@ export const LIST_ROLES: readonly {
   readonly side: string
   readonly open: string
 }[] = [
-  { page: 'Song picker', main: 'Songs', side: 'Load list (Full song, bookmarks)', open: 'Load' },
+  {
+    page: 'Song picker',
+    main: 'The list in use: songs, or the Load list',
+    side: 'Load list (Full song, bookmarks)',
+    open: 'Load',
+  },
   { page: 'Library', main: 'Songs', side: 'Filters (All songs, sources, tags)', open: 'Play' },
   { page: 'Bookmark manager', main: 'Bookmarks', side: 'Song filter', open: 'Load in player' },
 ]

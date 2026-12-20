@@ -218,18 +218,33 @@ export const COMMANDS = [
     keys: [charKey(',')],
     scope: 'player',
   },
+  // Last, so a key the player chose for another command before these came still does that one.
+  {
+    id: 'previousBookmark',
+    label: 'Previous bookmark',
+    description: 'Load the song’s bookmark before this one, by bars, ready to play',
+    keys: [charKey('[')],
+    scope: 'player',
+  },
+  {
+    id: 'nextBookmark',
+    label: 'Next bookmark',
+    description: 'Load the song’s next bookmark, by bars, ready to play',
+    keys: [charKey(']')],
+    scope: 'player',
+  },
   // Lists (song picker, library, bookmark manager)
   {
     id: 'listNext',
     label: 'Next in list',
-    description: 'Select the next row of the main list',
+    description: 'Select the next row of the main list (song picker: the list in use)',
     keys: [codeKey('ArrowDown')],
     scope: 'lists',
   },
   {
     id: 'listPrevious',
     label: 'Previous in list',
-    description: 'Select the previous row of the main list',
+    description: 'Select the previous row of the main list (song picker: the list in use)',
     keys: [codeKey('ArrowUp')],
     scope: 'lists',
   },
@@ -266,6 +281,13 @@ export const COMMANDS = [
     label: 'Open the selection',
     description: 'Load, play or open the main list’s selection',
     keys: [codeKey('Enter'), codeKey('NumpadEnter')],
+    scope: 'lists',
+  },
+  {
+    id: 'focusSearch',
+    label: 'Search',
+    description: 'Type in the page’s search box (Esc leaves it, keeping the text)',
+    keys: [charKey('/')],
     scope: 'lists',
   },
   // Tabs (library and bookmark pages, song picker, settings window)

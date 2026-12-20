@@ -45,6 +45,7 @@ import { CalibrationRun } from '../calibration/CalibrationRun'
 import IconButton from '../components/IconButton.vue'
 import { formatTime } from '../format/formatTime'
 import { isTypingTarget } from '../input/isTypingTarget'
+import { keepsOwnKeys } from '../input/keepsOwnKeys'
 import { keyCapture } from '../input/keyCapture'
 import type { PlaylistTimeline } from '@/core/playlists/PlaylistTimeline'
 import type { LoadedSong } from '../playback/LoadedSong'
@@ -83,12 +84,14 @@ import { hudTextDue } from '../player/hudTextDue'
 import { sameFields } from '../player/sameFields'
 import PlayfieldSidebar from '../player/PlayfieldSidebar.vue'
 import type { RenderStatus } from '../player/RenderStatus'
+import { usePlayfieldMouse } from '../input/usePlayfieldMouse'
 import { useIdleHide } from '../player/useIdleHide'
 import ProfileMenu from '../player/ProfileMenu.vue'
 import { protectedZone } from '../zone/protectedZone'
 import { useSongMemoryStore } from '../stores/songMemoryStore'
 import { layers } from '../input/layers'
 import { useLoopNudge } from '../player/useLoopNudge'
+import { useBookmarkSteps } from '../player/useBookmarkSteps'
 import { useSaveBookmark } from '../player/useSaveBookmark'
 import { overviewHostKey } from '../overview/overviewHostKey'
 import { useSaveSelection } from '../overview/useSaveSelection'
@@ -439,12 +442,18 @@ function barAt(fraction: number): number {
  * starts ~230 sample downloads, and the song's manifest and MIDI requests would otherwise
  * queue behind them, leaving the player empty for seconds on a slow connection.
  */
+/** Counts the openings: only the newest shows its song, however long an older one took to read. */
+let openings = 0
+
 /**
- * Opens a song with a bookmark (or Full song). An explicit choice (`songId` given, or a "Load"
+ * Opens a song with a bookmark (or Full song); false if that failed or another opening overtook
+ * it. An explicit choice (`songId` given, or a "Load"
  * requested elsewhere) always loads fresh; arriving back at the player keeps what's loaded,
  * temporary changes included.
  */
-async function openSong(songId?: string, bookmarkId: string | null = null): Promise<void> {
+async function openSong(songId?: string, bookmarkId: string | null = null): Promise<boolean> {
+  const turn = ++openings
+  bookmarkSteps.giveWay()
   // Any song opened normally (picker, Library, a bookmark, Resume) ends listening (9.5 C7).
   if (listening.active) listener?.leave()
   const fresh = practice.takeFreshLoad() || songId !== undefined
@@ -460,14 +469,16 @@ async function openSong(songId?: string, bookmarkId: string | null = null): Prom
     }
     // Bookmarks are needed only once the song is shown.
     const [, read] = await Promise.all([bookmarks.refresh(), open()])
+    if (turn !== openings) return false
     chosen = read.target.bookmarkId
     stoppedBar = read.target.bar ?? null
     opened = read.opened
   } catch (e) {
+    if (turn !== openings) return false
     showError(e instanceof Error ? e.message : String(e))
     console.error("[player] Couldn't open the song:", e)
   }
-  if (unmounted) return
+  if (unmounted) return false
   // Only now: started earlier, the samples' downloads and decoding hold up reading the song by
   // about a second at CPU 4× (milestone 11 Phase 1c).
   const playback = session ?? attachSession()
@@ -481,6 +492,7 @@ async function openSong(songId?: string, bookmarkId: string | null = null): Prom
   }
   // The picker lists the whole library: load it now, so its keys work the moment it opens.
   if (!library.loaded) void library.refresh().catch(() => undefined)
+  return opened !== null
 }
 
 /** A start-up time for the benchmark (milestone 11). */
@@ -940,6 +952,13 @@ function showError(message: string): void {
 }
 
 function togglePlay(): void {
+  // Pressed right after a step: what plays is the bookmark stepped to.
+  if (bookmarkSteps.waiting()) {
+    // Inside the press: browsers start audio only from a gesture.
+    void session?.unlock()
+    bookmarkSteps.whenLoaded(togglePlay)
+    return
+  }
   if (!samplesReady.value) {
     // A playlist starts its first song itself once the samples are ready.
     if (listening.active) return
@@ -1107,7 +1126,8 @@ function toggleMetronome(): void {
 }
 
 /** "Save as bookmark" (icon, B, loop popover): one click, no dialog (decision 69). */
-const saveAsBookmark = useSaveBookmark()
+const saveNow = useSaveBookmark()
+const saveAsBookmark = () => bookmarkSteps.whenLoaded(() => void saveNow())
 
 /** Asks for a HUD frame: while not playing it only follows changes (milestone 11). */
 function wakeHud(): void {
@@ -1316,6 +1336,17 @@ watch(
 )
 
 const saveSelection = useSaveSelection(loadBookmark)
+
+/** Next / Previous bookmark (decision 89): the same load, after a Stop. */
+const bookmarkSteps = useBookmarkSteps({
+  stop: () => {
+    if (session?.transport.state === 'playing') session.transport.stop()
+  },
+  open: (bookmark) =>
+    listening.active || calibration.running || benching || bookmark.songId !== practice.songId
+      ? Promise.resolve(false)
+      : openSong(bookmark.songId, bookmark.id),
+})
 
 provide(overviewHostKey, {
   song: loaded,
@@ -1555,7 +1586,7 @@ const PLAYER_ACTIONS: Readonly<Partial<Record<CommandId, () => void>>> = {
   previousBar: () => session?.transport.prevBar(),
   nextBar: () => session?.transport.nextBar(),
   stop: backToStart,
-  saveBookmark: () => void saveAsBookmark(),
+  saveBookmark: saveAsBookmark,
   toggleMetronome,
   openPicker,
   openLibrary,
@@ -1563,6 +1594,8 @@ const PLAYER_ACTIONS: Readonly<Partial<Record<CommandId, () => void>>> = {
   toggleOverview,
   openLoopEditor,
   openSettings,
+  previousBookmark: () => bookmarkSteps.step(-1),
+  nextBookmark: () => bookmarkSteps.step(1),
   tempoDown: () => stepTempo(-1),
   tempoUp: () => stepTempo(1),
   tempoReset: () => (tempoPercent.value = 100),
@@ -1589,14 +1622,6 @@ function onKeyDown(event: KeyboardEvent): void {
     }
     return
   }
-  // Controls that own Space and Enter (accordion headers toggle with them).
-  if (
-    (event.key === ' ' || event.key === 'Enter') &&
-    event.target instanceof HTMLElement &&
-    event.target.closest('[data-own-keys]') !== null
-  ) {
-    return
-  }
   // Behind Welcome the player's keys rest; Welcome has its own (Enter resumes).
   if (onWelcome.value || onBench.value) return
   if (keyCapture.value || pickerOpen.value || settingsOpen.value || ui.shortcutsOpen) return
@@ -1613,11 +1638,87 @@ function onKeyDown(event: KeyboardEvent): void {
   const command = commandForEvent(settingsStore.bindings, 'player', event)
   // In the loop editor playback keeps its keys; the playfield panel and the strip aren't there.
   if (onEditor.value && (command === 'togglePlayfield' || command === 'toggleOverview')) return
-  const action = command === null ? undefined : PLAYER_ACTIONS[command]
-  if (action === undefined) return
+  if (command === null || PLAYER_ACTIONS[command] === undefined) return
   event.preventDefault()
-  action()
+  runCommand(command)
 }
+
+const BOOKMARK_STEPS = new Set<CommandId>(['previousBookmark', 'nextBookmark'])
+
+/** Anything but another step acts on the bookmark stepped to, not the one before it. */
+function runCommand(command: CommandId): void {
+  const action = PLAYER_ACTIONS[command]
+  if (action === undefined) return
+  if (BOOKMARK_STEPS.has(command)) action()
+  else bookmarkSteps.whenLoaded(action)
+}
+
+/** Commands that show something else: from the song picker, it closes first. */
+const FROM_PICKER: Readonly<Partial<Record<CommandId, () => void>>> = {
+  openLibrary,
+  openLoopEditor,
+  openSettings,
+  togglePlayfield: () => (ui.sidebarOpen = true),
+  togglePlaybackOptions: () => (playbackOpen.value = true),
+  toggleOverview: () => {
+    if (stripFits.value) ui.overviewOpen = true
+    else openLoopEditor()
+  },
+  goHome,
+  openStats,
+  showShortcuts: () => (ui.shortcutsOpen = true),
+}
+
+/**
+ * A key the open song picker had no use for (decision 86): the player's commands act on what's
+ * loaded, as on the player. Over Welcome they rest, as they do there.
+ */
+async function onPickerKey(event: KeyboardEvent): Promise<void> {
+  if (session === null || calibration.running) return
+  const { bindings } = settingsStore
+  const player = onWelcome.value ? null : commandForEvent(bindings, 'player', event)
+  const playing = listening.active ? commandForEvent(bindings, 'listening', event) : null
+  const command = playing ?? player ?? commandForEvent(bindings, 'app', event)
+  if (command === null) return
+  if (onEditor.value && (command === 'togglePlayfield' || command === 'toggleOverview')) return
+  const show = FROM_PICKER[command]
+  event.preventDefault()
+  // It's open already.
+  if (command === 'openPicker') return
+  if (show === undefined) {
+    if (listening.active) LISTENING_ACTIONS[command]?.()
+    else runCommand(command)
+    return
+  }
+  pickerOpen.value = false
+  await nextTick()
+  show()
+}
+
+/** The key the player took: its release mustn't press the focused button (Firefox). */
+let takenKey: string | null = null
+
+/**
+ * On the player a bound key does its command whatever has focus (brief decision 80): it's taken
+ * here, before a focused slider, tab or section header sees it. Menus and dialogs, the loop
+ * editor, text fields and Esc keep theirs, and get them first as everywhere else.
+ */
+function onKeyFirst(event: KeyboardEvent): void {
+  takenKey = null
+  if (event.key === 'Escape' || onEditor.value || keepsOwnKeys(event.target)) return
+  // The picker hands on what it doesn't use (onPickerKey).
+  if (pickerOpen.value) return
+  onKeyDown(event)
+  if (!event.defaultPrevented) return
+  event.stopPropagation()
+  takenKey = event.code
+}
+
+function onKeyUp(event: KeyboardEvent): void {
+  if (event.code === takenKey) event.preventDefault()
+}
+
+usePlayfieldMouse(canvas)
 
 const onGesture = () => void session?.unlock()
 
@@ -2025,8 +2126,10 @@ onMounted(() => {
     resizeObserver = new ResizeObserver(() => engine?.resize())
     resizeObserver.observe(canvas.value)
   }
+  window.addEventListener('keydown', onKeyFirst, true)
+  window.addEventListener('keydown', onPerfKey, true)
+  window.addEventListener('keyup', onKeyUp, true)
   window.addEventListener('keydown', onKeyDown)
-  window.addEventListener('keydown', onPerfKey)
   window.addEventListener('pointerdown', onGesture)
   wakeHud()
   // Ask for the picker and settings chunks before the session starts ~230 sample downloads:
@@ -2054,8 +2157,10 @@ onBeforeUnmount(() => {
   if (listening.active) listener?.leave()
   // The library shows the scene's last frame behind its glass.
   sceneSnapshot.value = engine?.captureFrame() ?? sceneSnapshot.value
+  window.removeEventListener('keydown', onPerfKey, true)
+  window.removeEventListener('keydown', onKeyFirst, true)
+  window.removeEventListener('keyup', onKeyUp, true)
   window.removeEventListener('keydown', onKeyDown)
-  window.removeEventListener('keydown', onPerfKey)
   window.removeEventListener('pointerdown', onGesture)
   cancelAnimationFrame(hudFrame)
   resizeObserver?.disconnect()
@@ -2569,6 +2674,7 @@ ${customHint}`
       :current-bookmark-id="practice.bookmarkId"
       @load="onPicked"
       @open-library="openLibrary"
+      @player-key="onPickerKey"
     />
     <SettingsWindow
       v-if="settingsLoaded"

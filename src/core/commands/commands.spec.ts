@@ -190,8 +190,8 @@ describe('conflicts across scopes', () => {
     expect(scopesConflict('tabs', 'dialogs')).toBe(true)
     expect(scopesConflict('tabs', 'app')).toBe(true)
     expect(scopesConflict('tabs', 'player')).toBe(false)
-    // "]" is free for a player command, but taken for a list command.
-    expect(findConflicts(DEFAULTS, charKey(']'), 'player')).toEqual([])
+    // "]" has a job of its own on the player and on the list pages.
+    expect(findConflicts(DEFAULTS, charKey(']'), 'player')).toEqual(['nextBookmark'])
     expect(findConflicts(DEFAULTS, charKey(']'), 'lists')).toEqual(['nextTab'])
   })
 

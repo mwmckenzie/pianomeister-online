@@ -66,6 +66,7 @@ export function attachPlayLog(session: PlaybackSession): void {
     const record = recorder.currentRecord(now)
     if ((record?.id ?? null) === takeOf) return
     takeOf = record?.id ?? null
+    writeLate()
     const clock = session.context.currentTime
     const { song } = session
     if (record === null || song === null || !settings.settings.midi.record) {
@@ -99,11 +100,16 @@ export function attachPlayLog(session: PlaybackSession): void {
   function storeLate(): void {
     if (!takes.late) return
     clearTimeout(lateTimer)
-    lateTimer = setTimeout(() => {
-      stats
-        .recordTakes(takes.flushLate())
-        .catch((e: unknown) => console.error("[stats] Couldn't save a take:", e))
-    }, LATE_MS)
+    lateTimer = setTimeout(writeLate, LATE_MS)
+  }
+
+  /** Now, when the take after it ends or starts: only one past take is kept to write again. */
+  function writeLate(): void {
+    clearTimeout(lateTimer)
+    if (!takes.late) return
+    stats
+      .recordTakes(takes.flushLate())
+      .catch((e: unknown) => console.error("[stats] Couldn't save a take:", e))
   }
 
   function send(event: RecorderEvent): void {
@@ -130,16 +136,25 @@ export function attachPlayLog(session: PlaybackSession): void {
     })
   }
 
-  /** A load: the next Play is a start (and one under way counts at once). */
-  function load(): void {
+  /** A load ends the stretch under way, and the next Play is a start. */
+  function endForLoad(): void {
     const songId = practice.songId
     send({
       type: 'load',
       entry: songId === null ? null : { profileId: profiles.activeId, songId },
       now: Date.now(),
     })
+  }
+
+  /** What was loaded: its setup, and playing on counts at once as a start. */
+  function beginLoaded(): void {
     sendSetup()
     if (transport.state === 'playing') send({ type: 'play', now: Date.now() })
+  }
+
+  function load(): void {
+    endForLoad()
+    beginLoaded()
   }
 
   session.bus.on('timelineChange', ({ reason }) => {
@@ -172,13 +187,18 @@ export function attachPlayLog(session: PlaybackSession): void {
     storeLate()
   })
 
+  // A load while playing ends the take and its record at once, before the player jumps to the new
+  // loop: later, the old take got the jump, and a note heard just before it was lost.
+  watch(() => practice.loads, endForLoad, { flush: 'sync' })
   // Registered first, so a loop change reaches the recorder (a new record) before its jump.
   watch(() => [practice.current, practice.now?.entryId, youPlay.value] as const, sendSetup)
   // Turned off, the take ends there and keeps what it has; turned on, the next stretch has one.
   watch(
     () => settings.settings.midi.record,
     (on) => {
-      if (!on) takes.end(session.context.currentTime)
+      if (on) return
+      writeLate()
+      takes.end(session.context.currentTime)
     },
   )
   // A load arms a start; a committed loop change's jump to the loop start is one (decision 70).
@@ -186,7 +206,7 @@ export function attachPlayLog(session: PlaybackSession): void {
   watch(
     () => [practice.loads, practice.loopJump] as const,
     ([loads], [loadsBefore]) => {
-      if (loads !== loadsBefore) load()
+      if (loads !== loadsBefore) beginLoaded()
       else send({ type: 'jump', now: Date.now() })
     },
   )

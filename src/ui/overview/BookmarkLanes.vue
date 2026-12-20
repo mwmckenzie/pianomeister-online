@@ -234,6 +234,7 @@ function onPointerCancel(): void {
       clipPath: `inset(-2px ${frame.padRight}px -2px ${frame.padLeft}px)`,
     }"
     role="list"
+    data-keeps-keys
     aria-label="Bookmarks (arrow keys move between them)"
     data-testid="lanes"
   >

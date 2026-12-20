@@ -18,6 +18,10 @@ export const layers = {
   anyOpen(): boolean {
     return openLayers().length > 0
   },
+  /** Whether a menu, popover or dialog is open (a tooltip isn't one): a press outside closes it. */
+  popupOpen(): boolean {
+    return openLayers().some((el) => el.querySelector('[role="tooltip"]') === null)
+  },
   /** Whether `element` is (inside) the topmost open layer. */
   isTop(element: Element | null): boolean {
     const top = openLayers().at(-1)

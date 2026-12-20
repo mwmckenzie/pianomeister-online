@@ -90,7 +90,7 @@ test('@player the tempo and loop icons bring back the song’s own tempo and loo
   await page.getByTestId('open-playback').click()
   const tempo = page.getByTestId('tempo-slider').getByRole('slider')
   await tempo.focus()
-  for (let i = 0; i < 3; i++) await tempo.press('ArrowLeft')
+  for (let i = 0; i < 3; i++) await tempo.press('ArrowDown')
   await expect(page.getByTestId('tempo-value')).toHaveText('85%')
   await page.getByTestId('loop-from').fill('5')
   await page.getByTestId('loop-from').press('Enter')

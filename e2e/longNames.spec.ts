@@ -119,7 +119,7 @@ for (const viewport of VIEWPORTS) {
       // A temporary change: "Back to <long name>" in the loop popover.
       await page.getByTestId('open-playback').click()
       await expectContained(page.getByTestId('playback-panel'))
-      await page.getByTestId('tempo-slider').getByRole('slider').press('ArrowLeft')
+      await page.getByTestId('tempo-slider').getByRole('slider').press('ArrowDown')
       await page.keyboard.press('Escape')
       await expect(page.getByTestId('hud-custom')).toBeVisible()
       await expectContained(page.getByTestId('hud-left'))

@@ -19,7 +19,7 @@ const ARROW_KEYS = new Set([
   'PageDown',
 ])
 /** What a page search field passes on to the lists (decision 91): ↑/↓, Shift+↑/↓ and Enter.
- *  ←/→ stay with the caret, and characters with the text. */
+ *  Characters stay with the text. */
 const FROM_SEARCH = new Set<CommandId>([
   'listNext',
   'listPrevious',
@@ -27,6 +27,8 @@ const FROM_SEARCH = new Set<CommandId>([
   'secondaryPrevious',
   'listOpen',
 ])
+/** These move the caret, whatever they're bound to. */
+const CARET_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End'])
 /** Focused controls that answer Enter themselves; list rows and search fields hand it on. */
 const OWNS_ENTER =
   'button, a[href], [role="button"], [role="checkbox"], [role="switch"], [role="tab"], input, select, textarea'
@@ -56,7 +58,8 @@ export function pageListCommand(
 
   const inSearch = target.closest('[data-list-search]') !== null
   if (isTypingTarget(target)) {
-    if (!inSearch || typesText(event) || !FROM_SEARCH.has(command)) return null
+    if (!inSearch || typesText(event) || CARET_KEYS.has(event.code)) return null
+    if (!FROM_SEARCH.has(command)) return null
   }
   if (ARROW_KEYS.has(event.code) && target.closest(OWNS_ARROWS) !== null) return null
   if (

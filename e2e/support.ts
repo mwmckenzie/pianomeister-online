@@ -267,3 +267,13 @@ export async function stillShot(locator: Locator): Promise<Buffer> {
     .toBe(true)
   return last
 }
+
+/** A press of a mouse side button, which Playwright's mouse doesn't have. */
+export async function sideButton(page: Page, button: 'back' | 'forward'): Promise<void> {
+  const cdp = await page.context().newCDPSession(page)
+  const buttons = button === 'back' ? 8 : 16
+  const at = { x: 640, y: 300, button, clickCount: 1 }
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', buttons, ...at })
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', buttons: 0, ...at })
+  await cdp.detach()
+}

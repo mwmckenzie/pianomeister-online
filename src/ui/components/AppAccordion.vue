@@ -78,7 +78,7 @@ function scrollParent(element: HTMLElement): HTMLElement | null {
         :data-accordion-item="item.value"
       >
         <AccordionHeader as="h3" class="header">
-          <AccordionTrigger class="trigger" data-own-keys :data-testid="`accordion-${item.value}`">
+          <AccordionTrigger class="trigger" :data-testid="`accordion-${item.value}`">
             <span class="title">{{ item.title }}</span>
             <span v-if="item.changed" class="dot" aria-label="has changed settings" />
             <AppIcon class="chevron" name="chevronRight" :size="20" />

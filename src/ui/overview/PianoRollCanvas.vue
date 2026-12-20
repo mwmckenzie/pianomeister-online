@@ -44,6 +44,8 @@ const props = defineProps<{
   readonly hands: { readonly right: boolean; readonly left: boolean }
   readonly loop: LoopRange | null
   readonly selection: LoopRange | null
+  /** ←/→ drop a dragged selection and go on to the player (the strip, while playing). */
+  readonly arrowsPassOn?: boolean
   /** The playhead, in ticks. */
   readonly tick: number
   readonly label: string
@@ -56,6 +58,8 @@ const emit = defineEmits<{
   select: [range: LoopRange | null]
   loopSelection: [range: LoopRange]
   saveSelection: [range: LoopRange]
+  /** Esc cleared the selection, or ←/→ passed on (`arrowsPassOn`). */
+  selectionCleared: []
   /** The keyboard bar cursor moved (the editor's "Play from bar N" falls back to it). */
   cursor: [bar: number]
 }>()
@@ -391,6 +395,8 @@ type Gesture =
 
 let gesture: Gesture | null = null
 const pointers = new Map<number, { x: number; y: number }>()
+/** The selection came from a drag, not from Shift+←/→. */
+let dragged = false
 /** Movement before a press becomes a selection drag, in px. */
 const DRAG_PX = 4
 
@@ -499,6 +505,7 @@ function onPointerUp(event: PointerEvent): void {
     draftSelection.value = null
     if (next !== null) {
       cursor.value = { bar: next.endBar, anchor: next.startBar }
+      dragged = true
       emit('select', next)
     }
   } else {
@@ -532,6 +539,13 @@ function onWheel(event: WheelEvent): void {
 function onKeyDown(event: KeyboardEvent): void {
   const { firstBar, lastBar } = props.layout
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    if (props.selection === null) dragged = false
+    else if (dragged && props.arrowsPassOn && !event.shiftKey) {
+      // Not handled here: the key goes on to the player.
+      emit('select', null)
+      emit('selectionCleared')
+      return
+    }
     event.preventDefault()
     const from = cursor.value ?? {
       bar: Math.min(lastBar, Math.max(firstBar, barAtTick(props.layout, props.tick))),
@@ -566,6 +580,7 @@ function onKeyDown(event: KeyboardEvent): void {
     event.preventDefault()
     if (cursor.value !== null) cursor.value = { bar: cursor.value.bar, anchor: null }
     emit('select', null)
+    emit('selectionCleared')
     return
   }
   // Save as bookmark (its key, B by default) saves the selection while the roll has focus.
@@ -598,6 +613,7 @@ watch(
     ref="box"
     class="roll"
     tabindex="0"
+    data-keeps-keys
     role="group"
     :aria-label="label"
     aria-roledescription="piano roll"
