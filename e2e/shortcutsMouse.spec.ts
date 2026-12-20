@@ -295,6 +295,38 @@ test('@shortcuts left, middle and right click act over the playfield, not over p
   expect(errors).toEqual([])
 })
 
+test('@shortcuts a bound right click that opens a page, or whose Shift is let go first, shows no menu', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const right = (shift: boolean) => [
+      { kind: 'mouse', input: 'right', ctrl: false, alt: false, shift, meta: false },
+    ]
+    const stored = JSON.parse(localStorage.getItem('pianomeister.settings') ?? '{}')
+    stored.shortcuts = { openSettings: right(false), tempoDown: right(true) }
+    localStorage.setItem('pianomeister.settings', JSON.stringify(stored))
+  })
+  await openPlayer(page)
+  const menus = await watchMenus(page)
+  const at = await overPlayfield(page)
+  await page.mouse.move(at.x, at.y)
+  await page.keyboard.down('Shift')
+  await page.mouse.down({ button: 'right' })
+  await page.keyboard.up('Shift')
+  await page.mouse.up({ button: 'right' })
+  await expect(page.getByTestId('hud-tempo-percent')).toHaveText('95%')
+  expect(await menus()).toBe(0)
+
+  // The menu comes with the release, over the page the press opened.
+  await page.mouse.down({ button: 'right' })
+  await expect(page.getByTestId('settings-window')).toBeVisible()
+  await page.mouse.up({ button: 'right' })
+  expect(await menus()).toBe(0)
+  // A right click of its own there has its menu.
+  await page.mouse.click(at.x, at.y, { button: 'right' })
+  await expect.poll(menus).toBe(1)
+})
+
 test('@shortcuts on the player a bound key wins over the focused control', async ({ page }) => {
   const errors = watchErrors(page)
   await openPlayer(page)

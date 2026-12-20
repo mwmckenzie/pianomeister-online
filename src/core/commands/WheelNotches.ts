@@ -10,16 +10,24 @@ const FORGET_MS = 1000
 /** Thirds and tenths of a notch add up to just under one, and 299 stands for 300. */
 const ROUNDING = 0.01
 
-/** The direction of a wheel event, or null when it has none (the larger axis decides). */
+/** The wheel turned with Shift held, sent as a sideways scroll (macOS, some browsers). */
+const shiftedSideways = (event: WheelEventLike) =>
+  event.shiftKey === true && event.deltaY === 0 && event.deltaX !== 0
+
+/**
+ * The direction of a wheel event, or null when it has none (the larger axis decides). With Shift a
+ * purely sideways one is the wheel itself: "Shift + Wheel up", on every system.
+ */
 export function wheelInput(event: WheelEventLike): MouseInput | null {
   const { deltaX, deltaY } = event
+  if (shiftedSideways(event)) return deltaX < 0 ? 'wheelUp' : 'wheelDown'
   if (deltaX === 0 && deltaY === 0) return null
   if (Math.abs(deltaX) > Math.abs(deltaY)) return deltaX < 0 ? 'wheelLeft' : 'wheelRight'
   return deltaY < 0 ? 'wheelUp' : 'wheelDown'
 }
 
 function notchesOf(event: WheelEventLike, input: MouseInput): number {
-  const sideways = input === 'wheelLeft' || input === 'wheelRight'
+  const sideways = input === 'wheelLeft' || input === 'wheelRight' || shiftedSideways(event)
   const wheelDelta = sideways ? event.wheelDeltaX : event.wheelDeltaY
   if (wheelDelta !== undefined && wheelDelta !== 0) return Math.abs(wheelDelta) / NOTCH_WHEEL_DELTA
   const delta = sideways ? event.deltaX : event.deltaY
@@ -28,7 +36,8 @@ function notchesOf(event: WheelEventLike, input: MouseInput): number {
 
 /**
  * Counts wheel events in notches, so one notch is one step however the device sends it: as one
- * event, or as many small ones. Display scaling can make a browser report 2.5 for one notch, so the
+ * event, or as many small ones. Turned fast, two notches can come as one event: whole ones (multiples
+ * of 120, as a TourBox sends) are counted as they are. Where scaling makes one notch 2.5, the
  * smallest whole turn seen so far is what counts as one. A turn the other way, or a pause, starts a new notch.
  */
 export class WheelNotches {
@@ -47,7 +56,9 @@ export class WheelNotches {
     const notches = notchesOf(event, input)
     if (notches >= 1 - ROUNDING) {
       this.part = 0
-      this.notch = Math.min(this.notch, notches)
+      // Scaled by a fraction once, whole numbers are scaled too (2 × 2.5).
+      const scaled = this.notch !== Infinity && !Number.isInteger(this.notch)
+      this.notch = Number.isInteger(notches) && !scaled ? 1 : Math.min(this.notch, notches)
       return Math.round(notches / this.notch)
     }
     this.part += notches

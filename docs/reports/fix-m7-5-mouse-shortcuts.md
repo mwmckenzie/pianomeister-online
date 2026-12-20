@@ -168,3 +168,32 @@ After a click in the strip, Space started playback but the strip kept focus, so 
 - **Not changed:** ←/→ before any of those keys still belong to the strip. They drop the selection and move its cursor, and focus stays.
 - **Tests:** added to the existing click and stopped tests in `overview.spec.ts`. The click test fails without the fix; both pass 4 of 4 at an eighth of the CPU speed.
 - **Checks:** `npm run check` passes (1,784 unit tests); the smoke, loop, shortcuts and bookmarks browser tests: 133 passed. CI on round 4's commit was green.
+
+## 2026-12-20 — Round 6: ←/→ on a dragged selection, and the TourBox log
+
+### The strip
+
+- **While playing,** ←/→ on bars dragged out in the strip drop the selection, let go of focus and go on to the player, so that same press changes bar. This replaces round 5's "Not changed".
+- Stopped, and for bars selected with Shift+←/→, nothing changes.
+- Added to the same two tests; the playing one fails without the fix.
+
+### The TourBox log (Chrome 159, Windows, display at 250 %)
+
+| In the log                                                      | Result                                                                                                                                                                      |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 258 wheel events, 263 notches: 5 events join two                | The whole log replayed through the counter gives 263 steps, 147 down and 116 up. Events 2 ms apart are all counted; there is no throttle.                                   |
+| `wheelDelta` is always a multiple of 120, also at 250 % scaling | Whole multiples are now counted directly. Before, a joined event that came **first** after loading counted as one step (the log has none).                                  |
+| Right click, then `contextmenu` about 100 ms later              | It was prevented, but with two gaps: a command that had opened a page by then, and a modifier let go before the button. Both fixed, with a test that fails on the old code. |
+| Middle click, left click, Space, M                              | As expected.                                                                                                                                                                |
+| Button 3 (Back), three times                                    | Handled (press, release and `auxclick` are all taken).                                                                                                                      |
+| Forward (button 4) and Shift + wheel                            | **Not in the log:** every event has no modifiers, and the side button is 3, not 4.                                                                                          |
+
+- **Shift + wheel** no longer depends on what Chrome sends: up/down and sideways are both "Shift + Wheel up / down", when recording and when used. Shift with a tilting wheel is the same thing then.
+- **Forward** uses the same code as Back and has a browser test with simulated presses.
+
+### Checks
+
+`npm run check` passes (1,787 unit tests); the smoke, loop, shortcuts and bookmarks browser tests: 134 passed. The two strip tests 4 of 4 at an eighth of the CPU speed.
+
+- [ ] Over the playfield, hold Shift and turn the wheel with "Shift + Wheel up / down" bound.
+- [ ] The mouse's Forward button, bound.

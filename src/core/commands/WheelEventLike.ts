@@ -1,5 +1,6 @@
 /** The parts of a WheelEvent that shortcuts read (core can't use the DOM type). */
 export interface WheelEventLike {
+  readonly shiftKey?: boolean
   readonly deltaX: number
   readonly deltaY: number
   /** 0 pixels, 1 lines, 2 pages. */
