@@ -130,7 +130,7 @@ const actionsLeft = computed(() => {
   return Math.max(0, Math.min(x, size.value.width - ACTION_BAR_WIDTH))
 })
 
-/** Selected bars used (Enter, Save as bookmark) or cleared (Esc): while playing, that was its last key. */
+/** Selected bars used (Enter, Save as bookmark) or cleared (Esc, ←/→): while playing, that was its last key. */
 function selectionDone(): void {
   if (props.playing) letGo()
 }
@@ -219,6 +219,7 @@ function saveSelection(range: LoopRange): void {
       :hands="hands"
       :loop="loop"
       :selection="selection"
+      :arrows-pass-on="playing"
       :tick="tick"
       :label="`Overview, bars ${layout.firstBar}–${layout.lastBar}`"
       @view="overview.set($event, true)"
