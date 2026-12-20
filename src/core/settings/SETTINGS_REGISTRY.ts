@@ -1480,19 +1480,58 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
 
     // MIDI input (milestone 17)
-    'midi.youPlay': {
+    'midi.practising': {
       kind: 'choice',
-      label: 'You play',
-      default: 'none',
+      label: "I'm practising",
+      default: 'both',
       home: tab('midi', 'midiPlay'),
       options: [
-        { value: 'none', label: 'None' },
         { value: 'left', label: 'Left' },
         { value: 'right', label: 'Right' },
         { value: 'both', label: 'Both' },
       ],
     },
+    'midi.silencePlayed': bool('Silence the hands I play', false, tab('midi', 'midiPlay')),
     'midi.record': bool('Record what I play', true, tab('midi', 'midiPlay')),
+    'midi.keepFrom': {
+      ...num('Keep a loop from', 50, tab('midi', 'midiPlay'), [10, 100, 5], 'wholePercent', 0),
+      ...whole,
+    },
+    // How playing is measured (milestone 18): the limits, with the defaults found on real takes.
+    'midi.matchWindow': {
+      ...num('Matching window', 25, tab('midi', 'midiMeasures'), [10, 50, 5], 'wholePercent', 0),
+      ...whole,
+    },
+    'midi.releaseBeat': {
+      ...num(
+        'Release in time within',
+        12.5,
+        tab('midi', 'midiMeasures'),
+        [5, 50, 2.5],
+        'wholePercent',
+        1,
+      ),
+      ...whole,
+    },
+    'midi.releaseShare': {
+      ...num(
+        'On short notes, within',
+        25,
+        tab('midi', 'midiMeasures'),
+        [10, 50, 5],
+        'wholePercent',
+        0,
+      ),
+      ...whole,
+    },
+    'midi.releaseMin': {
+      ...num('But never less than', 40, tab('midi', 'midiMeasures'), [20, 100, 5], 'ms', 0),
+      ...whole,
+    },
+    'midi.holdLimit': {
+      ...num('A tempo holds within', 50, tab('midi', 'midiMeasures'), [20, 150, 5], 'ms', 0),
+      ...whole,
+    },
     'midi.echo': bool("Play my notes through the app's piano", false, tab('midi', 'midiSound')),
     'midi.inputOffset': {
       ...num(

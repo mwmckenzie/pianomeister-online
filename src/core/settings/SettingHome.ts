@@ -39,6 +39,7 @@ export type WindowSectionId =
   | 'start'
   | 'handDetection'
   | 'midiPlay'
+  | 'midiMeasures'
   | 'midiSound'
   | 'midiTiming'
   | 'midiNotes'

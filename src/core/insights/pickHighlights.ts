@@ -1,3 +1,10 @@
+import { barsLabel } from '../analysis/barsLabel'
+import { bookmarkInBrackets } from '../analysis/bookmarkInBrackets'
+import { groupPassages, type PractisedPassage } from '../analysis/groupPassages'
+import { handsDecide } from '../analysis/handsDecide'
+import { handsLabel } from '../analysis/handsLabel'
+import { passageBookmarkName } from '../analysis/passageBookmarkName'
+import { countsForTempo } from '../stats/countsForTempo'
 import { formatPracticeTime } from '../stats/formatPracticeTime'
 import { sessionize } from '../stats/sessionize'
 import { dayKeyOf } from './dayKeyOf'
@@ -17,24 +24,37 @@ function shortDate(ms: number, timeZone?: string): string {
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone }).format(ms)
 }
 
+/** "Minuet in G, bars 17–32 (B section)": a passage inside a sentence (the display rule). */
+function passageInSentence(input: HighlightInput, group: PractisedPassage, hands: boolean): string {
+  const { passage } = group
+  const bars = barsLabel(passage.loop)
+  const name = passageBookmarkName(group.records, (id) => input.bookmarks.find((b) => b.id === id))
+  const where = `${bars.charAt(0).toLowerCase()}${bars.slice(1)}${bookmarkInBrackets(name, bars)}`
+  return [
+    input.songTitle(passage.songId),
+    where,
+    ...(hands ? [handsLabel(passage.hands)] : []),
+  ].join(', ')
+}
+
 /**
- * A bookmark's range played faster: the highest tempo on its first practised day of the last 30
- * days against the highest since, at least 5 points up. Biggest rise first.
+ * A passage played faster (milestone 18: by passage, not bookmark): the highest tempo on its first
+ * practised day of the last 30 days against the highest since, at least 5 points up. Recorded with
+ * the keyboard, only records with a time through kept count (decision E). Biggest rise first.
  */
 function tempoRises(input: HighlightInput, since: string, keyOf: (ms: number) => string) {
+  const recent = input.records.filter(
+    (r) =>
+      r.tempoPercent !== undefined &&
+      r.loop != null &&
+      countsForTempo(r) &&
+      keyOf(r.startedAt) >= since,
+  )
+  const groups = groupPassages(recent)
+  const hands = handsDecide(groups.map((g) => g.passage))
   const out: { rise: number; highlight: Highlight }[] = []
-  for (const b of input.bookmarks) {
-    const played = input.records
-      .filter(
-        (r) =>
-          r.songId === b.songId &&
-          r.tempoPercent !== undefined &&
-          r.loop != null &&
-          r.loop.startBar === b.config.loop.startBar &&
-          r.loop.endBar === b.config.loop.endBar &&
-          keyOf(r.startedAt) >= since,
-      )
-      .sort((x, y) => x.startedAt - y.startedAt)
+  for (const group of groups) {
+    const played = group.records
     if (played.length < 2) continue
     const byDay = new Map<string, number>()
     for (const r of played) {
@@ -52,13 +72,13 @@ function tempoRises(input: HighlightInput, since: string, keyOf: (ms: number) =>
       highlight: {
         kind: 'tempo',
         title: [
-          { text: `${b.name} went from ` },
+          { text: `${passageInSentence(input, group, hands(group.passage))}, went from ` },
           { text: `${from}%`, accent: true },
           { text: ' to ' },
           { text: `${to}%`, accent: true },
           { text: ' this month' },
         ],
-        detail: `${input.songTitle(b.songId)} · ${plays} ${plays === 1 ? 'play' : 'plays'} since ${shortDate(first, input.timeZone)}`,
+        detail: `${plays} ${plays === 1 ? 'play' : 'plays'} since ${shortDate(first, input.timeZone)}`,
         trend,
       },
     })
@@ -98,7 +118,7 @@ function milestone(input: HighlightInput, sinceMs: number): Highlight | null {
 /**
  * Welcome's highlights (m7-7 decision 9): only those with data, at most five, most interesting
  * first — tempo progress, a milestone, the favourite song this month, the most practised
- * bookmark this week, the longest session this month.
+ * passage this week, the longest session this month.
  */
 export function pickHighlights(input: HighlightInput): readonly Highlight[] {
   const keyOf = dayKeyOf(input.timeZone)
@@ -126,25 +146,21 @@ export function pickHighlights(input: HighlightInput): readonly Highlight[] {
     })
   }
 
-  const thisWeek = input.records.filter(
-    (r) =>
-      r.bookmarkId !== null && !r.bookmarkId.startsWith('full:') && keyOf(r.startedAt) >= weekStart,
+  // The passage practised most this week: bars of a song, not the full song.
+  const thisWeek = groupPassages(
+    input.records.filter((r) => r.loop != null && keyOf(r.startedAt) >= weekStart),
   )
-  const bookmarkTime = new Map<string, { ms: number; plays: number }>()
-  for (const r of thisWeek) {
-    const id = r.bookmarkId ?? ''
-    const t = bookmarkTime.get(id) ?? { ms: 0, plays: 0 }
-    bookmarkTime.set(id, { ms: t.ms + r.playedMs, plays: t.plays + r.plays })
-  }
-  const top = [...bookmarkTime]
-    .filter(([id]) => input.bookmarks.some((b) => b.id === id))
-    .sort((a, b) => b[1].ms - a[1].ms)[0]
-  const topBookmark = top === undefined ? undefined : input.bookmarks.find((b) => b.id === top[0])
-  if (top !== undefined && topBookmark !== undefined) {
+  const top = [...thisWeek].sort((a, b) => b.playedMs - a.playedMs)[0]
+  if (top !== undefined) {
+    const plays = top.records.reduce((n, r) => n + r.plays, 0)
+    const hands = handsDecide(thisWeek.map((g) => g.passage))
     out.push({
-      kind: 'topBookmark',
-      title: [{ text: 'Most practised this week: ' }, { text: topBookmark.name, accent: true }],
-      detail: `${input.songTitle(topBookmark.songId)} · ${formatPracticeTime(top[1].ms)} · ${top[1].plays} ${top[1].plays === 1 ? 'play' : 'plays'}`,
+      kind: 'topPassage',
+      title: [
+        { text: 'Most practised this week: ' },
+        { text: passageInSentence(input, top, hands(top.passage)), accent: true },
+      ],
+      detail: `${formatPracticeTime(top.playedMs)} · ${plays} ${plays === 1 ? 'play' : 'plays'}`,
     })
   }
 

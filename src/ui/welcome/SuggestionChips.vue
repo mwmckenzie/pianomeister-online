@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { inject } from 'vue'
+import { computed, inject } from 'vue'
 
 import type { Suggestion } from '@/core/insights/Suggestion'
+import { passageLabel } from '@/core/analysis/passageLabel'
+import { oneColumn } from '@/core/layout/formFactorOf'
 import { formatAddedAt } from '@/core/library/formatAddedAt'
 
 import AppIcon from '../components/AppIcon.vue'
+import { useFormFactor } from '../layout/useFormFactor'
 import { playerActionsKey } from '../player/playerActionsKey'
 
 /**
@@ -13,6 +16,20 @@ import { playerActionsKey } from '../player/playerActionsKey'
  */
 defineProps<{ readonly suggestions: readonly Suggestion[]; readonly now: number }>()
 const player = inject(playerActionsKey)
+const form = useFormFactor()
+const phone = computed(() => oneColumn(form.value))
+
+/** The display rule (milestone 18): the song, then the bars, the bookmark's own name in brackets. */
+function label(s: Extract<Suggestion, { kind: 'bookmark' }>): string {
+  const { bookmark } = s
+  return passageLabel(
+    { loop: bookmark.config.loop, hands: 'both' },
+    {
+      songTitle: s.songTitle,
+      bookmarkName: bookmark.autoName || phone.value ? null : bookmark.name,
+    },
+  )
+}
 
 function ago(at: number, now: number): string {
   const text = formatAddedAt(at, now)
@@ -32,7 +49,7 @@ function ago(at: number, now: number): string {
         @click="player?.play(s.bookmark.songId, s.bookmark.id)"
       >
         <AppIcon name="bookmark" :size="14" class="mark" />
-        <span class="label">{{ s.bookmark.name }} · {{ s.songTitle }} ·</span>
+        <span class="label">{{ label(s) }} ·</span>
         <span class="dim">{{ ago(s.lastPlayedAt, now) }}</span>
       </button>
       <button

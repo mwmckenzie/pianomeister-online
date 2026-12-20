@@ -2,7 +2,8 @@ import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 
 import { assignHands } from '../src/core/hands/assignHands'
-import { matchTake, type SongKey } from '../src/core/play/matchTake'
+import { matchTake } from '../src/core/play/matchTake'
+import { songKeys } from '../src/core/play/songKeys'
 import { unpackHands } from '../src/core/play/packHands'
 import type { Take } from '../src/core/play/Take'
 import { unpackTakeInput } from '../src/core/play/unpackTakeInput'
@@ -10,6 +11,7 @@ import { parseMidi } from '../src/core/song/parseMidi'
 import { boxMeetsZone } from '../src/core/zone/boxMeetsZone'
 import type { ProtectedZone } from '../src/core/zone/ProtectedZone'
 import type { PlayRecord } from '../src/core/stats/PlayRecord'
+import { BarMap } from '../src/core/timing/BarMap'
 import { TempoMap } from '../src/core/timing/TempoMap'
 import { fakeMidi } from './fakeMidi'
 import { expect, test } from './fixtures'
@@ -23,7 +25,7 @@ import {
   SONG_IDS,
 } from './support'
 
-/** Playing along (milestone 17): You play, takes, calibration and the optional effects. No sound. */
+/** Playing along (milestones 17 and 18): the hands practised, takes, calibration and the optional effects. No sound. */
 const PIANO = 'NV10S'
 
 interface Seams {
@@ -86,22 +88,38 @@ function playAt(page: Page, midi: number, songSec: number, times: number): Promi
 const connected = (page: Page) =>
   page.waitForFunction(() => (window as unknown as Seams).pianomeisterInput?.connected() === true)
 
-/** You play, set where it lives now: Settings → MIDI. */
-async function setYouPlay(page: Page, hands: 'None' | 'Left' | 'Right' | 'Both'): Promise<void> {
+/** Playing along's settings, in Settings → MIDI. */
+async function setPlayingAlong(
+  page: Page,
+  hands: 'Left' | 'Right' | 'Both',
+  silenced: boolean,
+): Promise<void> {
   await openMidiTab(page)
-  await segment(page, 'midi.youPlay', hands)
+  await segment(page, 'midi.practising', hands)
+  await page.getByTestId('setting-midi-silencePlayed-control').setChecked(silenced)
   await page.getByTestId('close-settings').click()
   await expect(page.getByTestId('settings-window')).toBeHidden()
 }
 
-test('@midi You play is a setting that silences the hand while the keyboard is connected', async ({
+/** Stored MIDI settings, from before the page opens; `version`: of an older store. */
+const storeMidi = (page: Page, midi: object, version?: number) =>
+  page.addInitScript(
+    ([values, store]) => {
+      const raw = JSON.parse(localStorage.getItem('pianomeister.settings') ?? '{}')
+      raw.settings = { ...raw.settings, midi: { ...raw.settings?.midi, ...values } }
+      localStorage.setItem('pianomeister.settings', JSON.stringify({ ...raw, ...store }))
+    },
+    [midi, version === undefined ? {} : { version }] as const,
+  )
+
+test('@midi which hand is practised, and silencing it, apply while the keyboard is connected', async ({
   page,
 }) => {
   const midi = await fakeMidi(page)
   await page.goto('./#/?stats=1')
   await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
   await midi.plug(PIANO)
-  const line = page.getByTestId('hud-you-play')
+  const line = page.getByTestId('hud-playing-along')
 
   await openMidiTab(page)
   // Nothing to set before a keyboard is picked.
@@ -113,18 +131,28 @@ test('@midi You play is a setting that silences the hand while the keyboard is c
   )
   await page.getByTestId('midi-sound-yes').click()
   await expect(page.getByTestId('setting-midi-record-control')).toBeChecked()
+  await expect(page.getByTestId('setting-midi-silencePlayed-control')).not.toBeChecked()
+  // A keyboard never calibrated says so, here and in the song info.
+  await expect(page.getByTestId('midi-needs-calibration')).toContainText(
+    'Calibrate to start recording',
+  )
   await page.getByTestId('close-settings').click()
-  await expect(line).toHaveCount(0)
+  await expect(line).toHaveText('Calibrate to start recording')
   expect(await silent(page)).toBe('none')
 
-  await setYouPlay(page, 'Right')
-  await expect(line).toHaveText('You play: right hand')
+  // With recording off there is nothing to calibrate for, and both hands practised say nothing.
+  await openMidiTab(page)
+  await page.getByTestId('setting-midi-record-control').click()
+  await expect(page.getByTestId('midi-needs-calibration')).toHaveCount(0)
+  await page.getByTestId('close-settings').click()
+  await expect(line).toHaveCount(0)
+
+  await setPlayingAlong(page, 'Right', false)
+  await expect(line).toHaveText('Practising right hand')
+  expect(await silent(page)).toBe('none')
+  await setPlayingAlong(page, 'Right', true)
+  await expect(line).toHaveText('Practising right hand · silenced')
   expect(await silent(page)).toBe('right')
-  // Nowhere else: not among the toggles, nor in Playback options.
-  await page.getByTestId('open-playback').click()
-  await expect(page.getByTestId('playback-panel')).toBeVisible()
-  await expect(page.getByText('You play', { exact: false })).toHaveCount(1)
-  await page.getByTestId('open-playback').click()
 
   // Unplugged mid-song the hand comes back, and goes again with the keyboard.
   await play(page)
@@ -134,21 +162,45 @@ test('@midi You play is a setting that silences the hand while the keyboard is c
   expect(await silent(page)).toBe('none')
   await expect(page.getByTestId('transport-state')).toHaveText('playing')
   await midi.plug(PIANO)
-  await expect(line).toHaveText('You play: right hand')
+  await expect(line).toHaveText('Practising right hand · silenced')
   expect(await silent(page)).toBe('right')
 
   // Remembered.
   await page.reload()
-  await expect(line).toHaveText('You play: right hand')
+  await expect(line).toHaveText('Practising right hand · silenced')
   expect(await silent(page)).toBe('right')
+})
+
+test('@midi nothing is recorded before the keyboard is calibrated', async ({ page }) => {
+  await fakeMidi(page, { picked: PIANO, calibrated: false })
+  await storeMidi(page, { keepFrom: 10 })
+  await page.goto('./#/?stats=1')
+  await connected(page)
+  await expect(page.getByTestId('hud-playing-along')).toHaveText('Calibrate to start recording')
+  await setLoopBars(page, 1, 1)
+  await play(page)
+  await playAt(page, 74, 0, 2)
+  await page.getByTestId('play-pause').click()
+  await expect(page.getByTestId('transport-state')).toHaveText('paused')
+  await expect.poll(async () => (await readStore(page, 'playRecords')).length).toBeGreaterThan(0)
+  // The practice itself counts, with the hands practised.
+  const records = await readStore<PlayRecord>(page, 'playRecords')
+  expect(records.at(-1)).toMatchObject({ practising: 'both', silenced: false })
+  expect(await readStore(page, 'takes')).toEqual([])
+
+  // The button beside it starts a calibration.
+  await openMidiTab(page)
+  await page.getByTestId('midi-calibrate-first').click()
+  await expect(page.getByTestId('calibration-running')).toBeVisible()
 })
 
 test('@midi a take is stored with the notes and loop passes played, and counted in the song', async ({
   page,
 }) => {
   await fakeMidi(page, { picked: PIANO })
+  // One of the bar's nine notes is enough.
+  await storeMidi(page, { keepFrom: 10 })
   await page.goto('./#/?stats=1')
-  // You play stays at None: every stretch with a note is a take.
   await connected(page)
   await setLoopBars(page, 1, 1)
   await play(page)
@@ -164,15 +216,23 @@ test('@midi a take is stored with the notes and loop passes played, and counted 
   if (take === undefined) throw new Error('no take')
   const records = await readStore<PlayRecord>(page, 'playRecords')
   expect(records.find((r) => r.id === take.id)).toMatchObject({
-    youPlay: 'none',
+    practising: 'both',
+    silenced: false,
     songId: SONG_IDS.minuet,
   })
   expect(take).toMatchObject({
-    youPlay: 'none',
+    practising: 'both',
     loop: { startBar: 1, endBar: 1 },
     songId: SONG_IDS.minuet,
   })
   expect(take.anchors.filter((a) => a.reason === 'wrap').length).toBeGreaterThanOrEqual(2)
+  // Each time through is judged: one of the bar's nine notes, both hands'.
+  const kept = take.loops?.filter((l) => l.kept) ?? []
+  expect(kept.map((l) => [l.startBar, l.endBar, l.matched, l.total])).toEqual([
+    [1, 1, 1, 9],
+    [1, 1, 1, 9],
+    [1, 1, 1, 9],
+  ])
   const input = unpackTakeInput(Uint8Array.from(take.input))
   expect(input.notes.map((n) => n.midi)).toEqual([74, 74, 74, 99])
 
@@ -181,11 +241,14 @@ test('@midi a take is stored with the notes and loop passes played, and counted 
   const song = parseMidi(bytes, { fileName: 'minuet-in-g.mid' })
   const letters = unpackHands(Uint8Array.from(take.hands), song.notes.length)
   const index = new Map(song.notes.map((n, i) => [n.id, i]))
-  const tempo = new TempoMap(song.ppq, song.tempoEvents)
-  const keys: SongKey[] = assignHands(song.notes, (n) => {
-    const letter = letters[index.get(n.id) ?? -1]
-    return letter === 'R' ? 'right' : letter === 'L' ? 'left' : null
-  }).map((n) => ({ midi: n.midi, hand: n.hand, startSec: tempo.tickToSeconds(n.startTick) }))
+  const keys = songKeys(
+    assignHands(song.notes, (n) => {
+      const letter = letters[index.get(n.id) ?? -1]
+      return letter === 'R' ? 'right' : letter === 'L' ? 'left' : null
+    }),
+    BarMap.fromSong(song, null),
+    new TempoMap(song.ppq, song.tempoEvents),
+  )
   const match = matchTake({ ...take, input: Uint8Array.from(take.input) }, keys)
   const passes = match.matches.map((m) => match.expected[m.expected]?.pass ?? -1)
   expect(passes).toHaveLength(3)
@@ -200,10 +263,48 @@ test('@midi a take is stored with the notes and loop passes played, and counted 
   await expect(page.getByTestId('include-takes-control')).toBeChecked()
 })
 
+test('@midi a loop below the minimum is only noted, and one without a match is gone', async ({
+  page,
+}) => {
+  await fakeMidi(page, { picked: PIANO })
+  await page.goto('./#/?stats=1')
+  await connected(page)
+  await setLoopBars(page, 1, 1)
+  const pause = async () => {
+    await page.getByTestId('play-pause').click()
+    await expect(page.getByTestId('transport-state')).toHaveText('paused')
+  }
+  // One of nine notes, where half are needed.
+  await play(page)
+  await playAt(page, 74, 0, 1)
+  await pause()
+  const takes = () => readStore<Take>(page, 'takes')
+  await expect.poll(async () => (await takes()).length).toBe(1)
+  const [take] = await takes()
+  expect(take).toMatchObject({ noteCount: 0, loops: [{ matched: 1, total: 9, kept: false }] })
+  expect(unpackTakeInput(Uint8Array.from(take?.input ?? []))).toEqual({ notes: [], pedals: [] })
+
+  const records = (await readStore(page, 'playRecords')).length
+  await play(page)
+  await playAt(page, 99, 0.4, 1)
+  await pause()
+  await expect
+    .poll(async () => (await readStore(page, 'playRecords')).length)
+    .toBeGreaterThan(records)
+  expect(await takes()).toHaveLength(1)
+
+  // The song's details count takes with playing in them.
+  await page.getByTestId('menu-library').click()
+  await page.getByTestId('song-row').filter({ hasText: 'Minuet in G' }).first().click()
+  await expect(page.getByTestId('details-takes')).toHaveCount(0)
+})
+
 test('@midi a bookmark of the same song opened while playing ends the take and starts another', async ({
   page,
 }) => {
   await fakeMidi(page, { picked: PIANO })
+  // Every loop's notes are kept, however few were played.
+  await page.addInitScript(() => localStorage.setItem('pianomeister.everyLoop', 'on'))
   await page.goto('./#/?stats=1')
   await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
   await seedPractice(page, {
@@ -278,6 +379,7 @@ test('@midi a bookmark of the same song opened while playing ends the take and s
 
 test('@midi no take without a note, nor with recording off', async ({ page }) => {
   await fakeMidi(page, { picked: PIANO })
+  await storeMidi(page, { keepFrom: 10 })
   await page.goto('./#/?stats=1')
   await connected(page)
   const stored = async () => [
@@ -314,7 +416,7 @@ test('@midi no take without a note, nor with recording off', async ({ page }) =>
 test('@midi the optional effects mark right and wrong keys only when on', async ({ page }) => {
   await fakeMidi(page, { picked: PIANO })
   await page.goto('./#/?stats=1')
-  // With You play at None they go by both hands.
+  // Practising both hands, they go by both.
   await connected(page)
   await setLoopBars(page, 1, 1)
   await openMidiTab(page)
@@ -491,7 +593,9 @@ test('@midi calibration runs on the highway and sets the input offset', async ({
 test.describe('on a phone held sideways', () => {
   test.use({ viewport: { width: 700, height: 340 }, hasTouch: true, isMobile: true })
 
-  test('@midi @touch You play and calibrating keep out of the protected zone', async ({ page }) => {
+  test('@midi @touch playing along and calibrating keep out of the protected zone', async ({
+    page,
+  }) => {
     const midi = await fakeMidi(page, { picked: PIANO })
     await page.goto('./#/?stats=1')
     await connected(page)
@@ -503,9 +607,9 @@ test.describe('on a phone held sideways', () => {
       await page.getByTestId('tab-midi').click()
     }
     await settings()
-    await segment(page, 'midi.youPlay', 'Right')
+    await segment(page, 'midi.practising', 'Right')
     await page.getByTestId('close-settings').click()
-    await expect(page.getByTestId('hud-you-play')).toBeVisible()
+    await expect(page.getByTestId('hud-playing-along')).toBeVisible()
     // The line pushes nothing down towards the highway.
     const after = await counter.boundingBox()
     expect((after?.y ?? NaN) - (before?.y ?? NaN)).toBeLessThan(1)
@@ -552,19 +656,18 @@ test.describe('on a phone', () => {
     await expect(page.getByTestId('calibrate')).toBeInViewport()
   })
 
-  test('@midi @touch You play shows in the song info, and not in the practice tools', async ({
+  test('@midi @touch the hand practised shows in the song info, from a stored You play too', async ({
     page,
   }) => {
-    await page.addInitScript(() => {
-      const raw = JSON.parse(localStorage.getItem('pianomeister.settings') ?? '{}')
-      raw.settings = { ...raw.settings, midi: { youPlay: 'left' } }
-      localStorage.setItem('pianomeister.settings', JSON.stringify(raw))
-    })
+    // Milestone 17's setting, stored up to v17: that hand, silenced.
+    await storeMidi(page, { youPlay: 'left' }, 17)
     await fakeMidi(page, { picked: PIANO })
     await page.goto('./#/')
-    await expect(page.getByTestId('hud-you-play')).toHaveText('You play: left hand')
+    await expect(page.getByTestId('hud-playing-along')).toHaveText(
+      'Practising left hand · silenced',
+    )
     await page.getByTestId('open-tools-drawer').click()
     await expect(page.getByTestId('tools-loop')).toBeVisible()
-    await expect(page.getByText('You play', { exact: false })).toHaveCount(1)
+    await expect(page.getByText('Practising', { exact: false })).toHaveCount(1)
   })
 })

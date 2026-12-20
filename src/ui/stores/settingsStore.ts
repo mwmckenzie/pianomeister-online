@@ -63,6 +63,7 @@ import {
   loadSettings,
   loadShortcuts,
   storedSettings,
+  storedVersion,
 } from '@/core/settings/loadSettings'
 import type { PlayerSettings } from '@/core/settings/PlayerSettings'
 import type { SettingGroup } from '@/core/settings/SettingGroup'
@@ -119,7 +120,8 @@ function read(): Stored {
     return {
       settings,
       shortcuts: loadShortcuts(parsed),
-      looks: parsed === null ? NEW_PLAYER_LOOKS : withLookPicked(loadLooks(parsed), settings, parsed),
+      looks:
+        parsed === null ? NEW_PLAYER_LOOKS : withLookPicked(loadLooks(parsed), settings, parsed),
       deviceClass,
       noteColourSets: loadColourSets(parsed),
       stages: loadStages(parsed),
@@ -152,8 +154,8 @@ const NEW_PLAYER_LOOKS: LooksState = { ...EMPTY_LOOKS, active: DEFAULT_LOOK_ID }
  */
 function withLookPicked(looks: LooksState, settings: PlayerSettings, raw: unknown): LooksState {
   if (looks.active !== null) return looks
-  const version = (raw as { version?: unknown } | null)?.version
-  if (typeof version === 'number' && version >= LOOKS_ALWAYS_PICKED) {
+  const version = storedVersion(raw)
+  if (version !== null && version >= LOOKS_ALWAYS_PICKED) {
     return { ...looks, active: DEFAULT_LOOK_ID }
   }
   const captured = captureLook(settings, crypto.randomUUID(), nextLookName(looks))
@@ -383,7 +385,8 @@ export const useSettingsStore = defineStore('settings', () => {
     if (overlayBase.value !== null || benchBase.value !== null) return
     const changed = new Map(
       LOOK_KEYS.filter(
-        (key) => JSON.stringify(readSetting(before, key)) !== JSON.stringify(readSetting(next, key)),
+        (key) =>
+          JSON.stringify(readSetting(before, key)) !== JSON.stringify(readSetting(next, key)),
       ).map((key) => [key, readSetting(next, key)]),
     )
     if (changed.size === 0) return
@@ -486,8 +489,8 @@ export const useSettingsStore = defineStore('settings', () => {
     commit(
       restoreValues(
         settings.value,
-      new Map<SettingKey, unknown>([
-        ['notes.palette', id],
+        new Map<SettingKey, unknown>([
+          ['notes.palette', id],
           ['notes.paletteSaved', saved],
         ]),
       ),

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 import { bundledSourceRows } from '@/core/library/bundledSourceRows'
 import { allComposers } from '@/core/library/composerSuggestions'
@@ -32,12 +33,13 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; play: []; bookmarks: []; back: [] }>()
 
 const store = useLibraryStore()
+const router = useRouter()
 const entry = computed(() => store.entries.find((e) => e.songId === props.songId) ?? null)
 const sourceRows = computed(() =>
   entry.value?.bundledSource ? bundledSourceRows(entry.value.bundledSource) : [],
 )
 
-/** What the player recorded of this song (milestone 17): only how many, until they have a page. */
+/** What the player recorded of this song (milestone 17): how many, and the analysis's page. */
 const stats = useStatsStore()
 const takes = ref(0)
 watch(
@@ -324,6 +326,13 @@ function play(): void {
           <p class="takes" data-testid="details-takes">
             {{ takes }} {{ takes === 1 ? 'take' : 'takes' }} recorded
           </p>
+          <AppButton
+            class="analysis"
+            data-testid="details-analysis"
+            @click="router.push({ name: 'analysis', params: { songId } })"
+          >
+            Practice analysis…
+          </AppButton>
         </template>
 
         <template v-if="sourceRows.length > 0">
@@ -405,9 +414,14 @@ function play(): void {
 }
 
 .takes {
-  margin: 0 0 var(--space-3);
+  margin: 0 0 var(--space-2);
   color: var(--text-2);
   font-size: var(--text-sm);
+}
+
+.analysis {
+  align-self: flex-start;
+  margin-bottom: var(--space-3);
 }
 
 .back {

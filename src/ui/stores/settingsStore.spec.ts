@@ -10,6 +10,7 @@ import type { Look } from '@/core/looks/Look'
 import { isEdited } from '@/core/looks/lookEditing'
 import { activeLook, allLooks, captureLook, lookSettings } from '@/core/looks/lookValues'
 import { DEFAULT_SETTINGS } from '@/core/settings/DEFAULT_SETTINGS'
+import { SETTINGS_VERSION } from '@/core/settings/loadSettings'
 import { withSetting } from '@/core/settings/settingValues'
 import { captureStage } from '@/core/stages/stageValues'
 import { Looks } from '@/data/Looks'
@@ -148,7 +149,10 @@ describe('settings store: look editing (fix(m9))', () => {
         looks: {
           active: null,
           saved: [],
-          overrides: { [STUDY]: { 'render.bloomStrength': 0.45 }, [CLASSIC]: { 'render.bloomStrength': 0.45 } },
+          overrides: {
+            [STUDY]: { 'render.bloomStrength': 0.45 },
+            [CLASSIC]: { 'render.bloomStrength': 0.45 },
+          },
         },
       }),
     )
@@ -171,6 +175,58 @@ describe('settings store: look editing (fix(m9))', () => {
     const store = useSettingsStore()
     expect(store.settings.lines.nowGlow).toBe(2.25)
     await vi.waitFor(() => expect(store.looks.edits?.[STUDY]).toEqual({ 'lines.nowGlow': 2.25 }))
+  })
+
+  it('upgrades a v16 store through v17 and v18 in one go: My look, pins and the hands practised', async () => {
+    const { midi, ...rest } = withSetting(DEFAULT_SETTINGS, 'lines.nowGlow', 1.75)
+    localStorage.setItem(
+      'pianomeister.settings',
+      JSON.stringify({
+        version: 16,
+        settings: { ...rest, midi: { inputOffset: midi.inputOffset, youPlay: 'left' } },
+        looks: {
+          active: null,
+          saved: [],
+          overrides: { [STUDY]: { 'render.bloomStrength': 0.45 } },
+        },
+      }),
+    )
+    const store = useSettingsStore()
+    expect(activeLook(store.looks)?.name).toBe('My look')
+    expect(store.settings.lines.nowGlow).toBe(1.75)
+    expect(store.pins).toEqual({ 'render.bloomStrength': 0.45 })
+    expect(store.settings.midi).toMatchObject({ practising: 'left', silencePlayed: true })
+    // Stored, at the new version: what the next load reads (and no write left for the next test).
+    const id = store.looks.active
+    await vi.waitFor(() => expect(storedPicks().look).toBe(id))
+    const raw = JSON.parse(localStorage.getItem('pianomeister.settings') ?? '{}')
+    expect(raw).toMatchObject({
+      version: SETTINGS_VERSION,
+      settings: { midi: { practising: 'left' } },
+    })
+  })
+
+  it("upgrades a store from milestone 18's builds before the renumbering (v17 without pins)", async () => {
+    const { midi, ...rest } = withSetting(DEFAULT_SETTINGS, 'lines.nowGlow', 1.75)
+    localStorage.setItem(
+      'pianomeister.settings',
+      JSON.stringify({
+        version: 17,
+        settings: { ...rest, midi: { ...midi, practising: 'right', silencePlayed: true } },
+        looks: {
+          active: null,
+          saved: [],
+          overrides: { [STUDY]: { 'render.bloomStrength': 0.45 } },
+        },
+      }),
+    )
+    const store = useSettingsStore()
+    expect(activeLook(store.looks)?.name).toBe('My look')
+    expect(store.settings.lines.nowGlow).toBe(1.75)
+    expect(store.pins).toEqual({ 'render.bloomStrength': 0.45 })
+    expect(store.settings.midi).toMatchObject({ practising: 'right', silencePlayed: true })
+    const id = store.looks.active
+    await vi.waitFor(() => expect(storedPicks().look).toBe(id))
   })
 
   it('always lists Default; deleting the picked saved look picks it', () => {
