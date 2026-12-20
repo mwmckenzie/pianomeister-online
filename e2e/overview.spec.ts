@@ -253,6 +253,46 @@ test('@loop keys on the focused overview: a bar cursor, Shift extends, Enter loo
   expect(errors).toEqual([])
 })
 
+test('@loop @shortcuts the strip keeps ←/→ while stopped, and lets go of them when playback starts', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openPlayer(page)
+  await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 30_000 })
+  await openStrip(page)
+  const roll = page.getByTestId('overview-strip').getByTestId('roll')
+  const cursor = roll.getByTestId('roll-live')
+  const bar = page.getByTestId('hud-bar')
+  const at = await barPoint(page, 20)
+  await page.mouse.click(at.x, at.y)
+  await expect(roll).toBeFocused()
+  await expect(bar).toHaveText('20')
+  // Stopped: the arrows move the strip's own cursor (the first press shows it).
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await expect(cursor).toHaveText('Bar 21')
+  await page.keyboard.press('ArrowLeft')
+  await expect(cursor).toHaveText('Bar 20')
+  await expect(roll).toBeFocused()
+  await expect(bar).toHaveText('20')
+
+  await page.keyboard.press('Space')
+  await expect(page.getByTestId('transport-state')).toHaveText('playing')
+  await expect(roll).not.toBeFocused()
+  // Twenty bars on: more than playing alone gets to before this gives up.
+  for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowRight')
+  await expect.poll(async () => Number(await bar.textContent())).toBeGreaterThanOrEqual(40)
+  await page.keyboard.press('Space')
+  await expect(page.getByTestId('transport-state')).toHaveText('paused')
+
+  // The strip's cursor stayed where it was, and is its own again once it has focus.
+  await roll.focus()
+  await expect(cursor).toHaveText('Bar 20')
+  await page.keyboard.press('ArrowRight')
+  await expect(cursor).toHaveText('Bar 21')
+  expect(errors).toEqual([])
+})
+
 test('@loop zoom: the slider down to 4 bars, Ctrl+wheel around the pointer, the wheel pans', async ({
   page,
 }) => {

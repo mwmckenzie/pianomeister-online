@@ -138,3 +138,14 @@ The test (`takes.spec.ts`) failed on the old build, and fails again with only th
 - [ ] `/`, type, Esc: the text stays and the lists work; Esc again closes.
 - [ ] `]` and `[` on the player: the notice follows a fast dial, and only the last bookmark loads.
 - [ ] `]` while playing: it stops, loads and waits for Play; "Last bookmark" doesn't stop it.
+
+## 2026-12-20 — Round 3: the overview strip lets go of focus when playback starts
+
+After a click in the strip, Space started playback but the strip kept focus, so ←/→ still moved its bar cursor instead of changing bar. Now its notes and bookmark lane let go of focus when playback starts (`OverviewStrip.vue`, brief decision 105). Stopped or paused, they keep ←/→ while they have focus, as agreed.
+
+- **A click in the strip during playback** gives it focus again, and then it keeps ←/→ until a click elsewhere or the next start. Not changed.
+- **The loop editor's roll** isn't affected.
+- **Test:** `overview.spec.ts`, "the strip keeps ←/→ while stopped, and lets go of them when playback starts". It fails without the fix; with it, 4 of 4 at an eighth of the CPU speed.
+- **Checks:** `npm run check` passes (1,784 unit tests); the smoke, loop, shortcuts and bookmarks browser tests: 131 passed.
+
+- [ ] Click in the strip, press Play, turn the ←/→ dial: the player changes bar.

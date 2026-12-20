@@ -60,6 +60,19 @@ watch(
   () => (selection.value = null),
 )
 
+/*
+ * Its notes and lane keep ←/→ while they have focus (decision 80). Once playback starts those keys
+ * are the player's again, so a click in the strip doesn't hold them for the rest of the practice.
+ */
+watch(
+  () => props.playing,
+  (playing) => {
+    const focused = document.activeElement
+    if (!playing || !(focused instanceof HTMLElement) || !strip.value?.contains(focused)) return
+    if (focused.closest('[data-keeps-keys]') !== null) focused.blur()
+  },
+)
+
 /** Lane rows: QGOverviewA's 22 px row, a second one when bookmarks overlap (at most 2). */
 const LANE_ROW = 22
 const LANE_PITCH = 26
