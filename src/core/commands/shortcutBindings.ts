@@ -16,14 +16,45 @@ export function commandById(id: CommandId): Command {
   return command
 }
 
-/** The keys each command answers to; fixed commands ignore overrides. */
+/**
+ * The keys each command answers to; fixed commands ignore overrides. A default key gives way when
+ * the user has put it on another command it would conflict with (decision 88), so a new default
+ * never takes a key somebody chose; it's back when they free the key.
+ */
 export function effectiveBindings(overrides: ShortcutOverrides): EffectiveBindings {
+  const chosen = COMMANDS.filter((c) => !('fixed' in c && c.fixed)).flatMap((c) =>
+    (overrides[c.id] ?? []).map((binding) => ({ binding, scope: c.scope })),
+  )
   return new Map(
     COMMANDS.map((c): [CommandId, readonly Binding[]] => {
-      const fixed = 'fixed' in c && c.fixed
-      return [c.id, fixed ? c.keys : (overrides[c.id] ?? c.keys)]
+      if ('fixed' in c && c.fixed) return [c.id, c.keys]
+      const free = (key: Binding) =>
+        !chosen.some((o) => scopesConflict(o.scope, c.scope) && sameBinding(o.binding, key))
+      return [c.id, overrides[c.id] ?? c.keys.filter(free)]
     }),
   )
+}
+
+/**
+ * The default keys a command doesn't have because another command uses them, to say why they're
+ * missing (decision 88): keys that gave way, and those Replace took from a command left with
+ * none. A command with keys of the user's own needs no reason.
+ */
+export function takenDefaults(
+  overrides: ShortcutOverrides,
+  bindings: EffectiveBindings,
+  id: CommandId,
+): readonly { readonly binding: Binding; readonly by: CommandId }[] {
+  if ((overrides[id] ?? []).length > 0) return []
+  const command = commandById(id)
+  const keys = bindings.get(id) ?? []
+  return command.keys
+    .filter((key) => !keys.some((k) => sameBinding(k, key)))
+    .flatMap((binding) =>
+      findConflicts(bindings, binding, command.scope, id)
+        .slice(0, 1)
+        .map((by) => ({ binding, by })),
+    )
 }
 
 /**

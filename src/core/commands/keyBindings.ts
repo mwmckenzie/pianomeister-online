@@ -80,6 +80,11 @@ export function matchesAltGrCharacter(binding: Binding, event: KeyEventLike): bo
   )
 }
 
+/** The same bindings in the same order. */
+export function sameBindings(a: readonly Binding[], b: readonly Binding[]): boolean {
+  return a.length === b.length && a.every((k, i) => sameBinding(k, b[i] as Binding))
+}
+
 export function sameBinding(a: Binding, b: Binding): boolean {
   const sameInput =
     a.kind === 'key'

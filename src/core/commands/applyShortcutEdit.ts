@@ -1,6 +1,6 @@
 import type { Binding } from './Binding'
 import type { CommandId } from './CommandId'
-import { sameBinding } from './keyBindings'
+import { sameBinding, sameBindings } from './keyBindings'
 import { commandById, effectiveBindings } from './shortcutBindings'
 import type { ShortcutEdit } from './ShortcutEdit'
 import type { ShortcutOverrides } from './ShortcutOverrides'
@@ -27,10 +27,7 @@ export function applyShortcutEdit(
     if (command.fixed === true) return
     const unique = keys.filter((k, i) => keys.findIndex((o) => sameBinding(o, k)) === i)
     const kept = unique.slice(0, MAX_KEYS)
-    const isDefault =
-      kept.length === command.keys.length &&
-      kept.every((k, i) => sameBinding(k, command.keys[i] as Binding))
-    if (isDefault) delete next[id]
+    if (sameBindings(kept, command.keys)) delete next[id]
     else next[id] = kept
   }
 

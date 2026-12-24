@@ -1030,6 +1030,13 @@ const loopNudge = useLoopNudge({
 /** The loop as shown: nudges still waiting, else the loop in effect. */
 const shownLoop = computed(() => loopNudge.pending.value ?? loop.value)
 
+/** "Back to bookmark": nothing to do while the setup matches the last loaded entry. */
+function backToBookmark(): void {
+  // A nudge still waiting is a change too: it mustn't land after going back.
+  loopNudge.cancel()
+  if (practice.changed.length > 0) practice.backToLoaded()
+}
+
 function backToStart(): void {
   session?.transport.stop()
 }
@@ -1605,10 +1612,7 @@ const PLAYER_ACTIONS: Readonly<Partial<Record<CommandId, () => void>>> = {
   loopStartLater: () => loopNudge.nudge('start', 1),
   loopEndEarlier: () => loopNudge.nudge('end', -1),
   loopEndLater: () => loopNudge.nudge('end', 1),
-  // "Back to bookmark": nothing to do while the setup matches the last loaded entry.
-  revertBookmark: () => {
-    if (practice.changed.length > 0) practice.backToLoaded()
-  },
+  revertBookmark: backToBookmark,
 }
 
 /** Shortcuts (decision 60); ignored while typing, and while a dialog has the keyboard. */
@@ -2510,6 +2514,7 @@ ${customHint}`
                       : `bars ${shownLoop.startBar}–${shownLoop.endBar}`
                 "
                 value-testid="loop-value"
+                :shortcut="shortcutLabel('toggleLoop')"
                 :aria-pressed="shownLoop !== null"
                 data-testid="toggle-loop"
                 @click="toggleLoop"
@@ -2638,7 +2643,7 @@ ${customHint}`
       @set="setLoop"
       @clear="setLoop(null)"
       @nudge="loopNudge.nudge"
-      @revert="practice.backToLoaded()"
+      @revert="backToBookmark"
     />
 
     <template v-if="phoneHud && !listening.active">
