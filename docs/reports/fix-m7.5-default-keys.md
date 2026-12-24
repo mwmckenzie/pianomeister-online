@@ -33,7 +33,7 @@
 
 ### Known issues
 
-- Save as bookmark within 400 ms of a loop nudge doesn't wait for the nudge, so it may save the loop as it was before. Found by reading the code, not tried; it was there before, and isn't changed here.
+- Save as bookmark within 400 ms of a loop nudge doesn't wait for the nudge, so it may save the loop as it was before. Found by reading the code, not tried; it was there before, and isn't changed here: a separate small fix, #76.
 - `Z` / `X` aren't neighbours on QWERTZ, nor `Q` / `W` or `Z` / `X` on AZERTY: keys follow the letter (decision 87).
 
 ### Manual review checklist
@@ -56,6 +56,8 @@
 > - **A stored key equal to the default** no longer counts as changed.
 > - **Back to bookmark** (`U` and the panel's button) drops a loop nudge still waiting, which could land after going back.
 > - Brief decisions 80, 88, 89 and 92.
+>
+> **Not fixed:** saving a bookmark within 400 ms of a loop nudge can save the loop from before the nudge; check every command that reads or changes the loop while a nudge is waiting. A separate small fix for later: #76.
 >
 > Tests: every command has a default; the give-way rule across scopes; the six keys and a user's own `R` surviving, end to end.
 >
