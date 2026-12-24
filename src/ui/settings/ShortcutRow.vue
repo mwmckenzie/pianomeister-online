@@ -29,6 +29,8 @@ const settings = useSettingsStore()
 const id = computed(() => props.command.id as CommandId)
 const keys = computed(() => settings.bindings.get(id.value) ?? [])
 const changed = computed(() => settings.shortcuts[id.value] !== undefined)
+/** Why a default key is missing: another command uses it. */
+const taken = computed(() => settings.takenLabel(id.value))
 const fixed = computed(() => props.command.fixed === true)
 
 /** The chip being recorded (keys.length = the "+" slot), or null. */
@@ -84,9 +86,9 @@ function onRecorded(binding: Binding): void {
   // Already one of this command's keys: nothing to do.
   if (keys.value.some((k, i) => i !== index && sameBinding(k, binding))) return
   const others = findConflicts(settings.bindings, binding, props.command.scope, id.value)
-  const taken = others[0]
-  if (taken !== undefined) {
-    conflict.value = { index, binding, with: taken }
+  const other = others[0]
+  if (other !== undefined) {
+    conflict.value = { index, binding, with: other }
     return
   }
   settings.editShortcuts({ type: 'set', id: id.value, index, binding })
@@ -227,6 +229,7 @@ const conflictLabel = computed(() =>
       />
       <span v-else class="fixed" title="Esc always closes">Fixed</span>
     </span>
+    <p v-if="taken" class="message" data-testid="shortcut-taken">{{ taken }}</p>
     <p v-if="message" class="message" role="status" data-testid="shortcut-message">
       {{ message }}
     </p>

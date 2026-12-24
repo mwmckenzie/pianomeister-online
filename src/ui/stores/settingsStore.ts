@@ -52,7 +52,7 @@ import type { Binding } from '@/core/commands/Binding'
 import type { CommandId } from '@/core/commands/CommandId'
 import { formatBinding } from '@/core/commands/formatBinding'
 import { metaKeyLabel } from '@/core/commands/metaKeyLabel'
-import { effectiveBindings } from '@/core/commands/shortcutBindings'
+import { commandById, effectiveBindings, takenDefaults } from '@/core/commands/shortcutBindings'
 import type { ShortcutEdit } from '@/core/commands/ShortcutEdit'
 import type { ShortcutOverrides } from '@/core/commands/ShortcutOverrides'
 import {
@@ -119,7 +119,8 @@ function read(): Stored {
     return {
       settings,
       shortcuts: loadShortcuts(parsed),
-      looks: parsed === null ? NEW_PLAYER_LOOKS : withLookPicked(loadLooks(parsed), settings, parsed),
+      looks:
+        parsed === null ? NEW_PLAYER_LOOKS : withLookPicked(loadLooks(parsed), settings, parsed),
       deviceClass,
       noteColourSets: loadColourSets(parsed),
       stages: loadStages(parsed),
@@ -348,6 +349,13 @@ export const useSettingsStore = defineStore('settings', () => {
     return first === undefined ? '' : keyLabel(first)
   }
 
+  /** Why a command lacks a default key ("M is used by Play / pause"), or "" (decision 88). */
+  function takenLabel(id: CommandId): string {
+    return takenDefaults(shortcuts.value, bindings.value, id)
+      .map(({ binding, by }) => `${keyLabel(binding)} is used by ${commandById(by).label}`)
+      .join(' · ')
+  }
+
   /**
    * Auto's level for the details (milestone 11 Phase 3b, set by the quality store): under Auto
    * a detail at that level's value counts as unchanged, and resetting one gives it that value.
@@ -383,7 +391,8 @@ export const useSettingsStore = defineStore('settings', () => {
     if (overlayBase.value !== null || benchBase.value !== null) return
     const changed = new Map(
       LOOK_KEYS.filter(
-        (key) => JSON.stringify(readSetting(before, key)) !== JSON.stringify(readSetting(next, key)),
+        (key) =>
+          JSON.stringify(readSetting(before, key)) !== JSON.stringify(readSetting(next, key)),
       ).map((key) => [key, readSetting(next, key)]),
     )
     if (changed.size === 0) return
@@ -486,8 +495,8 @@ export const useSettingsStore = defineStore('settings', () => {
     commit(
       restoreValues(
         settings.value,
-      new Map<SettingKey, unknown>([
-        ['notes.palette', id],
+        new Map<SettingKey, unknown>([
+          ['notes.palette', id],
           ['notes.paletteSaved', saved],
         ]),
       ),
@@ -777,5 +786,6 @@ export const useSettingsStore = defineStore('settings', () => {
     restoreShortcuts,
     keyLabel,
     shortcutLabel,
+    takenLabel,
   }
 })

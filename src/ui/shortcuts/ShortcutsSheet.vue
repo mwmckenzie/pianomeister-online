@@ -34,6 +34,7 @@ const groups = computed(() =>
         label: c.label,
         description: c.description,
         keys: (settings.bindings.get(c.id) ?? []).map((b) => settings.keyLabel(b)),
+        taken: settings.takenLabel(c.id),
       })),
     }),
   ),
@@ -93,6 +94,7 @@ function changeShortcuts(): void {
                 </template>
                 <span v-else class="none">—</span>
               </dd>
+              <dd v-if="cmd.taken" class="taken" data-testid="sheet-taken">{{ cmd.taken }}</dd>
             </div>
           </dl>
         </section>
@@ -197,6 +199,14 @@ function changeShortcuts(): void {
   font-family: inherit;
   font-size: var(--text-xs);
   text-align: center;
+}
+
+.taken {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--text-xs);
+  text-align: right;
 }
 
 .none {
