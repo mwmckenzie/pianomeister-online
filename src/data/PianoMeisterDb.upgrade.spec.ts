@@ -66,7 +66,7 @@ describe('PianoMeisterDb upgrade to v2', () => {
     await createV1([upload('minuet', readFixture('minuet-in-g.mid'))])
     const db = new PianoMeisterDb(name)
     expect((await db.uploads.get('minuet'))?.facts).toEqual(v1Facts)
-    expect(db.verno).toBe(12)
+    expect(db.verno).toBe(13)
     db.close()
   })
 })
@@ -271,6 +271,30 @@ describe('PianoMeisterDb upgrade to v6', () => {
       'camera.tiltDeg': 30,
       'handCages.style': 'byBar',
     })
+    db.close()
+  })
+})
+
+describe('PianoMeisterDb upgrade to v13', () => {
+  it('saved looks at the old "Carried bars" default get full strength; a chosen value stays', async () => {
+    name = 'upgrade-looks-carried'
+    const v12 = new Dexie(name)
+    v12.version(12).stores({ looks: 'id, createdAt' })
+    const look = (id: string, carried: number, original: number) => ({
+      id,
+      name: id,
+      createdAt: '2026-12-20T10:00:00.000Z',
+      updatedAt: '2026-12-20T10:00:00.000Z',
+      builtIn: false,
+      values: { 'handCages.carried': carried, 'lines.nowGlow': 0.5 },
+      original: { 'handCages.carried': original, 'lines.nowGlow': 0.5 },
+    })
+    const untouched = look('untouched', 0.5, 0.5)
+    await v12.table('looks').bulkPut([untouched, look('chosen', 0.3, 0.5)])
+    v12.close()
+    const db = new PianoMeisterDb(name)
+    expect(await db.looks.get('untouched')).toEqual(look('untouched', 1, 1))
+    expect(await db.looks.get('chosen')).toEqual(look('chosen', 0.3, 1))
     db.close()
   })
 })

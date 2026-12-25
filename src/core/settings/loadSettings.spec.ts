@@ -12,6 +12,7 @@ import {
   loadSettings,
   loadShortcuts,
   loadStages,
+  migrateLookValues,
   SETTINGS_VERSION,
   storedSettings,
 } from './loadSettings'
@@ -424,6 +425,16 @@ describe('loadSettings', () => {
     const { 'handCages.style': _style, ...values } = look.values
     const raw = { version: 11, settings: {}, looks: { active: null, saved: [{ ...look, values }] } }
     expect(loadLooks(raw).saved[0]?.values['handCages.style']).toBe('byBar')
+  })
+
+  it('migrates v17 to v18: only "Carried bars" at the old 50 % becomes 100 %', () => {
+    const carried = (value: number, version = 17) =>
+      loadSettings({ version, settings: { handCages: { carried: value } } }).handCages.carried
+    expect(DEFAULT_SETTINGS.handCages.carried).toBe(1)
+    expect([0, 0.3, 0.5, 0.55, 1].map((value) => carried(value))).toEqual([0, 0.3, 1, 0.55, 1])
+    // Set to 50 % since: chosen.
+    expect(carried(0.5, 18)).toBe(0.5)
+    expect(migrateLookValues({ 'handCages.carried': 0.5 }, 17)).toEqual({ 'handCages.carried': 1 })
   })
 
   it('migrates saved looks and look files from v8', () => {

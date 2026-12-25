@@ -1077,7 +1077,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       visible: handCagesOn,
     },
     'handCages.carried': {
-      ...num('Carried bars', 0.5, cages, [0, 1, 0.05]),
+      ...num('Carried bars', 1, cages, [0, 1, 0.05]),
       ...percent,
       group: HAND_CAGES,
       visible: handCagesOn,

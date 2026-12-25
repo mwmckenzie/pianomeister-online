@@ -173,6 +173,46 @@ describe('settings store: look editing (fix(m9))', () => {
     await vi.waitFor(() => expect(store.looks.edits?.[STUDY]).toEqual({ 'lines.nowGlow': 2.25 }))
   })
 
+  describe('upgrades a v17 store (fix(m10): cages keep full strength in rests)', () => {
+    const v17 = (carried: number, looks: object) =>
+      localStorage.setItem(
+        'pianomeister.settings',
+        JSON.stringify({
+          version: 17,
+          settings: withSetting(DEFAULT_SETTINGS, 'handCages.carried', carried),
+          looks: { active: DEFAULT_LOOK_ID, saved: [], edits: {}, pins: {}, ...looks },
+        }),
+      )
+    /** The store once its looks are read and what's on screen is adopted into them. */
+    const upgraded = async () => {
+      const store = useSettingsStore()
+      await store.reloadLooks()
+      return store
+    }
+
+    it('the old default becomes full strength, and the look isn’t "edited"', async () => {
+      v17(0.5, {})
+      const store = await upgraded()
+      expect(store.settings.handCages.carried).toBe(1)
+      expect(isEdited(activeLook(store.looks)!, store.looks.edits)).toBe(false)
+    })
+
+    it('a value the player set stays', async () => {
+      const edits = { [DEFAULT_LOOK_ID]: { 'handCages.carried': 0.3 } }
+      v17(0.3, { edits })
+      const store = await upgraded()
+      expect(store.settings.handCages.carried).toBe(0.3)
+      expect(store.looks.edits).toEqual(edits)
+    })
+
+    it('50 % pinned for all looks stays', async () => {
+      v17(0.5, { pins: { 'handCages.carried': 0.5 } })
+      const store = await upgraded()
+      expect(store.settings.handCages.carried).toBe(0.5)
+      expect(store.looks.pins).toEqual({ 'handCages.carried': 0.5 })
+    })
+  })
+
   it('always lists Default; deleting the picked saved look picks it', () => {
     const store = useSettingsStore()
     const mine = captureLook(store.settings, 'gone', 'Gone')
