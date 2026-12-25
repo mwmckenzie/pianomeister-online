@@ -2,6 +2,7 @@ import { Dexie, type Table } from 'dexie'
 
 import type { Bookmark } from '@/core/practice/Bookmark'
 import type { Look } from '@/core/looks/Look'
+import { withFullRestCages } from '@/core/looks/withFullRestCages'
 import type { Take } from '@/core/play/Take'
 import type { Playlist } from '@/core/playlists/Playlist'
 import { BUNDLED_REPLACEMENTS } from '@/core/library/BUNDLED_REPLACEMENTS'
@@ -38,7 +39,7 @@ export function lastOpenedKey(profileId: string): string {
   return `lastOpened:${profileId}`
 }
 
-const SCHEMA_VERSION = 12
+const SCHEMA_VERSION = 13
 
 /** The settings version saved looks were written with before database v7 (milestone 9.1). */
 const LOOKS_STORED_AT = 8
@@ -160,7 +161,25 @@ export class PianoMeisterDb extends Dexie {
         await remapBundledSongs(tx, new SongRemap(BUNDLED_REPLACEMENTS, new Set(uploads)))
       })
     // v12 (milestone 17): takes, what the player played. Their ids are their play records'.
-    this.version(SCHEMA_VERSION).stores({ takes: 'id, [profileId+songId], songId' })
+    this.version(12).stores({ takes: 'id, [profileId+songId], songId' })
+    // v13 (fix(m10)): saved looks take the settings v18 step: "Carried bars" at its old default
+    // becomes the new one, in what Reset to original goes back to as well.
+    this.version(SCHEMA_VERSION)
+      .stores({})
+      .upgrade(async (tx) => {
+        await tx
+          .table<Look, string>('looks')
+          .toCollection()
+          .modify((look, ref) => {
+            ref.value = {
+              ...look,
+              values: withFullRestCages(look.values),
+              ...(look.original === undefined
+                ? {}
+                : { original: withFullRestCages(look.original) }),
+            }
+          })
+      })
     // A new database starts with the "Me" profile (brief decision 65).
     this.on('populate', (tx) => {
       void tx.table<Profile, string>('profiles').add(DEFAULT_PROFILE)
