@@ -726,3 +726,71 @@ New tests: a true 12% drift is measured; the song's own tempo with jumps ahead i
 - [ ] Keep the note-to-note rule, or check high drifts by the order of the pitches?
 - [ ] The wording of the lines in the last table.
 - [ ] The push to #71. Its title and description get updated to cover the whole milestone before the merge.
+
+## Round 6, fourth pass: the pitch order as the check (2026-12-31)
+
+**Committed, not pushed.** This replaces the note-to-note rule and the wording of late changes in the third pass above.
+
+### What changed
+
+- **Following is checked by the order of the pitches** (`followedAstray`, `pairInOrder`), and the note-to-note check is gone. It lines up the pitches played with the pitches written, without any times. If that gives more than a fifth of the presses to notes over two beats from the ones they were matched with, the time through couldn't be lined up. It runs on every time through that was followed, not only on high drifts.
+- **Sudden and gradual changes are told apart.** Sudden means at least half of the change came within two beats to either side.
+- **Roadmap:** the take list for listen-back was already in (`83dcd68`), word for word.
+
+### Your 45 takes again
+
+**Both loops and all 13 phrases come back,** each with the drift it had:
+
+| Time through                    | Drift  | Time through           | Drift  |
+| ------------------------------- | ------ | ---------------------- | ------ |
+| **Greensleeves 1–33, 80%, 2nd** | 11.4%  | Das Rondo 17–20, 40%   | −28.1% |
+| **The 18% loop**                | 18.1%  | Allegretto 9–12, 30%   | 32.1%  |
+| Greensleeves 5–8, 55%           | 37.7%  | Canon 25–28, 45%       | 12.7%  |
+| Das Rondo 5–8, 65%              | −12.7% | Canon 65–68, 45%       | 18.4%  |
+| Das Rondo 13–16, 65%            | −12.5% | Canon 69–72, 45%       | −18.2% |
+| Das Rondo 13–16, 55%            | −14.4% | Canon 37–40, 45%       | 14.7%  |
+| Das Rondo 13–16, 45%            | −15.0% | Eine Kleine 21–24, 40% | 11.1%  |
+| Das Rondo 21–24, 45%            | −10.4% |                        |        |
+
+- **The check finds nothing wrong in any of the 97 measured** times through. That it can fail is shown on made-up playing only: presses given to a phrase's repeat, throughout or from halfway.
+- **The 18% loop ends near the limit,** so the page says "more than 4.5 s ahead by the end".
+
+### Still not lined up: 59, by the rule from before
+
+That rule asks whether enough was matched, and more than the same presses would match by chance. It stays, although the instruction reads "only when the pitch order shows …": in **54 of the 59, less than half the notes could be matched**, so without the rule they'd say "Too little played to measure", which isn't true. Often about twice as many keys were pressed as written, so a phrase was probably started again.
+
+**Five phrases are borderline:** at least half the notes matched, and mostly to the same notes as the pitch order gives.
+
+| Phrase                             | Matched  | Same note by both |
+| ---------------------------------- | -------- | ----------------- |
+| Eine Kleine 9–12, 40%, second take | 32 of 43 | 22 of 28          |
+| Eine Kleine 17–20, 40%, first take | 23 of 38 | 20 of 23          |
+| Eine Kleine 9–12, 40%, first take  | 24 of 43 | 19 of 24          |
+| Canon 53–56, 45%                   | 32 of 64 | 25 of 29          |
+| Das Rondo 9–12, 40%                | 12 of 23 | 7 of 10           |
+
+### The wording
+
+**None of the three late changes on your takes is a jump.** In Canon 33–113 at 50%, you go from about 0.5 to 2.7 s ahead over some 25 beats around bar 94. So your wording is used for sudden changes, and these three read:
+
+| Time through      | Started     | Now reads                                                    |
+| ----------------- | ----------- | ------------------------------------------------------------ |
+| Canon 33–113, 50% | 227 ms late | gradually moved ahead around bar 94: 3.3 s early by the end  |
+| Canon 33–113, 60% | 223 ms late | gradually moved ahead around bar 91: 2.0 s early by the end  |
+| Canon 6–113, 60%  | 0.9 s early | gradually moved ahead around bar 106: 2.8 s early by the end |
+
+A sudden one reads "jumped 2.7 s ahead at bar 94, then kept to the tempo", or "fell 2.7 s behind at bar 94, then kept to the tempo".
+
+### Checks
+
+- `npm run check`: passes, 1,936 unit tests.
+- `npm run test:e2e:affected`: 377 of 377 passed, no retries (chromium and polish).
+- After the e2e run, `ANALYSIS_VERSION` went to 3, so results kept by an in-between build are worked out again. The unit tests of the analysis, types, the build and the `@analysis` e2e tests were run again.
+- Analysing one take took 56 ms at most, in the worker.
+
+### For Matt, on the PC with the backup restored
+
+- [ ] The checklists of the passes above.
+- [ ] Greensleeves 1–33 at 80%, and the 18% loop: do the lines match what you remember?
+- [ ] Canon 33–113 at 50%: did you gradually get ahead around bar 94?
+- [ ] Should the five borderline phrases be measured?
