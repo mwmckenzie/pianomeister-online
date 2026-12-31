@@ -22,6 +22,11 @@ export interface PlayRecord extends Partial<PlaySetup> {
   readonly playedMs: number
   /** Plays started during this stretch (decision 70: a start, each wrap, each loop jump). */
   readonly plays: number
+  /**
+   * Recorded with the keyboard (milestone 18): how many of its times through could be measured.
+   * Missing when nothing was recorded, 0 until it's worked out. Its tempo counts only with one (decision E).
+   */
+  readonly keptLoops?: number
   /** Milestone 7 only: the loaded bookmark had temporary changes. No longer written. */
   readonly temporary?: boolean
 }

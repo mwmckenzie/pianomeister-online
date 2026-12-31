@@ -117,10 +117,9 @@ const phone = computed(() => oneColumn(form.value))
       <CalendarCard v-if="!phone" />
       <ListenCard />
     </div>
-    <div v-if="!phone" class="highlight">
-      <HighlightRotator :highlights="highlights" />
-    </div>
-    <div class="next">
+    <!-- Stacked, not placed apart: chips on two lines no longer reach the highlight (m18). -->
+    <div class="bottom">
+      <HighlightRotator v-if="!phone" :highlights="highlights" />
       <SuggestionChips :suggestions="suggestions" :now="stats.now" />
     </div>
   </div>
@@ -202,16 +201,13 @@ const phone = computed(() => oneColumn(form.value))
   border-top: 1px solid var(--divider);
 }
 
-.highlight {
-  right: calc(var(--welcome-right) + 300px + 48px);
-  bottom: 118px;
-  left: var(--welcome-left);
-}
-
-.next {
+.bottom {
   right: calc(var(--welcome-right) + 300px + 48px);
   bottom: 48px;
   left: var(--welcome-left);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
 }
 
 :root[data-columns='one'] .welcome {

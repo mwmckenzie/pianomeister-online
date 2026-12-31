@@ -43,6 +43,12 @@ function go(item: AppDrawerItem): void {
     />
     <DrawerRow icon="stats" label="Stats" data-testid="drawer-stats" @click="go('stats')" />
     <DrawerRow
+      icon="analysis"
+      label="Practice analysis"
+      data-testid="drawer-analysis"
+      @click="go('analysis')"
+    />
+    <DrawerRow
       icon="sliders"
       label="Playfield"
       :on="playfieldOpen"

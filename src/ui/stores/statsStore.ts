@@ -74,6 +74,20 @@ export const useStatsStore = defineStore('stats', () => {
     await log.write(write, takes)
   }
 
+  /** What the analysis found in takes, by their id, which is their record's. */
+  async function setMeasured(counts: ReadonlyMap<string, number>): Promise<void> {
+    const changed = records.value.flatMap((r): PlayRecord[] => {
+      const keptLoops = counts.get(r.id)
+      // Milestone 17's records don't say they were played with the keyboard, and stay as they are.
+      if (keptLoops === undefined || r.practising === undefined) return []
+      return r.keptLoops === keptLoops ? [] : [{ ...r, keptLoops }]
+    })
+    if (changed.length === 0) return
+    const byId = new Map(changed.map((r) => [r.id, r]))
+    records.value = records.value.map((r) => byId.get(r.id) ?? r)
+    await log.setKeptLoops(changed)
+  }
+
   const recordTakes = (takes: readonly Take[]) => log.writeTakes(takes)
   /** The active profile's takes of a song, for its details. */
   const countTakes = (songId: string) => takeRows.countForSong(profiles.activeId, songId)
@@ -153,6 +167,7 @@ export const useStatsStore = defineStore('stats', () => {
     refresh,
     record,
     recordTakes,
+    setMeasured,
     countTakes,
     countAllTakes,
     bySong,

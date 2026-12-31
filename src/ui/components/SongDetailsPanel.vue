@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 import { bundledSourceRows } from '@/core/library/bundledSourceRows'
 import { allComposers } from '@/core/library/composerSuggestions'
@@ -12,7 +13,9 @@ import { summariseMeter } from '@/core/timing/summariseMeter'
 import type { OpenedSong } from '@/data/OpenedSong'
 
 import { formatTime } from '../format/formatTime'
+import { useAnalysisStore } from '../stores/analysisStore'
 import { useLibraryStore } from '../stores/libraryStore'
+import { useProfileStore } from '../stores/profileStore'
 import { useStatsStore } from '../stores/statsStore'
 import AddToPlaylistMenu from '../playlists/AddToPlaylistMenu.vue'
 import AppButton from './AppButton.vue'
@@ -32,20 +35,39 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; play: []; bookmarks: []; back: [] }>()
 
 const store = useLibraryStore()
+const router = useRouter()
 const entry = computed(() => store.entries.find((e) => e.songId === props.songId) ?? null)
 const sourceRows = computed(() =>
   entry.value?.bundledSource ? bundledSourceRows(entry.value.bundledSource) : [],
 )
 
-/** What the player recorded of this song (milestone 17): only how many, until they have a page. */
+/**
+ * What the player recorded of this song (milestone 17), and whether any of it could be measured:
+ * only then is there an analysis to open. Asked again when an import changes the library.
+ */
 const stats = useStatsStore()
+const analysis = useAnalysisStore()
+const profiles = useProfileStore()
 const takes = ref(0)
+const measured = ref(false)
+let asked = 0
 watch(
-  () => props.songId,
-  async (songId) => {
-    takes.value = 0
-    const count = await stats.countTakes(songId)
-    if (songId === props.songId) takes.value = count
+  [() => props.songId, () => profiles.activeId, () => store.entries],
+  async ([songId, profile], [songBefore, profileBefore]) => {
+    const ask = ++asked
+    if (songId !== songBefore || profile !== profileBefore) {
+      takes.value = 0
+      measured.value = false
+    }
+    try {
+      const count = await stats.countTakes(songId)
+      if (ask !== asked) return
+      takes.value = count
+      const found = count > 0 && (await analysis.hasMeasured(songId))
+      if (ask === asked) measured.value = found
+    } catch (e) {
+      console.error("[library] Couldn't look for the song's analysis:", e)
+    }
   },
   { immediate: true },
 )
@@ -346,7 +368,7 @@ function play(): void {
           </dl>
         </template>
 
-        <template v-if="entry.source === 'uploaded'">
+        <div v-if="entry.source === 'uploaded'" class="delete">
           <AppButton
             v-if="!confirmingDelete"
             size="sm"
@@ -373,16 +395,24 @@ function play(): void {
               <AppButton size="sm" @click="confirmingDelete = false">Cancel</AppButton>
             </div>
           </div>
-        </template>
+        </div>
       </template>
     </div>
 
-    <footer class="foot">
+    <footer class="foot" :class="{ four: measured }">
       <AppButton variant="primary" class="play" data-testid="details-play" @click="play">
         Play
       </AppButton>
       <AppButton data-testid="details-bookmarks" @click="emit('bookmarks')">Bookmarks</AppButton>
       <AddToPlaylistMenu :song-id="songId" />
+      <AppButton
+        v-if="measured"
+        class="analysis"
+        data-testid="details-analysis"
+        @click="router.push({ name: 'analysis', params: { songId } })"
+      >
+        Practice analysis…
+      </AppButton>
     </footer>
   </aside>
 </template>
@@ -405,9 +435,19 @@ function play(): void {
 }
 
 .takes {
-  margin: 0 0 var(--space-3);
+  margin: 0;
   color: var(--text-2);
   font-size: var(--text-sm);
+}
+
+/* A row of its own, clear of what's above it. */
+.delete {
+  margin-top: var(--space-5);
+}
+
+/* Its cell is half the panel. */
+.foot .analysis {
+  padding: 0 var(--space-2);
 }
 
 .back {
@@ -446,6 +486,11 @@ function play(): void {
 
 :root[data-columns='one'] .foot > :deep(*) {
   flex: 1;
+}
+
+/* Four don't fit in a phone's row: two rows, as beside the list. */
+:root[data-columns='one'] .foot.four {
+  display: grid;
 }
 
 .source {

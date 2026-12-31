@@ -11,7 +11,7 @@ import { usePracticeStore } from '../stores/practiceStore'
 import { useProfileStore } from '../stores/profileStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useStatsStore } from '../stores/statsStore'
-import { useYouPlayStore } from '../stores/youPlayStore'
+import { usePlayingAlongStore } from '../stores/playingAlongStore'
 import { packedSongHands } from './packedSongHands'
 import type { PlaybackSession } from './PlaybackSession'
 
@@ -35,7 +35,7 @@ export function attachPlayLog(session: PlaybackSession): void {
   const profiles = useProfileStore()
   const stats = useStatsStore()
   const settings = useSettingsStore()
-  const youPlay = useYouPlayStore()
+  const playingAlong = usePlayingAlongStore()
   const { transport } = session
 
   let recorder = newRecorder(null)
@@ -43,6 +43,8 @@ export function attachPlayLog(session: PlaybackSession): void {
   // What the player plays goes into takes, one per play record, under its id (milestone 17).
   const takes = new TakeRecorder()
   let takeOf: string | null = null
+  /** The records with a stored take. */
+  const withTake = new Set<string>()
   let lateTimer: ReturnType<typeof setTimeout> | undefined
 
   /** A recorder with the current session gap and tracking state. */
@@ -69,7 +71,8 @@ export function attachPlayLog(session: PlaybackSession): void {
     writeLate()
     const clock = session.context.currentTime
     const { song } = session
-    if (record === null || song === null || !settings.settings.midi.record) {
+    const { practising, recording } = playingAlong
+    if (record === null || song === null || practising === null || !recording) {
       takes.end(clock)
       return
     }
@@ -80,7 +83,7 @@ export function attachPlayLog(session: PlaybackSession): void {
         songId: record.songId,
         bookmarkId: record.bookmarkId,
         startedAt: record.startedAt,
-        youPlay: record.youPlay ?? 'none',
+        practising,
         tempoPercent: record.tempoPercent ?? 100,
         loop: record.loop ?? null,
         hands: packedSongHands(song),
@@ -90,10 +93,29 @@ export function attachPlayLog(session: PlaybackSession): void {
     )
   }
 
+  /** Takes are stored whole, whatever is found in them later (milestone 18). */
   function store(write: RecorderWrite): void {
+    const { id, songId } = write.record
+    const taken = takes.flush(session.context.currentTime)
+    for (const take of taken) withTake.add(take.id)
+    // Its tempo counts once something in it was measured, not before (decision E).
+    const recorded = withTake.has(id)
+    const record = recorded ? { ...write.record, keptLoops: 0 } : write.record
     stats
-      .record(write, takes.flush(session.context.currentTime))
+      .record({ ...write, record }, taken)
+      .then(() => {
+        if (recorded) return countMeasured(songId)
+      })
       .catch((e: unknown) => console.error("[stats] Couldn't save practice:", e))
+  }
+
+  /**
+   * How many times through could be measured, for the records' tempo (decision E): worked out in the
+   * analysis worker, once nothing plays.
+   */
+  async function countMeasured(songId: string): Promise<void> {
+    const { useAnalysisStore } = await import('../stores/analysisStore')
+    await useAnalysisStore().countMeasured(songId)
   }
 
   /** A note that belongs to the take just ended: written again, once no more are coming. */
@@ -107,8 +129,12 @@ export function attachPlayLog(session: PlaybackSession): void {
   function writeLate(): void {
     clearTimeout(lateTimer)
     if (!takes.late) return
+    const late = takes.flushLate()
+    const [take] = late
+    if (take === undefined) return
     stats
-      .recordTakes(takes.flushLate())
+      .recordTakes(late)
+      .then(() => countMeasured(take.songId))
       .catch((e: unknown) => console.error("[stats] Couldn't save a take:", e))
   }
 
@@ -130,7 +156,12 @@ export function attachPlayLog(session: PlaybackSession): void {
   function sendSetup(): void {
     send({
       type: 'setup',
-      setup: { ...practice.current, youPlay: youPlay.value },
+      setup: {
+        ...practice.current,
+        ...(playingAlong.practising === null
+          ? {}
+          : { practising: playingAlong.practising, silenced: playingAlong.silent !== 'none' }),
+      },
       entryId: practice.now?.entryId ?? null,
       now: Date.now(),
     })
@@ -191,10 +222,19 @@ export function attachPlayLog(session: PlaybackSession): void {
   // loop: later, the old take got the jump, and a note heard just before it was lost.
   watch(() => practice.loads, endForLoad, { flush: 'sync' })
   // Registered first, so a loop change reaches the recorder (a new record) before its jump.
-  watch(() => [practice.current, practice.now?.entryId, youPlay.value] as const, sendSetup)
+  watch(
+    () =>
+      [
+        practice.current,
+        practice.now?.entryId,
+        playingAlong.practising,
+        playingAlong.silent,
+      ] as const,
+    sendSetup,
+  )
   // Turned off, the take ends there and keeps what it has; turned on, the next stretch has one.
   watch(
-    () => settings.settings.midi.record,
+    () => playingAlong.recording,
     (on) => {
       if (on) return
       writeLate()

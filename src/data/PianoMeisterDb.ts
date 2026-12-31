@@ -18,6 +18,7 @@ import type { Session } from '@/core/stats/Session'
 import type { AppStateRow } from './AppStateRow'
 import type { StoredDetection } from './StoredDetection'
 import type { StoredHandAssignment } from './StoredHandAssignment'
+import type { StoredAnalysis } from './StoredAnalysis'
 import type { StoredMeterOverride } from './StoredMeterOverride'
 import type { StoredSongMeta } from './StoredSongMeta'
 import type { StoredUpload } from './StoredUpload'
@@ -39,7 +40,7 @@ export function lastOpenedKey(profileId: string): string {
   return `lastOpened:${profileId}`
 }
 
-const SCHEMA_VERSION = 13
+const SCHEMA_VERSION = 14
 
 /** The settings version saved looks were written with before database v7 (milestone 9.1). */
 const LOOKS_STORED_AT = 8
@@ -60,6 +61,7 @@ export class PianoMeisterDb extends Dexie {
   readonly sessions!: Table<Session, string>
   readonly playRecords!: Table<PlayRecord, string>
   readonly takes!: Table<Take, string>
+  readonly takeAnalyses!: Table<StoredAnalysis, string>
   readonly looks!: Table<Look, string>
   readonly playlists!: Table<Playlist, string>
   readonly stages!: Table<Stage, string>
@@ -164,7 +166,7 @@ export class PianoMeisterDb extends Dexie {
     this.version(12).stores({ takes: 'id, [profileId+songId], songId' })
     // v13 (fix(m10)): saved looks take the settings v18 step: "Carried bars" at its old default
     // becomes the new one, in what Reset to original goes back to as well.
-    this.version(SCHEMA_VERSION)
+    this.version(13)
       .stores({})
       .upgrade(async (tx) => {
         await tx
@@ -180,6 +182,10 @@ export class PianoMeisterDb extends Dexie {
             }
           })
       })
+    // v14 (milestone 18): what the analysis worked out of takes, under their ids. Only a cache.
+    // Not called `analyses`: this milestone's early builds made a table of that name at their own
+    // v13, and adding it again would fail. Dexie drops that one.
+    this.version(SCHEMA_VERSION).stores({ takeAnalyses: 'takeId, profileId, songId' })
     // A new database starts with the "Me" profile (brief decision 65).
     this.on('populate', (tx) => {
       void tx.table<Profile, string>('profiles').add(DEFAULT_PROFILE)

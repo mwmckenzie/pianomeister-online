@@ -63,6 +63,7 @@ import {
   loadSettings,
   loadShortcuts,
   storedSettings,
+  storedVersion,
 } from '@/core/settings/loadSettings'
 import type { PlayerSettings } from '@/core/settings/PlayerSettings'
 import type { SettingGroup } from '@/core/settings/SettingGroup'
@@ -153,8 +154,8 @@ const NEW_PLAYER_LOOKS: LooksState = { ...EMPTY_LOOKS, active: DEFAULT_LOOK_ID }
  */
 function withLookPicked(looks: LooksState, settings: PlayerSettings, raw: unknown): LooksState {
   if (looks.active !== null) return looks
-  const version = (raw as { version?: unknown } | null)?.version
-  if (typeof version === 'number' && version >= LOOKS_ALWAYS_PICKED) {
+  const version = storedVersion(raw)
+  if (version !== null && version >= LOOKS_ALWAYS_PICKED) {
     return { ...looks, active: DEFAULT_LOOK_ID }
   }
   const captured = captureLook(settings, crypto.randomUUID(), nextLookName(looks))

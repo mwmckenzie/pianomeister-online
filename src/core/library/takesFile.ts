@@ -1,6 +1,7 @@
 import type { Take, TakeAnchor } from '../play/Take'
 import { unpackTakeInput } from '../play/unpackTakeInput'
-import type { YouPlay } from '../play/YouPlay'
+import type { PractisedHands } from '../play/PractisedHands'
+import type { SilentHands } from '../play/SilentHands'
 
 /** The takes' bytes in a backup, one after another (from format 1.8, milestone 17). */
 export const TAKES_FILE = 'takes.bin'
@@ -47,7 +48,8 @@ const REASONS: readonly unknown[] = [
   'seek',
   'tempo',
 ] satisfies TakeAnchor['reason'][]
-const HANDS: readonly unknown[] = ['none', 'left', 'right', 'both'] satisfies YouPlay[]
+const SILENT: readonly unknown[] = ['none', 'left', 'right', 'both'] satisfies SilentHands[]
+const PRACTISED: readonly unknown[] = ['left', 'right', 'both'] satisfies PractisedHands[]
 
 /** The takes of a backup; a malformed one is left out, not fatal. */
 export function readTakes(rows: unknown, bytes: Uint8Array | undefined): Take[] {
@@ -60,7 +62,10 @@ export function readTakes(rows: unknown, bytes: Uint8Array | undefined): Take[] 
 
 function toTake(v: Rec, bytes: Uint8Array): Take | null {
   if (!isString(v.id) || !isString(v.profileId) || !isString(v.songId)) return null
-  if (!(isString(v.bookmarkId) || v.bookmarkId === null) || !HANDS.includes(v.youPlay)) return null
+  if (!(isString(v.bookmarkId) || v.bookmarkId === null)) return null
+  // Milestone 18 says which hands were practised, milestone 17 which were silent.
+  if (v.practising !== undefined ? !PRACTISED.includes(v.practising) : !SILENT.includes(v.youPlay))
+    return null
   if (!isNumber(v.startedAt) || !isNumber(v.tempoPercent) || !isNumber(v.inputOffsetMs)) return null
   if (!isCount(v.end)) return null
   const loop = isRecord(v.loop) ? v.loop : null
@@ -82,7 +87,9 @@ function toTake(v: Rec, bytes: Uint8Array): Take | null {
     songId: v.songId,
     bookmarkId: v.bookmarkId,
     startedAt: v.startedAt,
-    youPlay: v.youPlay as YouPlay,
+    ...(v.practising !== undefined
+      ? { practising: v.practising as PractisedHands }
+      : { youPlay: v.youPlay as SilentHands }),
     tempoPercent: v.tempoPercent,
     loop:
       loop === null ? null : { startBar: loop.startBar as number, endBar: loop.endBar as number },

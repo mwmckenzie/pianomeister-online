@@ -29,7 +29,8 @@ const DEFAULT_SETUP: PlaySetup = {
 
 const sameSetup = (a: PlaySetup, b: PlaySetup): boolean =>
   sameBookmarkSettings({ songId: '', config: a }, { songId: '', config: b }) &&
-  (a.youPlay ?? 'none') === (b.youPlay ?? 'none')
+  a.practising === b.practising &&
+  (a.silenced ?? false) === (b.silenced ?? false)
 
 /**
  * Turns the player's transport events into play-log writes (brief decision 70). Pure: it never

@@ -602,7 +602,10 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       ...num('Ridge height', 0.21, sidebar('notes'), [0.02, 0.35, 0.01], 'mm'),
       visible: (s) => s.notes.heads3d && s.notes.blackRidge,
     },
-    'notes.blackOutline': { ...bool('Black note outline', false, sidebar('notes')), group: 'Heads' },
+    'notes.blackOutline': {
+      ...bool('Black note outline', false, sidebar('notes')),
+      group: 'Heads',
+    },
     'notes.blackOutlineStrength': {
       group: 'Heads',
       ...num('Outline strength', 0.8, sidebar('notes'), [0, 1, 0.05]),
@@ -851,7 +854,12 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
 
     // Pedal & cages (decisions 115–116); the defaults are the pre-milestone-9 pedal band.
     'pedal.show': { ...bool('Pedal sections', false, cages), group: 'Pedal sections' },
-    'pedal.fill': { ...fill('Fill', cages), default: 'stripes', visible: (s) => s.pedal.show, group: 'Pedal sections' },
+    'pedal.fill': {
+      ...fill('Fill', cages),
+      default: 'stripes',
+      visible: (s) => s.pedal.show,
+      group: 'Pedal sections',
+    },
     'pedal.fillColor': {
       ...color('Fill colour', '#FEDB5D', cages),
       visible: (s) => s.pedal.show,
@@ -1480,19 +1488,58 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     },
 
     // MIDI input (milestone 17)
-    'midi.youPlay': {
+    'midi.practising': {
       kind: 'choice',
-      label: 'You play',
-      default: 'none',
+      label: "I'm practising",
+      default: 'both',
       home: tab('midi', 'midiPlay'),
       options: [
-        { value: 'none', label: 'None' },
         { value: 'left', label: 'Left' },
         { value: 'right', label: 'Right' },
         { value: 'both', label: 'Both' },
       ],
     },
+    'midi.silencePlayed': bool('Silence the hands I play', false, tab('midi', 'midiPlay')),
     'midi.record': bool('Record what I play', true, tab('midi', 'midiPlay')),
+    'midi.keepFrom': {
+      ...num('Measure a loop from', 50, tab('midi', 'midiPlay'), [10, 100, 5], 'wholePercent', 0),
+      ...whole,
+    },
+    // How playing is measured (milestone 18): the limits, with the defaults found on real takes.
+    'midi.matchWindow': {
+      ...num('Matching window', 25, tab('midi', 'midiMeasures'), [10, 50, 5], 'wholePercent', 0),
+      ...whole,
+    },
+    'midi.releaseBeat': {
+      ...num(
+        'Release in time within',
+        12.5,
+        tab('midi', 'midiMeasures'),
+        [5, 50, 2.5],
+        'wholePercent',
+        1,
+      ),
+      ...whole,
+    },
+    'midi.releaseShare': {
+      ...num(
+        'On short notes, within',
+        25,
+        tab('midi', 'midiMeasures'),
+        [10, 50, 5],
+        'wholePercent',
+        0,
+      ),
+      ...whole,
+    },
+    'midi.releaseMin': {
+      ...num('But never less than', 40, tab('midi', 'midiMeasures'), [20, 100, 5], 'ms', 0),
+      ...whole,
+    },
+    'midi.holdLimit': {
+      ...num('A tempo holds within', 50, tab('midi', 'midiMeasures'), [20, 150, 5], 'ms', 0),
+      ...whole,
+    },
     'midi.echo': bool("Play my notes through the app's piano", false, tab('midi', 'midiSound')),
     'midi.inputOffset': {
       ...num(

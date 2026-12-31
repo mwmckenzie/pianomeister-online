@@ -3,6 +3,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 
 import type { EventBus } from '@/core/events/EventBus'
 import type { InputEvent } from '@/core/input/InputFilter'
+import { isCalibrated } from '@/core/input/isCalibrated'
 import type { MidiMessage } from '@/core/input/MidiMessage'
 import { type MidiPrefs, NO_MIDI_PREFS, readMidiPrefs } from '@/core/input/MidiPrefs'
 import { PEDAL_DOWN } from '@/core/input/InputPedal'
@@ -166,7 +167,14 @@ export const useMidiStore = defineStore('midi', () => {
     settings.set('midi.echo', !makesItsOwn)
   }
 
-  function rememberCalibration(calibrated: NonNullable<MidiPrefs['calibrated']>): void {
+  /** A calibration that worked, of the picked keyboard. */
+  function rememberCalibration(found: {
+    readonly offsetMs: number
+    readonly spreadMs: number
+  }): void {
+    if (picked.value === null) return
+    const { offsetMs, spreadMs } = found
+    const calibrated = { key: picked.value.key, offsetMs, spreadMs, at: Date.now() }
     store({ ...prefs.value, calibrated })
   }
 
@@ -190,7 +198,11 @@ export const useMidiStore = defineStore('midi', () => {
     resume,
     pick,
     answerSound,
-    calibrated: computed(() => prefs.value.calibrated),
+    /** The picked keyboard's last calibration. */
+    calibrated: computed(() =>
+      prefs.value.calibrated?.key === picked.value?.key ? prefs.value.calibrated : null,
+    ),
+    calibratedNow: computed(() => isCalibrated(prefs.value, settings.settings.midi.inputOffset)),
     rememberCalibration,
     attach,
   }

@@ -144,7 +144,7 @@ export class AudioScheduler {
   }
 
   private applyGains(): void {
-    const { right, left } = handGains(this.settings.hands, this.settings.youPlay)
+    const { right, left } = handGains(this.settings.hands, this.settings.silent)
     const quiet = this.transport.preRoll.mode === 'quiet'
     this.output.setGains({
       master: clamp01(this.settings.master),

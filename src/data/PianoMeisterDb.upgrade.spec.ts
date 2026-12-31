@@ -14,6 +14,7 @@ import { V16_LOOK_DEFAULTS } from '@/core/settings/V16_LOOK_DEFAULTS'
 
 import { PianoMeisterDb } from './PianoMeisterDb'
 import { factsFailureKey, refreshStaleFacts } from './refreshStaleFacts'
+import { makeTake } from '@/core/testing/makeTake'
 import type { StoredUpload } from './StoredUpload'
 
 /** Upload facts as milestone 4 stored them: no tempo range. */
@@ -66,7 +67,7 @@ describe('PianoMeisterDb upgrade to v2', () => {
     await createV1([upload('minuet', readFixture('minuet-in-g.mid'))])
     const db = new PianoMeisterDb(name)
     expect((await db.uploads.get('minuet'))?.facts).toEqual(v1Facts)
-    expect(db.verno).toBe(13)
+    expect(db.verno).toBe(14)
     db.close()
   })
 })
@@ -295,6 +296,35 @@ describe('PianoMeisterDb upgrade to v13', () => {
     const db = new PianoMeisterDb(name)
     expect(await db.looks.get('untouched')).toEqual(look('untouched', 1, 1))
     expect(await db.looks.get('chosen')).toEqual(look('chosen', 0.3, 1))
+    db.close()
+  })
+})
+
+describe('PianoMeisterDb upgrade to v14', () => {
+  const stores = { looks: 'id, createdAt', takes: 'id, [profileId+songId], songId' }
+
+  it("from the live site's v13: a table for the analyses, the takes stay", async () => {
+    name = 'upgrade-v14'
+    const v13 = new Dexie(name)
+    v13.version(13).stores(stores)
+    await v13.table('takes').put(makeTake({ id: 'a' }))
+    v13.close()
+    const db = new PianoMeisterDb(name)
+    expect(await db.takeAnalyses.count()).toBe(0)
+    expect((await db.takes.toArray()).map((t) => t.id)).toEqual(['a'])
+    db.close()
+  })
+
+  it("from milestone 18's early builds, whose v13 had a table of analyses: it opens, the takes stay", async () => {
+    name = 'upgrade-v14-early'
+    const early = new Dexie(name)
+    early.version(13).stores({ ...stores, analyses: 'takeId, profileId, songId' })
+    await early.table('takes').put(makeTake({ id: 'a' }))
+    await early.table('analyses').put({ takeId: 'a', profileId: 'default', songId: 'song' })
+    early.close()
+    const db = new PianoMeisterDb(name)
+    expect((await db.takes.toArray()).map((t) => t.id)).toEqual(['a'])
+    expect(await db.takeAnalyses.count()).toBe(0)
     db.close()
   })
 })

@@ -9,11 +9,17 @@ import { useElementWidth } from './useElementWidth'
 /**
  * "Tempo progress" (QGStats, m7-7 decision 20): the highest tempo per week as a 2 px line with
  * 8 px points ringed in the card colour, the latest value labelled, a recessive grid at round
- * percentages. Each point is a hover and focus target.
+ * percentages. Each point is a hover and focus target. With `marked` (milestone 18), a week
+ * reached with the MIDI keyboard has a filled point and one without a hollow one, with a key.
  */
 const props = defineProps<{
-  readonly points: readonly { readonly week: string; readonly tempo: number }[]
+  readonly points: readonly {
+    readonly week: string
+    readonly tempo: number
+    readonly keyboard?: boolean
+  }[]
   readonly label: string
+  readonly marked?: boolean
 }>()
 
 const HEIGHT = 130
@@ -57,7 +63,7 @@ const last = computed(() => placed.value[placed.value.length - 1])
 function show(p: (typeof placed.value)[number]): void {
   tip.value = {
     value: `${p.tempo}%`,
-    label: `Week of ${shortDayLabel(p.week)}`,
+    label: `Week of ${shortDayLabel(p.week)}${props.marked ? (p.keyboard ? ', with your keyboard' : ', without') : ''}`,
     x: p.x,
     y: p.y - 4,
   }
@@ -85,6 +91,8 @@ function show(p: (typeof placed.value)[number]): void {
         :cy="p.y"
         r="4"
         class="point"
+        :class="{ hollow: marked && !p.keyboard }"
+        :data-keyboard="marked ? String(p.keyboard === true) : undefined"
         tabindex="0"
         :aria-label="`Week of ${shortDayLabel(p.week)}: ${p.tempo}%`"
         data-testid="tempo-point"
@@ -108,6 +116,9 @@ function show(p: (typeof placed.value)[number]): void {
       </text>
       <text :x="width - 6" :y="HEIGHT + 16" text-anchor="end" class="axis">This week</text>
     </svg>
+    <p v-if="marked" class="key" data-testid="tempo-key">
+      <i />with your keyboard <i class="without" />without
+    </p>
     <ChartTooltip :tip="tip" />
   </div>
 </template>
@@ -144,6 +155,32 @@ svg {
   stroke: rgb(18 24 48);
   stroke-width: 2px;
   cursor: default;
+}
+
+.point.hollow {
+  fill: rgb(18 24 48);
+  stroke: var(--secondary);
+}
+
+.key {
+  margin: 6px 0 0 var(--key-left, 38px);
+  color: var(--text-3);
+  font-size: 11.5px;
+}
+
+.key i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--secondary);
+}
+
+.key .without {
+  margin-left: 12px;
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--secondary);
 }
 
 .point:focus {

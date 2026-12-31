@@ -49,6 +49,7 @@ const APP_PAGES = new Set([
   'playlists',
   'stats',
   'hands',
+  'analysis',
 ])
 
 function onKeyDown(event: KeyboardEvent): void {

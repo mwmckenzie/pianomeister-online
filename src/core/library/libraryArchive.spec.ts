@@ -37,7 +37,7 @@ const zipWith = (json: unknown) => zipSync({ 'library.json': strToU8(JSON.string
 describe('library archive', () => {
   it('round-trips uploads, metadata and meter overrides', () => {
     const { document, uploads } = readArchive(archive())
-    expect(document.version).toBe('1.8')
+    expect(document.version).toBe('1.9')
     expect(document.looks).toEqual(LOOKS)
     expect(document.exportedAt).toBe('2026-11-16T10:00:00.000Z')
     // Same file name twice (case-insensitively): the second gets a suffix.
@@ -180,6 +180,10 @@ describe('library archive', () => {
       preRollBeats: 1,
       preRollMode: 'quiet',
       metronomeMode: 'always',
+      // Milestone 18: played along, and how many times through were kept.
+      practising: 'right',
+      silenced: false,
+      keptLoops: 3,
     }
     const current = readArchive(
       zipWith({

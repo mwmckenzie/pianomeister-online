@@ -26,7 +26,8 @@ interface Stretch {
 }
 
 /**
- * Records takes (milestone 17): one for each playback stretch with You play on. Pure: every call
+ * Records takes (milestone 17): one for each playback stretch, raw and whole: what can be
+ * measured in it is worked out later, by the analysis. Pure: every call
  * carries the audio time. What the player hears is behind the audio clock, so a note can arrive
  * just after a pause or a change of setup and still belong before it: the last stretch stays open
  * for those, and a note goes by its time, not by when it came.

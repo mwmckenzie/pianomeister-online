@@ -13,6 +13,7 @@ import type { MeterOverride } from '@/core/timing/MeterOverride'
 import type { PreRollMode } from '@/core/transport/PreRollMode'
 
 import pedalDemoUrl from '../../../test-fixtures/midi/pedal-demo.mid?url'
+import DebugAnalysis from '../analysis/DebugAnalysis.vue'
 import type { LoadedSong } from '../playback/LoadedSong'
 import type { PlaybackSession } from '../playback/PlaybackSession'
 import { sharedSession } from '../playback/sharedSession'
@@ -30,6 +31,8 @@ const unsubscribe: (() => void)[] = []
 const library = useLibraryStore()
 /** Counted from bus events, which the worker ticker drives, so it keeps rising in hidden tabs. */
 let noteOnCount = 0
+
+/** The developer switch (milestone 18), off by default. */
 
 const selected = ref('')
 const choices = computed(() => [
@@ -224,7 +227,7 @@ function pushSettings(): void {
       right: { volume: rightVolume.value / 100, audio: rightAudio.value },
       left: { volume: leftVolume.value / 100, audio: leftAudio.value },
     },
-    youPlay: 'none',
+    silent: 'none',
     quietLevel: quietLevel.value / 100,
     metronome: { mode: metronomeMode.value, volume: metronomeVolume.value / 100 },
   })
@@ -371,6 +374,8 @@ onBeforeUnmount(() => {
         <button type="button" @click="rebuild">Apply</button>
       </div>
     </section>
+
+    <DebugAnalysis v-if="song && selected !== PEDAL_DEMO" :key="selected" :song-id="selected" />
 
     <section v-if="song">
       <h2>Transport</h2>

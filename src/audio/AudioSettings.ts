@@ -1,4 +1,4 @@
-import type { YouPlay } from '@/core/play/YouPlay'
+import type { SilentHands } from '@/core/play/SilentHands'
 import type { HandMix } from '@/core/practice/HandMix'
 
 import type { MetronomeMode } from './MetronomeMode'
@@ -8,7 +8,7 @@ export interface AudioSettings {
   readonly master: number
   readonly hands: HandMix
   /** The hands the player plays themselves: silent in the song (milestone 17). */
-  readonly youPlay: YouPlay
+  readonly silent: SilentHands
   /** Gain for pre-roll notes in 'quiet' mode, 0–1 (default 0.25). */
   readonly quietLevel: number
   readonly metronome: { readonly mode: MetronomeMode; readonly volume: number }
@@ -17,7 +17,7 @@ export interface AudioSettings {
 export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   master: 0.8,
   hands: { right: { volume: 1, audio: 'on' }, left: { volume: 1, audio: 'on' } },
-  youPlay: 'none',
+  silent: 'none',
   quietLevel: 0.25,
   metronome: { mode: 'off', volume: 0.6 },
 }

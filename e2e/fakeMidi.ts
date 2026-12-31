@@ -11,17 +11,23 @@ export async function fakeMidi(
     readonly allow?: boolean
     /** A keyboard plugged in, picked and answered for before: it connects by itself. */
     readonly picked?: string
+    /** Whether that one is calibrated too, at 0 ms: without it nothing is recorded. */
+    readonly calibrated?: boolean
   } = {},
 ) {
   await page.addInitScript(
-    ({ allow, picked }) => {
+    ({ allow, picked, calibrated }) => {
       if (picked !== null && sessionStorage.getItem('fakeMidi') === null) {
         const key = `Kawai|${picked}`
         sessionStorage.setItem('fakeMidi', JSON.stringify([picked]))
         sessionStorage.setItem('fakeMidiGranted', 'yes')
         localStorage.setItem(
           'pianomeister.midi',
-          JSON.stringify({ picked: { key, name: picked }, answered: [key] }),
+          JSON.stringify({
+            picked: { key, name: picked },
+            answered: [key],
+            ...(calibrated ? { calibrated: { key, offsetMs: 0, spreadMs: 5, at: 1 } } : {}),
+          }),
         )
       }
       type Handler = ((event: { data: Uint8Array; timeStamp: number }) => void) | null
@@ -88,7 +94,11 @@ export async function fakeMidi(
           : query(descriptor)
       ;(window as unknown as { fakeMidi: typeof fake }).fakeMidi = fake
     },
-    { allow: options.allow ?? true, picked: options.picked ?? null },
+    {
+      allow: options.allow ?? true,
+      picked: options.picked ?? null,
+      calibrated: options.calibrated ?? true,
+    },
   )
   type Fake = {
     requests: number

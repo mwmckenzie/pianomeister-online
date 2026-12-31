@@ -207,7 +207,9 @@ test('@welcome highlights rotate every 8 s and pause while hovered; a suggestion
   })
   await page.goto('./')
   const title = page.getByTestId('highlight-title')
-  await expect(title).toHaveText('B section went from 70% to 85% this month')
+  await expect(title).toHaveText(
+    'Minuet in G, bars 17–32 (B section), went from 70% to 85% this month',
+  )
   // Two or more highlights, and nothing holding the rotation (hover, focus), before time moves.
   await expect.poll(() => page.getByTestId('highlight-dot').count()).toBeGreaterThanOrEqual(2)
   await page.mouse.move(0, 0)
@@ -216,14 +218,19 @@ test('@welcome highlights rotate every 8 s and pause while hovered; a suggestion
   await page.getByTestId('highlight-dot').first().click()
   await page.mouse.move(0, 0)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-  await expect(title).toHaveText('B section went from 70% to 85% this month')
+  await expect(title).toHaveText(
+    'Minuet in G, bars 17–32 (B section), went from 70% to 85% this month',
+  )
   await page.clock.runFor(8000)
   // The next one fades in, partly on this clock.
   await expect(async () => {
     await page.clock.runFor(50)
-    await expect(title).not.toHaveText('B section went from 70% to 85% this month', {
-      timeout: 200,
-    })
+    await expect(title).not.toHaveText(
+      'Minuet in G, bars 17–32 (B section), went from 70% to 85% this month',
+      {
+        timeout: 200,
+      },
+    )
   }).toPass()
   const second = await title.textContent()
   // Hovered: it stays.
@@ -233,7 +240,9 @@ test('@welcome highlights rotate every 8 s and pause while hovered; a suggestion
   // A dot selects one.
   await page.getByTestId('highlight-dot').first().click()
   await page.clock.runFor(500)
-  await expect(title).toHaveText('B section went from 70% to 85% this month')
+  await expect(title).toHaveText(
+    'Minuet in G, bars 17–32 (B section), went from 70% to 85% this month',
+  )
 
   // "Maybe next": the first song in library order never played, after the Minuet (played).
   const chip = page.getByTestId('suggestion').filter({ hasText: 'Minuet in G, BWV Anh. 116' })
@@ -331,5 +340,59 @@ test('@welcome the scene behind Welcome is frozen: one frame per change, the loo
   await page.clock.runFor(1000)
   expect(await rendered(page)).toBeGreaterThan(resumed + 20)
   await page.getByTestId('play-pause').click()
+  expect(errors).toEqual([])
+})
+
+test('@welcome song and bars first: Pick up, Maybe next and the highlight; the two never overlap', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  // A narrow desktop: the chips take two lines, which once reached the highlight (milestone 18).
+  await page.setViewportSize({ width: 1100, height: 720 })
+  await page.clock.install({ time: new Date('2026-11-18T12:00:00') })
+  await page.goto('./#/')
+  await expect(page.getByTestId('hud-bars')).toHaveText('64')
+  const now = await page.evaluate(() => Date.now())
+  const loop = { startBar: 17, endBar: 32 }
+  const record = (id: string, bookmarkId: string, daysAgo: number, tempo: number) => ({
+    id,
+    profileId: 'default',
+    sessionId: id,
+    songId: SONG_IDS.minuet,
+    bookmarkId,
+    startedAt: now - daysAgo * 86_400_000,
+    playedMs: 20 * MIN,
+    plays: 3,
+    tempoPercent: tempo,
+    loop: bookmarkId === 'old' ? { startBar: 1, endBar: 8 } : loop,
+  })
+  await seedPractice(page, {
+    bookmarks: [
+      seedBookmark('b', 'B section', loop, { tempoPercent: 85 }),
+      seedBookmark('old', 'The long opening with both hands together', { startBar: 1, endBar: 8 }),
+    ],
+    playRecords: [record('r1', 'b', 2, 70), record('r2', 'b', 1, 85), record('r3', 'old', 9, 100)],
+    appState: [
+      {
+        key: 'lastOpened:default',
+        value: JSON.stringify({ songId: SONG_IDS.minuet, bookmarkId: 'b', bar: 17 }),
+      },
+    ],
+  })
+  await page.goto('./')
+  // Bars, the bookmark's own name in brackets, the tempo; no hands, pre-roll or metronome.
+  await expect(page.getByTestId('resume-entry')).toHaveText('Bars 17–32 (B section) · 85%')
+  await expect(page.getByTestId('highlight-title')).toHaveText(
+    'Minuet in G, bars 17–32 (B section), went from 70% to 85% this month',
+  )
+  // The song first, then the bars; a long name is shortened.
+  await expect(page.getByTestId('suggestion').first()).toContainText(
+    'Minuet in G · Bars 1–8 (The long opening with b…)',
+  )
+  const highlight = await page.getByTestId('highlight').boundingBox()
+  const chips = await page.getByTestId('suggestions').boundingBox()
+  expect(highlight).not.toBeNull()
+  expect(chips).not.toBeNull()
+  expect((highlight?.y ?? 0) + (highlight?.height ?? 0)).toBeLessThanOrEqual(chips?.y ?? 0)
   expect(errors).toEqual([])
 })

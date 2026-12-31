@@ -67,6 +67,14 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 15                 | 2026-12-15 | #65                               | Study's dense-passage stall: rolling cages built and packed in the cages worker, cached by song and hands, placed once (1–13 ms); dense Study on the Galaxy Tab S4 from a 1.1 s task and 20–40 dropped notes to 66–94 ms and none                                                                                    |
 | 16                 | 2026-12-15 | #66                               | Offline: a hand-written service worker; the build and songs precached per build, hash-checked, all or nothing; samples kept whole as fetched; updates wait for Reload (Welcome card, About line). Also fixes milestone 15's cage fade under a pinned clock (loop-change pixel test 5/24 → 24/24)                     |
 | 17                 | 2026-12-16 | #68                               | MIDI input: a keyboard picked once over our own Web MIDI adapter; pressed keys light with a border that shows the press, the hold and the pedal; every practice stretch kept as a raw take (backup 1.8); You play silences a hand; calibration on the highway. Checked on a Kawai NV10S (final calibration 50 ms ±7) |
+| 13, 17, fix        | 2026-12-16 | #69                               | Two flaky tests: the top band on a phone held sideways, and calibration's timing limit                                                                                                                                                                                                                               |
+| 7–11.6, 17, fix    | 2026-12-17 | #70                               | Five saves that a reload could lose (practice time and takes, a bookmark's edit and others); the real-time test sweep and the quarantine rule                                                                                                                                                                        |
+| 14, fix            | 2026-12-18 | #72                               | The play-before-samples test waits only for the first pass                                                                                                                                                                                                                                                           |
+| 9, fix             | 2026-12-18 | #73                               | Look editing: changes save themselves, edited looks with Reset to original, pins for all looks, Default as a real look                                                                                                                                                                                               |
+| 7.5, fix           | 2026-12-20 | #75                               | Every mouse input can be a shortcut; the pickers' focus and keys; Next / Previous bookmark; a late note's take is written before the next begins                                                                                                                                                                     |
+| 7.5, fix           | 2026-12-24 | #77                               | A default key for every command; a default gives way to a key the player has put elsewhere                                                                                                                                                                                                                           |
+| 10, fix            | 2026-12-25 | #78                               | Hand cages keep their full strength while a hand rests                                                                                                                                                                                                                                                               |
+| 18                 | 2026-12-31 | #71                               | Practice analysis: a page per passage (song, bars, hands) with seven measures of how it's played, note by note and over time; matching follows drift; every press is kept; "I'm practising" and "Silence the hands I play" replace You play; Home and Stats by passage                                               |
 
 ## Milestone plan
 
@@ -95,6 +103,7 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 15   | **Study's dense-passage stall**              | On the Galaxy Tab S4, a dense passage with the Study look never blocks the main thread long enough to drop or delay notes (was one task of 0.7–1.2 s dropping 10–50 notes). Spec: `docs/milestones/m15.md`                                                                                                  | ✅ done |
 | 16   | **Offline**                                  | After one visit online the app works with no connection: it opens, lists the library and plays any bundled song or upload with the full piano, in a tab and as the installed app. Spec: `docs/milestones/m16.md`                                                                                            | ✅ done |
 | 17   | **MIDI input**                               | A MIDI keyboard picked once; pressed keys light with a border, the hand you play is muted in the song, and everything you play along with a song is recorded silently as a take. Spec: `docs/milestones/m17.md`                                                                                             | ✅ done |
+| 18   | **Practice analysis**                        | For every passage practised with a MIDI keyboard, a page shows how the playing of it is going and how it has changed over time; nothing from it appears while playing. Spec: `docs/milestones/m18.md`                                                                                                       | ✅ done |
 
 ### Planned, in order _(numbered when each starts)_
 
@@ -104,9 +113,12 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 4. ✅ **Study's dense-passage stall:** milestone 15, #65 (spec `docs/milestones/m15.md`).
 5. ✅ **Offline:** milestone 16, #66 (spec `docs/milestones/m16.md`).
 6. ✅ **MIDI input:** milestone 17, #68 (spec `docs/milestones/m17.md`).
-7. **Practice analysis page.**
-8. **MIDI out and pedal/foot-switch mapping.**
-9. **Device validation:** last; Piano memory is under it now (deferred 2026-12-15: only if a current phone runs out of memory).
+7. ✅ **Practice analysis page:** milestone 18, #71 (spec `docs/milestones/m18.md`).
+8. **Listen-back:** planned as milestone 19.
+9. **Notes engine:** planned as milestone 20.
+10. **MIDI out and pedal/foot-switch mapping.**
+11. **Controller follow-ups.**
+12. **Device validation:** last; Piano memory is under it now (deferred 2026-12-15: only if a current phone runs out of memory).
 
 Details for each are under "Planned work" below.
 
@@ -524,16 +536,43 @@ _As planned:_ a service worker so the app and its songs work without a connectio
 - **Done:** a MIDI keyboard picked once in Settings → MIDI, its keys on the 3D keyboard, takes of every practice stretch, You play, calibration on the highway, two optional effects for right and wrong keys. Checked by hand on a Kawai NV10S in Chrome on a laptop.
 - **Left for later:** what reads the takes (Practice analysis page, next), MIDI out and pedal bindings, and recording while the song is stopped (Other ideas).
 
-### Practice analysis page
+### Practice analysis page _(milestone 18, done 2026-12-31, #71; spec `docs/milestones/m18.md`, report `docs/reports/feat-m18-practice-analysis.md`)_
 
-Spec first.
-
-- **Take retention, with a storage budget setting** _(from milestone 17, round 1)_: recent takes stay full. Older ones are thinned to a lighter form (times to 5 ms, the pedal as on/off), then to per-bar summaries. Pinned takes, and the best take per song each week, are always kept in full.
+- **Left for later:** a tempo is missing from Stats if the page is closed right after playing (#80); listen-back and the notes engine, below.
 - **Distinguish attack and sustain in tracking and comparison** _(from milestone 17, round 5)_: the press, how long the key was held, and how long the pedal kept it sounding, each on its own. Takes already store every note's on and off and the pedal.
+
+### Listen-back _(planned as milestone 19)_
+
+Spec first. A take played on the highway, ghost notes, stretch to 100%, A/B, MIDI export.
+
+- **The take list** _(from milestone 18, round 6)_:
+  - In time order, newest first, grouped by session.
+  - Each take and time through shows the same indicators as the analysis page, with the same names, wording, colours and figures (notes matched, timing, drift and start lines such as "0.6 s late, then ran ahead"), so the two read the same going back and forth.
+  - Links both ways: a time through in the analysis page's "Last session, each time through" opens it in listen-back, and a take in the list opens its passage's analysis.
+  - Takes with almost no presses, or where nothing could be lined up, are hidden by default, with a count ("12 hidden") and a switch to show them all. Nothing is deleted.
+
+### Notes engine _(planned as milestone 20)_
+
+Spec first. Patterns in the practice and suggestions with "Try it"; Trends.
+
+- **"Try about X%"** _(from milestone 18, round 6)_: when a passage keeps drifting ahead at a tempo, say that the tempo is probably too slow for the player, and suggest one. Milestone 18 only shows the drift.
+  - It needs **several drifting times through** of the passage at that tempo, never one.
+  - **Late starts don't count:** drift is measured from where the time through has settled after its start.
+  - It follows from the tempo, not from how long the player has played.
+- **A calibration hint, from a steady lean** _(from milestone 18, round 6)_: a wrong input offset shows as playing that is early or late by about the same amount across many times through. When that lasts, offer to calibrate again. Loops that are too short say nothing about it.
+- **Storage: no automatic thinning of takes, ever** _(decided 2026-12-31, milestone 18, round 6)_: recorded presses are never deleted by the app. If space ever becomes a problem, making room is an explicit choice in Settings that shows the size first.
 
 ### MIDI out and pedal/foot-switch mapping
 
 MIDI out (through milestone 17's adapter, per-hand routing), and MIDI pedals and foot switches as command bindings on the Shortcuts tab (brief decision 88: `Binding` is a tagged union so a `{ kind: 'midi', … }` binding can be added).
+
+### Controller follow-ups
+
+From using a TourBox with `fix(m7.5)` (#75). Not started.
+
+- **Right-hand and left-hand sound on/off as commands,** so they can have a key or a mouse input. Today they're only in Playback options.
+- **Saving a bookmark identical to an existing one highlights the existing one.** Most of this is there (brief decision 69): no duplicate is made, the existing one is loaded, and a message says "Already saved as …" with Show. What's left is to make it stand out more, if that isn't enough.
+- **An easy way to set up a controller's shortcuts:** export and import of the shortcuts as a file. It fits the code better than a built-in "TourBox" set: shortcuts are stored as a small list of changes from the defaults that is already checked when read, and looks, stages and playlists have files already. A built-in set would also have to match one person's controller preset, and a file works for any controller. Settings have no export of their own today, and the library backup leaves shortcuts out (decision 88).
 
 ### Device validation _(last)_
 
@@ -542,6 +581,7 @@ The section of that name at the end of this file.
 ## Other ideas (unscheduled)
 
 - **Record playing while the song is stopped** _(from milestone 17, round 5)_: takes cover only practice stretches, where there is a song position to set the notes against. Free playing would need a take of its own kind.
+- **Home says "Nothing played yet" after a backup import** _(found in milestone 18, round 1)_: in a new browser, Home shows it next to "10 min this week". The backup doesn't hold the last opened song, so the resume card has none. Fix: fall back to the song of the newest play record.
 - **Touch polish** _(milestone 13, round 6)_: what the touch audit left open, each small:
   - the custom-setup hint ("Doesn't match a bookmark …") is only in a hover title (finding 6);
   - the timeline's bar numbers are 10 px (finding 9);
@@ -620,6 +660,7 @@ The section of that name at the end of this file.
     - Welcome's "Update ready" card, confirmed after a manual deploy (2026-12-15).
   - **Evidence:** `docs/reports/feat-m16-offline.md`, round 3 and "After the deploy".
 - **Faint marks on pressed black keys, software WebGL only** _(found in milestone 17, round 2)_: a dotted line down the middle of a pressed black key at Ultra, also when only the song presses it, so it isn't the lit border. Probably a seam in the key's mesh. Not seen on the GPU.
+- **Loudness's switch on Attack** _(idea from milestone 18, round 8)_: Typical, Every press, Each time through. "Each time through" would show each loop running ahead as a slope, which the dots hide. Blue and orange already mean early and late there, so the hands would need line styles instead of colours.
 - _(add new ideas here; they get scheduled when a milestone is planned)_
 
 ## Device validation (Galaxy Tab S4, plus a Weak/Mainstream laptop if available) _(last on the roadmap; decided 2026-12-10, widened at milestone 11's close-out)_
