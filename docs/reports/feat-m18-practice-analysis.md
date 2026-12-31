@@ -626,3 +626,103 @@ New tests: a late and an early start and then steady, a late start and then runn
 - [ ] Bars 21–28 at 60% with your backup restored: do times through 5 and 7 now read right?
 - [ ] The Greensleeves figures: does running that far ahead towards the end match what you remember?
 - [ ] The roadmap's milestone 20 entry.
+
+## Round 6, third pass: main merged in, high drifts checked (2026-12-31)
+
+**Committed on the branch, not pushed.** Where this differs from the sections above, this holds.
+
+### Main merged in (#77, #78)
+
+- **Settings:** main's hand cage fix took v18, so this milestone's step (You play to the hands practised) is now **v19**.
+- **Database:** main took v13, so the table of analyses comes with **v14**. It has a new name, `takeAnalyses`: this branch's earlier builds had made an `analyses` table at their own v13, and adding it again would have failed to open the database. It's only a cache; the takes stay. Both kinds of v13 database are tested.
+- **Settings saved by this branch's earlier builds** are recognised and get the hand cage step too. Their saved looks don't: one left at the old 50% "Carried bars" stays there. This only concerns the LAN preview, not the live site.
+- **History rows** added for #69, #70, #72, #73, #75, #77 and #78. Milestone 18's own row waits for its merge date.
+
+### High drifts: two measures
+
+- **By drift:** the rate the offsets grow at, as shown on the page.
+- **Note to note:** the time played between one matched moment and the next against the song's, the middle value, each interval counting for as long as it lasts.
+- **The rule:** over 10%, the two must be within a quarter of the larger. If not, the time through reads "Couldn't line this one up".
+
+Every time through over 10%, loops first:
+
+| Time through                        | Drift  | Note to note | Apart | Now          |
+| ----------------------------------- | ------ | ------------ | ----- | ------------ |
+| **Greensleeves 1–33, 75%, 2nd**     | 14.3%  | 16.5%        | 14%   | shown        |
+| **Greensleeves 1–33, 80%, 3rd**     | 17.6%  | 22.4%        | 21%   | shown        |
+| **Greensleeves 1–33, 80%, 2nd**     | 11.4%  | 22.4%        | 49%   | not lined up |
+| **The 18% loop**                    | 18.1%  | 26.6%        | 32%   | not lined up |
+| Greensleeves 13–16, 50%             | 54.6%  | 53.4%        | 2%    | shown        |
+| Greensleeves 5–8, 55%               | 37.7%  | 64.7%        | 42%   | not lined up |
+| Little Irish Air 1–4, 60%           | 20.6%  | 20.3%        | 2%    | shown        |
+| Little Irish Air 5–8, 60%           | 19.4%  | 21.8%        | 11%   | shown        |
+| Das Rondo 1–4, 65%                  | 10.2%  | 10.1%        | 1%    | shown        |
+| Das Rondo 5–8, 65%                  | −12.7% | 1.8%         | 114%  | not lined up |
+| Das Rondo 9–12, 65%                 | 11.6%  | 15.2%        | 24%   | shown        |
+| Das Rondo 13–16, 65%                | −12.5% | 11.0%        | 188%  | not lined up |
+| Das Rondo 9–12, 55%                 | 14.9%  | 18.7%        | 20%   | shown        |
+| Das Rondo 13–16, 55%                | −14.4% | 1.6%         | 111%  | not lined up |
+| Das Rondo 1–4, 45%                  | 30.1%  | 31.2%        | 3%    | shown        |
+| Das Rondo 13–16, 45%                | −15.0% | 2.9%         | 119%  | not lined up |
+| Das Rondo 21–24, 45%                | −10.4% | −5.4%        | 48%   | not lined up |
+| Das Rondo 1–4, 40%                  | 28.4%  | 33.0%        | 14%   | shown        |
+| Das Rondo 17–20, 40%                | −28.1% | 1.5%         | 105%  | not lined up |
+| Allegretto 9–12, 30%                | 32.1%  | 20.9%        | 35%   | not lined up |
+| Canon 5–8, 70%                      | 21.1%  | 18.6%        | 12%   | shown        |
+| Canon 25–28, 45%                    | 12.7%  | 19.6%        | 35%   | not lined up |
+| Canon 29–32, 45%                    | 29.8%  | 28.7%        | 4%    | shown        |
+| Canon 65–68, 45%                    | 18.4%  | 24.8%        | 26%   | not lined up |
+| Canon 69–72, 45%                    | −18.2% | −9.7%        | 47%   | not lined up |
+| Canon 77–80, 45%                    | 24.4%  | 23.9%        | 2%    | shown        |
+| Canon 37–40, 45%                    | 14.7%  | 24.6%        | 40%   | not lined up |
+| Eine Kleine 21–24, 40%, first take  | 11.1%  | 19.7%        | 44%   | not lined up |
+| Eine Kleine 21–24, 40%, second take | 15.4%  | 19.8%        | 22%   | shown        |
+
+The rows after the first four are 4-bar phrases of play-throughs without a loop. The rule turns 2 loops and 13 phrases into "Couldn't line this one up".
+
+### Did following jump to a repeat? No
+
+A third check uses no times at all: it lines up the pitches played with the pitches written, in order only, from the raw presses. A jump to a repeat would leave a phrase out.
+
+| Time through          | Written notes found in order | Presses given the same written note by both |
+| --------------------- | ---------------------------- | ------------------------------------------- |
+| Greensleeves 75%, 2nd | 167 of 172                   | 150 of 152                                  |
+| Greensleeves 80%, 3rd | 164 of 172                   | 148 of 148                                  |
+| Greensleeves 80%, 2nd | 167 of 172                   | 144 of 144                                  |
+| The 18% loop          | 102 of 103                   | 77 of 81                                    |
+
+**So the two measures disagree because of pauses, not because following was lost.** The middle tempo from note to note leaves out the waits, and the drift has them in it. Someone who hurries and then waits is 22% fast from note to note and 11% fast overall. Below 10% they differ in the same way (0.5% against 18.1% in one Canon loop that kept to the tempo), which is why only high drifts are checked.
+
+The same holds for the 13 phrases: at least 14 of every 17 presses compared got the same note, in most of them all. **The rule therefore hides some playing that was followed correctly.** It's built as asked. My suggestion is to use the order of the pitches as the check instead; it would catch a real jump and wouldn't mind pauses. That's a decision for Matt.
+
+### The limit, and the new wording
+
+- **Within half a second of the limit** (5 s, or less in a loop under 12.5 s): "then ran ahead: more than 4.5 s ahead by the end", without a percentage, which could be too small as well. On the takes: Greensleeves 75%, 2nd, and 80%, 3rd.
+- **Kept to the tempo but ended elsewhere:** the line says where it came from. In three of the four on these takes that wasn't the start but a later bar, so there are two forms:
+
+| Time through          | Started     | Now reads                                                    |
+| --------------------- | ----------- | ------------------------------------------------------------ |
+| Eine Kleine 1–24, 50% | 372 ms late | settled 382 ms early, then kept to the tempo                 |
+| Canon 6–113, 60%      | 0.9 s early | kept to the tempo until bar 106, then 1.6 s early to the end |
+| Canon 33–113, 60%     | 223 ms late | kept to the tempo until bar 91, then 0.7 s early to the end  |
+| Canon 33–113, 50%     | 227 ms late | kept to the tempo until bar 94, then 2.7 s early to the end  |
+
+### Known issues
+
+- **One phrase looks doubtful though both measures agree:** Greensleeves 13–16 at 50%, 54.6% fast.
+- **Issue #80** (the late tempo count) stays open.
+
+### Checks, on the merged branch
+
+- `npm run check`: passes, 1,930 unit tests. The production build passes (it's part of the e2e run).
+- `npm run test:e2e:affected`: 377 of 377 passed, no retries (chromium and polish).
+- After that, only a comment changed (`driftAgrees.ts`); types and lint were run again.
+- **Not done:** the new wording wasn't looked at on the page, only tested as text; long lines wrap as in the pictures above.
+
+New tests: a true 12% drift is measured; the song's own tempo with jumps ahead isn't lined up; the rule's limits; the bar of a late slip; the limit's wording, in a short loop too; the settings and database upgrades above.
+
+### For Matt to decide or review
+
+- [ ] Keep the note-to-note rule, or check high drifts by the order of the pitches?
+- [ ] The wording of the lines in the last table.
+- [ ] The push to #71. Its title and description get updated to cover the whole milestone before the merge.
