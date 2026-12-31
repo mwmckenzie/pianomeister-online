@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
-import { seedBookmark, seedPractice, watchErrors } from './support'
+import { holdClock, seedBookmark, seedPractice, watchErrors } from './support'
 
 const row = (page: Page, id: string) => page.getByTestId(`shortcut-${id}`)
 
@@ -73,7 +73,8 @@ test('@shortcuts a second key, removing keys, and a command with none', async ({
   await expect(row(page, 'stop').getByTestId('shortcut-key')).toHaveText(['J'])
   await row(page, 'stop').getByTestId('shortcut-remove').first().click()
   await expect(row(page, 'stop').getByTestId('shortcut-none')).toHaveText('—')
-  await expect(row(page, 'toggleLoop').getByTestId('shortcut-none')).toHaveText('—')
+  // Removed, not taken by another command: no reason to give.
+  await expect(row(page, 'stop').getByTestId('shortcut-taken')).toHaveCount(0)
   // Esc closes is listed, fixed.
   await expect(row(page, 'closeDialog').getByTestId('shortcut-key')).toBeDisabled()
   await expect(row(page, 'closeDialog').getByTestId('shortcut-reset')).toHaveCount(0)
@@ -84,6 +85,91 @@ test('@shortcuts a second key, removing keys, and a command with none', async ({
   // Home no longer stops; the loop key works.
   await page.keyboard.press('Control+Shift+KeyK')
   await expect(page.getByTestId('toggle-loop')).toHaveAttribute('aria-pressed', 'true')
+  expect(errors).toEqual([])
+})
+
+test('@shortcuts the loop keys: R on/off, Q W Z X move its ends, U goes back', async ({ page }) => {
+  const errors = watchErrors(page)
+  // The 400 ms settle of the nudges passes only when the test says so.
+  await page.clock.install()
+  await openPlayer(page)
+  await expect(page.getByTestId('sample-status')).toHaveText('loaded', { timeout: 30_000 })
+  await holdClock(page)
+  const toggle = page.getByTestId('toggle-loop')
+  const value = page.getByTestId('loop-value')
+  const applied = page.getByTestId('timeline-loop')
+  await expect(toggle).toHaveAttribute('aria-keyshortcuts', 'R')
+  await page.keyboard.press('r')
+  await expect(value).toHaveText('bars 1–4')
+  await page.keyboard.press('r')
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+
+  for (const [key, bars] of [
+    ['w', '1–5'],
+    ['w', '1–6'],
+    ['q', '1–5'],
+    ['x', '2–5'],
+    ['x', '3–5'],
+    ['z', '2–5'],
+  ] as const) {
+    await page.keyboard.press(key)
+    await expect(value).toHaveText(`bars ${bars}`)
+  }
+  await page.clock.runFor(450)
+  await expect(applied).toBeVisible()
+  await page.keyboard.press('u')
+  await expect(value).toBeHidden()
+  await expect(applied).toBeHidden()
+
+  // Right after a nudge: the nudge still waiting doesn't land after going back.
+  await page.keyboard.press('w')
+  await expect(value).toBeVisible()
+  await page.keyboard.press('u')
+  await expect(value).toBeHidden()
+  await page.clock.runFor(450)
+  await page.clock.runFor(50)
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await expect(applied).toBeHidden()
+  expect(errors).toEqual([])
+})
+
+test('@shortcuts a key of the user’s own survives a new default, which says why it has none', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  await openPlayer(page)
+  // R on Metronome, stored before R was the default of Loop on/off.
+  await page.evaluate(() => {
+    const stored = JSON.parse(localStorage.getItem('pianomeister.settings') ?? '{}')
+    stored.shortcuts = { toggleMetronome: [{ kind: 'key', match: 'char', value: 'r' }] }
+    localStorage.setItem('pianomeister.settings', JSON.stringify(stored))
+  })
+  await page.reload()
+  await expect(page.getByTestId('hud-bars')).toHaveText('64')
+  const metronome = page.getByTestId('toggle-metronome')
+  const loop = page.getByTestId('toggle-loop')
+  const before = await metronome.getAttribute('aria-pressed')
+  await page.keyboard.press('r')
+  await expect(metronome).toHaveAttribute('aria-pressed', before === 'true' ? 'false' : 'true')
+  await expect(loop).toHaveAttribute('aria-pressed', 'false')
+
+  // The cheat sheet and Settings say who has it; the loop's shortcut doesn't count as changed.
+  await page.keyboard.press('?')
+  const line = page.getByTestId('shortcuts-sheet').locator('[data-command="toggleLoop"]')
+  await expect(line).toContainText('—')
+  await expect(line.getByTestId('sheet-taken')).toHaveText('R is used by Metronome')
+  await page.keyboard.press('Escape')
+  await openShortcutsTab(page)
+  const own = row(page, 'toggleLoop')
+  await expect(own.getByTestId('shortcut-none')).toHaveText('—')
+  await expect(own.getByTestId('shortcut-taken')).toHaveText('R is used by Metronome')
+  await expect(own).toHaveAttribute('data-changed', 'false')
+  await expect(page.getByTestId('changed-count')).toHaveText('1 shortcut changed from default')
+
+  // Freed, the default is back.
+  await row(page, 'toggleMetronome').getByTestId('shortcut-reset').click()
+  await expect(own.getByTestId('shortcut-key')).toHaveText(['R'])
+  await expect(own.getByTestId('shortcut-taken')).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
@@ -224,7 +310,7 @@ test('@shortcuts @smoke ? shows the shortcuts on the player, library and bookmar
   await expect(sheet).toBeVisible()
   await expect(sheet.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeVisible()
   await expect(sheet.locator('[data-command="playPause"]')).toContainText('Space')
-  await expect(sheet.locator('[data-command="toggleLoop"]')).toContainText('—')
+  await expect(sheet.locator('[data-command="toggleLoop"]')).toContainText('R')
   // Its own key closes it, and so does Esc.
   await page.keyboard.press('?')
   await expect(sheet).toBeHidden()

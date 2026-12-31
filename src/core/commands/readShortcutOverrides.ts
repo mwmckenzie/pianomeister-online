@@ -4,6 +4,7 @@ import type { MouseInput } from './MouseInput'
 import type { CommandId } from './CommandId'
 import { COMMANDS } from './COMMANDS'
 import { MAX_KEYS } from './applyShortcutEdit'
+import { sameBindings } from './keyBindings'
 import { scopeRefusal } from './mouseBindings'
 import type { ShortcutOverrides } from './ShortcutOverrides'
 
@@ -58,10 +59,12 @@ export function readShortcutOverrides(value: unknown): ShortcutOverrides {
   for (const command of COMMANDS) {
     const raw = value[command.id]
     if (!Array.isArray(raw) || ('fixed' in command && command.fixed)) continue
-    out[command.id] = raw
+    const keys = raw
       .map(toBinding)
       .filter((b): b is Binding => b !== null && scopeRefusal(b, command.scope) === null)
       .slice(0, MAX_KEYS)
+    // The user's key from before it became the default: no longer a change.
+    if (!sameBindings(keys, command.keys)) out[command.id] = keys
   }
   return out
 }

@@ -393,7 +393,7 @@ export class Library {
         db.bookmarks,
         db.playRecords,
         db.takes,
-        db.analyses,
+        db.takeAnalyses,
       ],
       async () => {
         await db.uploads.delete(songId)
@@ -405,7 +405,7 @@ export class Library {
           await db.bookmarks.where('songId').equals(songId).delete()
           await db.playRecords.where('songId').equals(songId).delete()
           await db.takes.where('songId').equals(songId).delete()
-          await db.analyses.where('songId').equals(songId).delete()
+          await db.takeAnalyses.where('songId').equals(songId).delete()
         }
         // Any profile whose last opened song this was starts elsewhere next time.
         const lastOpened = await db.appState.where('key').startsWith(lastOpenedKey('')).toArray()
@@ -683,7 +683,7 @@ export class Library {
         db.sessions,
         db.playRecords,
         db.takes,
-        db.analyses,
+        db.takeAnalyses,
         db.handAssignments,
         db.appState,
         db.playlists,

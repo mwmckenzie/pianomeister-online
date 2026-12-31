@@ -264,7 +264,7 @@ export class CageLayer {
           uStripeB: { value: new Vector4(0, 0, 0, 2) },
           uStripeOpacity: { value: new Vector2(1, 1) },
           uStripeShape: { value: new Vector4(1, 0.5, Math.PI / 4, 0) },
-          uCarried: { value: 0.5 },
+          uCarried: { value: 1 },
           uReached: { value: 0.5 },
           uMoveOpacity: { value: 0.5 },
           uShowMoves: { value: 1 },

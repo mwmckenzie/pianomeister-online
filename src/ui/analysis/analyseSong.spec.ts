@@ -89,7 +89,7 @@ it('keeps nothing of a take deleted meanwhile', async () => {
   const takes = takesOf(2)
   await db.takes.put(takes[1] as Take)
   await analyseSong(host, takes, CONTEXT, OPTIONS)
-  expect((await db.analyses.toArray()).map((a) => a.takeId)).toEqual(['t1'])
+  expect((await db.takeAnalyses.toArray()).map((a) => a.takeId)).toEqual(['t1'])
 })
 
 it('an analysis that cannot line a loop up leaves the stored take as it was, byte for byte', async () => {

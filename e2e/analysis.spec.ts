@@ -101,14 +101,14 @@ test('@analysis the debug page shows the measures of the takes, and keeps them',
   await expect(page.getByTestId('analysis-all')).toContainText('Left after right, ms25.0')
 
   // Kept beside the takes: the same again needs no working out, and leaves the rows alone.
-  const rows = await readStore<StoredAnalysis>(page, 'analyses')
+  const rows = await readStore<StoredAnalysis>(page, 'takeAnalyses')
   expect(rows.map((r) => [r.takeId, r.songId, r.loops.length]).sort()).toEqual([
     ['both', SONG_IDS.minuet, 4],
     ['calibrated', SONG_IDS.minuet, 3],
     ['right', SONG_IDS.minuet, 6],
   ])
   await analyse(page)
-  expect(await readStore(page, 'analyses')).toEqual(rows)
+  expect(await readStore(page, 'takeAnalyses')).toEqual(rows)
   expect(errors).toEqual([])
 })
 

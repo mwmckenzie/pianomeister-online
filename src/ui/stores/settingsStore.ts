@@ -52,7 +52,7 @@ import type { Binding } from '@/core/commands/Binding'
 import type { CommandId } from '@/core/commands/CommandId'
 import { formatBinding } from '@/core/commands/formatBinding'
 import { metaKeyLabel } from '@/core/commands/metaKeyLabel'
-import { effectiveBindings } from '@/core/commands/shortcutBindings'
+import { commandById, effectiveBindings, takenDefaults } from '@/core/commands/shortcutBindings'
 import type { ShortcutEdit } from '@/core/commands/ShortcutEdit'
 import type { ShortcutOverrides } from '@/core/commands/ShortcutOverrides'
 import {
@@ -348,6 +348,13 @@ export const useSettingsStore = defineStore('settings', () => {
   function shortcutLabel(id: CommandId): string {
     const first = bindings.value.get(id)?.[0]
     return first === undefined ? '' : keyLabel(first)
+  }
+
+  /** Why a command lacks a default key ("M is used by Play / pause"), or "" (decision 88). */
+  function takenLabel(id: CommandId): string {
+    return takenDefaults(shortcuts.value, bindings.value, id)
+      .map(({ binding, by }) => `${keyLabel(binding)} is used by ${commandById(by).label}`)
+      .join(' · ')
   }
 
   /**
@@ -780,5 +787,6 @@ export const useSettingsStore = defineStore('settings', () => {
     restoreShortcuts,
     keyLabel,
     shortcutLabel,
+    takenLabel,
   }
 })

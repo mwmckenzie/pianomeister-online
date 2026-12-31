@@ -152,7 +152,7 @@ export const DEFAULT_LOOK_VALUES: Readonly<Partial<Record<SettingKey, unknown>>>
   'handCages.borderWidth': 0.08,
   'handCages.borderGlow': 0.15,
   'handCages.cornerRadius': 0.08,
-  'handCages.carried': 0.5,
+  'handCages.carried': 1,
   'handCages.rightStripeA': '#FAC400',
   'handCages.rightStripeB': '#141414',
   'handCages.rightStripeAOpacity': 1,

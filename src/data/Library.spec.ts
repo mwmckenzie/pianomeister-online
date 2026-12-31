@@ -480,9 +480,9 @@ describe('Library', () => {
         times: [],
         loops: [],
       }
-      await db.analyses.put(row)
+      await db.takeAnalyses.put(row)
       await library.deleteUpload('song', { withPracticeData: true })
-      expect([await db.takes.count(), await db.analyses.count()]).toEqual([0, 0])
+      expect([await db.takes.count(), await db.takeAnalyses.count()]).toEqual([0, 0])
       await db.takes.put(makeTake({ id: 'other' }))
       expect(await restore(without, 'replace')).toEqual([])
     })

@@ -34,7 +34,7 @@ async function seed(profileId: string, prefix: string): Promise<void> {
   await db.sessions.bulkPut([...data.sessions])
   await db.playRecords.bulkPut([...data.playRecords])
   await db.takes.put(makeTake({ id: `${prefix}r1`, profileId }))
-  await db.analyses.put({
+  await db.takeAnalyses.put({
     takeId: `${prefix}r1`,
     profileId,
     songId: 'song',
@@ -77,7 +77,7 @@ describe('Profiles', () => {
       db.playRecords,
       db.handAssignments,
       db.takes,
-      db.analyses,
+      db.takeAnalyses,
     ]
     for (const table of tables) {
       const rows: { profileId: string }[] = await table.toArray()

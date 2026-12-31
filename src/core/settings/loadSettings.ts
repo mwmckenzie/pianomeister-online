@@ -6,6 +6,7 @@ import type { ShortcutOverrides } from '../commands/ShortcutOverrides'
 import { EMPTY_LOOKS } from '../looks/EMPTY_LOOKS'
 import type { LooksState } from '../looks/LooksState'
 import { readLooks } from '../looks/readLooks'
+import { FULL_CARRIED, OLD_CARRIED } from '../looks/withFullRestCages'
 import { EMPTY_STAGES } from '../stages/EMPTY_STAGES'
 import type { StagesState } from '../stages/StagesState'
 import { coerceSetting } from './coerceSetting'
@@ -21,7 +22,7 @@ import { defaultValue, settingDefinition } from './settingValues'
 import { V16_LOOK_DEFAULTS } from './V16_LOOK_DEFAULTS'
 
 /** Bump on every schema change and add a migration from the previous version. */
-export const SETTINGS_VERSION = 18
+export const SETTINGS_VERSION = 19
 
 /** The first version that stored shortcut overrides (brief decision 88). */
 const SHORTCUTS_SINCE = 5
@@ -195,9 +196,17 @@ const MIGRATIONS: Record<number, (settings: Raw) => Raw> = {
   // hold every key; a look written before may lack some, and it was drawn with the old default,
   // so that's written in.
   16: (settings) => withOldLookDefaults(settings),
-  // v18 (milestone 18): You play becomes the hands practised, and whether the song leaves them
-  // silent, which it always did. None practised either hand and silenced nothing.
+  // v18 (fix(m10)): a resting hand's cage keeps its full strength. "Carried bars" at the old
+  // default becomes the new one; any other value was chosen, and stays (so does a pinned one:
+  // see loadSettings).
   17: (settings) => {
+    const handCages = isRecord(settings.handCages) ? settings.handCages : {}
+    if (handCages.carried !== OLD_CARRIED) return settings
+    return { ...settings, handCages: { ...handCages, carried: FULL_CARRIED } }
+  },
+  // v19 (milestone 18): You play becomes the hands practised, and whether the song leaves them
+  // silent, which it always did. None practised either hand and silenced nothing.
+  18: (settings) => {
     if (!isRecord(settings.midi)) return settings
     const { youPlay, ...midi } = settings.midi
     if (youPlay === undefined) return settings
@@ -222,19 +231,20 @@ function withOldLookDefaults(settings: Raw): Raw {
 }
 
 /**
- * The version whose shape a store has. Milestone 18's builds before it was renumbered stored
- * their You play step as v17, without fix(m9)'s: those are v16 to the steps here (v18's then
- * finds nothing left to do). Told by the hands practised, which no other v17 store has.
+ * The version whose shape a store has. Milestone 18's builds before it was renumbered, twice,
+ * stored their You play step as v17, without fix(m9)'s, then as v18, without fix(m10)'s: to the
+ * steps here those are one version older (v19's then finds nothing left to do). Told by the hands
+ * practised, which no other v17 or v18 store has.
  */
 export function storedVersion(raw: unknown): number | null {
   if (!isRecord(raw) || typeof raw.version !== 'number') return null
   const { settings, version } = raw
   const early =
-    version === 17 &&
+    (version === 17 || version === 18) &&
     isRecord(settings) &&
     isRecord(settings.midi) &&
     settings.midi.practising !== undefined
-  return early ? 16 : version
+  return early ? version - 1 : version
 }
 
 /** Max pixel ratio's default before v14. */
@@ -384,6 +394,13 @@ export function loadSettings(raw: unknown, device: DeviceClass = 'desktop'): Pla
       defaultValue(key, device),
     )
   }
+  // Pinning "Carried bars" for all looks was a choice, even at the old default (v18), and what's
+  // on screen is written into the pins once the looks are read: so the screen keeps the pin.
+  const pinned =
+    (storedVersion(raw) ?? SETTINGS_VERSION) < 18
+      ? loadLooks(raw).pins?.['handCages.carried']
+      : undefined
+  if (pinned !== undefined) out.handCages = { ...out.handCages, carried: pinned }
   const settings = out as unknown as PlayerSettings
   // Limits that depend on other settings (black height vs thickness, press depths; the cages'
   // minimum width vs the comfortable span).

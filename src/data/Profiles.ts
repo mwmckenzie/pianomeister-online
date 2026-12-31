@@ -67,7 +67,7 @@ export class Profiles {
         db.sessions,
         db.playRecords,
         db.takes,
-        db.analyses,
+        db.takeAnalyses,
         db.handAssignments,
         db.appState,
         db.playlists,
@@ -98,7 +98,7 @@ export async function clearProfileData(db: PianoMeisterDb, profileId: string): P
     .where('[profileId+songId]')
     .between([profileId, Dexie.minKey], [profileId, Dexie.maxKey])
     .delete()
-  await db.analyses.where('profileId').equals(profileId).delete()
+  await db.takeAnalyses.where('profileId').equals(profileId).delete()
   await db.handAssignments
     .where('[profileId+songId]')
     .between([profileId, Dexie.minKey], [profileId, Dexie.maxKey])

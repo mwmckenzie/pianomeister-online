@@ -7,7 +7,7 @@ export interface Command {
   readonly label: string
   /** One line for the cheat sheet. */
   readonly description: string
-  /** Up to two default bindings; none means mouse only until the user adds one. */
+  /** One or two default bindings. A default gives way to a user's own binding (decision 88). */
   readonly keys: readonly Binding[]
   readonly scope: CommandScope
   /** Listed but not rebindable (Esc closes dialogs; it's reserved). */

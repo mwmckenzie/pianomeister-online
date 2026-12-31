@@ -12,6 +12,7 @@ import {
   loadSettings,
   loadShortcuts,
   loadStages,
+  migrateLookValues,
   SETTINGS_VERSION,
   storedSettings,
   storedVersion,
@@ -427,6 +428,16 @@ describe('loadSettings', () => {
     expect(loadLooks(raw).saved[0]?.values['handCages.style']).toBe('byBar')
   })
 
+  it('migrates v17 to v18: only "Carried bars" at the old 50 % becomes 100 %', () => {
+    const carried = (value: number, version = 17) =>
+      loadSettings({ version, settings: { handCages: { carried: value } } }).handCages.carried
+    expect(DEFAULT_SETTINGS.handCages.carried).toBe(1)
+    expect([0, 0.3, 0.5, 0.55, 1].map((value) => carried(value))).toEqual([0, 0.3, 1, 0.55, 1])
+    // Set to 50 % since: chosen.
+    expect(carried(0.5, 18)).toBe(0.5)
+    expect(migrateLookValues({ 'handCages.carried': 0.5 }, 17)).toEqual({ 'handCages.carried': 1 })
+  })
+
   it('migrates saved looks and look files from v8', () => {
     const look = captureLook(DEFAULT_SETTINGS, 'look-1', 'Lifted')
     const { 'notes.whiteHeadHeight': _w, ...rest } = look.values
@@ -561,9 +572,9 @@ describe('settings v15 (milestone 11 Phase 3b)', () => {
   })
 })
 
-describe('v18: You play becomes the hands practised and their silencing (milestone 18)', () => {
+describe('v19: You play becomes the hands practised and their silencing (milestone 18)', () => {
   const midi = (youPlay: unknown) =>
-    loadSettings({ version: 17, settings: { midi: { youPlay, inputOffset: 50 } } }).midi
+    loadSettings({ version: 18, settings: { midi: { youPlay, inputOffset: 50 } } }).midi
 
   it.each([
     ['none', 'both', false],
@@ -580,7 +591,7 @@ describe('v18: You play becomes the hands practised and their silencing (milesto
   })
 })
 
-describe('a v16 store through v17 (fix(m9)) and v18 (milestone 18) in one go', () => {
+describe('a v16 store through v17 (fix(m9)), v18 (fix(m10)) and v19 (milestone 18) in one go', () => {
   const v16 = {
     version: 16,
     settings: {
@@ -605,7 +616,7 @@ describe('a v16 store through v17 (fix(m9)) and v18 (milestone 18) in one go', (
     expect(settings.camera.tiltDeg).toBe(60)
   })
 
-  it('v18: You play becomes the hands practised, silenced', () => {
+  it('v19: You play becomes the hands practised, silenced', () => {
     const { midi } = loadSettings(v16)
     expect(midi).toMatchObject({ practising: 'right', silencePlayed: true, inputOffset: 50 })
     expect(midi).not.toHaveProperty('youPlay')
@@ -620,7 +631,7 @@ describe('a v16 store through v17 (fix(m9)) and v18 (milestone 18) in one go', (
   it('stored at the new version, it reads back the same', () => {
     const settings = loadSettings(v16)
     const raw = JSON.parse(JSON.stringify(storedSettings(settings, {}, loadLooks(v16))))
-    expect(raw.version).toBe(18)
+    expect(raw.version).toBe(19)
     expect(loadSettings(raw)).toEqual(settings)
   })
 
@@ -635,6 +646,22 @@ describe('a v16 store through v17 (fix(m9)) and v18 (milestone 18) in one go', (
     const live = { version: 17, settings: { midi: { youPlay: 'left' } } }
     expect(storedVersion(live)).toBe(17)
     expect(loadSettings(live).lines.nowGlow).toBe(DEFAULT_SETTINGS.lines.nowGlow)
+    expect(loadSettings(live).midi).toMatchObject({ practising: 'left', silencePlayed: true })
+  })
+
+  it("a v18 store from milestone 18's builds: v18's step runs, its hands stay", () => {
+    const midi = { practising: 'left', silencePlayed: true, inputOffset: 50 }
+    const early = { version: 18, settings: { midi, handCages: { carried: 0.5 } } }
+    expect(storedVersion(early)).toBe(17)
+    expect(loadSettings(early).midi).toMatchObject(midi)
+    expect(loadSettings(early).handCages.carried).toBe(1)
+    // The live site's v18 store had that step: 50 % there was chosen since.
+    const live = {
+      version: 18,
+      settings: { midi: { youPlay: 'left' }, handCages: { carried: 0.5 } },
+    }
+    expect(storedVersion(live)).toBe(18)
+    expect(loadSettings(live).handCages.carried).toBe(0.5)
     expect(loadSettings(live).midi).toMatchObject({ practising: 'left', silencePlayed: true })
   })
 })
