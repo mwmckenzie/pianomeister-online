@@ -9,6 +9,8 @@ export interface ReportRequest {
   readonly song: Song
   /** A letter per note of the song (R, L, -), as they are now. */
   readonly hands: string
+  /** They were detected or set by the player, not taken from the file's channels. */
+  readonly handsKnown: boolean
   readonly override: MeterOverride | null
   /** Without their input: the analyses have all that's needed of it. */
   readonly takes: readonly PassageTake[]

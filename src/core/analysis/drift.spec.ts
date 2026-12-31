@@ -182,6 +182,7 @@ describe("a time through that can't be lined up", () => {
 
     const { passage } = reportSong({
       song: CANON,
+      handsKnown: true,
       takes: [take],
       analyses: [again],
       rules: RULES,

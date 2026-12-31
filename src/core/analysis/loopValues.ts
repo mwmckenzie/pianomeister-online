@@ -12,6 +12,8 @@ export function loopValues(loop: LoopFigures): MeasureValues {
     tempoDrift: loop.tempo?.drift ?? null,
     loudness: loop.loudness?.middle ?? null,
     loudnessSpread: loop.loudness?.spread ?? null,
+    loudnessRight: loop.loudnessByHand.right?.spread ?? null,
+    loudnessLeft: loop.loudnessByHand.left?.spread ?? null,
     together: loop.together?.middle ?? null,
     togetherSpread: loop.together?.spread ?? null,
     chords: loop.chords?.middle ?? null,

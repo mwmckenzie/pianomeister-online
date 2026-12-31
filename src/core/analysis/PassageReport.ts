@@ -1,5 +1,6 @@
 import type { BarFigures } from './BarFigures'
 import type { Lens } from './Lens'
+import type { LoudnessBars } from './LoudnessBars'
 import type { NoteFigures } from './NoteFigures'
 import type { Passage } from './Passage'
 import type { PeriodSide } from './PeriodSide'
@@ -50,6 +51,8 @@ export interface PassageReport {
     }[]
     readonly middle: { readonly x: readonly number[]; readonly percent: readonly number[] }
   }
+  /** How loud each bar was, hand by hand where the hands are known. */
+  readonly loudness: LoudnessBars
   /** Where the hands play together: how long after the right hand the left one landed. */
   readonly together: { readonly x: readonly number[]; readonly ms: readonly number[] }
   /** The last loops' pedal: where it was down, and where it came up. */

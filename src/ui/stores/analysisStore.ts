@@ -64,7 +64,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
 
   /** The active profile's takes of a song, each with its analysis as the song's hands and bars are now. */
   async function analysed(songId: string) {
-    const { song, handOf, override } = await library.openSong(songId)
+    const { entry, song, handOf, override } = await library.openSong(songId)
     const hands = song.notes
       .map((n) => ({ right: 'R', left: 'L', none: '-' })[handOf(n) ?? 'none'])
       .join('')
@@ -87,7 +87,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
       const analysis = byTake.get(take.id)
       return analysis === undefined ? [] : [{ take, analysis }]
     })
-    return { song, hands, override, pairs }
+    return { song, hands, handsKnown: entry.hands.source !== 'default', override, pairs }
   }
 
   const counting = new Set<string>()
@@ -121,11 +121,12 @@ export const useAnalysisStore = defineStore('analysis', () => {
    * all worked out in the worker, never while a song plays.
    */
   async function report(songId: string, passage: string | null): Promise<SongReport> {
-    const { song, hands, override, pairs } = await analysed(songId)
+    const { song, hands, handsKnown, override, pairs } = await analysed(songId)
     await idle()
     return worker.report({
       song,
       hands,
+      handsKnown,
       override,
       takes: pairs.map(({ take: t }) => ({
         id: t.id,

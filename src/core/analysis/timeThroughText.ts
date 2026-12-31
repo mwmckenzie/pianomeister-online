@@ -1,12 +1,10 @@
 import { ENOUGH } from './ENOUGH'
+import { isJump } from './isJump'
 import type { ReportCell } from './ReportCell'
+import { STEP } from './STEP'
 
 /** Closer to the song's time than this is on time, ms. */
 const ON_TIME_MS = 50
-/** Ending this much away from where it started is worth telling at any rate, ms. */
-const MOVED_MS = 500
-/** A change of offset this early in the time through is the start settling. */
-const SETTLING_SHARE = 0.25
 /** Ending this close to how far a player can be followed, the figure may be too small, ms. */
 const NEAR_LIMIT_MS = 500
 const KEPT = 'then kept to the tempo'
@@ -26,13 +24,13 @@ export function timeThroughText(
     return { start, drift: startMs > 0 ? 'then caught up' : 'then eased back to the song' }
   if (Math.abs(drift) < ENOUGH.steadyPercent) {
     // Over a long passage even a small rate, or one slip, adds up: say where it came from.
-    if (step === null || Math.abs(endMs - startMs) < MOVED_MS) return { start, drift: KEPT }
+    if (step === null || Math.abs(endMs - startMs) < STEP.movedMs) return { start, drift: KEPT }
     const moved = step.afterMs - step.beforeMs
-    if (Math.abs(moved) < MOVED_MS) return { start, drift: KEPT }
-    if (step.at <= SETTLING_SHARE) {
+    if (Math.abs(moved) < STEP.movedMs) return { start, drift: KEPT }
+    if (step.at <= STEP.settlingShare) {
       return { start, drift: `settled ${placeOf(step.afterMs)}, ${KEPT}` }
     }
-    if (step.sudden) {
+    if (isJump(step)) {
       const by = lengthOf(moved)
       const jump = moved < 0 ? `jumped ${by} ahead` : `fell ${by} behind`
       return { start, drift: `${jump} at bar ${step.bar}, ${KEPT}` }

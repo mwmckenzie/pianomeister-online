@@ -1,3 +1,4 @@
+import type { Hand } from '../hands/Hand'
 import type { AnalysisRules } from './AnalysisRules'
 import type { AnalysisSong } from './AnalysisSong'
 import { chordSpreads } from './chordSpreads'
@@ -17,6 +18,8 @@ export function measureLoop(
   rules: AnalysisRules,
 ): LoopFigures {
   const loudness = figureOf(loop.velocity)
+  const ofHand = (hand: Hand) =>
+    figureOf(loop.velocity.filter((_, i) => song.notes[loop.notes[i] as number]?.hand === hand))
   const { ups, upMs, downShare, sounding } = loop.pedal
   return {
     tempoPercent: loop.tempoPercent,
@@ -29,6 +32,7 @@ export function measureLoop(
       softest: Math.min(...loop.velocity),
       loudest: Math.max(...loop.velocity),
     },
+    loudnessByHand: { right: ofHand('right'), left: ofHand('left') },
     shape: figureOf(loudnessAgainstSong(loop, song) ?? []),
     together: figureOf(handsTogether(loop, song).map((t) => t.leftAfterMs)),
     chords: figureOf(chordSpreads(loop, song).map((c) => c.spreadMs)),

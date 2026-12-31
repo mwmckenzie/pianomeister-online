@@ -29,7 +29,7 @@ export function reportSong(input: ReportInput): SongReport {
     const passage = passageOfTake(own[0] as PassageTake)
     if (key === input.passage) {
       opened = {
-        ...reportPassage(key, passage, sessions, song, rules, holdLimitMs),
+        ...reportPassage(key, passage, sessions, song, rules, holdLimitMs, input.handsKnown),
         bookmarkId: own[own.length - 1]?.bookmarkId ?? null,
       }
     }

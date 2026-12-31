@@ -31,6 +31,8 @@ export function measureGroup(loops: readonly LoopFigures[]): GroupFigures | null
     tempoDrift: middle((l) => l.tempo?.drift),
     loudness: middle((l) => l.loudness?.middle),
     loudnessSpread: middle((l) => l.loudness?.spread),
+    loudnessRight: middle((l) => l.loudnessByHand.right?.spread),
+    loudnessLeft: middle((l) => l.loudnessByHand.left?.spread),
     shapeSpread: middle((l) => l.shape?.spread),
     together: middle((l) => l.together?.middle),
     togetherSpread: middle((l) => l.together?.spread),

@@ -9,7 +9,6 @@ interface LensInfo {
   readonly unit: string
   /** ± for a spread. */
   readonly sign: '±' | ''
-  readonly caption: string
 }
 
 /** What each lens of the passage page shows (milestone 18, round 1). */
@@ -20,8 +19,6 @@ export const LENS_INFO: Readonly<Record<Lens, LensInfo>> = {
     name: 'attack spread',
     unit: 'ms',
     sign: '±',
-    caption:
-      'Each dot is one press; the white line is the middle one. Dim dots are from earlier sessions.',
   },
   release: {
     label: 'Release',
@@ -29,8 +26,6 @@ export const LENS_INFO: Readonly<Record<Lens, LensInfo>> = {
     name: 'release',
     unit: 'ms',
     sign: '',
-    caption:
-      'Each dot is when you let go. Hollow: early while the pedal held the sound. The grey band counts as in time.',
   },
   tempo: {
     label: 'Tempo',
@@ -38,8 +33,6 @@ export const LENS_INFO: Readonly<Record<Lens, LensInfo>> = {
     name: 'tempo evenness',
     unit: '%',
     sign: '±',
-    caption:
-      'Your tempo from beat to beat, against the song at your tempo %. Thin: each loop. Thick: the middle.',
   },
   pedal: {
     label: 'Pedal',
@@ -47,7 +40,6 @@ export const LENS_INFO: Readonly<Record<Lens, LensInfo>> = {
     name: 'pedal changes a loop',
     unit: '',
     sign: '',
-    caption: 'Each row is a loop; green is pedal down, a white dot is where it came up.',
   },
   loudness: {
     label: 'Loudness',
@@ -55,7 +47,6 @@ export const LENS_INFO: Readonly<Record<Lens, LensInfo>> = {
     name: 'loudness evenness',
     unit: '',
     sign: '±',
-    caption: 'How hard each press was, 1 to 127.',
   },
   together: {
     label: 'Hands together',
@@ -63,7 +54,6 @@ export const LENS_INFO: Readonly<Record<Lens, LensInfo>> = {
     name: 'hands together',
     unit: 'ms',
     sign: '±',
-    caption: 'Where the hands play together: how long after the right hand the left one lands.',
   },
   chords: {
     label: 'Chords',
@@ -71,6 +61,5 @@ export const LENS_INFO: Readonly<Record<Lens, LensInfo>> = {
     name: 'chord spread',
     unit: 'ms',
     sign: '',
-    caption: 'Each row is one loop’s chord: how far apart its notes went down.',
   },
 }

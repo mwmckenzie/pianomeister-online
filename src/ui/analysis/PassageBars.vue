@@ -10,8 +10,13 @@ import type { ReportNote } from '@/core/analysis/ReportNote'
 
 import { ANALYSIS_COLOURS as C } from './ANALYSIS_COLOURS'
 import { divergeColour } from './divergeColour'
+import ChartKey from './ChartKey.vue'
 import { fitTexts } from './fitTexts'
+import { lensWords } from './lensWords'
+import { loudnessRange } from './loudnessRange'
+import type { LoudnessView } from './LoudnessView'
 import { mixColour } from './mixColour'
+import { partLook } from './partLook'
 import { signedMs } from './signedMs'
 import { textWidth } from './textWidth'
 import { timingLabel } from './timingLabel'
@@ -21,13 +26,15 @@ import { useMenuColours } from './useMenuColours'
 /**
  * A passage's bars and notes, coloured by a lens, with the presses under them (milestone 18,
  * round 1's mockups): notes as a small piano roll, each bar's figures above it, and one dot a press
- * below. Long passages scroll sideways: a beat never gets narrower than a dot needs.
+ * below, with what the chart says in words around it. Long passages scroll sideways: a beat never gets narrower than a dot needs.
  */
 const props = defineProps<{
   readonly report: PassageReport
   readonly lens: Lens
   readonly width: number
   readonly phone: boolean
+  /** What the loudness chart shows. */
+  readonly loudnessView: LoudnessView
 }>()
 
 // Wide enough for a signed label: "−400 ms".
@@ -75,6 +82,11 @@ const labelled = computed(() => {
 /** A label's line, px. */
 const LABEL_H = 13
 
+const loudness = computed(() => props.report.loudness)
+const partOf = (hand: ReportNote['hand']) =>
+  loudness.value.parts.find((part) => part === null || part === hand) ?? null
+const lookOf = (hand: ReportNote['hand']) => partLook(partOf(hand))
+
 const loudRange = computed(() => {
   const values = props.report.noteFigures.flatMap((f) => (f.loudness ? [f.loudness.middle] : []))
   return values.length === 0 ? [60, 110] : [Math.min(...values), Math.max(...values)]
@@ -94,8 +106,12 @@ function fill(note: ReportNote): string {
     case 'loudness': {
       if (!f?.loudness) return 'transparent'
       const [lo, hi] = loudRange.value as [number, number]
-      // Neutral, dim to bright white: blue beside Attack could read as early (Matt, round 5).
-      return mixColour('#3a4252', '#ffffff', (f.loudness.middle - lo) / Math.max(1, hi - lo))
+      const loud = (f.loudness.middle - lo) / Math.max(1, hi - lo)
+      const look = lookOf(note.hand)
+      // The hand's colour, dim to full; neutral where the hands aren't told apart.
+      return look.letter === ''
+        ? mixColour('#3a4252', '#ffffff', loud)
+        : mixColour('#1a2030', look.colour, 0.25 + 0.75 * loud)
     }
     case 'release':
       if (!f?.release) return 'transparent'
@@ -109,7 +125,7 @@ function fill(note: ReportNote): string {
 }
 
 // The panel under the notes.
-const PH = computed(() => (props.phone ? 120 : 150))
+const PH = computed(() => (props.phone ? 150 : 190))
 /** The least a chart of early and late shows to either side, ms; 0 for a lens without one. */
 const least = computed(
   () => ({ attack: 200, release: 400, together: 80 })[props.lens as string] ?? 0,
@@ -127,8 +143,21 @@ const py = (v: number) => {
   const { lo, hi } = range.value
   return top.value + ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * PH.value
 }
-const vy = (v: number) =>
-  top.value + PH.value - ((Math.max(40, Math.min(127, v)) - 40) / 87) * PH.value
+const every = computed(() => props.loudnessView === 'every')
+/** The loudness scale fits what is drawn; of the single presses, most. */
+const vRange = computed(() => {
+  if (every.value) return loudnessRange(props.report.presses.velocity, true)
+  const { typical, loops } = loudness.value
+  return loudnessRange(
+    props.loudnessView === 'typical'
+      ? typical.flatMap((t) => [t.low, t.high])
+      : loops.flatMap((l) => l.bars.map((b) => b.middle)),
+  )
+})
+const vy = (v: number) => {
+  const { lo, hi } = vRange.value
+  return top.value + PH.value - ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * PH.value
+}
 /** The tempo's scale, in tens of a percent: to the lines, but for the few wildest beats. */
 const tempoRange = computed(() => {
   const beats = props.report.tempo.loops.flatMap((l) => l.percent)
@@ -154,6 +183,7 @@ interface Dot {
   readonly recent: boolean
   /** Beyond the chart: −1 above it (early), 1 below. */
   readonly off: -1 | 0 | 1
+  readonly diamond?: boolean
 }
 const offSide = (v: number) => (isOff(v) ? (v < 0 ? -1 : 1) : 0)
 const dots = computed((): Dot[] => {
@@ -164,6 +194,7 @@ const dots = computed((): Dot[] => {
     count.set(note, n)
     return n
   }
+  if (props.lens === 'loudness' && !every.value) return []
   if (props.lens === 'attack' || props.lens === 'release' || props.lens === 'loudness') {
     return p.note.flatMap((index, i): Dot[] => {
       const note = noteOf.value.get(index)
@@ -184,16 +215,11 @@ const dots = computed((): Dot[] => {
         ]
       }
       if (props.lens === 'loudness') {
-        return [
-          {
-            x: at,
-            y: vy(p.velocity[i] as number),
-            colour: '#dfe4ee',
-            hollow: false,
-            recent,
-            off: 0,
-          },
-        ]
+        const v = p.velocity[i] as number
+        const { lo, hi } = vRange.value
+        const { colour, diamond } = lookOf(note.hand)
+        const off = v < lo ? 1 : v > hi ? -1 : 0
+        return [{ x: at, y: vy(v), colour, hollow: false, recent, off, diamond }]
       }
       const v = p.release[i]
       const kind = p.releaseKind[i]
@@ -219,7 +245,88 @@ const dots = computed((): Dot[] => {
   return []
 })
 
-const offCount = computed(() => dots.value.filter((d) => d.off !== 0).length)
+const words = computed(() =>
+  lensWords(
+    props.lens,
+    props.report,
+    props.loudnessView,
+    dots.value.some((d) => d.off !== 0),
+    props.report.notes.some((n) => fill(n) === 'transparent'),
+  ),
+)
+
+/** A line through the bars' middles, broken where a bar has nothing to show. */
+interface LoudLine {
+  readonly path: string
+  readonly points: readonly (readonly [number, number])[]
+  readonly band: string
+  readonly colour: string
+  readonly dash: string
+  readonly recent: boolean
+}
+type BarValue = { readonly bar: number; readonly middle: number; low?: number; high?: number }
+/** Half the width of a band with no bar beside it, px. */
+const LONE = 9
+function loudLine(values: readonly BarValue[], part: 'left' | 'right' | null, recent: boolean) {
+  const byBarNumber = new Map(values.map((v) => [v.bar, v]))
+  const runs: { x: number; middle: number; low: number; high: number }[][] = [[]]
+  for (const b of props.report.bars) {
+    const v = byBarNumber.get(b.bar)
+    if (v === undefined) {
+      runs.push([])
+      continue
+    }
+    runs[runs.length - 1]?.push({
+      x: x(b.x + b.beats / 2),
+      middle: vy(v.middle),
+      low: vy(v.low ?? v.middle),
+      high: vy(v.high ?? v.middle),
+    })
+  }
+  const { colour, dash } = partLook(part)
+  const at = (px: number, py: number) => `${px.toFixed(1)},${py.toFixed(1)}`
+  const line: LoudLine = {
+    path: runs.flatMap((run) => run.map((p, i) => `${i ? 'L' : 'M'}${at(p.x, p.middle)}`)).join(''),
+    points: runs.flat().map((p) => [p.x, p.middle] as const),
+    band: runs
+      .filter((run) => run.length > 0)
+      .map((run) => {
+        const [only] = run
+        const wide =
+          run.length === 1 && only !== undefined
+            ? [
+                { ...only, x: only.x - LONE },
+                { ...only, x: only.x + LONE },
+              ]
+            : run
+        const above = wide.map((p) => at(p.x, p.high))
+        const below = [...wide].reverse().map((p) => at(p.x, p.low))
+        return `M${[...above, ...below].join('L')}Z`
+      })
+      .join(''),
+    colour,
+    dash,
+    recent,
+  }
+  return line
+}
+const loudLines = computed((): readonly LoudLine[] => {
+  if (props.lens !== 'loudness' || every.value) return []
+  const { parts, typical, loops } = loudness.value
+  if (props.loudnessView === 'typical') {
+    return parts.map((part) =>
+      loudLine(
+        typical.filter((t) => t.part === part),
+        part,
+        true,
+      ),
+    )
+  }
+  // The last session's on top.
+  return [...loops]
+    .sort((a, b) => Number(a.recent) - Number(b.recent))
+    .map((l) => loudLine(l.bars, l.part, l.recent))
+})
 
 const ticks = computed(() => {
   if (props.lens === 'together') {
@@ -232,16 +339,8 @@ const ticks = computed(() => {
   return notes.value.flatMap((n) => {
     const f = byNote.value.get(n.index)
     const figure =
-      props.lens === 'attack'
-        ? f?.attack
-        : props.lens === 'release'
-          ? f?.release
-          : props.lens === 'loudness'
-            ? f?.loudness
-            : null
-    if (!figure) return []
-    const at = props.lens === 'loudness' ? vy(figure.middle) : py(figure.middle)
-    return [{ x: x(n.x) + 5, y: at, half: 7 }]
+      props.lens === 'attack' ? f?.attack : props.lens === 'release' ? f?.release : null
+    return figure ? [{ x: x(n.x) + 5, y: py(figure.middle), half: 7 }] : []
   })
 })
 
@@ -261,6 +360,8 @@ const tempoPath = (line: { x: readonly number[]; percent: readonly number[] }) =
     .join('')
 
 const RP = computed(() => Math.max(5, Math.min(9, 190 / Math.max(1, props.report.pedal.length))))
+/** The newest on top. */
+const pedalRows = computed(() => [...props.report.pedal].reverse())
 const chordRows = computed(() => props.report.chord?.rows ?? [])
 const chordMax = computed(() => Math.max(60, ...chordRows.value.flat()))
 const cx = (ms: number) => x(0) + (ms / chordMax.value) * Math.min(420, W.value - 10)
@@ -274,13 +375,14 @@ const panelH = computed(() =>
       : PH.value,
 )
 const H = computed(() => top.value + panelH.value + 24)
-/** Signed, so the chart reads without its caption (Matt, round 4): −100 ms, on time, +100 ms. */
+/** Signed, so the axis reads by itself (Matt, round 4): −100 ms, on time, +100 ms. */
 function axisLabel(ms: number): string {
   if (ms === 0)
     return { release: 'in time', together: 'together' }[props.lens as string] ?? 'on time'
   return signedMs(ms)
 }
 type Wordings = readonly string[]
+const NOT_ENOUGH: Wordings = ['not enough to measure', 'not enough', '–']
 /** The bar's figures in the lens and a quieter second line, each from its longest wording on. */
 function barTexts(bar: number): readonly [Wordings, Wordings] {
   const f = byBar.value.get(bar)
@@ -292,7 +394,7 @@ function barTexts(bar: number): readonly [Wordings, Wordings] {
     return [[`${share} loops`, share], f.pedalChanged > 0 ? ['pedal changed'] : []]
   }
   if (props.lens === 'chords') {
-    if (f.chords === null) return [['no chords', '–'], []]
+    if (f.chords === null) return [['no chords'], []]
     const ms = `${Math.round(f.chords.middle)} ms`
     return [[`${ms} apart`, ms], []]
   }
@@ -308,7 +410,17 @@ function barTexts(bar: number): readonly [Wordings, Wordings] {
       [`${f.together.count} pairs`],
     ]
   }
-  if (!f.enough) return [['not enough to measure', 'not enough', '–'], []]
+  if (props.lens === 'loudness') {
+    const own = loudness.value.typical.filter((t) => t.bar === bar)
+    const [first = [], second = []] = own.map(({ part, low, middle, high }): Wordings => {
+      const { letter } = partLook(part)
+      const value = `${letter === '' ? '' : `${letter} `}${Math.round(middle)}`
+      return [`${value} ±${Math.round((high - low) / 2)}`, value]
+    })
+    if (own.length > 0) return [first, second]
+    return [NOT_ENOUGH, []]
+  }
+  if (!f.enough) return [NOT_ENOUGH, []]
   if (props.lens === 'tempo') {
     if (f.tempo === null) return [[], notPlayed]
     const d = f.tempo.middle - 100
@@ -317,11 +429,6 @@ function barTexts(bar: number): readonly [Wordings, Wordings] {
     const text = same ? 'as the song' : `${size} ${d > 0 ? 'faster' : 'slower'}`
     const short = same ? '0%' : `${d > 0 ? '+' : '−'}${size}`
     return [[`${text}, ±${f.tempo.spread.toFixed(0)}%`, text, short], notPlayed]
-  }
-  if (props.lens === 'loudness') {
-    if (f.loudness === null) return [[], notPlayed]
-    const middle = `${Math.round(f.loudness.middle)}`
-    return [[`${middle}, ±${Math.round(f.loudness.spread)}`, middle], notPlayed]
   }
   const release = props.lens === 'release'
   const figure = release ? f.release : f.attack
@@ -353,7 +460,11 @@ const barNarrow = computed(() => Math.min(...props.report.bars.map(barWidth)) < 
 
 /** Narrow bars have their number on a row of its own, over the figure. */
 const stacked = computed(() => props.phone || barNarrow.value)
-const headH = computed(() => (barNarrow.value && !props.phone ? 50 : 34))
+/** The second line is a hand's on Loudness: there it's kept on a phone too. */
+const twoLines = computed(
+  () => !props.phone || (props.lens === 'loudness' && loudness.value.parts.length > 1),
+)
+const headH = computed(() => (stacked.value && twoLines.value ? 50 : 34))
 const HEAD = { pad: 7, figure: 12, second: 10.5 }
 const headers = computed(() => {
   const { bars } = props.report
@@ -366,7 +477,7 @@ const headers = computed(() => {
       (text) => textWidth(text, size),
     )
   const figures = fit(0, props.phone ? HEAD.second : HEAD.figure)
-  const seconds = props.phone ? [] : fit(1, HEAD.second)
+  const seconds = twoLines.value ? fit(1, HEAD.second) : []
   return bars.map((b, i) => ({
     ...b,
     figure: figures[i] ?? '',
@@ -378,6 +489,7 @@ const headers = computed(() => {
 </script>
 
 <template>
+  <p class="what" data-testid="chart-what">{{ words.what }}</p>
   <div class="scroller" data-testid="passage-bars" :data-lens="lens">
     <svg
       :width="svgWidth"
@@ -408,7 +520,14 @@ const headers = computed(() => {
           >
             {{ b.figure }}
           </text>
-          <text v-if="b.second" :x="x(b.x) + HEAD.pad" :y="-headH + 37" class="b3">
+          <text
+            v-if="b.second"
+            :x="x(b.x) + HEAD.pad"
+            :y="-headH + 37"
+            class="b3"
+            :class="{ ph: phone }"
+            data-testid="bar-second"
+          >
             {{ b.second }}
           </text>
         </template>
@@ -429,6 +548,7 @@ const headers = computed(() => {
             y="-12"
             text-anchor="end"
             class="b3"
+            data-testid="bar-second"
           >
             {{ b.second }}
           </text>
@@ -454,7 +574,7 @@ const headers = computed(() => {
         :height="Math.max(2, ROW - 2)"
         rx="3"
         :fill="fill(n)"
-        :stroke="fill(n) === 'transparent' ? '#59637a' : 'none'"
+        :stroke="fill(n) === 'transparent' ? C.outline : 'none'"
         stroke-width="1"
         data-testid="lens-note"
         :data-fill="fill(n)"
@@ -489,9 +609,36 @@ const headers = computed(() => {
         </text>
       </template>
       <template v-if="lens === 'loudness'">
-        <g v-for="a in [60, 80, 100, 120]" :key="a">
+        <g v-for="a in vRange.ticks" :key="a">
           <line :x1="L" :x2="svgWidth - 8" :y1="vy(a)" :y2="vy(a)" class="grid" />
           <text :x="L - 4" :y="vy(a) + 4" text-anchor="end" class="ax">{{ a }}</text>
+        </g>
+        <text :x="L - 4" :y="top - 13" text-anchor="end" class="ax">loud</text>
+        <text :x="L - 4" :y="top + PH + 19" text-anchor="end" class="ax">soft</text>
+        <g
+          v-for="(l, i) in loudLines"
+          :key="`l${i}`"
+          :opacity="l.recent ? 1 : 0.38"
+          data-testid="loud-line"
+        >
+          <path v-if="loudnessView === 'typical'" :d="l.band" :fill="l.colour" opacity="0.24" />
+          <path
+            :d="l.path"
+            fill="none"
+            :stroke="l.colour"
+            :stroke-width="l.recent ? 2 : 1.4"
+            :stroke-dasharray="l.dash"
+          />
+          <template v-if="l.recent || l.points.length === 1">
+            <circle
+              v-for="[cxAt, cyAt] in l.points"
+              :key="cxAt"
+              :cx="cxAt"
+              :cy="cyAt"
+              r="3"
+              :fill="l.colour"
+            />
+          </template>
         </g>
       </template>
       <template v-if="lens === 'tempo'">
@@ -509,7 +656,7 @@ const headers = computed(() => {
         <path :d="tempoPath(report.tempo.middle)" class="thick" data-testid="tempo-middle" />
       </template>
       <template v-if="lens === 'pedal'">
-        <g v-for="(r, i) in report.pedal" :key="i">
+        <g v-for="(r, i) in pedalRows" :key="i">
           <rect
             v-for="(s, j) in r.down"
             :key="j"
@@ -529,10 +676,10 @@ const headers = computed(() => {
           />
         </g>
         <template v-if="report.pedal.length > 0">
-          <text :x="L - 4" :y="top + 8" text-anchor="end" class="ax">loop 1</text>
-          <text :x="L - 4" :y="top + panelH" text-anchor="end" class="ax">
-            {{ report.pedal.length }}
+          <text :x="L - 4" :y="top + 8" text-anchor="end" class="ax">
+            loop {{ pedalRows.length }}
           </text>
+          <text :x="L - 4" :y="top + panelH" text-anchor="end" class="ax">1</text>
         </template>
       </template>
       <template v-if="lens === 'chords' && report.chord">
@@ -561,8 +708,15 @@ const headers = computed(() => {
         </g>
       </template>
       <template v-for="(d, i) in dots" :key="`d${i}`">
+        <path
+          v-if="d.off === 0 && d.diamond"
+          :d="`M${d.x},${d.y - 3.4}l3.4,3.4l-3.4,3.4l-3.4,-3.4z`"
+          :fill="d.colour"
+          :opacity="d.recent ? 0.95 : 0.45"
+          data-testid="press-dot"
+        />
         <circle
-          v-if="d.off === 0"
+          v-else-if="d.off === 0"
           :cx="d.x"
           :cy="d.y"
           :r="phone ? 2 : 2.6"
@@ -591,10 +745,7 @@ const headers = computed(() => {
       />
     </svg>
   </div>
-  <p v-if="offCount > 0" class="off" data-testid="off-chart">
-    {{ offCount === 1 ? '1 press is' : `${offCount} presses are` }} too far off for this scale: an
-    arrowhead at the edge.
-  </p>
+  <ChartKey :items="words.key" :better="words.better" data-testid="chart-key" />
 </template>
 
 <style scoped>
@@ -605,10 +756,11 @@ const headers = computed(() => {
 .lens {
   display: block;
 }
-.off {
-  margin: -8px 0 0;
-  color: var(--text-3);
-  font-size: 12px;
+.what {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
 }
 .bar {
   fill: rgb(255 255 255 / 5%);

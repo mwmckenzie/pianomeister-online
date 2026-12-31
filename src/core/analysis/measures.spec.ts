@@ -307,6 +307,24 @@ describe('loudness', () => {
     expect(shape).toBeNull()
   })
 
+  it('is even hand by hand: a loud melody over a soft accompaniment is no unevenness', () => {
+    const both = songOf(
+      Array.from({ length: 16 }, (_, i): Written[] => [
+        [i, 72 + (i % 8), 'R'],
+        [i, 48 + (i % 8), 'L'],
+      ]).flat(),
+    )
+    const { loops } = analyse(
+      both,
+      (n) => ({ velocity: n.hand === 'right' ? 100 + (n.bar % 2) * 4 : 60 }),
+      { practising: 'both' },
+    )
+    const { loudness, loudnessByHand } = only(both, loops)
+    expect(loudness?.spread).toBeGreaterThan(15)
+    expect(loudnessByHand.right?.spread).toBe(2)
+    expect(loudnessByHand.left?.spread).toBe(0)
+  })
+
   it("is compared with the song's shape, wherever its middle is", () => {
     const swell = (i: number) => 60 + (i < 8 ? i : 16 - i) * 5
     const song = songOf(

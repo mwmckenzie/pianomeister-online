@@ -8,6 +8,13 @@ export const ANALYSIS_COLOURS = {
   late: '#d0853f',
   middle: '#59637a',
   neutral: '#4a546b',
+  /** A note without a figure. */
+  outline: '#59637a',
   faint: '#333c50',
   earlier: '#a7b0c6',
+  /** Presses that belong to no hand in particular. */
+  press: '#dfe4ee',
+  /** The hands on Loudness, clear of early and late (Matt, round 8). */
+  right: '#38a892',
+  left: '#a07be8',
 } as const

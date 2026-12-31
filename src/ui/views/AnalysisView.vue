@@ -11,7 +11,14 @@ import { timeThroughText } from '@/core/analysis/timeThroughText'
 import { barsLabel } from '@/core/analysis/barsLabel'
 import { bookmarkInBrackets } from '@/core/analysis/bookmarkInBrackets'
 import { handsLabel } from '@/core/analysis/handsLabel'
+import { howToRead } from '../analysis/howToRead'
+import { inPhrases } from '../analysis/inPhrases'
+import { jumpsText } from '../analysis/jumpsText'
+import { sessionsKey } from '../analysis/sessionsKey'
+import ChartKey from '../analysis/ChartKey.vue'
 import { leftOut } from '../analysis/leftOut'
+import { lensMeasures } from '../analysis/lensMeasures'
+import type { LoudnessView } from '../analysis/LoudnessView'
 import { LENS_INFO } from '../analysis/LENS_INFO'
 import { measureText } from '../analysis/measureText'
 import type { OverTimeKind } from '../analysis/OverTimeKind'
@@ -55,8 +62,9 @@ const now = ref(Date.now())
 let asked = 0
 watch(
   [songId, passageKey],
-  async ([id, key]) => {
+  async ([id, key], [before]) => {
     const ask = ++asked
+    if (id !== before) report.value = null
     loading.value = true
     failed.value = ''
     try {
@@ -87,10 +95,14 @@ const songTitle = computed(
 const waiting = computed(
   () =>
     loading.value &&
-    (report.value === null || (passageKey.value !== null && report.value.passage === null)),
+    (report.value === null || (passageKey.value !== null && passage.value === null)),
 )
 const passages = computed(() => report.value?.passages ?? [])
-const passage = computed(() => (passageKey.value === null ? null : (report.value?.passage ?? null)))
+/** Only the one asked for: the report of the passage before it stays until the new one is there. */
+const passage = computed(() => {
+  const found = report.value?.passage ?? null
+  return found?.key === passageKey.value ? found : null
+})
 /** Two passages of the same bars: the hands tell them apart, and only then are they named. */
 const sameBars = (p: PassageSummary) =>
   passages.value.filter((q) => barsLabel(q.passage.loop) === barsLabel(p.passage.loop)).length > 1
@@ -138,35 +150,42 @@ const lensOptions = computed(() =>
   (passage.value?.lenses ?? []).map((value) => ({ value, label: LENS_INFO[value].label })),
 )
 const info = computed(() => LENS_INFO[lens.value])
+/** The last session that counts, whose figures the headline has. */
+const headed = computed(() => {
+  const p = passage.value
+  return p === null || p.compare.last === null ? null : (p.sessions[p.compare.last] ?? null)
+})
 const headline = computed(() => {
   const p = passage.value
-  if (p === null || p.compare.last === null) return null
-  const last = p.sessions[p.compare.last]
-  const value = last?.values[info.value.measure]
-  if (last === undefined || value === null || value === undefined) return null
-  const before = p.compare.before === null ? undefined : p.sessions[p.compare.before]
-  const was = before?.values[info.value.measure]
-  return {
-    value: measureText(value, info.value.unit, info.value.sign),
-    tempo: Math.round(last.tempoPercent),
-    when: sessionName(last.at, p.sessions),
-    before:
-      before !== undefined && was !== null && was !== undefined
-        ? `${measureText(was, info.value.unit, info.value.sign)} at ${Math.round(before.tempoPercent)}% on ${sessionName(before.at, p.sessions)}`
-        : null,
-  }
+  const last = headed.value
+  if (p === null || last === null) return []
+  return lensMeasures(lens.value, p).flatMap(({ key, name }) => {
+    const value = last.values[key]
+    if (value === null) return []
+    return [{ key, name, value: measureText(value, info.value.unit, info.value.sign) }]
+  })
 })
+const headedBy = computed(() => {
+  const p = passage.value
+  const last = headed.value
+  if (p === null || last === null || headline.value.length === 0) return null
+  return `Figures of ${sessionName(last.at, p.sessions)}, at ${Math.round(last.tempoPercent)}%.`
+})
+const loudnessView = ref<LoudnessView>('typical')
+const LOUDNESS_VIEWS = [
+  { value: 'typical', label: 'Typical' },
+  { value: 'every', label: 'Every press' },
+  { value: 'each', label: 'Each time through' },
+] as const
+const reading = computed(() =>
+  passage.value === null
+    ? []
+    : howToRead(lens.value, passage.value, loudnessView.value, !phone.value),
+)
 const notCompared = computed(() => (passage.value === null ? null : leftOut(passage.value)))
 const sessionsWithLoops = computed(() => passage.value?.sessions.filter((s) => s.kept > 0) ?? [])
 const fewSessions = computed(() => sessionsWithLoops.value.length < 2)
 const loopWord = computed(() => (passage.value?.phrases ? 'phrases' : 'loops'))
-const lastWhen = computed(() => {
-  const s = passage.value?.sessions
-  const last = s?.[s.length - 1]
-  if (last === undefined) return ''
-  const when = whenLabel(last.at, now.value)
-  return when === 'Today' || when === 'Yesterday' ? when.toLowerCase() : when
-})
 const more = ref(false)
 const FIRST: readonly (readonly [OverTimeKind, string])[] = [
   ['line', ''],
@@ -174,10 +193,14 @@ const FIRST: readonly (readonly [OverTimeKind, string])[] = [
   ['holds', 'The tempo it holds at, by attack spread'],
 ]
 const lineTitle = computed(() => {
-  const name = info.value.name
+  // "Pedal changes a loop", but not "… a loop loop by loop".
+  const name = info.value.name.replace(/ a loop$/, '')
   const capital = name.charAt(0).toUpperCase() + name.slice(1)
-  const sessions = passage.value?.sessions.filter((s) => s.values[info.value.measure] !== null)
-  return `${capital} ${(sessions?.length ?? 0) < 3 ? 'loop by loop' : 'over time'}`
+  const p = passage.value
+  const measures = p === null ? [] : lensMeasures(lens.value, p)
+  const sessions = p?.sessions.filter((s) => measures.some((m) => s.values[m.key] !== null))
+  const by = (sessions?.length ?? 0) < 3 ? 'loop by loop' : 'over time'
+  return inPhrases(`${capital} ${by}`, p?.phrases ?? false)
 })
 const MORE = computed((): readonly (readonly [OverTimeKind, string])[] => [
   [
@@ -188,7 +211,7 @@ const MORE = computed((): readonly (readonly [OverTimeKind, string])[] => [
   ],
   ['pernote', 'Attack note by note, then and now'],
   ['holdline', 'The tempo it holds at over time, by attack spread'],
-  ['below', 'Loops measured and not'],
+  ['below', inPhrases('Loops measured and not', passage.value?.phrases ?? false)],
   ['small', 'Every measure over time'],
 ])
 
@@ -213,6 +236,12 @@ function countsOf(s: { kept: number; below: number; unclear: number }): string {
   return parts.join(', ')
 }
 const recentSessions = computed(() => [...(passage.value?.sessions ?? [])].reverse().slice(0, 8))
+const squares = computed(() =>
+  sessionsKey(
+    recentSessions.value.flatMap((s) => s.cells),
+    passage.value?.phrases ?? false,
+  ),
+)
 const cellOpacity = (spread: number | null) =>
   spread === null ? 0.4 : Math.max(0.25, 1.1 - spread / 90)
 
@@ -325,23 +354,6 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
             <p v-if="phone" class="ph-sub">
               {{ songTitle }}<template v-if="handsShown"> · {{ handsShown }}</template>
             </p>
-            <p class="figures" data-testid="analysis-headline">
-              <template v-if="headline">
-                <b>{{ headline.value }}</b> {{ info.name }} at <b>{{ headline.tempo }}%</b>
-                <span data-testid="headline-when">on {{ headline.when }}</span>
-                <span v-if="headline.before">· {{ headline.before }}</span>
-              </template>
-              <span class="grow" />
-              <span>
-                {{ passage.kept }} {{ loopWord
-                }}<template v-if="!phone">
-                  in {{ sessionsWithLoops.length }}
-                  {{ sessionsWithLoops.length === 1 ? 'session' : 'sessions' }}, last
-                  {{ lastWhen }}</template
-                >
-              </span>
-            </p>
-            <p v-if="notCompared" class="cap" data-testid="analysis-left-out">{{ notCompared }}</p>
             <div
               v-if="phone"
               ref="lensRow"
@@ -356,17 +368,57 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
                 data-testid="analysis-lens"
               />
             </div>
-            <PassageBars :report="passage" :lens="lens" :width="width" :phone="phone" />
-            <p class="cap">
-              {{ info.caption }}
-              <template v-if="lens === 'pedal' && !passage.pedalMarks">
-                This song has no pedal marks to compare with.</template
+            <div class="head">
+              <p v-if="headline.length > 0" class="figures" data-testid="analysis-headline">
+                <span v-for="h in headline" :key="h.key">
+                  <b>{{ h.value }}</b>
+                  {{
+                    lens === 'attack'
+                      ? 'Against the song: how close you were to the set tempo. Lower is better.'
+                      : h.name
+                  }}
+                </span>
+              </p>
+              <p v-if="headedBy || notCompared" class="cap">
+                <span v-if="headedBy" data-testid="headline-when">{{ headedBy }}</span>
+                {{ ' ' }}
+                <span v-if="notCompared" data-testid="analysis-left-out">{{ notCompared }}</span>
+              </p>
+              <p
+                v-if="lens === 'attack' && headed?.cause?.kind === 'pace'"
+                class="cap"
+                data-testid="mostly-pace"
               >
-              <template v-if="lens === 'loudness' && !passage.loudnessShape">
-                This song has no loudness marks, so there is nothing to compare its shape
-                with.</template
+                Mostly pace: you played faster or slower than the tempo you set.
+                <button class="link" @click="lens = 'tempo'">See Tempo.</button>
+              </p>
+              <p
+                v-else-if="lens === 'attack' && headed?.cause?.kind === 'jumps'"
+                class="cap"
+                data-testid="mostly-jumps"
               >
-            </p>
+                {{ jumpsText(headed.cause) }}
+              </p>
+            </div>
+            <SegmentedControl
+              v-if="lens === 'loudness'"
+              v-model="loudnessView"
+              class="views"
+              :options="LOUDNESS_VIEWS"
+              label="Loudness as"
+              data-testid="loudness-view"
+            />
+            <PassageBars
+              :report="passage"
+              :lens="lens"
+              :loudness-view="loudnessView"
+              :width="width"
+              :phone="phone"
+            />
+            <section class="reading" data-testid="how-to-read">
+              <h2 class="section-caps">How to read this</h2>
+              <p v-for="text in reading" :key="text">{{ text }}</p>
+            </section>
             <p v-if="fewSessions" class="note" data-testid="analysis-few">
               Only {{ passage.kept }} {{ loopWord }} so far. Comparisons appear from the second
               session, lines over time from the third.
@@ -377,9 +429,7 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
                 <OverTimeView
                   :kind="kind"
                   :report="passage"
-                  :measure="info.measure"
-                  :unit="info.unit"
-                  :sign="info.sign"
+                  :lens="lens"
                   :width="tileWidth"
                   :phone="phone"
                 />
@@ -391,9 +441,7 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
                 <OverTimeView
                   :kind="kind"
                   :report="passage"
-                  :measure="info.measure"
-                  :unit="info.unit"
-                  :sign="info.sign"
+                  :lens="lens"
                   :width="kind === 'small' && !phone ? width - 16 : halfWidth"
                   :phone="phone"
                 />
@@ -449,6 +497,7 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
                 </span>
                 <span class="r">{{ countsOf(s) }}</span>
               </div>
+              <ChartKey :items="squares" data-testid="sessions-key" />
             </section>
           </template>
         </div>
@@ -486,19 +535,43 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
 .grow {
   flex: 1;
 }
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 .figures {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 5px;
+  gap: 4px 32px;
   margin: 0;
   color: var(--text-2);
   font-size: 14px;
 }
 .figures b {
+  margin-right: 2px;
   color: var(--text-1);
   font-weight: 500;
   font-size: 20px;
+}
+.views {
+  align-self: flex-start;
+}
+.reading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 860px;
+}
+.reading h2 {
+  margin: 0 0 2px;
+}
+.reading p {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.5;
 }
 .lens-scroll {
   overflow-x: auto;
@@ -527,9 +600,22 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
   flex-wrap: nowrap;
 }
 .cap {
-  margin: -8px 0 0;
-  color: var(--text-3);
-  font-size: 12px;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+/* A word in a sentence, with room around it for a finger. */
+.link {
+  margin: -10px -6px;
+  padding: 10px 6px;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
 }
 .note {
   display: flex;

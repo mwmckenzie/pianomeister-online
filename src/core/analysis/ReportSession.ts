@@ -1,5 +1,6 @@
 import type { MeasureValues } from './MeasureValues'
 import type { ReportCell } from './ReportCell'
+import type { SpreadCause } from './SpreadCause'
 
 /** A session of a passage as the page shows it. */
 export interface ReportSession {
@@ -15,4 +16,6 @@ export interface ReportSession {
   readonly cells: readonly ReportCell[]
   /** Its middle loop's figures; with fewer than ENOUGH.loops measured, all null. */
   readonly values: MeasureValues
+  /** What most of its attack spread comes from, where that can be said. */
+  readonly cause: SpreadCause | null
 }

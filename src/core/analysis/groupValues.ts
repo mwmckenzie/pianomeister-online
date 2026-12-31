@@ -12,6 +12,8 @@ export function groupValues(group: GroupFigures): MeasureValues {
     tempoDrift: group.tempoDrift,
     loudness: group.loudness,
     loudnessSpread: group.loudnessSpread,
+    loudnessRight: group.loudnessRight,
+    loudnessLeft: group.loudnessLeft,
     together: group.together,
     togetherSpread: group.togetherSpread,
     chords: group.chords,

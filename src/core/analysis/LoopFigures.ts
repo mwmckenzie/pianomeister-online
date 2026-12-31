@@ -13,6 +13,8 @@ export interface LoopFigures {
   readonly tempo: LoopTempo | null
   /** Velocity, 1 to 127. */
   readonly loudness: (Figure & { readonly softest: number; readonly loudest: number }) | null
+  /** Hand by hand: the gap between melody and accompaniment is no unevenness. */
+  readonly loudnessByHand: { readonly right: Figure | null; readonly left: Figure | null }
   /** How far from the song's own shape, in velocity: only where the file has one. */
   readonly shape: Figure | null
   /** ms the left hand lands after the right. */

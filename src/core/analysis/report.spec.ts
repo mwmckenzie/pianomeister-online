@@ -130,6 +130,7 @@ function report(
     song,
     takes: done.map((d) => d.take),
     analyses: done.map((d) => d.analysis),
+    handsKnown: true,
     rules: RULES,
     gapMs: 30 * MINUTE,
     holdLimitMs: 50,
@@ -300,6 +301,36 @@ describe('a song report', () => {
       { bar: 1, x: 0, beats: 4 },
       { bar: 2, x: 4, beats: 4 },
     ])
+  })
+
+  it('tells the loudness of each hand apart, but not where the hands are not known', () => {
+    const practice = [
+      { id: 'a', startedAt: T0, times: 4, practising: 'both' as const },
+      { id: 'b', startedAt: T0 + DAY, times: 2, practising: 'both' as const },
+    ]
+    const passage = 'song|1-2|both'
+    const known = report(SONG, practice, { passage }).passage
+    expect(known?.loudness.parts).toEqual(['right', 'left'])
+    expect(known?.loudness.typical.map((t) => [t.part, t.bar])).toEqual([
+      ['right', 1],
+      ['right', 2],
+      ['left', 1],
+      ['left', 2],
+    ])
+    // A line per loop and hand; the last session's two loops stand out.
+    expect(known?.loudness.loops.length).toBe(12)
+    expect(known?.loudness.loops.filter((l) => l.recent).length).toBe(4)
+    expect(known?.loudness.loops[0]?.bars).toEqual([
+      { bar: 1, middle: 80 },
+      { bar: 2, middle: 80 },
+    ])
+    expect(known?.sessions[0]?.values).toMatchObject({ loudnessRight: 0, loudnessLeft: 0 })
+    const unknown = report(SONG, practice, { passage, handsKnown: false }).passage
+    expect(unknown?.loudness.parts).toEqual([null])
+    expect(unknown?.loudness.typical.length).toBe(2)
+    const right = report(SONG, [{ id: 'a', startedAt: T0 }], { passage: 'song|1-2|right' }).passage
+    expect(right?.loudness.parts).toEqual(['right'])
+    expect(right?.loudness.typical.length).toBe(2)
   })
 
   it('offers hands together practising both, and chords where they were played', () => {

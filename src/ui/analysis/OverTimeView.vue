@@ -1,14 +1,22 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import type { Lens } from '@/core/analysis/Lens'
 import type { MeasureId } from '@/core/analysis/MeasureId'
+import type { MeasureValues } from '@/core/analysis/MeasureValues'
 import type { PassageReport } from '@/core/analysis/PassageReport'
 
+import ChartKey from './ChartKey.vue'
+import { LENS_INFO } from './LENS_INFO'
+import { lensMeasures } from './lensMeasures'
 import { measureText } from './measureText'
 import { niceTop } from './niceTop'
 import type { OverTimeKind } from './OverTimeKind'
+import { overTimeWords } from './overTimeWords'
+import { partLook } from './partLook'
 import { sessionName } from './sessionName'
 import { signedMs } from './signedMs'
+import { textWidth } from './textWidth'
 import { timingRange } from './timingRange'
 import { useMenuColours } from './useMenuColours'
 
@@ -20,14 +28,18 @@ import { useMenuColours } from './useMenuColours'
 const props = defineProps<{
   readonly kind: OverTimeKind
   readonly report: PassageReport
-  readonly measure: MeasureId
-  readonly unit: string
-  readonly sign: '±' | ''
+  readonly lens: Lens
   readonly width: number
   readonly phone: boolean
 }>()
 
 const menu = useMenuColours()
+const info = computed(() => LENS_INFO[props.lens])
+const unit = computed(() => info.value.unit)
+const sign = computed(() => info.value.sign)
+/** Loudness has a line for each hand. */
+const measures = computed(() => lensMeasures(props.lens, props.report))
+const isMeasured = (values: MeasureValues) => measures.value.some((m) => values[m.key] !== null)
 /** Today's, in the Primary colour, as Home and Stats mark today. */
 const isToday = (at: number) => new Date(at).toDateString() === new Date().toDateString()
 const DAY_MONTH = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
@@ -41,7 +53,7 @@ const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digi
 
 const sessions = computed(() => props.report.sessions)
 const enough = computed(() =>
-  sessions.value.flatMap((s, i) => (s.values[props.measure] === null ? [] : [{ ...s, i }])),
+  sessions.value.flatMap((s, i) => (isMeasured(s.values) ? [{ ...s, i }] : [])),
 )
 /** Fewer than three sessions to draw: loop by loop. */
 const byLoop = computed(() => enough.value.length < 3)
@@ -58,30 +70,57 @@ const sessionLabel = (at: number, i: number) =>
   i === 0 || !sameDay.value ? DAY_TIME.format(at) : TIME.format(at)
 
 // The measure over time, with the tempo under it.
-const points = computed(() => {
-  if (!byLoop.value) {
-    const list = enough.value
-    const t0 = list[0]?.at ?? 0
-    const t1 = list[list.length - 1]?.at ?? 1
-    return list.map((s) => ({
-      x: X0 + 8 + ((s.at - t0) / Math.max(1, t1 - t0)) * (W.value - 16),
-      v: s.values[props.measure] as number,
-      session: s.i,
-      tempo: s.tempoPercent,
-    }))
-  }
-  const loops = props.report.loops.filter((l) => l.values[props.measure] !== null)
-  return loops.map((l, i) => ({
-    x: X0 + 8 + (i / Math.max(1, loops.length - 1)) * (W.value - 16),
-    v: l.values[props.measure] as number,
-    session: l.session,
-    tempo: l.tempoPercent,
-  }))
+/** Room beside the lines' ends for their last figures. */
+const beside = computed(() => {
+  const loops = props.report.loops.filter((l) => isMeasured(l.values))
+  const list = byLoop.value ? loops : enough.value
+  const texts = measures.value.map(({ key }) => {
+    const v = list.reduce<number | null>((found, l) => l.values[key] ?? found, null)
+    return v === null ? '' : measureText(v, unit.value, sign.value)
+  })
+  return Math.max(...texts.map((t) => Math.ceil(textWidth(t, 13)))) + 10
 })
-const vMax = computed(() => niceTop(Math.max(1, ...points.value.map((p) => p.v))))
-const vMin = computed(() => -niceTop(Math.max(0, ...points.value.map((p) => -p.v))) || 0)
+const lineEnd = computed(() => W.value - beside.value)
+const points = computed(() => {
+  const list = byLoop.value
+    ? props.report.loops.filter((l) => isMeasured(l.values))
+    : enough.value.map((s) => ({ ...s, session: s.i }))
+  const t0 = list[0]?.at ?? 0
+  const t1 = list[list.length - 1]?.at ?? 1
+  return list.map((l, i) => {
+    const share = byLoop.value
+      ? i / Math.max(1, list.length - 1)
+      : (l.at - t0) / Math.max(1, t1 - t0)
+    return {
+      x: X0 + 8 + share * (lineEnd.value - 8),
+      session: l.session,
+      tempo: l.tempoPercent,
+      values: l.values,
+    }
+  })
+})
+const lines = computed(() =>
+  measures.value.map(({ key, colour, dash }) => {
+    const own = points.value.flatMap((p) => {
+      const v = p.values[key]
+      return v === null ? [] : [{ x: p.x, v, session: p.session }]
+    })
+    // Session by session it's one line; loop by loop it breaks between sessions.
+    const parts = byLoop.value
+      ? [...new Set(own.map((p) => p.session))].map((s) => own.filter((p) => p.session === s))
+      : [own]
+    return { key, colour, dash, own, parts }
+  }),
+)
+const allValues = computed(() => lines.value.flatMap((l) => l.own.map((p) => p.v)))
+/** From 0 where every loop is early, as releases often are. */
+const vMax = computed(() => {
+  const isAllEarly = allValues.value.length > 0 && allValues.value.every((v) => v < 0)
+  return isAllEarly ? 0 : niceTop(Math.max(1, ...allValues.value))
+})
+const vMin = computed(() => -niceTop(Math.max(0, ...allValues.value.map((v) => -v))) || 0)
 const axisText = (v: number) =>
-  v === 0 ? `${props.sign}0` : measureText(Math.abs(v) >= 2 ? Math.round(v) : v, '', props.sign)
+  v === 0 ? `${sign.value}0` : measureText(Math.abs(v) >= 2 ? Math.round(v) : v, '', sign.value)
 const y1 = (v: number) => 116 - ((v - vMin.value) / Math.max(1e-9, vMax.value - vMin.value)) * 110
 const yAxis = computed(() => [vMin.value, (vMin.value + vMax.value) / 2, vMax.value])
 const tempi = computed(() => points.value.map((p) => p.tempo))
@@ -107,13 +146,17 @@ const tempoPath = computed(() =>
     }),
   ),
 )
-const lastPoint = computed(() => points.value[points.value.length - 1])
-/** Its value goes on the side the line doesn't come from. */
-const valueY = computed(() => {
-  const last = lastPoint.value
-  if (last === undefined) return 0
-  const before = groups.value[groups.value.length - 1]?.at(-2)
-  return y1(last.v) + (before !== undefined && before.v > last.v ? 19 : -10)
+const VALUE_H = 15
+/** Each line's last figure, beside its end: clear of the line and its dots. */
+const lastValues = computed(() => {
+  const ends = lines.value.flatMap(({ key, own }) => {
+    const last = own[own.length - 1]
+    return last === undefined ? [] : [{ key, x: last.x + 9, y: y1(last.v) + 4, v: last.v }]
+  })
+  const sorted = ends.sort((a, b) => a.y - b.y)
+  const [top, bottom] = sorted
+  const push = top && bottom ? Math.max(0, VALUE_H - (bottom.y - top.y)) / 2 : 0
+  return sorted.map((e, i) => ({ ...e, y: e.y + (i === 0 ? -push : push) }))
 })
 const firstAt = computed(() => enough.value[0]?.at ?? sessions.value[0]?.at ?? 0)
 const lastAt = computed(
@@ -135,10 +178,17 @@ const ROWS: readonly {
   { name: 'Attack spread', key: 'attackSpread', unit: 'ms', sign: '±' },
   { name: 'Release, early', key: 'release', unit: 'ms', sign: '' },
   { name: 'Tempo evenness', key: 'tempoVariation', unit: '%', sign: '±' },
-  { name: 'Loudness evenness', key: 'loudnessSpread', unit: '', sign: '±' },
 ]
+const loudnessRows = computed(() =>
+  lensMeasures('loudness', props.report).map(({ key }, i) => ({
+    name: `Loudness, ${partLook(props.report.loudness.parts[i] ?? null).name}`,
+    key,
+    unit: '',
+    sign: '±' as const,
+  })),
+)
 const rows = computed(() =>
-  ROWS.flatMap((r) => {
+  [...ROWS, ...loudnessRows.value].flatMap((r) => {
     const value = (s: typeof last.value) => {
       const v = s?.values[r.key]
       if (v === null || v === undefined) return null
@@ -153,11 +203,12 @@ const rows = computed(() =>
     return [{ ...r, l, b, t, max: niceTop(Math.max(l, b ?? 0, t ?? 0, 0.4) * 1.2) }]
   }),
 )
-const RX = 130
-const rx = (v: number, max: number) => RX + (v / max) * (props.width - RX - 74)
+/** The scales start past the longest name. */
+const RX = computed(() =>
+  Math.max(130, ...rows.value.map((r) => Math.ceil(textWidth(r.name, 12.5)) + 12)),
+)
+const rx = (v: number, max: number) => RX.value + (v / max) * (props.width - RX.value - 74)
 const nameOf = (s: { readonly at: number }) => sessionName(s.at, sessions.value)
-/** The last session is one that counts: a newer one with too few loops is left out. */
-const lastIsNewest = computed(() => props.report.compare.last === sessions.value.length - 1)
 
 // The tempo it holds at.
 const holds = computed(() => props.report.holds)
@@ -168,7 +219,7 @@ const hMax = computed(() =>
   niceTop(Math.max(100, holds.value.limitMs * 2, ...holds.value.tempi.flatMap((t) => t.spreads))),
 )
 const hy = (v: number) => 116 - (Math.min(hMax.value, v) / hMax.value) * 110
-/** The limit has its own label on its line: on the axis only where it's clear of the others. */
+/** The limit is in the key, its line often under the marks: on the axis where it's clear of the others. */
 const holdAxis = computed(() => {
   const { limitMs } = holds.value
   const clear = [0, hMax.value].every((a) => Math.abs(hy(a) - hy(limitMs)) >= 14)
@@ -275,17 +326,21 @@ const maxLoops = computed(() =>
 const by = (n: number) => (n / maxLoops.value) * 108
 
 // Every measure at once.
-const SMALL: readonly { readonly name: string; readonly key: MeasureId; readonly unit: string }[] =
-  [
-    { name: 'Attack spread', key: 'attackSpread', unit: 'ms' },
-    { name: 'Attack, middle', key: 'attack', unit: 'ms' },
-    { name: 'Release, middle', key: 'release', unit: 'ms' },
-    { name: 'Tempo evenness', key: 'tempoVariation', unit: '%' },
-    { name: 'Loudness evenness', key: 'loudnessSpread', unit: '' },
-  ]
-const cw = computed(() => (props.phone ? props.width : props.width / 5 - 12))
+const SMALL: readonly {
+  readonly name: string
+  readonly key: MeasureId
+  readonly unit: string
+  readonly sign: '±' | ''
+}[] = [
+  { name: 'Attack spread', key: 'attackSpread', unit: 'ms', sign: '±' },
+  { name: 'Attack, middle', key: 'attack', unit: 'ms', sign: '' },
+  { name: 'Release, middle', key: 'release', unit: 'ms', sign: '' },
+  { name: 'Tempo evenness', key: 'tempoVariation', unit: '%', sign: '±' },
+]
+const smallCount = computed(() => SMALL.length + loudnessRows.value.length)
+const cw = computed(() => (props.phone ? props.width : props.width / smallCount.value - 12))
 const small = computed(() =>
-  SMALL.flatMap(({ name, key, unit }) => {
+  [...SMALL, ...loudnessRows.value].flatMap(({ name, key, unit, sign }) => {
     const v = sessions.value.flatMap((s) =>
       s.values[key] === null ? [] : [s.values[key] as number],
     )
@@ -299,16 +354,60 @@ const small = computed(() =>
       x: 4 + (i / Math.max(1, v.length - 1)) * (cw.value - 12),
       y: y(q),
     }))
-    return [{ name, zero: y(0), d, end: measureText(end, unit), tip: d[d.length - 1] }]
+    return [{ name, zero: y(0), d, end: measureText(end, unit, sign), tip: d[d.length - 1] }]
   }),
 )
+
+const named = (s: typeof last.value) =>
+  s === null ? null : `${nameOf(s)}, ${Math.round(s.tempoPercent)}%`
+const words = computed(() =>
+  overTimeWords(props.kind, props.lens, props.report, {
+    byLoop: byLoop.value,
+    isBroken: byLoop.value && groups.value.length > 1,
+    last: named(last.value) ?? '',
+    before: named(before.value),
+    best: best.value === null ? null : nameOf(best.value),
+    sides: periodNames.value,
+    isInNotes: [perNote.value.some((p) => p.a !== null), perNote.value.some((p) => p.c !== null)],
+    isToday: isToday(sessions.value[sessions.value.length - 1]?.at ?? 0),
+  }),
+)
+/** A side of the comparison without a dot: said, as its key would have no mark in the chart. */
+const tooFew = computed(() =>
+  periodNames.value.filter((_, i) => perNote.value.every((p) => (i ? p.c : p.a) === null)),
+)
+/** Nothing drawn yet: the sentence and the key wait too, and this says why. */
+const emptyText = computed((): string | null => {
+  const word = props.report.phrases ? 'phrases' : 'loops'
+  const two = `Shows once there are two sessions of at least three ${word}.`
+  switch (props.kind) {
+    case 'line':
+      return allValues.value.length > 0 ? null : `Not measured in any of these ${word} yet.`
+    case 'best':
+      return rows.value.length > 0
+        ? null
+        : `Shows once there is a session of at least three ${word}.`
+    case 'period':
+    case 'pernote':
+      return periods.value === null ? two : null
+    case 'holdline':
+      return props.report.weeks >= 3 && holdLine.value.length > 1
+        ? null
+        : "Shows once you've practised this in three different weeks."
+    case 'small':
+      return small.value.length === 0 ? two : null
+    default:
+      return null
+  }
+})
 </script>
 
 <template>
   <div class="over-time" :data-testid="`over-time-${kind}`">
-    <p v-if="kind === 'line' && points.length === 0" class="empty">
-      Not measured in any of these {{ report.phrases ? 'phrases' : 'loops' }} yet.
-    </p>
+    <p v-if="emptyText !== null" class="empty">{{ emptyText }}</p>
+    <p v-else class="what">{{ words.what }}</p>
+
+    <template v-if="emptyText !== null" />
     <svg v-else-if="kind === 'line'" :width="width" height="206">
       <g v-for="a in yAxis" :key="a">
         <line :x1="X0" :x2="width - 8" :y1="y1(a)" :y2="y1(a)" class="grid" />
@@ -316,15 +415,32 @@ const small = computed(() =>
           {{ axisText(a) }}
         </text>
       </g>
-      <g v-for="(g, i) in groups" :key="i">
-        <path :d="line(g.map((p) => ({ x: p.x, y: y1(p.v) })))" class="ln" />
-        <circle v-for="(p, j) in g" :key="j" :cx="p.x" :cy="y1(p.v)" r="4" class="pt" />
-        <text v-if="byLoop && g[0]" :x="g[0].x" y="201" class="ax">
-          {{ sessionLabel(sessions[g[0].session]?.at ?? 0, i) }}
-        </text>
+      <g v-for="l in lines" :key="l.key" :data-measure="l.key">
+        <template v-for="(part, i) in l.parts" :key="i">
+          <path
+            :d="line(part.map((p) => ({ x: p.x, y: y1(p.v) })))"
+            class="ln"
+            :style="{ stroke: l.colour }"
+            :stroke-dasharray="l.dash"
+          />
+          <circle
+            v-for="(p, j) in part"
+            :key="j"
+            :cx="p.x"
+            :cy="y1(p.v)"
+            r="4"
+            class="pt"
+            :style="{ fill: l.colour }"
+          />
+        </template>
       </g>
-      <text v-if="lastPoint" :x="lastPoint.x" :y="valueY" text-anchor="end" class="val">
-        {{ measureText(lastPoint.v, unit, sign) }}
+      <template v-if="byLoop">
+        <text v-for="(g, i) in groups" :key="i" :x="g[0]?.x" y="201" class="ax">
+          {{ sessionLabel(sessions[g[0]?.session ?? 0]?.at ?? 0, i) }}
+        </text>
+      </template>
+      <text v-for="v in lastValues" :key="v.key" :x="v.x" :y="v.y" class="val">
+        {{ measureText(v.v, unit, sign) }}
       </text>
       <text x="0" y="136" class="ax">Tempo</text>
       <text
@@ -347,11 +463,7 @@ const small = computed(() =>
     </svg>
 
     <div v-else-if="kind === 'best'">
-      <p v-if="rows.length === 0" class="empty">
-        Shows once there is a session of at least three
-        {{ report.phrases ? 'phrases' : 'loops' }}.
-      </p>
-      <svg v-else :width="width" :height="rows.length * 42 + 2">
+      <svg :width="width" :height="rows.length * 42 + 2">
         <g v-for="(r, i) in rows" :key="r.name" :transform="`translate(0 ${i * 42 + 14})`">
           <text x="0" y="4" class="tx">{{ r.name }}</text>
           <line :x1="RX" :x2="rx(r.max, r.max)" y1="0" y2="0" class="grid" />
@@ -383,25 +495,9 @@ const small = computed(() =>
           </text>
         </g>
       </svg>
-      <p v-if="last" class="key" data-testid="best-key">
-        <i class="f" />{{ lastIsNewest ? 'last, ' : '' }}{{ nameOf(last) }},
-        {{ Math.round(last.tempoPercent) }}%
-        <template v-if="before">
-          <i class="h" />the one before, {{ nameOf(before) }},
-          {{ Math.round(before.tempoPercent) }}%
-        </template>
-        <template v-if="best">
-          <i class="d" />best at {{ Math.round(last.tempoPercent) }}% or faster,
-          {{ nameOf(best) }}
-        </template>
-        <template v-else>
-          <br />No earlier session at {{ Math.round(last.tempoPercent) }}% or faster, so no best to
-          compare with yet.
-        </template>
-      </p>
     </div>
 
-    <svg v-else-if="kind === 'holds'" :width="width" height="190">
+    <svg v-else-if="kind === 'holds'" :width="width" height="172">
       <rect
         :x="X0"
         :y="hy(holds.limitMs)"
@@ -416,9 +512,6 @@ const small = computed(() =>
         :y2="hy(holds.limitMs)"
         class="zero"
       />
-      <text :x="width - 16" :y="hy(holds.limitMs) - 5" text-anchor="end" class="ax">
-        limit ±{{ holds.limitMs }} ms
-      </text>
       <text v-for="a in holdAxis" :key="a" :x="X0 - 6" :y="hy(a) + 4" text-anchor="end" class="ax">
         ±{{ a }}
       </text>
@@ -450,9 +543,6 @@ const small = computed(() =>
           <tspan class="strong">{{ holds.at }}%</tspan>
         </template>
         <template v-else>Not within your limit yet, at any tempo</template>
-      </text>
-      <text x="0" y="184" class="ax">
-        The highest tempo where the middle loop is within your limit.
       </text>
     </svg>
 
@@ -493,11 +583,6 @@ const small = computed(() =>
           </g>
         </g>
       </svg>
-      <p v-if="periods" class="key">
-        <i class="g" />{{ periodNames[0] }} <i class="w" />{{ periodNames[1] }}<br />Bar: how far
-        the middle half of your presses reaches either side. Dot: the middle one.
-      </p>
-      <p v-else class="empty">Shows once there are two sessions of at least three loops.</p>
     </div>
 
     <div v-else-if="kind === 'pernote'">
@@ -526,15 +611,10 @@ const small = computed(() =>
           </text>
         </g>
       </svg>
-      <p v-if="periods" class="key">
-        <i class="h" />{{ periodNames[0] }} <i class="f" />{{ periodNames[1] }} · attack spread,
-        lower is steadier
-      </p>
-      <p v-else class="empty">Shows once there are two sessions of at least three loops.</p>
     </div>
 
     <div v-else-if="kind === 'holdline'">
-      <svg v-if="report.weeks >= 3 && holdLine.length > 1" :width="width" height="150">
+      <svg :width="width" height="150">
         <g v-for="a in [holdLo + 5, holdHi - 5]" :key="a">
           <line :x1="X0" :x2="width - 8" :y1="hly(a)" :y2="hly(a)" class="grid" />
           <text :x="X0 - 6" :y="hly(a) + 4" text-anchor="end" class="ax">{{ a }}%</text>
@@ -546,7 +626,6 @@ const small = computed(() =>
         </text>
         <text :x="width - 8" y="140" text-anchor="end" class="ax">this week</text>
       </svg>
-      <p v-else class="empty">Shows once you've practised this in three different weeks.</p>
     </div>
 
     <div v-else-if="kind === 'below'">
@@ -593,13 +672,9 @@ const small = computed(() =>
           </text>
         </template>
       </svg>
-      <p class="key"><i class="s" />measured <i class="o" />not measured</p>
     </div>
 
-    <p v-else-if="small.length === 0" class="empty">
-      Shows once there are two sessions of at least three loops.
-    </p>
-    <div v-else class="small" :class="{ phone }">
+    <div v-else class="small" :style="phone ? {} : { '--count': smallCount }">
       <div v-for="s in small" :key="s.name">
         <p>{{ s.name }}</p>
         <svg :width="cw" height="70">
@@ -610,6 +685,17 @@ const small = computed(() =>
         <b>{{ s.end }}</b>
       </div>
     </div>
+
+    <template v-if="emptyText === null">
+      <ChartKey :items="words.key" :better="words.better" :data-testid="`${kind}-key`" />
+      <p v-if="kind === 'pernote' && tooFew.length > 0" class="aside">
+        {{ tooFew.join(' and ') }}: no note pressed often enough to tell.
+      </p>
+      <p v-if="kind === 'best' && last && !best" class="aside">
+        No earlier session at {{ Math.round(last.tempoPercent) }}% or faster, so no best to compare
+        with yet.
+      </p>
+    </template>
   </div>
 </template>
 
@@ -672,56 +758,22 @@ svg {
   color: var(--text-2);
   font-size: 13px;
 }
-.key {
-  margin: 4px 0 0;
+.what {
+  margin: 0 0 8px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.aside {
+  margin: 0;
   color: var(--text-3);
-  font-size: 11.5px;
-  line-height: 1.6;
-}
-.key i {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin: 0 5px 0 8px;
-  border-radius: 50%;
-}
-.key i:first-child {
-  margin-left: 0;
-}
-.f,
-.s {
-  background: var(--secondary);
-}
-/* The later period, where position means early or late: white, not a colour (Matt, round 5). */
-.w {
-  background: #e8ecf4;
-}
-.g {
-  background: #7d88a1;
-}
-.h {
-  border: 1.8px solid #a7b0c6;
-}
-.key .d {
-  border: 1.5px solid #fff;
-  border-radius: 0;
-  rotate: 45deg;
-  scale: 0.85;
-}
-.key .s,
-.key .o {
-  border-radius: 2px;
-}
-.o {
-  border: 1px solid #a7b0c6;
+  font-size: 12px;
 }
 .small {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  /* One under the other on a phone. */
+  grid-template-columns: repeat(var(--count, 1), minmax(0, 1fr));
   gap: 12px;
-}
-.small.phone {
-  grid-template-columns: minmax(0, 1fr);
 }
 .small p {
   margin: 0 0 4px;

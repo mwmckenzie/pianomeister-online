@@ -6,6 +6,8 @@ import type { TakeAnalysis } from './TakeAnalysis'
 /** What a song's report is worked out from. */
 export interface ReportInput {
   readonly song: AnalysisSong
+  /** Whose hands are whose was detected or set by the player, not taken from the file's channels. */
+  readonly handsKnown: boolean
   readonly takes: readonly PassageTake[]
   readonly analyses: readonly TakeAnalysis[]
   readonly rules: AnalysisRules

@@ -18,6 +18,9 @@ export interface GroupFigures {
   readonly tempoDrift: number | null
   readonly loudness: number | null
   readonly loudnessSpread: number | null
+  /** Of each hand alone. */
+  readonly loudnessRight: number | null
+  readonly loudnessLeft: number | null
   /** How far the middle half of the notes is from the song's shape, where the file has one. */
   readonly shapeSpread: number | null
   readonly together: number | null

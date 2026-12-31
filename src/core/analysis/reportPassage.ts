@@ -1,6 +1,7 @@
 import type { LoopRange } from '../transport/LoopRange'
 import type { AnalysisRules } from './AnalysisRules'
 import type { AnalysisNote, AnalysisSong } from './AnalysisSong'
+import { causeOfSpread } from './causeOfSpread'
 import { chordSpreads } from './chordSpreads'
 import { ENOUGH } from './ENOUGH'
 import { groupValues } from './groupValues'
@@ -12,6 +13,7 @@ import type { LoopAnalysis } from './LoopAnalysis'
 import type { LoopFigures } from './LoopFigures'
 import { loopValues } from './loopValues'
 import { loudnessAgainstSong } from './loudnessAgainstSong'
+import { measureLoudness } from './measureLoudness'
 import type { MeasureValues } from './MeasureValues'
 import { measureBars } from './measureBars'
 import { measureGroup } from './measureGroup'
@@ -40,6 +42,8 @@ const NOTHING: MeasureValues = {
   tempoDrift: null,
   loudness: null,
   loudnessSpread: null,
+  loudnessRight: null,
+  loudnessLeft: null,
   together: null,
   togetherSpread: null,
   chords: null,
@@ -62,6 +66,7 @@ export function reportPassage(
   song: AnalysisSong,
   rules: AnalysisRules,
   holdLimitMs: number,
+  handsKnown: boolean,
 ): PassageReport {
   const range: LoopRange = passage.loop ?? {
     startBar: song.barMap.firstBar,
@@ -108,6 +113,14 @@ export function reportPassage(
         }
       }),
       values: group === null ? NOTHING : groupValues(group),
+      cause:
+        group === null
+          ? null
+          : causeOfSpread(
+              own.map((k) => k.loop),
+              song,
+              holdLimitMs,
+            ),
     }
   })
   const reportLoops: ReportLoop[] = kept.map((k) => ({
@@ -316,6 +329,9 @@ export function reportPassage(
   }
   const weeks = new Set(kept.map((k) => Math.floor((lastAt - k.at) / REPORT.weekMs))).size
 
+  const barFigures = measureBars(loops, song, range, passage.hands, rules)
+  const newest = new Set(kept.filter((k) => k.session === lastSession).map((k) => k.loop))
+
   return {
     key,
     passage,
@@ -330,7 +346,7 @@ export function reportPassage(
     sessions: reportSessions,
     loops: reportLoops,
     compare: { last, before, best },
-    barFigures: measureBars(loops, song, range, passage.hands, rules),
+    barFigures,
     noteFigures: measureNotes(loops, song, range, passage.hands, rules),
     presses: press,
     tempo: {
@@ -346,6 +362,15 @@ export function reportPassage(
         percent: middle.map(([, values]) => quantile(values, 0.5)),
       },
     },
+    loudness: measureLoudness(
+      loops,
+      recentLoops,
+      newest,
+      song,
+      passage.hands,
+      handsKnown,
+      barFigures,
+    ),
     together: { x: together.map((t) => xOf(t.sec)), ms: together.map((t) => t.leftAfterMs) },
     pedal,
     chord,

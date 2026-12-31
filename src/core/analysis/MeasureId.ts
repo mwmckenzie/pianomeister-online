@@ -8,6 +8,8 @@ export type MeasureId =
   | 'tempoDrift'
   | 'loudness'
   | 'loudnessSpread'
+  | 'loudnessRight'
+  | 'loudnessLeft'
   | 'together'
   | 'togetherSpread'
   | 'chords'

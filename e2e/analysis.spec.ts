@@ -163,8 +163,13 @@ test('@analysis a song lists its passages; a passage shows its bars, notes and p
   await rows.nth(0).click()
   const bars = page.getByTestId('passage-bars')
   await expect(bars).toHaveAttribute('data-lens', 'attack')
-  await expect(page.getByTestId('analysis-headline')).toContainText('attack spread at 80%')
-  await expect(page.getByTestId('analysis-headline')).toContainText('18 loops in 3 sessions')
+  await expect(page.getByTestId('analysis-headline')).toContainText('Against the song')
+  await expect(page.getByTestId('headline-when')).toHaveText('Figures of 18 Dec, at 80%.')
+  // Under the chart: which loops each part is of, and what its marks mean.
+  await expect(page.getByTestId('how-to-read')).toContainText(
+    'The headline is 18 Dec only; the chart and the bar headers cover all 18 loops.',
+  )
+  await expect(page.getByTestId('chart-key')).toContainText('faint: before 18 Dec')
   // Bar 3 is late: its figure says so, and its notes are coloured late, not grey.
   await expect(bars.getByTestId('bar-3').getByTestId('bar-figure')).toContainText('60 ms late')
   await expect(bars.getByTestId('bar-1').getByTestId('bar-figure')).toContainText('on time')
@@ -254,9 +259,10 @@ test('@analysis measures take the menu colours; where early and late are drawn, 
     .evaluateAll((dots) => [...new Set(dots.map((d) => d.getAttribute('fill')))].sort())
   expect(fills).toEqual(['#6393ea', '#d0853f'])
   await expect(bars.locator('.mid').first()).toHaveCSS('stroke', 'rgb(255, 255, 255)')
-  // Loudness, beside Attack, stays neutral: no blue that could read as early.
+  // Loudness, beside Attack, has the hand's own colour: no blue that could read as early.
   await page.getByTestId('analysis-lens').getByText('Loudness', { exact: true }).click()
-  await expect(bars.getByTestId('press-dot').first()).toHaveAttribute('fill', '#dfe4ee')
+  await page.getByTestId('loudness-view').getByText('Every press').click()
+  await expect(bars.getByTestId('press-dot').first()).toHaveAttribute('fill', '#38a892')
   // Tempo is a measure only: its middle line takes Secondary.
   await page.getByTestId('analysis-lens').getByText('Tempo', { exact: true }).click()
   await expect(bars.getByTestId('tempo-middle')).toHaveCSS('stroke', 'rgb(138, 180, 255)')
@@ -333,29 +339,51 @@ for (const [size, viewport] of [
         play: (note, time) => ({ late: ((note.midi + time) % 5) * 12 }),
       }),
     )
-    await openAnalysis(page, [...PRACTICE, ...AHEAD, ...twoSessions])
+    // Bars too narrow for their longest wording on a desktop too: ahead by more each time.
+    const long = practisedTake({
+      id: 'long',
+      startedAt: NOW,
+      loop: { startBar: 1, endBar: 16 },
+      times: 3,
+      play: (note, time) => ({ late: -note.startSec * (40 + 20 * time) }),
+    })
+    await openAnalysis(page, [...PRACTICE, ...AHEAD, ...twoSessions, long])
     const rows = page.getByTestId('analysis-passage')
-    await expect(rows).toHaveCount(4)
+    await expect(rows).toHaveCount(5)
     await rows.first().click()
     // Once opened, the further comparisons stay open from passage to passage.
     await page.getByTestId('analysis-more-toggle').click()
     await expect(page.getByTestId('analysis-more')).toBeVisible()
     await page.goBack()
-    await expect(rows).toHaveCount(4)
+    await expect(rows).toHaveCount(5)
     const keys = await rows.evaluateAll((all) =>
       all.map((row) => row.getAttribute('data-key') ?? ''),
     )
 
+    let checked = 0
     for (const key of keys) {
       await page.locator(`[data-key="${key}"]`).click()
       await expect(page.getByTestId('passage-bars')).toBeVisible()
-      for (const tab of await page.getByTestId('analysis-lens').getByRole('radio').all()) {
+      const tabs = await page.getByTestId('analysis-lens').getByRole('button').all()
+      expect(tabs.length).toBeGreaterThanOrEqual(5)
+      for (const tab of tabs) {
         await tab.click()
         await expect(tab).toHaveAttribute('data-state', 'on')
-        expect(await chartTextFaults(page), `${key}, ${await tab.innerText()}`).toEqual([])
+        const name = await tab.innerText()
+        const views =
+          name === 'Loudness'
+            ? await page.getByTestId('loudness-view').getByRole('button').all()
+            : [null]
+        for (const view of views) {
+          await view?.click()
+          expect(await chartTextFaults(page), `${key}, ${name}`).toEqual([])
+          checked++
+        }
       }
       await page.goBack()
     }
+    // Five passages of five tabs or more, loudness three ways.
+    expect(checked).toBeGreaterThanOrEqual(5 * 7)
     expect(errors).toEqual([])
   })
 }
@@ -365,7 +393,7 @@ test('@analysis presses far ahead are on the chart, and the figures name the ses
 }) => {
   await openAnalysis(page, AHEAD)
   await page.getByTestId('analysis-passage').first().click()
-  await expect(page.getByTestId('headline-when')).toHaveText('on 16 Dec')
+  await expect(page.getByTestId('headline-when')).toHaveText('Figures of 16 Dec, at 75%.')
   await expect(page.getByTestId('analysis-left-out')).toHaveText(
     "17 Dec isn't compared: 2 loops measured, and a session needs 3.",
   )
@@ -376,6 +404,9 @@ test('@analysis presses far ahead are on the chart, and the figures name the ses
     .evaluateAll((dots) => dots.map((d) => d.getAttribute('cy')))
   const highest = [...heights].sort((a, b) => Number(a) - Number(b))[0]
   expect(heights.filter((y) => y === highest).length).toBeLessThan(heights.length / 10)
+  // Nor may they have left it: those are arrowheads.
+  expect(heights.length).toBeGreaterThan(100)
+  await expect(page.getByTestId('press-off')).toHaveCount(0)
   // One session that counts: no line over time to draw.
   await page.getByTestId('analysis-more-toggle').click()
   await expect(page.getByTestId('over-time-small')).toContainText('Shows once')
@@ -417,4 +448,133 @@ test('@analysis @library the details offer the analysis below Bookmarks, only wi
     expect(button?.width).toBeCloseTo(above?.width ?? -1, 0)
     expect(button?.y).toBeGreaterThanOrEqual((above?.y ?? 0) + (above?.height ?? 0))
   }
+})
+
+test('@analysis loudness is told hand by hand, three ways', async ({ page }) => {
+  // A loud melody over a soft accompaniment, each of them even.
+  await openAnalysis(page, [
+    practisedTake({
+      id: 'loud',
+      startedAt: NOW,
+      loop: LOOP,
+      times: 4,
+      practising: 'both',
+      play: (note) => ({ velocity: note.hand === 'right' ? 100 : 60 }),
+    }),
+  ])
+  await page.getByTestId('analysis-passage').first().click()
+  await page.getByTestId('analysis-lens').getByText('Loudness', { exact: true }).click()
+  await expect(page.getByTestId('analysis-headline')).toHaveText(
+    /^\s*±0\.0\s*right hand\s*±0\.0\s*left hand\s*$/,
+  )
+  const bars = page.getByTestId('passage-bars')
+  const view = page.getByTestId('loudness-view')
+  // Opens on Typical, which comes first: a line for each hand, no dots.
+  await expect(view.getByRole('button')).toHaveText(['Typical', 'Every press', 'Each time through'])
+  await expect(page.getByTestId('chart-what')).toContainText('in all 4 loops')
+  await expect(bars.getByTestId('loud-line')).toHaveCount(2)
+  await expect(bars.getByTestId('press-dot')).toHaveCount(0)
+  const first = bars.getByTestId('bar-1')
+  await expect(first.getByTestId('bar-figure')).toContainText('R 100')
+  await expect(first.getByTestId('bar-second')).toContainText('L 60')
+
+  await view.getByText('Each time through').click()
+  await expect(bars.getByTestId('loud-line')).toHaveCount(4 * 2)
+
+  await view.getByText('Every press').click()
+  await expect(bars.getByTestId('loud-line')).toHaveCount(0)
+  const fills = await bars
+    .getByTestId('press-dot')
+    .evaluateAll((dots) =>
+      [...new Set(dots.map((d) => `${d.tagName} ${d.getAttribute('fill')}`))].sort(),
+    )
+  expect(fills).toEqual(['circle #38a892', 'path #a07be8'])
+})
+
+test('@analysis a spread that comes mostly from pace says so, and leads to Tempo', async ({
+  page,
+}) => {
+  await openAnalysis(page, [...PRACTICE, ...AHEAD])
+  await page.getByTestId('analysis-passage').filter({ hasText: 'Bars 1–8' }).click()
+  await expect(page.getByTestId('mostly-pace')).toHaveText(
+    /Mostly pace: you played faster or slower than the tempo you set\.\s+See Tempo\./,
+  )
+  await page.getByTestId('mostly-pace').getByRole('button').click()
+  await expect(page.getByTestId('passage-bars')).toHaveAttribute('data-lens', 'tempo')
+  await expect(page.getByTestId('mostly-pace')).toHaveCount(0)
+  // Steady practice within the limit says nothing of the kind.
+  await page.goBack()
+  await page.getByTestId('analysis-passage').filter({ hasText: 'right hand' }).click()
+  await expect(page.getByTestId('analysis-headline')).toBeVisible()
+  await expect(page.getByTestId('mostly-pace')).toHaveCount(0)
+})
+
+test('@analysis one passage is never shown in place of another', async ({ page }) => {
+  // The worker's work can be held back, as a long practice history does.
+  await page.addInitScript(() => {
+    const send = Worker.prototype.postMessage
+    const held: (() => void)[] = []
+    const hold = { on: false, release: () => held.splice(0).forEach((go) => go()) }
+    Object.assign(window, { hold })
+    Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
+      const go = () => Reflect.apply(send, this, args)
+      if (hold.on) held.push(go)
+      else go()
+    }
+  })
+  const hold = (on: boolean) =>
+    page.evaluate((value) => {
+      const { hold } = window as unknown as { hold: { on: boolean; release: () => void } }
+      hold.on = value
+      if (!value) hold.release()
+    }, on)
+  await openAnalysis(page, [...PRACTICE, ...AHEAD])
+  const rows = page.getByTestId('analysis-passage')
+  await rows.filter({ hasText: 'Bars 1–8' }).click()
+  await expect(page.getByTestId('passage-bars')).toBeVisible()
+  await hold(true)
+  await page.goBack()
+  await rows.filter({ hasText: 'right hand' }).click()
+  await expect(page.getByTestId('analysis-loading')).toBeVisible()
+  await expect(page.getByTestId('passage-bars')).toHaveCount(0)
+  await hold(false)
+  await expect(page.getByTestId('passage-bars')).toBeVisible()
+})
+
+test('@analysis a pause is named with its bar, and is not called pace', async ({ page }) => {
+  // Steady but for one pause of 0.9 s at bar 5, in each of four loops.
+  const pause = practisedTake({
+    id: 'pause',
+    startedAt: NOW,
+    loop: { startBar: 1, endBar: 8 },
+    times: 4,
+    play: (note) => ({ late: note.bar >= 5 ? 900 : 0 }),
+  })
+  await openAnalysis(page, [pause])
+  await page.getByTestId('analysis-passage').first().click()
+  await expect(page.getByTestId('mostly-jumps')).toHaveText('Mostly a pause at bar 5.')
+  await expect(page.getByTestId('mostly-pace')).toHaveCount(0)
+})
+
+test('@analysis the squares and the outlined notes have a key where they are drawn', async ({
+  page,
+}) => {
+  // Bar 2's right hand is left out in one take of four loops; two more loops are too short.
+  const some = practisedTake({
+    id: 'some',
+    startedAt: NOW,
+    loop: LOOP,
+    times: 6,
+    play: (note, time) => ((time < 4 ? note.bar !== 2 : note.bar === 1) ? {} : null),
+  })
+  await openAnalysis(page, [some])
+  await page.getByTestId('analysis-passage').first().click()
+  await expect(page.getByTestId('sessions-key')).toContainText('smaller its attack spread')
+  await expect(page.getByTestId('sessions-key')).toContainText('not measured')
+  await expect(page.getByTestId('chart-key')).toContainText(
+    'a note with fewer than 3 matched presses',
+  )
+  // Tempo draws no outlines.
+  await page.getByTestId('analysis-lens').getByText('Tempo', { exact: true }).click()
+  await expect(page.getByTestId('chart-key')).not.toContainText('matched presses')
 })
