@@ -142,7 +142,7 @@ describe('attack and tempo', () => {
     const { loops } = analyse(SCALE, () => ({ late: 60 }))
     const { attack, tempo } = only(SCALE, loops)
     expect(attack).toEqual({ middle: 60, spread: 0, count: 16 })
-    expect(tempo).toEqual({
+    expect(tempo).toMatchObject({
       average: 100,
       variation: 0,
       startMs: 60,

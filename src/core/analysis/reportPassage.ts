@@ -102,6 +102,8 @@ export function reportPassage(
             endMs: tempo.endMs,
             drift: tempo.drift,
             caughtUp: tempo.caughtUp,
+            limitMs: tempo.limitMs,
+            step: tempo.step,
           },
         }
       }),

@@ -26,4 +26,8 @@ export const ENOUGH = {
   bendGain: 1 / 3,
   /** Within this much of the song's tempo, in percent, it's kept. */
   steadyPercent: 1,
+  /** A drift over this, in percent, must agree with the tempo from note to note… */
+  highDrift: 10,
+  /** …to within this share of the larger of the two. */
+  driftApart: 0.25,
 } as const

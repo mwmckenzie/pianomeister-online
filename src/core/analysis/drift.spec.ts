@@ -2,9 +2,12 @@
 import { describe, expect, it } from 'vitest'
 
 import { CANON, type CanonPlayer, playedCanon, steadyRandom } from '../testing/playedCanon'
+import { matchTake } from '../play/matchTake'
 import { analyseTake } from './analyseTake'
 import { DEFAULT_ANALYSIS_RULES as RULES } from './AnalysisRules'
+import { driftAgrees } from './driftAgrees'
 import { loopTempo } from './loopTempo'
+import type { OffsetStep } from './offsetStep'
 import { reportSong } from './reportSong'
 import { timeThroughText } from './timeThroughText'
 
@@ -198,14 +201,57 @@ describe("a time through that can't be lined up", () => {
   })
 })
 
+describe('a high drift', () => {
+  it('counts when the notes go by at that tempo', () => {
+    const jitter = human(11)
+    const { times, tempos } = analyse((_, ms) => ({ late: ahead(12, ms) + jitter() }))
+    expect(times[0]?.result).toBe('measured')
+    expect(tempos[0]?.drift).toBeCloseTo(12, 0)
+    expect(tempos[0]?.intervals).toBeGreaterThan(10)
+    expect(tempos[0]?.intervals).toBeLessThan(14)
+  })
+
+  it("can't be lined up when they go by at the song's own tempo", () => {
+    // At the tempo throughout, but 0.8 s further ahead every 6 s, as if followed from place to place.
+    const { take, times, loops } = analyse((_, ms) => ({ late: -800 * Math.floor(ms / 6000) }))
+    const match = matchTake(take, CANON.notes)
+    expect(match.matches.length).toBeGreaterThan(0.7 * written)
+    expect(times.map((t) => t.result)).toEqual(['unclear'])
+    expect(loops).toEqual([])
+  })
+
+  it('is checked over 10% only, against a quarter of the larger one', () => {
+    expect(driftAgrees({ drift: 9.9, intervals: 30 })).toBe(true)
+    expect(driftAgrees({ drift: 14.3, intervals: 16.5 })).toBe(true)
+    expect(driftAgrees({ drift: 11.4, intervals: 22.4 })).toBe(false)
+    expect(driftAgrees({ drift: -15, intervals: 15 })).toBe(false)
+    expect(driftAgrees({ drift: 15, intervals: null })).toBe(false)
+    expect(driftAgrees({ drift: null, intervals: 40 })).toBe(true)
+  })
+})
+
+it('a late slip in a time through that kept to the tempo is told with its bar', () => {
+  // 0.7 s ahead from bar 27 on: too late to tilt the whole much, and no drift.
+  const from = CANON.notes.find((n) => n.bar === 27)?.startSec ?? 0
+  const [tempo] = analyse((n) => ({ late: n.startSec >= from ? -700 : 0 })).tempos
+  expect(tempo?.step).toMatchObject({ bar: 27, beforeMs: 0, afterMs: -700 })
+})
+
 it('a time through in words', () => {
-  const cell = (startMs: number, drift: number | null, endMs: number, caughtUp = false) =>
+  const cell = (
+    startMs: number,
+    drift: number | null,
+    endMs: number,
+    caughtUp = false,
+    step: OffsetStep | null = null,
+    limitMs = 5000,
+  ) =>
     timeThroughText({
       at: 0,
       tempoPercent: 50,
       result: 'measured',
       spread: 30,
-      tempo: { startMs, endMs, drift, caughtUp },
+      tempo: { startMs, endMs, drift, caughtUp, step, limitMs },
     })
   expect(cell(600, 4.84, -1400)).toEqual({
     start: '0.6 s late',
@@ -225,8 +271,24 @@ it('a time through in words', () => {
   expect(cell(-1200, 0.2, 40, true)).toMatchObject({ drift: 'then eased back to the song' })
   expect(cell(700, 0.2, 700)).toMatchObject({ drift: 'then kept to the tempo' })
   expect(cell(0, 0.4, 0)).toEqual({ start: 'on time', drift: 'then kept to the tempo' })
-  expect(cell(200, 0.4, -2500)).toMatchObject({
-    drift: 'then kept to the tempo: 2.5 s early by the end',
+  const step = (at: number, afterMs: number) => ({ bar: 92, at, beforeMs: 30, afterMs })
+  expect(cell(0, 0.4, -2800, false, step(0.1, -2800))).toEqual({
+    start: 'on time',
+    drift: 'settled 2.8 s early, then kept to the tempo',
+  })
+  expect(cell(200, 0.4, -2500, false, step(0.8, -2500))).toMatchObject({
+    drift: 'kept to the tempo until bar 92, then 2.5 s early to the end',
+  })
+  expect(cell(-1500, 14.3, -5100)).toEqual({
+    start: '1.5 s early',
+    drift: 'then ran ahead: more than 4.5 s ahead by the end',
+  })
+  // A short loop is followed less far.
+  expect(cell(0, 9, -3600, false, null, 4000)).toMatchObject({
+    drift: 'then ran ahead: more than 3.5 s ahead by the end',
+  })
+  expect(cell(0, -9, 4600)).toMatchObject({
+    drift: 'then fell behind: more than 4.5 s behind by the end',
   })
   expect(cell(0, null, 0)).toMatchObject({ drift: 'too short to tell' })
 })

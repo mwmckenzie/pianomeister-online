@@ -1,5 +1,6 @@
 import type { ExpectedNote } from './ExpectedNote'
 import { followDrift, type Moment } from './followDrift'
+import { followLimitMs } from './followLimitMs'
 import { FOLLOWING } from './FOLLOWING'
 import type { TimedKey } from './matchNotes'
 
@@ -30,7 +31,7 @@ export function lineUpPass(
   const first = moments[0]?.atMs
   const end = moments[moments.length - 1]?.atMs
   if (first === undefined || end === undefined) return null
-  const maxMs = Math.min(FOLLOWING.maxMs, FOLLOWING.maxShare * (end - first))
+  const maxMs = followLimitMs(end - first)
   const reach = maxMs + FOLLOWING.nearMs
   const presses = new Map<number, number[]>()
   for (const { midi, atMs } of played) {

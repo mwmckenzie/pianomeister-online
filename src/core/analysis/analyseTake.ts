@@ -8,7 +8,9 @@ import { takeUnits } from '../play/takeUnits'
 import { unitSpans } from '../play/unitSpans'
 import { unpackTakeInput } from '../play/unpackTakeInput'
 import type { AnalysisNote, AnalysisSong } from './AnalysisSong'
+import { driftAgrees } from './driftAgrees'
 import type { LoopAnalysis } from './LoopAnalysis'
+import { loopTempo } from './loopTempo'
 import { pedalDuring } from './pedalDuring'
 import type { TakeAnalysis } from './TakeAnalysis'
 
@@ -110,8 +112,24 @@ export function analyseTake(
       },
     ]
   })
-  return { takeId: take.id, times, loops }
+  // A high drift the notes themselves don't bear out: the player wasn't where they were followed to.
+  const lost = new Set(
+    loops
+      .filter((loop) => {
+        const tempo = loopTempo(loop, song)
+        return tempo !== null && !driftAgrees(tempo)
+      })
+      .map(idOf),
+  )
+  return {
+    takeId: take.id,
+    times: times.map((time) => (lost.has(idOf(time)) ? { ...time, result: 'unclear' } : time)),
+    loops: loops.filter((loop) => !lost.has(idOf(loop))),
+  }
 }
+
+const idOf = ({ pass, startBar }: { readonly pass: number; readonly startBar: number }): string =>
+  `${pass}:${startBar}`
 
 /** Where the song was at a time of the take, its input offset taken off. */
 function songSecIn(take: Take, at: number): number {

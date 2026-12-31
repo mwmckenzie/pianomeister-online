@@ -1,9 +1,12 @@
+import { followLimitMs } from '../play/followLimitMs'
 import type { AnalysisSong } from './AnalysisSong'
 import { ENOUGH } from './ENOUGH'
 import { figureOf } from './figureOf'
+import { intervalTempo } from './intervalTempo'
 import { localTempos } from './localTempos'
 import type { LoopAnalysis } from './LoopAnalysis'
 import { loopOnsets, type Onset } from './loopOnsets'
+import { type OffsetStep, offsetStep } from './offsetStep'
 import { quantile } from './quantile'
 import { settledFrom } from './settledFrom'
 
@@ -22,6 +25,12 @@ export interface LoopTempo {
    * start, in percent of the tempo set; null with too few notes to say.
    */
   readonly drift: number | null
+  /** The tempo from note to note over the same stretch, the same way as the drift (intervalTempo). */
+  readonly intervals: number | null
+  /** How far from the song the player could be followed, ms: near it, `endMs` may be too small. */
+  readonly limitMs: number
+  /** Where the offset changed, for a time through without a drift. */
+  readonly step: OffsetStep | null
   /** Started off the song's time, got back to it and stayed with it. */
   readonly caughtUp: boolean
 }
@@ -60,9 +69,9 @@ export function loopTempo(loop: LoopAnalysis, song: AnalysisSong): LoopTempo | n
     (ENOUGH.offBeats * first.beatSec * 100_000) / loop.tempoPercent,
   )
   const startedOff = Math.abs(openingMs) > offMs
-  const settled = startedOff
-    ? tempoOf(onsets.slice(settledFrom(onsets, openingMs)), loop.tempoPercent)
-    : average
+  const rest = startedOff ? onsets.slice(settledFrom(onsets, openingMs)) : onsets
+  const settled = tempoOf(rest, loop.tempoPercent)
+  const between = intervalTempo(rest, loop.tempoPercent)
   const long = last.sec - first.sec >= ENOUGH.driftBeats * first.beatSec * 0.999
   const drift = long && settled !== null ? settled - 100 : null
   const caughtUp =
@@ -79,6 +88,9 @@ export function loopTempo(loop: LoopAnalysis, song: AnalysisSong): LoopTempo | n
     startMs: startedOff && (closing || caughtUp) ? openingMs : startOver(ENOUGH.startBeats),
     endMs,
     drift,
+    intervals: between === null ? null : between - 100,
+    limitMs: followLimitMs(((last.sec - first.sec) * 100_000) / loop.tempoPercent),
+    step: offsetStep(onsets),
     caughtUp,
   }
 }
