@@ -457,3 +457,172 @@ The roadmap has a new item, "Controller follow-ups".
   - "listening, paused, rests; its HUD follows a seek" (`idle.spec.ts`): 22 frames drawn where more than 65 were expected. Not reproduced: 3 of 3 at normal speed and 5 of 5 at a quarter of it. At an eighth it fails on main's build too (3 of 5; here 5 of 5), mostly by running out of time. Counted as a first flake, cause not proven.
 
 **Next:** still round 6, waiting for Matt's backup and the bars they expect to be weak.
+
+## Round 6: drift, older takes, and nothing deleted (2026-12-31)
+
+**Not committed: waiting for Matt's review.** Built from the three changes approved after the 31 December backup, with the five additions. "Try about X%" isn't built; it's on the roadmap under milestone 20.
+
+### What changed
+
+- **Matching follows drift** (`src/core/play/`: `followDrift`, `lineUpPass`, `matchTake`, `FOLLOWING`). Each time through is followed afresh, by up to 5 seconds. Early and late are still told against the song.
+- **Drift and start are two figures** (`loopTempo`). Drift is the rate after the start. Catching up after a late start shows as "Started 1.2 s late, then caught up", with no drift figure.
+- **"Couldn't line this one up"** (`judgeMatch`): no hit rate, no per-bar figures, and it isn't in any average.
+- **Nothing recorded is deleted.** The app used to trim takes to the kept loops as it saved them. That's gone, along with the "keep every loop" developer switch, which has nothing left to do.
+- **Older takes count** if they were calibrated.
+- **The passage page** has a new list, "Last session, each time through", and the sessions say how many were measured, too short and not lined up.
+- **Settings:** "Keep a loop from" is now "Measure a loop from". Your value stays.
+- **Spec, plan, brief and roadmap** updated. The roadmap now has entries for listen-back (19) and the notes engine (20).
+
+![The list on a computer](../design/m18/times-through-desktop.png)
+
+![The list on a phone](../design/m18/times-through-phone.png)
+
+Both pictures show made-up playing of the Minuet.
+
+### Checked on your 45 takes
+
+The hands were taken as "both", and nothing from the backup is in the repo.
+
+| Canon in D       | Before       | Now                                    |
+| ---------------- | ------------ | -------------------------------------- |
+| Bars 21–28, 50%  | 1 loop kept  | 6 measured, 1 too short                |
+| Bars 21–28, 60%  | not compared | 6 measured, 2 too short                |
+| Bars 53–61, 50%  | 1 of 11 kept | 6 measured in three takes, 1 too short |
+| Bars 33–113, 60% | not compared | measured, 814 notes, drift 0.3%        |
+
+- **Drift on bars 21–28 at 50%:** 0.5, 3.4, 1.2, 2.1 and 8.1%. The sixth starts late and catches up.
+- **Drift on bars 53–61 at 50%:** 0.1 to 4.1%.
+- **At 60 and 65%, long passages:** 0.1 to 0.3%.
+- **Your two 60% times through (bars 21–28)** now read "Started 571 ms late" and "Started 613 ms late", "then caught up", and aren't drift. **But they didn't stop at the song's time:** the traces go on to about 0.9 and 1.4 s ahead before the end.
+- **The weak bars you named,** by the share of notes matched:
+  - Bars 53–61: 54 is the weakest (67%), then 53 (83%). 55 is at 88%.
+  - Bars 21–28: bar 28 is the weakest at 60% (79%). At 50% it's 21 (83%), then 22 and 28 (88%).
+  - Bars 37–45, from two times through: 44 (75%), 38 (78%) and 39 (84%). 45 is at 92% and 41 at 97%, so those two don't show as weak here.
+- **Still not lined up:** most phrases of Greensleeves at 50 and 55%, all but one phrase of Divenire (that one was too short), and 16 phrases of the Canon played through at 45%. At 75 and 80%, all six times through Greensleeves are measured. The songs' note times match an independent reading of the MIDI files, so the files aren't the cause.
+- **Time:** 45 ms at most for one take, in the worker and only when nothing plays.
+
+### Choices that weren't in the instructions
+
+- **When following is trusted:** only if it finds more notes than the song's own time does, and at least twice what the same presses match against the notes in a wrong order.
+- **At least 4 notes** must match for a time through to be lined up (or all, if there are fewer).
+- **What counts as a late start:** more than 100 ms or a quarter beat late, in the first quarter of the time through (at most 8 beats), then at least 1% faster than the song. So a slip in the first bars counts, too.
+- **"Kept to the tempo"** means under 1%.
+- **Counting the measured loops moved to the worker,** after playback. A record holds 0 until then.
+- **The new list has no mockup,** which the mockups-first rule asks for. It uses the styles of the sessions list below it.
+
+### Known issues and questions
+
+1. **Catching up can hide running ahead.** The sixth time through bars 21–28 at 50%, and the two at 60%, get 0.9 to 1.4 s ahead before the end, but show no drift, as you asked. Should the line also say "then 1.4 s ahead"?
+2. **Very high drift figures** (18% in one short loop of an uploaded song, 7 to 8% in Greensleeves) come with starts more than a second early. Those are probably carried over from the time through before. Don't rely on them yet.
+3. **"Calibrate again"** still counts only the loops that were too short. Now that drift is followed, is the hint still useful?
+4. **Take retention** (roadmap, milestone 20) plans to thin old takes, which contradicts "never delete recorded presses". It's marked there as a decision to make first.
+5. **Presses already trimmed can't come back:** takes recorded with this branch's earlier builds (the LAN preview) keep only what those builds kept.
+6. **Milestone 17's practice** is analysed now, but Stats still shows it as without a keyboard.
+7. **If the page is closed right after playing,** the tempo doesn't count in Stats until the song is played again or its analysis is opened.
+8. **Main has moved on** (#77). It isn't merged in, as that would be a commit.
+
+### Checks
+
+- `npm run check`: passes, 1,907 unit tests. `npm run build`: passes.
+- `npm run test:e2e:affected`: 377 of 377 passed, no retries (chromium and polish).
+- After that run, one array call was rewritten for a lint rule (`followDrift.ts`), without a change in what it does. `npm run check` and the six `@analysis` tests passed again on the final build.
+- The page was viewed on a computer and at phone width. On the phone, the sessions' counts ran past the edge; they now sit under the boxes.
+- **Not done:** a performance benchmark (nothing in the renderer changed), and playing on the Gram with the piano.
+
+New tests, all on made-up playing of built-in songs (`drift.spec.ts`, `playedCanon.ts`, `analyseSong.spec.ts`, two in e2e): drift of 3, 5 and 8% ahead and 4% behind, steady playing, late starts with and without catching up, wrong and missing notes, a time through that can't be lined up, and the stored take the same afterwards, byte for byte.
+
+### For Matt to review
+
+- [ ] Open a passage's analysis with your backup restored: does "Last session, each time through" match what you remember?
+- [ ] Is "Couldn't line this one up" the right wording?
+- [ ] Play a loop badly on purpose: does the song's take count in the Library still go up?
+- [ ] Settings → MIDI: does "Measure a loop from" read clearly?
+- [ ] Questions 1, 3 and 4 above.
+
+## Round 6, second pass: drift after the start (2026-12-31)
+
+**Still not committed: waiting for Matt's review.** Where this differs from the section above, this holds: its drift figures, "caught up" rule, questions 1 to 4 and pictures are out of date (the pictures above are now the new ones).
+
+### What changed
+
+- **Drift is measured from where the time through has settled** after its start, late or early alike (`settledFrom`, `loopTempo`). It's never left out because of the start.
+- **"Then caught up"** needs the playing to stay with the song: under 1%, and back at the song's time at the end. After an early start it reads "then eased back to the song".
+- **Otherwise the line says where it ended:** "Started 0.6 s late, then ran ahead: 1.3 s by the end (6.9% fast)". Lines that start on time have the same form.
+- **"Calibrate again" is removed** from the analysis page, with the code only it used. The calibration in Settings is as it was.
+- **Roadmap, milestone 20:** a calibration hint from a steady lean; no automatic thinning of takes, ever.
+- **The late tempo count in Stats** is issue #80, not fixed here.
+
+### Drift on your 45 takes, again
+
+Every looped time through that could be measured. "By the end" is the middle of the last 8 beats (or of the last quarter, if that's shorter), so single notes don't decide it.
+
+| Passage               | Time through | Started      | Then                                | Drift            |
+| --------------------- | ------------ | ------------ | ----------------------------------- | ---------------- |
+| Canon 21–28, **60%**  | 2            | 399 ms early | kept to the tempo                   | −0.5%            |
+|                       | 3            | 299 ms early | kept to the tempo                   | −0.6%            |
+|                       | 4            | 178 ms early | 496 ms ahead by the end             | 2.4%             |
+|                       | **5**        | 0.6 s late   | **0.8 s ahead by the end**          | 4.8%             |
+|                       | 6            | 272 ms early | kept to the tempo                   | 0.8%             |
+|                       | **7**        | 0.6 s late   | **1.3 s ahead by the end**          | 6.9%             |
+| Canon 21–28, 50%      | 1            | 254 ms late  | kept to the tempo                   | 0.5%             |
+|                       | 2            | on time      | 1.1 s ahead by the end              | 3.4%             |
+|                       | 3            | 422 ms early | 201 ms ahead by the end             | 1.2%             |
+|                       | 4            | 0.6 s early  | 1.0 s ahead by the end              | 2.1%             |
+|                       | 5            | 133 ms early | 2.5 s ahead by the end              | 8.1%             |
+|                       | 6            | 312 ms late  | 0.9 s ahead by the end              | 4.5%             |
+| Canon 53–61, 50%      | take 1, 1    | 234 ms early | kept to the tempo                   | 0.9%             |
+|                       | take 2, 1    | 156 ms late  | 0.6 s ahead by the end              | 2.0%             |
+|                       | take 2, 2    | 0.6 s early  | 1.0 s ahead by the end              | 1.9%             |
+|                       | take 3, 4    | on time      | 0.7 s ahead by the end              | 3.4%             |
+|                       | take 3, 5    | 0.8 s early  | kept to the tempo                   | 0.1%             |
+|                       | take 3, 6    | 124 ms late  | 1.3 s ahead by the end              | 4.1%             |
+| Canon 53–60, 50%      | 1            | 368 ms late  | 0.7 s ahead by the end              | 3.8%             |
+| Canon 53–58, 60%      | 1            | 285 ms late  | kept to the tempo                   | −0.3%            |
+| Canon 37–45, 60%      | 2            | on time      | kept to the tempo                   | −0.7%            |
+|                       | 3            | 417 ms late  | 153 ms ahead by the end             | 1.1%             |
+| Canon 6–113, 60%      | 1            | 0.9 s early  | kept to it, 2.8 s early at the end  | 0.1%             |
+| Canon 33–113, 60%     | 1            | 223 ms late  | kept to it, 2.0 s early at the end  | 0.3%             |
+| Canon 33–113, 65%     | 1            | 67 ms early  | kept to the tempo                   | 0.3%             |
+| Canon 33–113, 50%     | 1            | 227 ms late  | kept to it, 3.3 s early at the end  | 0.4%             |
+| **Greensleeves, 75%** | 1            | 121 ms early | 1.1 s ahead by the end              | 1.7%             |
+|                       | 2            | 1.5 s early  | 5.1 s ahead by the end              | 14.3% (was 7.5%) |
+| **Greensleeves, 80%** | take 1, 2    | 357 ms early | 0.7 s ahead by the end              | 1.0%             |
+|                       | take 1, 3    | 280 ms early | 4.8 s ahead by the end              | 17.6% (was 8.1%) |
+|                       | take 2, 1    | 306 ms late  | 1.9 s ahead by the end              | 7.4%             |
+|                       | take 2, 2    | 2.1 s early  | 3.7 s ahead by the end              | 11.4% (was 5.6%) |
+| Uploaded song, 70%    | 1            | 275 ms late  | 1.4 s ahead by the end              | 9.3%             |
+| **(the 18% loop)**    | 2            | 1.4 s early  | 4.8 s ahead by the end              | 18.1%            |
+| Eine Kleine 1–24, 50% | take 1, 1    | 225 ms late  | kept to the tempo                   | 0.3%             |
+|                       | take 1, 2    | 372 ms late  | kept to it, 299 ms early at the end | −0.1%            |
+|                       | take 2, 2    | 1.7 s early  | eased back to the song              | −0.4%            |
+
+- **The two 60% times through** show as drift, as you asked. The 0.9 and 1.4 s I gave before were close to their furthest points; the page shows 0.8 and 1.3 s, the middle of the last 8 beats.
+- **The 18% loop is real, not an artefact.** I was wrong to put it down to the early start. It starts 1.4 s early, where the time through before ended, and gains more than 3 s in the 28 s it lasts.
+- **Greensleeves went up:** in three of the six, the first part comes back towards the song, or stays level, and the running ahead starts after it. The old figure averaged the two.
+- **Three loops end near the 5-second limit** of what matching follows (4.8 to 5.1 s), so they may really have gone further.
+
+### Choices that weren't in the instructions
+
+- **How "settled" is found:** where a line with one bend fits the offsets at least a third better than a straight one. The bend must come in the first half, and the part before it must move towards the song. Without such a bend, the whole time through counts.
+- **Under 1% but far away at the end:** the line says where it ended, when that's half a second or more from where it started ("then kept to the tempo: 2.8 s early by the end"). Over six minutes even 0.1% to 0.4% goes with seconds.
+- **A line that ends short of the song** reads "then sped up: 300 ms late by the end (2.0% fast)", or "then slowed down: …".
+
+### Known issues
+
+- **The drift in one figure is a straight line** through uneven playing: it says how fast on the whole, not that the pace was even.
+- **Numbers 5, 6 and 8 above still hold.** Main now has #77 and #78 to merge after the approval, with the history rows.
+
+### Checks
+
+- `npm run check`: passes, 1,911 unit tests. `npm run build`: passes.
+- `npm run test:e2e:affected`: 377 of 377 passed, no retries (chromium and polish).
+- The list was viewed on a computer and at phone width; long lines wrap within their column.
+
+New tests: a late and an early start and then steady, a late start and then running ahead (at once, and after getting back to the song), a slip in the first bars, a start kept to the end, an early start carried over from the time through before, and every wording. The e2e test reads the new wording on the page.
+
+### For Matt to review
+
+- [ ] The two pictures of the list, above.
+- [ ] Bars 21–28 at 60% with your backup restored: do times through 5 and 7 now read right?
+- [ ] The Greensleeves figures: does running that far ahead towards the end match what you remember?
+- [ ] The roadmap's milestone 20 entry.

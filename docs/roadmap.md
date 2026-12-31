@@ -104,10 +104,12 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 4. ✅ **Study's dense-passage stall:** milestone 15, #65 (spec `docs/milestones/m15.md`).
 5. ✅ **Offline:** milestone 16, #66 (spec `docs/milestones/m16.md`).
 6. ✅ **MIDI input:** milestone 17, #68 (spec `docs/milestones/m17.md`).
-7. **Practice analysis page.**
-8. **MIDI out and pedal/foot-switch mapping.**
-9. **Controller follow-ups.**
-10. **Device validation:** last; Piano memory is under it now (deferred 2026-12-15: only if a current phone runs out of memory).
+7. **Practice analysis page:** milestone 18, in progress (spec `docs/milestones/m18.md`).
+8. **Listen-back:** planned as milestone 19.
+9. **Notes engine:** planned as milestone 20.
+10. **MIDI out and pedal/foot-switch mapping.**
+11. **Controller follow-ups.**
+12. **Device validation:** last; Piano memory is under it now (deferred 2026-12-15: only if a current phone runs out of memory).
 
 Details for each are under "Planned work" below.
 
@@ -525,12 +527,26 @@ _As planned:_ a service worker so the app and its songs work without a connectio
 - **Done:** a MIDI keyboard picked once in Settings → MIDI, its keys on the 3D keyboard, takes of every practice stretch, You play, calibration on the highway, two optional effects for right and wrong keys. Checked by hand on a Kawai NV10S in Chrome on a laptop.
 - **Left for later:** what reads the takes (Practice analysis page, next), MIDI out and pedal bindings, and recording while the song is stopped (Other ideas).
 
-### Practice analysis page
+### Practice analysis page _(milestone 18, in progress)_
 
-Spec first.
+Spec: `docs/milestones/m18.md`.
 
-- **Take retention, with a storage budget setting** _(from milestone 17, round 1)_: recent takes stay full. Older ones are thinned to a lighter form (times to 5 ms, the pedal as on/off), then to per-bar summaries. Pinned takes, and the best take per song each week, are always kept in full.
 - **Distinguish attack and sustain in tracking and comparison** _(from milestone 17, round 5)_: the press, how long the key was held, and how long the pedal kept it sounding, each on its own. Takes already store every note's on and off and the pedal.
+
+### Listen-back _(planned as milestone 19)_
+
+Spec first. A take played on the highway, ghost notes, stretch to 100%, A/B, MIDI export.
+
+### Notes engine _(planned as milestone 20)_
+
+Spec first. Patterns in the practice and suggestions with "Try it"; Trends.
+
+- **"Try about X%"** _(from milestone 18, round 6)_: when a passage keeps drifting ahead at a tempo, say that the tempo is probably too slow for the player, and suggest one. Milestone 18 only shows the drift.
+  - It needs **several drifting times through** of the passage at that tempo, never one.
+  - **Late starts don't count:** drift is measured from where the time through has settled after its start.
+  - It follows from the tempo, not from how long the player has played.
+- **A calibration hint, from a steady lean** _(from milestone 18, round 6)_: a wrong input offset shows as playing that is early or late by about the same amount across many times through. When that lasts, offer to calibrate again. Loops that are too short say nothing about it.
+- **Storage: no automatic thinning of takes, ever** _(decided 2026-12-31, milestone 18, round 6)_: recorded presses are never deleted by the app. If space ever becomes a problem, making room is an explicit choice in Settings that shows the size first.
 
 ### MIDI out and pedal/foot-switch mapping
 

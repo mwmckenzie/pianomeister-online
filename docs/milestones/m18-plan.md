@@ -7,6 +7,16 @@
 - **G:** the developer switch is off by default.
 - **The findings** about his playing (section 1) are unconfirmed: Matt doesn't remember. Round 6 on the Gram checks them.
 
+**Changed by Matt on 2026-12-31 (round 6),** after his 31 December backup. These replace what the text below says:
+
+- **Matching follows drift** (section 2, "Loops that were played, but shifted"): no longer "no re-timing". Early and late are still told against the song.
+- **D is reversed:** calibrated takes from before the milestone are analysed.
+- **G falls away:** every press is kept, always, so there is nothing for the switch to keep. Section 8's "only the presses of kept loops" and "a loop without a match leaves nothing" no longer hold.
+- **Drift** (section 3) is the rate of one time through once it has settled after its start, with the start told apart. It was the second half against the first, per session.
+- **A time through that can't be lined up says so,** with no figures.
+- **The "calibrate again" hint** (section 1) is gone; one based on a steady early or late lean is planned for milestone 20.
+- **"Keep a loop from"** (section 7) is now "Measure a loop from".
+
 For the spec in `m18.md`. Pictures are in `docs/design/m18/`. No app code has changed: the mockups were built in a throwaway copy of the app.
 
 **What the figures come from:** Matt's two backups. The second holds everything in the first: seven takes of the Minuet in G, all from 16 December. So bars, notes and loops are shown on real playing. Views over weeks and months are also shown with simulated data, and those pictures say "EXAMPLE DATA" in an orange label.
