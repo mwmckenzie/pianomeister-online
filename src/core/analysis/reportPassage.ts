@@ -245,7 +245,10 @@ export function reportPassage(
       ? null
       : (enough
           .slice(0, -1)
-          .filter((i) => (reportSessions[i]?.tempoPercent ?? 0) >= lastTempo)
+          .filter(
+            (i) =>
+              (reportSessions[i]?.tempoPercent ?? 0) >= (reportSessions[last]?.tempoPercent ?? 0),
+          )
           .filter((i) => reportSessions[i]?.values.attackSpread != null)
           .sort(
             (a, b) =>

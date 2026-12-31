@@ -5,13 +5,18 @@ import type { BarFigures } from '@/core/analysis/BarFigures'
 import type { Lens } from '@/core/analysis/Lens'
 import type { NoteFigures } from '@/core/analysis/NoteFigures'
 import type { PassageReport } from '@/core/analysis/PassageReport'
+import { quantile } from '@/core/analysis/quantile'
 import type { ReportNote } from '@/core/analysis/ReportNote'
 
 import { ANALYSIS_COLOURS as C } from './ANALYSIS_COLOURS'
 import { divergeColour } from './divergeColour'
+import { fitTexts } from './fitTexts'
 import { mixColour } from './mixColour'
-import { useMenuColours } from './useMenuColours'
+import { signedMs } from './signedMs'
+import { textWidth } from './textWidth'
 import { timingLabel } from './timingLabel'
+import { timingRange } from './timingRange'
+import { useMenuColours } from './useMenuColours'
 
 /**
  * A passage's bars and notes, coloured by a lens, with the presses under them (milestone 18,
@@ -34,7 +39,7 @@ const shade = (t: number) =>
     : mixColour(menu.value.secondary, '#ffffff', (t - 0.5) * 1.1)
 const L = computed(() => (props.phone ? 46 : 58))
 const beats = computed(() => props.report.bars.reduce((n, b) => n + b.beats, 0))
-const minBeat = computed(() => (props.phone ? 22 : 30))
+const minBeat = computed(() => (props.phone ? 28 : 34))
 const svgWidth = computed(() => Math.max(props.width, L.value + 16 + beats.value * minBeat.value))
 const W = computed(() => svgWidth.value - L.value - 12)
 const x = (beat: number) => L.value + 4 + (beat / beats.value) * W.value
@@ -56,12 +61,19 @@ const rollH = computed(() => pitches.value.length * ROW.value)
 const y = (midi: number) => pitches.value.indexOf(midi) * ROW.value
 const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 const noteName = (m: number) => `${NAMES[m % 12]}${Math.floor(m / 12) - 1}`
-/** Every pitch when they fit, else only the Cs and the ends. */
-const labelled = computed(() =>
-  pitches.value.length <= 10
-    ? pitches.value
-    : pitches.value.filter((m, i) => m % 12 === 0 || i === 0 || i === pitches.value.length - 1),
-)
+/** Every pitch when they fit, else the ends and the Cs that are clear of them. */
+const labelled = computed(() => {
+  const all = pitches.value
+  if (all.length <= 10) return all
+  const kept = [all[0] as number, all[all.length - 1] as number]
+  for (const midi of all) {
+    if (midi % 12 !== 0) continue
+    if (kept.every((k) => Math.abs(y(k) - y(midi)) >= LABEL_H)) kept.push(midi)
+  }
+  return kept
+})
+/** A label's line, px. */
+const LABEL_H = 13
 
 const loudRange = computed(() => {
   const values = props.report.noteFigures.flatMap((f) => (f.loudness ? [f.loudness.middle] : []))
@@ -98,18 +110,39 @@ function fill(note: ReportNote): string {
 
 // The panel under the notes.
 const PH = computed(() => (props.phone ? 120 : 150))
-const full = computed(
-  () => ({ attack: 200, release: 600, together: 80 })[props.lens as string] ?? 0,
+/** The least a chart of early and late shows to either side, ms; 0 for a lens without one. */
+const least = computed(
+  () => ({ attack: 200, release: 400, together: 80 })[props.lens as string] ?? 0,
 )
+const timings = computed((): readonly number[] => {
+  const { presses, together } = props.report
+  if (props.lens === 'attack') return presses.attack
+  if (props.lens === 'release') return presses.release.filter((v) => v !== null)
+  return props.lens === 'together' ? together.ms : []
+})
+const range = computed(() => timingRange(timings.value, least.value))
+const isOff = (v: number) => v < range.value.lo || v > range.value.hi
 const top = computed(() => rollH.value + 34)
-const py = (v: number) =>
-  top.value +
-  PH.value / 2 +
-  (Math.max(-full.value, Math.min(full.value, v)) / full.value) * (PH.value / 2)
+const py = (v: number) => {
+  const { lo, hi } = range.value
+  return top.value + ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * PH.value
+}
 const vy = (v: number) =>
   top.value + PH.value - ((Math.max(40, Math.min(127, v)) - 40) / 87) * PH.value
-const ty = (v: number) =>
-  top.value + PH.value / 2 - ((Math.max(75, Math.min(125, v)) - 100) / 25) * (PH.value / 2)
+/** The tempo's scale, in tens of a percent: to the lines, but for the few wildest beats. */
+const tempoRange = computed(() => {
+  const beats = props.report.tempo.loops.flatMap((l) => l.percent)
+  const lo = Math.min(75, ...(beats.length > 0 ? [quantile(beats, 0.02)] : []))
+  const hi = Math.max(125, ...(beats.length > 0 ? [quantile(beats, 0.98)] : []))
+  const step = hi - lo > 70 ? 20 : 10
+  const from = Math.floor((lo + 5) / step) * step
+  const ticks = Array.from({ length: Math.ceil((hi - from) / step) }, (_, i) => from + i * step)
+  return { lo, hi, ticks: ticks.filter((t) => t >= lo) }
+})
+const ty = (v: number) => {
+  const { lo, hi } = tempoRange.value
+  return top.value + PH.value - ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * PH.value
+}
 const jitter = (i: number) => ((i * 7) % 5) - 2
 const noteOf = computed(() => new Map(notes.value.map((n) => [n.index, n])))
 
@@ -119,7 +152,10 @@ interface Dot {
   readonly colour: string
   readonly hollow: boolean
   readonly recent: boolean
+  /** Beyond the chart: −1 above it (early), 1 below. */
+  readonly off: -1 | 0 | 1
 }
+const offSide = (v: number) => (isOff(v) ? (v < 0 ? -1 : 1) : 0)
 const dots = computed((): Dot[] => {
   const p = props.report.presses
   const count = new Map<number, number>()
@@ -136,7 +172,16 @@ const dots = computed((): Dot[] => {
       const recent = p.recent[i] === 1
       if (props.lens === 'attack') {
         const v = p.attack[i] as number
-        return [{ x: at, y: py(v), colour: v < 0 ? C.early : C.late, hollow: false, recent }]
+        return [
+          {
+            x: at,
+            y: py(v),
+            colour: v < 0 ? C.early : C.late,
+            hollow: false,
+            recent,
+            off: offSide(v),
+          },
+        ]
       }
       if (props.lens === 'loudness') {
         return [
@@ -146,6 +191,7 @@ const dots = computed((): Dot[] => {
             colour: '#dfe4ee',
             hollow: false,
             recent,
+            off: 0,
           },
         ]
       }
@@ -153,7 +199,7 @@ const dots = computed((): Dot[] => {
       const kind = p.releaseKind[i]
       if (v === null || v === undefined || kind === null || kind === undefined) return []
       const colour = kind === 0 ? '#9aa5bd' : kind === 3 ? C.late : C.early
-      return [{ x: at, y: py(v), colour, hollow: kind === 2, recent }]
+      return [{ x: at, y: py(v), colour, hollow: kind === 2, recent, off: offSide(v) }]
     })
   }
   if (props.lens === 'together') {
@@ -166,11 +212,14 @@ const dots = computed((): Dot[] => {
         colour: v < 0 ? C.early : C.late,
         hollow: false,
         recent: true,
+        off: offSide(v),
       }
     })
   }
   return []
 })
+
+const offCount = computed(() => dots.value.filter((d) => d.off !== 0).length)
 
 const ticks = computed(() => {
   if (props.lens === 'together') {
@@ -229,65 +278,67 @@ const H = computed(() => top.value + panelH.value + 24)
 function axisLabel(ms: number): string {
   if (ms === 0)
     return { release: 'in time', together: 'together' }[props.lens as string] ?? 'on time'
-  return `${ms < 0 ? '−' : '+'}${Math.abs(ms)} ms`
+  return signedMs(ms)
 }
-const axis = computed(() =>
-  props.lens === 'release'
-    ? [-400, -200, 0, 200, 400]
-    : props.lens === 'together'
-      ? [-50, 0, 50]
-      : [-100, 0, 100],
-)
-
-/** The bar's figures in the lens, and a quieter second line. */
-function barText(bar: number): readonly [string, string] {
+type Wordings = readonly string[]
+/** The bar's figures in the lens and a quieter second line, each from its longest wording on. */
+function barTexts(bar: number): readonly [Wordings, Wordings] {
   const f = byBar.value.get(bar)
-  if (f === undefined) return ['', '']
+  if (f === undefined) return [[], []]
   // "Not matched", never "not played": some were played, outside the window (Matt, round 4).
-  const notPlayed = `${Math.round(f.notPlayed * 100)}% not matched`
-  const short = props.phone || barNarrow.value
+  const notPlayed = [`${Math.round(f.notPlayed * 100)}% not matched`]
   if (props.lens === 'pedal') {
-    const through = loopsThrough.value.get(bar) ?? 0
-    return [`${f.pedalChanged} of ${through} loops`, f.pedalChanged > 0 ? 'pedal changed' : '']
+    const share = `${f.pedalChanged} of ${loopsThrough.value.get(bar) ?? 0}`
+    return [[`${share} loops`, share], f.pedalChanged > 0 ? ['pedal changed'] : []]
   }
   if (props.lens === 'chords') {
-    return f.chords === null ? ['no chords', ''] : [`${Math.round(f.chords.middle)} ms apart`, '']
+    if (f.chords === null) return [['no chords', '–'], []]
+    const ms = `${Math.round(f.chords.middle)} ms`
+    return [[`${ms} apart`, ms], []]
   }
   if (props.lens === 'together') {
-    if (f.together === null || f.together.count < 3) return ['too few', '']
+    if (f.together === null || f.together.count < 3) return [['too few', '–'], []]
     const m = f.together.middle
     const text =
       Math.abs(m) < 5
         ? 'together'
         : `left ${Math.round(Math.abs(m))} ms ${m < 0 ? 'first' : 'after'}`
     return [
-      short ? text : `${text}, ±${Math.round(f.together.spread)}`,
-      `${f.together.count} pairs`,
+      [`${text}, ±${Math.round(f.together.spread)}`, text, signedMs(m)],
+      [`${f.together.count} pairs`],
     ]
   }
-  if (!f.enough) return ['not enough', short ? '' : 'to measure']
+  if (!f.enough) return [['not enough to measure', 'not enough', '–'], []]
   if (props.lens === 'tempo') {
-    if (f.tempo === null) return ['', notPlayed]
+    if (f.tempo === null) return [[], notPlayed]
     const d = f.tempo.middle - 100
-    const text =
-      Math.abs(d) < 0.5
-        ? 'as the song'
-        : `${Math.abs(d).toFixed(0)}% ${d > 0 ? 'faster' : 'slower'}`
-    return [short ? text : `${text}, ±${f.tempo.spread.toFixed(0)}%`, notPlayed]
+    const size = `${Math.abs(d).toFixed(0)}%`
+    const same = Math.abs(d) < 0.5
+    const text = same ? 'as the song' : `${size} ${d > 0 ? 'faster' : 'slower'}`
+    const short = same ? '0%' : `${d > 0 ? '+' : '−'}${size}`
+    return [[`${text}, ±${f.tempo.spread.toFixed(0)}%`, text, short], notPlayed]
   }
   if (props.lens === 'loudness') {
-    if (f.loudness === null) return ['', notPlayed]
-    return [`${Math.round(f.loudness.middle)}, ±${Math.round(f.loudness.spread)}`, notPlayed]
+    if (f.loudness === null) return [[], notPlayed]
+    const middle = `${Math.round(f.loudness.middle)}`
+    return [[`${middle}, ±${Math.round(f.loudness.spread)}`, middle], notPlayed]
   }
-  const figure = props.lens === 'release' ? f.release : f.attack
-  if (figure === null) return ['', notPlayed]
-  const words =
-    props.lens === 'release'
-      ? { early: 'early', late: short ? 'held' : 'held over' }
-      : { early: 'early', late: 'late' }
-  let text = timingLabel(figure.middle, words)
-  if (props.lens === 'release' && text === 'on time') text = 'in time'
-  return [short ? text : `${text}, ±${Math.round(figure.spread)}`, notPlayed]
+  const release = props.lens === 'release'
+  const figure = release ? f.release : f.attack
+  if (figure === null) return [[], notPlayed]
+  const inWords = (late: string) => {
+    const text = timingLabel(figure.middle, { early: 'early', late })
+    return release && text === 'on time' ? 'in time' : text
+  }
+  const spread = `±${Math.round(figure.spread)}`
+  return [
+    [
+      `${inWords(release ? 'held over' : 'late')}, ${spread}`,
+      inWords(release ? 'held' : 'late'),
+      signedMs(figure.middle),
+    ],
+    notPlayed,
+  ]
 }
 /** Loops through each bar, as its notes' figures count them. */
 const loopsThrough = computed(() => {
@@ -299,40 +350,89 @@ const loopsThrough = computed(() => {
   return out
 })
 const barNarrow = computed(() => Math.min(...props.report.bars.map(barWidth)) < 200)
+
+/** Narrow bars have their number on a row of its own, over the figure. */
+const stacked = computed(() => props.phone || barNarrow.value)
+const headH = computed(() => (barNarrow.value && !props.phone ? 50 : 34))
+const HEAD = { pad: 7, figure: 12, second: 10.5 }
+const headers = computed(() => {
+  const { bars } = props.report
+  const texts = bars.map((b) => barTexts(b.bar))
+  const room = (b: { bar: number; beats: number }) =>
+    barWidth(b) - 3 - 2 * HEAD.pad - (stacked.value ? 0 : textWidth(`Bar ${b.bar}`, 12) + 12)
+  const fit = (row: 0 | 1, size: number) =>
+    fitTexts(
+      bars.map((b, i) => ({ wordings: texts[i]?.[row] ?? [], room: room(b) })),
+      (text) => textWidth(text, size),
+    )
+  const figures = fit(0, props.phone ? HEAD.second : HEAD.figure)
+  const seconds = props.phone ? [] : fit(1, HEAD.second)
+  return bars.map((b, i) => ({
+    ...b,
+    figure: figures[i] ?? '',
+    second: seconds[i] ?? '',
+    // In full, whatever fits: for a pointer or a screen reader.
+    full: [texts[i]?.[0][0], texts[i]?.[1][0]].filter((t) => t !== undefined).join(', '),
+  }))
+})
 </script>
 
 <template>
   <div class="scroller" data-testid="passage-bars" :data-lens="lens">
     <svg
       :width="svgWidth"
-      :height="H + 44"
-      :viewBox="`0 -44 ${svgWidth} ${H + 44}`"
+      :height="H + headH + 10"
+      :viewBox="`0 ${-headH - 10} ${svgWidth} ${H + headH + 10}`"
       class="lens"
       role="img"
       :aria-label="`The passage's notes by ${lens}`"
     >
-      <g v-for="b in report.bars" :key="b.bar" :data-testid="`bar-${b.bar}`">
-        <rect :x="x(b.x)" y="-40" :width="barWidth(b) - 3" height="34" rx="6" class="bar" />
-        <text :x="x(b.x) + 8" :y="phone ? -27 : -19" class="b1">
-          {{ phone || barNarrow ? b.bar : `Bar ${b.bar}` }}
-        </text>
-        <template v-if="!phone">
+      <g v-for="b in headers" :key="b.bar" :data-testid="`bar-${b.bar}`">
+        <title>Bar {{ b.bar }}: {{ b.full }}</title>
+        <rect
+          :x="x(b.x)"
+          :y="-headH - 6"
+          :width="barWidth(b) - 3"
+          :height="headH"
+          rx="6"
+          class="bar"
+          data-testid="bar-head"
+        />
+        <template v-if="stacked">
+          <text :x="x(b.x) + HEAD.pad" :y="-headH + 7" class="b1">{{ b.bar }}</text>
           <text
-            :x="x(b.x) + barWidth(b) - 11"
+            :x="x(b.x) + HEAD.pad"
+            :y="-headH + 22"
+            :class="phone ? 'b3 ph' : 'b2'"
+            data-testid="bar-figure"
+          >
+            {{ b.figure }}
+          </text>
+          <text v-if="b.second" :x="x(b.x) + HEAD.pad" :y="-headH + 37" class="b3">
+            {{ b.second }}
+          </text>
+        </template>
+        <template v-else>
+          <text :x="x(b.x) + HEAD.pad" y="-19" class="b1">Bar {{ b.bar }}</text>
+          <text
+            :x="x(b.x) + barWidth(b) - 3 - HEAD.pad"
             y="-25"
             text-anchor="end"
             class="b2"
             data-testid="bar-figure"
           >
-            {{ barText(b.bar)[0] }}
+            {{ b.figure }}
           </text>
-          <text :x="x(b.x) + barWidth(b) - 11" y="-12" text-anchor="end" class="b3">
-            {{ barText(b.bar)[1] }}
+          <text
+            v-if="b.second"
+            :x="x(b.x) + barWidth(b) - 3 - HEAD.pad"
+            y="-12"
+            text-anchor="end"
+            class="b3"
+          >
+            {{ b.second }}
           </text>
         </template>
-        <text v-else :x="x(b.x) + 8" y="-12" class="b3 ph" data-testid="bar-figure">
-          {{ barText(b.bar)[0] }}
-        </text>
         <line :x1="x(b.x)" :x2="x(b.x)" y1="0" :y2="H - 20" class="barline" />
       </g>
       <text
@@ -359,7 +459,7 @@ const barNarrow = computed(() => Math.min(...props.report.bars.map(barWidth)) < 
         data-testid="lens-note"
         :data-fill="fill(n)"
       />
-      <template v-if="full">
+      <template v-if="least">
         <template v-if="lens === 'release'">
           <rect
             v-for="(b, i) in bands"
@@ -371,7 +471,7 @@ const barNarrow = computed(() => Math.min(...props.report.bars.map(barWidth)) < 
             class="band"
           />
         </template>
-        <g v-for="a in axis" :key="a">
+        <g v-for="a in range.ticks" :key="a">
           <line
             :x1="L"
             :x2="svgWidth - 8"
@@ -381,10 +481,10 @@ const barNarrow = computed(() => Math.min(...props.report.bars.map(barWidth)) < 
           />
           <text :x="L - 4" :y="py(a) + 4" text-anchor="end" class="ax">{{ axisLabel(a) }}</text>
         </g>
-        <text :x="L - 4" :y="top - 6" text-anchor="end" class="ax">
+        <text :x="L - 4" :y="top - 13" text-anchor="end" class="ax">
           {{ lens === 'together' ? 'left 1st' : 'early' }}
         </text>
-        <text :x="L - 4" :y="top + PH + 12" text-anchor="end" class="ax">
+        <text :x="L - 4" :y="top + PH + 19" text-anchor="end" class="ax">
           {{ lens === 'together' ? 'right 1st' : lens === 'release' ? 'held' : 'late' }}
         </text>
       </template>
@@ -395,7 +495,7 @@ const barNarrow = computed(() => Math.min(...props.report.bars.map(barWidth)) < 
         </g>
       </template>
       <template v-if="lens === 'tempo'">
-        <g v-for="a in [80, 90, 100, 110, 120]" :key="a">
+        <g v-for="a in tempoRange.ticks" :key="a">
           <line
             :x1="L"
             :x2="svgWidth - 8"
@@ -460,17 +560,26 @@ const barNarrow = computed(() => Math.min(...props.report.bars.map(barWidth)) < 
           />
         </g>
       </template>
-      <circle
-        v-for="(d, i) in dots"
-        :key="`d${i}`"
-        :cx="d.x"
-        :cy="d.y"
-        :r="phone ? 2 : 2.6"
-        :fill="d.hollow ? 'none' : d.colour"
-        :stroke="d.hollow ? d.colour : 'none'"
-        :opacity="d.recent ? 0.95 : 0.45"
-        data-testid="press-dot"
-      />
+      <template v-for="(d, i) in dots" :key="`d${i}`">
+        <circle
+          v-if="d.off === 0"
+          :cx="d.x"
+          :cy="d.y"
+          :r="phone ? 2 : 2.6"
+          :fill="d.hollow ? 'none' : d.colour"
+          :stroke="d.hollow ? d.colour : 'none'"
+          :opacity="d.recent ? 0.95 : 0.45"
+          data-testid="press-dot"
+        />
+        <!-- Off the chart: an arrowhead at the edge it left by. -->
+        <path
+          v-else
+          :d="`M${d.x - 3.5},${d.y}h7l-3.5,${d.off * 5}z`"
+          :fill="d.colour"
+          :opacity="d.recent ? 0.95 : 0.45"
+          data-testid="press-off"
+        />
+      </template>
       <line
         v-for="(t, i) in ticks"
         :key="`m${i}`"
@@ -482,6 +591,10 @@ const barNarrow = computed(() => Math.min(...props.report.bars.map(barWidth)) < 
       />
     </svg>
   </div>
+  <p v-if="offCount > 0" class="off" data-testid="off-chart">
+    {{ offCount === 1 ? '1 press is' : `${offCount} presses are` }} too far off for this scale: an
+    arrowhead at the edge.
+  </p>
 </template>
 
 <style scoped>
@@ -491,6 +604,11 @@ const barNarrow = computed(() => Math.min(...props.report.bars.map(barWidth)) < 
 }
 .lens {
   display: block;
+}
+.off {
+  margin: -8px 0 0;
+  color: var(--text-3);
+  font-size: 12px;
 }
 .bar {
   fill: rgb(255 255 255 / 5%);

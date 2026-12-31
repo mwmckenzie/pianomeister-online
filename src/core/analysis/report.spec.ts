@@ -219,6 +219,19 @@ describe('a song report', () => {
     expect(spreads[1]).toBeLessThan(spreads[3] as number)
   })
 
+  it('the best goes by the last session that counts, not by a newer one with too few loops', () => {
+    const { passage } = report(
+      SONG,
+      [
+        { id: 'a', startedAt: T0, tempoPercent: 70, player: wobble(10) },
+        { id: 'b', startedAt: T0 + DAY, tempoPercent: 70, player: wobble(30) },
+        { id: 'c', startedAt: T0 + 2 * DAY, tempoPercent: 90, times: 2, player: wobble(30) },
+      ],
+      { passage: 'song|1-2|right' },
+    )
+    expect(passage?.compare).toEqual({ last: 1, before: 0, best: 0 })
+  })
+
   it('the tempo it holds at: the fastest whose middle loop is within the limit, from three loops', () => {
     const { passage } = report(
       SONG,

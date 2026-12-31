@@ -104,6 +104,12 @@ export const useAnalysisStore = defineStore('analysis', () => {
     await analysed(songId)
   }
 
+  /** Whether any time through of a song could be measured: without one, its analysis is empty. */
+  async function hasMeasured(songId: string): Promise<boolean> {
+    const { pairs } = await analysed(songId)
+    return pairs.some((p) => p.analysis.loops.length > 0)
+  }
+
   /** For the debug view: the analyses, with the song as the measures need it, on this thread. */
   async function analyse(songId: string): Promise<AnalysedSong> {
     const { song, hands, override, pairs } = await analysed(songId)
@@ -139,5 +145,5 @@ export const useAnalysisStore = defineStore('analysis', () => {
     })
   }
 
-  return { rules, analyse, report, countMeasured }
+  return { rules, analyse, report, countMeasured, hasMeasured }
 })

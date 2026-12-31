@@ -5,7 +5,11 @@ import type { MeasureId } from '@/core/analysis/MeasureId'
 import type { PassageReport } from '@/core/analysis/PassageReport'
 
 import { measureText } from './measureText'
+import { niceTop } from './niceTop'
 import type { OverTimeKind } from './OverTimeKind'
+import { sessionName } from './sessionName'
+import { signedMs } from './signedMs'
+import { timingRange } from './timingRange'
 import { useMenuColours } from './useMenuColours'
 
 /**
@@ -74,11 +78,6 @@ const points = computed(() => {
     tempo: l.tempoPercent,
   }))
 })
-/** A round top for an axis: 98 → 100, 106 → 150, 7.3 → 8. */
-const niceTop = (top: number) => {
-  const step = top > 50 ? 50 : top > 10 ? 10 : top > 2 ? 2 : 0.5
-  return Math.ceil(top / step) * step
-}
 const vMax = computed(() => niceTop(Math.max(1, ...points.value.map((p) => p.v))))
 const vMin = computed(() => -niceTop(Math.max(0, ...points.value.map((p) => -p.v))) || 0)
 const axisText = (v: number) =>
@@ -109,6 +108,13 @@ const tempoPath = computed(() =>
   ),
 )
 const lastPoint = computed(() => points.value[points.value.length - 1])
+/** Its value goes on the side the line doesn't come from. */
+const valueY = computed(() => {
+  const last = lastPoint.value
+  if (last === undefined) return 0
+  const before = groups.value[groups.value.length - 1]?.at(-2)
+  return y1(last.v) + (before !== undefined && before.v > last.v ? 19 : -10)
+})
 const firstAt = computed(() => enough.value[0]?.at ?? sessions.value[0]?.at ?? 0)
 const lastAt = computed(
   () =>
@@ -123,14 +129,13 @@ const best = computed(() => at(props.report.compare.best))
 const ROWS: readonly {
   readonly name: string
   readonly key: MeasureId
-  readonly max: number
   readonly unit: string
   readonly sign: '±' | ''
 }[] = [
-  { name: 'Attack spread', key: 'attackSpread', max: 90, unit: 'ms', sign: '±' },
-  { name: 'Release, early', key: 'release', max: 260, unit: 'ms', sign: '' },
-  { name: 'Tempo evenness', key: 'tempoVariation', max: 12, unit: '%', sign: '±' },
-  { name: 'Loudness evenness', key: 'loudnessSpread', max: 14, unit: '', sign: '±' },
+  { name: 'Attack spread', key: 'attackSpread', unit: 'ms', sign: '±' },
+  { name: 'Release, early', key: 'release', unit: 'ms', sign: '' },
+  { name: 'Tempo evenness', key: 'tempoVariation', unit: '%', sign: '±' },
+  { name: 'Loudness evenness', key: 'loudnessSpread', unit: '', sign: '±' },
 ]
 const rows = computed(() =>
   ROWS.flatMap((r) => {
@@ -142,10 +147,17 @@ const rows = computed(() =>
     }
     const l = value(last.value)
     if (l === null) return []
-    return [{ ...r, l, b: value(before.value), t: value(best.value) }]
+    const b = value(before.value)
+    const t = value(best.value)
+    // To the data, with room to its right: at the very edge a dot would look cut off.
+    return [{ ...r, l, b, t, max: niceTop(Math.max(l, b ?? 0, t ?? 0, 0.4) * 1.2) }]
   }),
 )
-const rx = (v: number, max: number) => 130 + (Math.min(v, max) / max) * (props.width - 130 - 66)
+const RX = 130
+const rx = (v: number, max: number) => RX + (v / max) * (props.width - RX - 74)
+const nameOf = (s: { readonly at: number }) => sessionName(s.at, sessions.value)
+/** The last session is one that counts: a newer one with too few loops is left out. */
+const lastIsNewest = computed(() => props.report.compare.last === sessions.value.length - 1)
 
 // The tempo it holds at.
 const holds = computed(() => props.report.holds)
@@ -156,7 +168,12 @@ const hMax = computed(() =>
   niceTop(Math.max(100, holds.value.limitMs * 2, ...holds.value.tempi.flatMap((t) => t.spreads))),
 )
 const hy = (v: number) => 116 - (Math.min(hMax.value, v) / hMax.value) * 110
-const holdAxis = computed(() => [0, holds.value.limitMs, Math.round(hMax.value)])
+/** The limit has its own label on its line: on the axis only where it's clear of the others. */
+const holdAxis = computed(() => {
+  const { limitMs } = holds.value
+  const clear = [0, hMax.value].every((a) => Math.abs(hy(a) - hy(limitMs)) >= 14)
+  return [0, ...(clear ? [limitMs] : []), Math.round(hMax.value)]
+})
 
 // A period against an earlier one.
 const periods = computed(() => props.report.periods)
@@ -165,8 +182,8 @@ const periodNames = computed((): readonly [string, string] => {
   if (p === null) return ['', '']
   if (p.kind === 'month') return ['The 30 days before', 'Last 30 days']
   return [
-    `${TIME.format(p.before.at)} session, ${Math.round(p.before.tempoPercent)}%`,
-    `${TIME.format(p.after.at)} session, ${Math.round(p.after.tempoPercent)}%`,
+    `${nameOf(p.before)}, ${Math.round(p.before.tempoPercent)}%`,
+    `${nameOf(p.after)}, ${Math.round(p.after.tempoPercent)}%`,
   ]
 })
 const periodBars = computed(() => {
@@ -177,9 +194,21 @@ const periodBars = computed(() => {
     sides: [p.before.bars.find((b) => b.bar === after.bar)?.attack ?? null, after.attack],
   }))
 })
-const bx = (v: number) => 60 + ((Math.max(-130, Math.min(130, v)) + 130) / 260) * (props.width - 80)
 const PERIOD_ROW = 41
 const periodRows = computed(() => periodBars.value.slice(0, 16))
+const periodRange = computed(() =>
+  timingRange(
+    periodRows.value.flatMap((b) =>
+      b.sides.flatMap((f) => (f === null ? [] : [f.middle - f.spread, f.middle + f.spread])),
+    ),
+    100,
+    4,
+  ),
+)
+const bx = (v: number) => {
+  const { lo, hi } = periodRange.value
+  return 60 + ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * (props.width - 90)
+}
 
 // Note by note, then and now.
 const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
@@ -188,14 +217,33 @@ const perNote = computed(() => {
   if (p === null) return []
   const then = new Map(p.before.notes.map((n) => [n.note, n.attack?.spread ?? null]))
   const notes = props.report.notes.slice(0, 48)
-  return notes.map((n, i) => ({
-    note: n,
-    x: X0 + 14 + (i / Math.max(1, notes.length - 1)) * (W.value - 28),
-    a: then.get(n.index) ?? null,
-    c: p.after.notes.find((f) => f.note === n.index)?.attack?.spread ?? null,
-  }))
+  // Names and bars only where they're clear of the one before.
+  let nameTo = -Infinity
+  let barTo = -Infinity
+  let bar = NaN
+  return notes.map((n, i) => {
+    const x = X0 + 14 + (i / Math.max(1, notes.length - 1)) * (W.value - 28)
+    const named = x >= nameTo
+    if (named) nameTo = x + 18
+    const barNamed = n.barStart && n.bar !== bar && x >= barTo
+    if (barNamed) {
+      bar = n.bar
+      barTo = x + 40
+    }
+    return {
+      note: n,
+      x,
+      named,
+      barNamed,
+      a: then.get(n.index) ?? null,
+      c: p.after.notes.find((f) => f.note === n.index)?.attack?.spread ?? null,
+    }
+  })
 })
-const ny = (v: number) => 128 - (Math.min(v, 110) / 110) * 120
+const nMax = computed(() =>
+  niceTop(Math.max(100, ...perNote.value.flatMap((p) => [p.a ?? 0, p.c ?? 0]))),
+)
+const ny = (v: number) => 128 - (v / nMax.value) * 120
 
 // The tempo it holds at, over time.
 const holdLine = computed(() => {
@@ -213,9 +261,14 @@ const hly = (v: number) =>
   120 - ((v - holdLo.value) / Math.max(1, holdHi.value - holdLo.value)) * 110
 
 // Loops that weren't measured.
-const bw = computed(() =>
-  Math.max(3, Math.min(26, (W.value - 10) / Math.max(1, sessions.value.length) - 3)),
+/** Room for a date under each, where that fits; else thin bars with the first and last date. */
+const DATE_W = 52
+const dated = computed(() => sessions.value.length * DATE_W <= W.value)
+const pitch = computed(() =>
+  dated.value ? DATE_W : Math.max(3, Math.min(29, (W.value - 10) / sessions.value.length)),
 )
+const bw = computed(() => Math.max(2, Math.min(26, pitch.value - 3)))
+const barX = (i: number) => X0 + i * pitch.value + (dated.value ? (DATE_W - bw.value) / 2 : 0)
 const maxLoops = computed(() =>
   Math.max(1, ...sessions.value.map((s) => s.kept + s.below + s.unclear)),
 )
@@ -236,7 +289,8 @@ const small = computed(() =>
     const v = sessions.value.flatMap((s) =>
       s.values[key] === null ? [] : [s.values[key] as number],
     )
-    if (v.length === 0) return []
+    // One session is a figure, not a line over time.
+    if (v.length < 2) return []
     const lo = Math.min(...v, 0)
     const hi = Math.max(...v, 0)
     const y = (q: number) => 60 - ((q - lo) / Math.max(1, hi - lo)) * 50
@@ -252,7 +306,10 @@ const small = computed(() =>
 
 <template>
   <div class="over-time" :data-testid="`over-time-${kind}`">
-    <svg v-if="kind === 'line'" :width="width" height="206">
+    <p v-if="kind === 'line' && points.length === 0" class="empty">
+      Not measured in any of these {{ report.phrases ? 'phrases' : 'loops' }} yet.
+    </p>
+    <svg v-else-if="kind === 'line'" :width="width" height="206">
       <g v-for="a in yAxis" :key="a">
         <line :x1="X0" :x2="width - 8" :y1="y1(a)" :y2="y1(a)" class="grid" />
         <text :x="X0 - 6" :y="y1(a) + 4" text-anchor="end" class="ax">
@@ -266,13 +323,7 @@ const small = computed(() =>
           {{ sessionLabel(sessions[g[0].session]?.at ?? 0, i) }}
         </text>
       </g>
-      <text
-        v-if="lastPoint"
-        :x="lastPoint.x"
-        :y="y1(lastPoint.v) - 10"
-        text-anchor="end"
-        class="val"
-      >
+      <text v-if="lastPoint" :x="lastPoint.x" :y="valueY" text-anchor="end" class="val">
         {{ measureText(lastPoint.v, unit, sign) }}
       </text>
       <text x="0" y="136" class="ax">Tempo</text>
@@ -296,10 +347,18 @@ const small = computed(() =>
     </svg>
 
     <div v-else-if="kind === 'best'">
-      <svg :width="width" :height="rows.length * 34 + 6">
-        <g v-for="(r, i) in rows" :key="r.name" :transform="`translate(0 ${i * 34 + 18})`">
+      <p v-if="rows.length === 0" class="empty">
+        Shows once there is a session of at least three
+        {{ report.phrases ? 'phrases' : 'loops' }}.
+      </p>
+      <svg v-else :width="width" :height="rows.length * 42 + 2">
+        <g v-for="(r, i) in rows" :key="r.name" :transform="`translate(0 ${i * 42 + 14})`">
           <text x="0" y="4" class="tx">{{ r.name }}</text>
-          <line :x1="130" :x2="width - 66" y1="0" y2="0" class="grid" />
+          <line :x1="RX" :x2="rx(r.max, r.max)" y1="0" y2="0" class="grid" />
+          <text :x="RX" y="19" class="ax">{{ measureText(0, '', r.sign).replace('.0', '') }}</text>
+          <text :x="rx(r.max, r.max)" y="19" text-anchor="end" class="ax" data-testid="scale-end">
+            {{ r.sign }}{{ r.max }}
+          </text>
           <template v-if="r.b !== null">
             <line
               :x1="rx(r.b, r.max)"
@@ -324,14 +383,16 @@ const small = computed(() =>
           </text>
         </g>
       </svg>
-      <p v-if="last" class="key">
-        <i class="f" />last, {{ Math.round(last.tempoPercent) }}%
-        <template v-if="before"
-          ><i class="h" />the one before, {{ Math.round(before.tempoPercent) }}%</template
-        >
+      <p v-if="last" class="key" data-testid="best-key">
+        <i class="f" />{{ lastIsNewest ? 'last, ' : '' }}{{ nameOf(last) }},
+        {{ Math.round(last.tempoPercent) }}%
+        <template v-if="before">
+          <i class="h" />the one before, {{ nameOf(before) }},
+          {{ Math.round(before.tempoPercent) }}%
+        </template>
         <template v-if="best">
           <i class="d" />best at {{ Math.round(last.tempoPercent) }}% or faster,
-          {{ DAY_MONTH.format(best.at) }}
+          {{ nameOf(best) }}
         </template>
         <template v-else>
           <br />No earlier session at {{ Math.round(last.tempoPercent) }}% or faster, so no best to
@@ -397,7 +458,7 @@ const small = computed(() =>
 
     <div v-else-if="kind === 'period'">
       <svg v-if="periods" :width="width" :height="periodRows.length * PERIOD_ROW + 26">
-        <g v-for="a in [-100, 0, 100]" :key="a">
+        <g v-for="a in periodRange.ticks" :key="a">
           <line
             :x1="bx(a)"
             :x2="bx(a)"
@@ -406,7 +467,7 @@ const small = computed(() =>
             :class="a ? 'grid' : 'zero'"
           />
           <text :x="bx(a)" :y="periodRows.length * PERIOD_ROW + 20" text-anchor="middle" class="ax">
-            {{ a === 0 ? 'on time' : `${Math.abs(a)} ms ${a < 0 ? 'early' : 'late'}` }}
+            {{ a === 0 ? 'on time' : signedMs(a) }}
           </text>
         </g>
         <g
@@ -436,16 +497,16 @@ const small = computed(() =>
         <i class="g" />{{ periodNames[0] }} <i class="w" />{{ periodNames[1] }}<br />Bar: how far
         the middle half of your presses reaches either side. Dot: the middle one.
       </p>
-      <p v-else class="key">Shows once there are two sessions of at least three loops.</p>
+      <p v-else class="empty">Shows once there are two sessions of at least three loops.</p>
     </div>
 
     <div v-else-if="kind === 'pernote'">
       <svg v-if="periods" :width="width" height="166">
-        <g v-for="a in [0, 50, 100]" :key="a">
+        <g v-for="a in [0, nMax / 2, nMax]" :key="a">
           <line :x1="X0" :x2="width - 8" :y1="ny(a)" :y2="ny(a)" class="grid" />
           <text :x="X0 - 6" :y="ny(a) + 4" text-anchor="end" class="ax">±{{ a }}</text>
         </g>
-        <g v-for="(p, i) in perNote" :key="p.note.index">
+        <g v-for="p in perNote" :key="p.note.index">
           <line
             v-if="p.a !== null && p.c !== null"
             :x1="p.x"
@@ -457,10 +518,10 @@ const small = computed(() =>
           />
           <circle v-if="p.a !== null" :cx="p.x" :cy="ny(p.a)" r="4" class="then" />
           <circle v-if="p.c !== null" :cx="p.x" :cy="ny(p.c)" r="4.5" class="pt" />
-          <text v-if="!phone || i % 2 === 0" :x="p.x" y="146" text-anchor="middle" class="ax">
+          <text v-if="p.named" :x="p.x" y="146" text-anchor="middle" class="ax">
             {{ NAMES[p.note.midi % 12] }}
           </text>
-          <text v-if="p.note.barStart" :x="p.x" y="161" text-anchor="middle" class="ax strong">
+          <text v-if="p.barNamed" :x="p.x" y="161" text-anchor="middle" class="ax strong">
             bar {{ p.note.bar }}
           </text>
         </g>
@@ -469,15 +530,11 @@ const small = computed(() =>
         <i class="h" />{{ periodNames[0] }} <i class="f" />{{ periodNames[1] }} · attack spread,
         lower is steadier
       </p>
-      <p v-else class="key">Shows once there are two sessions of at least three loops.</p>
+      <p v-else class="empty">Shows once there are two sessions of at least three loops.</p>
     </div>
 
-    <svg
-      v-else-if="kind === 'holdline'"
-      :width="width"
-      :height="report.weeks >= 3 && holdLine.length > 1 ? 150 : 40"
-    >
-      <template v-if="report.weeks >= 3 && holdLine.length > 1">
+    <div v-else-if="kind === 'holdline'">
+      <svg v-if="report.weeks >= 3 && holdLine.length > 1" :width="width" height="150">
         <g v-for="a in [holdLo + 5, holdHi - 5]" :key="a">
           <line :x1="X0" :x2="width - 8" :y1="hly(a)" :y2="hly(a)" class="grid" />
           <text :x="X0 - 6" :y="hly(a) + 4" text-anchor="end" class="ax">{{ a }}%</text>
@@ -488,17 +545,15 @@ const small = computed(() =>
           {{ DAY_MONTH.format(report.holdsOverTime[0]?.at ?? 0) }}
         </text>
         <text :x="width - 8" y="140" text-anchor="end" class="ax">this week</text>
-      </template>
-      <text v-else x="0" y="20" class="tx">
-        Shows once you've practised this in 3 different weeks.
-      </text>
-    </svg>
+      </svg>
+      <p v-else class="empty">Shows once you've practised this in three different weeks.</p>
+    </div>
 
     <div v-else-if="kind === 'below'">
       <svg :width="width" height="140">
         <g v-for="(s, i) in sessions" :key="i">
           <rect
-            :x="X0 + i * (bw + 3)"
+            :x="barX(i)"
             :y="118 - by(s.kept)"
             :width="bw"
             :height="by(s.kept)"
@@ -508,7 +563,7 @@ const small = computed(() =>
           />
           <rect
             v-if="s.below + s.unclear > 0"
-            :x="X0 + i * (bw + 3) + 0.5"
+            :x="barX(i) + 0.5"
             :y="116 - by(s.kept) - by(s.below + s.unclear)"
             :width="bw - 1"
             :height="by(s.below + s.unclear)"
@@ -519,21 +574,21 @@ const small = computed(() =>
         </g>
         <text :x="X0 - 6" y="14" text-anchor="end" class="ax">{{ maxLoops }}</text>
         <text :x="X0 - 6" y="121" text-anchor="end" class="ax">0</text>
-        <template v-if="sameDay">
+        <template v-if="dated">
           <text
             v-for="(s, i) in sessions"
             :key="`t${i}`"
-            :x="X0 + i * (bw + 3) + bw / 2"
+            :x="barX(i) + bw / 2"
             y="136"
             text-anchor="middle"
             class="ax"
           >
-            {{ TIME.format(s.at) }}
+            {{ sameDay ? TIME.format(s.at) : DAY_MONTH.format(s.at) }}
           </text>
         </template>
         <template v-else>
           <text :x="X0" y="136" class="ax">{{ DAY_MONTH.format(sessions[0]?.at ?? 0) }}</text>
-          <text :x="X0 + sessions.length * (bw + 3)" y="136" text-anchor="end" class="ax">
+          <text :x="X0 + sessions.length * pitch" y="136" text-anchor="end" class="ax">
             {{ DAY_MONTH.format(sessions[sessions.length - 1]?.at ?? 0) }}
           </text>
         </template>
@@ -541,7 +596,10 @@ const small = computed(() =>
       <p class="key"><i class="s" />measured <i class="o" />not measured</p>
     </div>
 
-    <div v-else-if="kind === 'small'" class="small" :class="{ phone }">
+    <p v-else-if="small.length === 0" class="empty">
+      Shows once there are two sessions of at least three loops.
+    </p>
+    <div v-else class="small" :class="{ phone }">
       <div v-for="s in small" :key="s.name">
         <p>{{ s.name }}</p>
         <svg :width="cw" height="70">
@@ -608,6 +666,11 @@ svg {
 }
 .ok {
   fill: rgb(var(--secondary-rgb) / 8%);
+}
+.empty {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
 }
 .key {
   margin: 4px 0 0;

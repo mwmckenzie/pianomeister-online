@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 
 import { SETTINGS_VERSION } from '../src/core/settings/loadSettings'
 import type { StoredAnalysis } from '../src/data/StoredAnalysis'
+import { chartTextFaults } from './chartTextFaults'
 import { expect, test } from './fixtures'
 import { asRows, practisedTake } from './practisedTakes'
 import { readStore, SONG_IDS } from './support'
@@ -298,4 +299,122 @@ test('@analysis each time through says how it started and drifted, or that it co
   await expect(page.getByTestId('analysis-session')).toContainText(
     '2 measured, 1 too short, 1 not lined up',
   )
+})
+
+/** Four loops running 12% ahead, then a day later two more: too few for a session to count. */
+const AHEAD = [4, 2].map((times, day) =>
+  practisedTake({
+    id: `ahead-${day}`,
+    startedAt: NOW + day * DAY,
+    loop: { startBar: 1, endBar: 8 },
+    times,
+    tempoPercent: 75,
+    practising: 'both',
+    play: (note) => ({ late: (note.startSec * 1000 * (1 / 1.12 - 1)) / 0.75 }),
+  }),
+)
+
+for (const [size, viewport] of [
+  ['desktop', { width: 1280, height: 800 }],
+  ['phone', { width: 360, height: 760 }],
+] as const) {
+  test(`@analysis no chart text overlaps or leaves its box on any tab, with 1, 2 or 3 sessions: ${size}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport)
+    const errors: string[] = []
+    page.on('pageerror', (e) => errors.push(String(e)))
+    const twoSessions = [0, 1].map((day) =>
+      practisedTake({
+        id: `two-${day}`,
+        startedAt: NOW + day * DAY + 3_600_000,
+        loop: { startBar: 5, endBar: 8 },
+        times: 4,
+        play: (note, time) => ({ late: ((note.midi + time) % 5) * 12 }),
+      }),
+    )
+    await openAnalysis(page, [...PRACTICE, ...AHEAD, ...twoSessions])
+    const rows = page.getByTestId('analysis-passage')
+    await expect(rows).toHaveCount(4)
+    await rows.first().click()
+    // Once opened, the further comparisons stay open from passage to passage.
+    await page.getByTestId('analysis-more-toggle').click()
+    await expect(page.getByTestId('analysis-more')).toBeVisible()
+    await page.goBack()
+    await expect(rows).toHaveCount(4)
+    const keys = await rows.evaluateAll((all) =>
+      all.map((row) => row.getAttribute('data-key') ?? ''),
+    )
+
+    for (const key of keys) {
+      await page.locator(`[data-key="${key}"]`).click()
+      await expect(page.getByTestId('passage-bars')).toBeVisible()
+      for (const tab of await page.getByTestId('analysis-lens').getByRole('radio').all()) {
+        await tab.click()
+        await expect(tab).toHaveAttribute('data-state', 'on')
+        expect(await chartTextFaults(page), `${key}, ${await tab.innerText()}`).toEqual([])
+      }
+      await page.goBack()
+    }
+    expect(errors).toEqual([])
+  })
+}
+
+test('@analysis presses far ahead are on the chart, and the figures name the session they are of', async ({
+  page,
+}) => {
+  await openAnalysis(page, AHEAD)
+  await page.getByTestId('analysis-passage').first().click()
+  await expect(page.getByTestId('headline-when')).toHaveText('on 16 Dec')
+  await expect(page.getByTestId('analysis-left-out')).toHaveText(
+    "17 Dec isn't compared: 2 loops measured, and a session needs 3.",
+  )
+  await expect(page.getByTestId('best-key')).toContainText('16 Dec, 75%')
+  // Once 200 ms either way was all there was, and most dots sat on its edge.
+  const heights = await page
+    .getByTestId('press-dot')
+    .evaluateAll((dots) => dots.map((d) => d.getAttribute('cy')))
+  const highest = [...heights].sort((a, b) => Number(a) - Number(b))[0]
+  expect(heights.filter((y) => y === highest).length).toBeLessThan(heights.length / 10)
+  // One session that counts: no line over time to draw.
+  await page.getByTestId('analysis-more-toggle').click()
+  await expect(page.getByTestId('over-time-small')).toContainText('Shows once')
+})
+
+test('@analysis @library the details offer the analysis below Bookmarks, only with a measured loop', async ({
+  page,
+}) => {
+  // Takes, but hardly anything played in them.
+  const short = practisedTake({
+    id: 'short',
+    startedAt: NOW,
+    loop: LOOP,
+    times: 3,
+    play: (note) => (note.bar === 1 ? {} : null),
+  })
+  await openAnalysis(page, [short])
+  await expect(page.getByTestId('analysis-passage')).toHaveCount(1)
+  const row = page.getByTestId('song-row').filter({ hasText: 'Minuet in G' }).first()
+  await page.goto('./#/library')
+  await row.click()
+  await expect(page.getByTestId('details-takes')).toHaveText('1 take recorded')
+  // What the takes hold is known by now: the page above worked it out and kept it.
+  await expect(page.getByTestId('details-play')).toBeVisible()
+  await expect(page.getByTestId('details-analysis')).toHaveCount(0)
+
+  await seedTakes(page, PRACTICE)
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 360, height: 760 },
+  ]) {
+    await page.setViewportSize(viewport)
+    await page.goto('./#/')
+    await page.goto('./#/library')
+    await row.click()
+    const button = await page.getByTestId('details-analysis').boundingBox()
+    const above = await page.getByTestId('details-bookmarks').boundingBox()
+    expect(button?.x).toBeCloseTo(above?.x ?? -1, 0)
+    expect(button?.width).toBeCloseTo(above?.width ?? -1, 0)
+    expect(button?.y).toBeGreaterThanOrEqual((above?.y ?? 0) + (above?.height ?? 0))
+  }
 })

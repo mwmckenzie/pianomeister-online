@@ -11,11 +11,13 @@ import { timeThroughText } from '@/core/analysis/timeThroughText'
 import { barsLabel } from '@/core/analysis/barsLabel'
 import { bookmarkInBrackets } from '@/core/analysis/bookmarkInBrackets'
 import { handsLabel } from '@/core/analysis/handsLabel'
+import { leftOut } from '../analysis/leftOut'
 import { LENS_INFO } from '../analysis/LENS_INFO'
 import { measureText } from '../analysis/measureText'
 import type { OverTimeKind } from '../analysis/OverTimeKind'
 import OverTimeView from '../analysis/OverTimeView.vue'
 import PassageBars from '../analysis/PassageBars.vue'
+import { sessionName } from '../analysis/sessionName'
 import { whenLabel } from '../analysis/whenLabel'
 import AppIcon from '../components/AppIcon.vue'
 import PageLayout from '../components/PageLayout.vue'
@@ -81,6 +83,12 @@ onMounted(() => {
 const songTitle = computed(
   () => library.entries.find((e) => e.songId === songId.value)?.title ?? 'This song',
 )
+/** Nothing of what was asked for is here yet: not the same as nothing recorded. */
+const waiting = computed(
+  () =>
+    loading.value &&
+    (report.value === null || (passageKey.value !== null && report.value.passage === null)),
+)
 const passages = computed(() => report.value?.passages ?? [])
 const passage = computed(() => (passageKey.value === null ? null : (report.value?.passage ?? null)))
 /** Two passages of the same bars: the hands tell them apart, and only then are they named. */
@@ -141,12 +149,14 @@ const headline = computed(() => {
   return {
     value: measureText(value, info.value.unit, info.value.sign),
     tempo: Math.round(last.tempoPercent),
+    when: sessionName(last.at, p.sessions),
     before:
       before !== undefined && was !== null && was !== undefined
-        ? `${measureText(was, info.value.unit, info.value.sign)} at ${Math.round(before.tempoPercent)}% the session before`
+        ? `${measureText(was, info.value.unit, info.value.sign)} at ${Math.round(before.tempoPercent)}% on ${sessionName(before.at, p.sessions)}`
         : null,
   }
 })
+const notCompared = computed(() => (passage.value === null ? null : leftOut(passage.value)))
 const sessionsWithLoops = computed(() => passage.value?.sessions.filter((s) => s.kept > 0) ?? [])
 const fewSessions = computed(() => sessionsWithLoops.value.length < 2)
 const loopWord = computed(() => (passage.value?.phrases ? 'phrases' : 'loops'))
@@ -161,7 +171,7 @@ const more = ref(false)
 const FIRST: readonly (readonly [OverTimeKind, string])[] = [
   ['line', ''],
   ['best', 'Last session, the one before and your best'],
-  ['holds', 'The tempo it holds at'],
+  ['holds', 'The tempo it holds at, by attack spread'],
 ]
 const lineTitle = computed(() => {
   const name = info.value.name
@@ -173,11 +183,11 @@ const MORE = computed((): readonly (readonly [OverTimeKind, string])[] => [
   [
     'period',
     passage.value?.periods?.kind === 'month'
-      ? 'This month against the one before'
-      : 'One session against the other',
+      ? 'Attack, this month against the one before'
+      : 'Attack, one session against the other',
   ],
-  ['pernote', 'Note by note, then and now'],
-  ['holdline', 'The tempo it holds at, over time'],
+  ['pernote', 'Attack note by note, then and now'],
+  ['holdline', 'The tempo it holds at over time, by attack spread'],
   ['below', 'Loops measured and not'],
   ['small', 'Every measure over time'],
 ])
@@ -254,7 +264,7 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
       </template>
       <div class="scroll">
         <div ref="body" class="body" :class="{ phone }">
-          <p v-if="loading && !report" class="lead" data-testid="analysis-loading">
+          <p v-if="waiting" class="lead" data-testid="analysis-loading">
             Working out your practice…
           </p>
           <p v-else-if="failed" class="lead">Couldn't work out the analysis: {{ failed }}</p>
@@ -318,6 +328,7 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
             <p class="figures" data-testid="analysis-headline">
               <template v-if="headline">
                 <b>{{ headline.value }}</b> {{ info.name }} at <b>{{ headline.tempo }}%</b>
+                <span data-testid="headline-when">on {{ headline.when }}</span>
                 <span v-if="headline.before">· {{ headline.before }}</span>
               </template>
               <span class="grow" />
@@ -330,6 +341,7 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
                 >
               </span>
             </p>
+            <p v-if="notCompared" class="cap" data-testid="analysis-left-out">{{ notCompared }}</p>
             <div
               v-if="phone"
               ref="lensRow"
@@ -382,7 +394,7 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
                   :measure="info.measure"
                   :unit="info.unit"
                   :sign="info.sign"
-                  :width="kind === 'small' && !phone ? width - 32 : halfWidth"
+                  :width="kind === 'small' && !phone ? width - 16 : halfWidth"
                   :phone="phone"
                 />
               </section>
@@ -545,8 +557,12 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
 .tiles section + section {
   padding-left: 16px;
 }
+/* Two columns: each row starts at the page's own edge, as the tiles above. */
 .tiles.two section {
-  padding: 14px 16px;
+  padding: 14px 16px 16px 0;
+}
+.tiles.two section:nth-child(even) {
+  padding-left: 16px;
 }
 .tiles .wide {
   grid-column: 1 / -1;
@@ -556,7 +572,8 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
   grid-template-columns: minmax(0, 1fr);
 }
 .phone .tiles section,
-.phone .tiles.two section {
+.phone .tiles.two section,
+.phone .tiles.two section:nth-child(even) {
   padding: 14px 0;
   border-bottom: 1px solid var(--divider);
 }
