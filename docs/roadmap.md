@@ -659,6 +659,7 @@ The section of that name at the end of this file.
     - Welcome's "Update ready" card, confirmed after a manual deploy (2026-12-15).
   - **Evidence:** `docs/reports/feat-m16-offline.md`, round 3 and "After the deploy".
 - **Faint marks on pressed black keys, software WebGL only** _(found in milestone 17, round 2)_: a dotted line down the middle of a pressed black key at Ultra, also when only the song presses it, so it isn't the lit border. Probably a seam in the key's mesh. Not seen on the GPU.
+- **Loudness's switch on Attack** _(idea from milestone 18, round 8)_: Typical, Every press, Each time through. "Each time through" would show each loop running ahead as a slope, which the dots hide. Blue and orange already mean early and late there, so the hands would need line styles instead of colours.
 - _(add new ideas here; they get scheduled when a milestone is planned)_
 
 ## Device validation (Galaxy Tab S4, plus a Weak/Mainstream laptop if available) _(last on the roadmap; decided 2026-12-10, widened at milestone 11's close-out)_

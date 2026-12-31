@@ -961,3 +961,324 @@ Made-up takes, tried in the prototype (they become unit tests when E is built):
 - [ ] The headline names 19 Dec and says why 20 Dec is left out.
 - [ ] The mockups: both attack figures, the three Loudness views and the hand colours.
 - [ ] The wording table.
+
+## 2026-12-31: round 8, C and D built, E dropped
+
+**Status:** C and D, the "Mostly pace" line and the five borderline phrases are built. Nothing of this round is committed, and nothing since round 6 is pushed. A and B were committed as you approved (`27f4046`, `6727f45`).
+
+### What changed
+
+- **Above the chart:** the headline, its session, the chart's one sentence. Below it: the key, then "How to read this", always visible.
+- **Every chart** on every tab, More comparisons included, has a sentence, a key, and which way is better.
+- **Loudness, hand by hand:** two headlines, R and L in the bar headers, two lines over time, two rows in the comparisons. The switch opens on Typical.
+- **Every press** is fitted to most presses (60 to 110 on Greensleeves, was 10 to 110); the rest are arrowheads.
+- **Hands not known:** one figure, "both hands together".
+- **The five phrases** are measured.
+- **Roadmap:** the switch as an idea for Attack.
+
+### Build beside the mockups
+
+Real Greensleeves data, bars 1–33, the same size and state. Attack on the phone was only mocked up "at your own pace", so there the two aren't in the same state.
+
+**Attack**
+![Attack: mockup and build](../design/m18/r8-attack.png)
+
+**Loudness: Typical, Every press, Each time through**
+![Typical: mockup and build](../design/m18/r8-loud-typical.png)
+![Every press: mockup and build](../design/m18/r8-loud-every.png)
+![Each time through: mockup and build](../design/m18/r8-loud-each.png)
+
+**Phone**
+![Attack on a phone: mockup and build](../design/m18/r8-phone-attack.png)
+![Typical on a phone: mockup and build](../design/m18/r8-phone-loud-typical.png)
+![Each time through on a phone: mockup and build](../design/m18/r8-phone-loud-each.png)
+
+**Without a mockup** (C was wording only there): Release, and the full set of comparisons on Das Rondo.
+![Release, build](../design/m18/r8-release.png)
+![Das Rondo with More comparisons, build](../design/m18/r8-comparisons.png)
+![The same on a phone, build](../design/m18/r8-comparisons-phone.png)
+
+**Where the chart starts on a phone** (from the top of the screen): Attack 354 px, mockup 440; Loudness, Typical 346 px, mockup 432. The build's figures include the close button's row and the "Greensleeves · both hands" line, which the mockups left out.
+
+**Differences you asked for**
+
+- E's parts are gone: second headline, Attack's switch, dotted line, extra row. The "Mostly pace" line is new.
+- The explanations of ±, loudness evenness and the bar headers moved below the chart.
+- Typical is first and says "in all 6 loops".
+- Every press has a new scale and arrowheads.
+- The new wording of rows 5, 19 and 21.
+
+**Other differences**
+
+- The headline's figure and its words share a line; the mockup stacked them on Attack.
+- On a phone the tabs come above the headline, as in the mockup, but the song and hands line stays above them, and the page has its close button.
+- The last figure of a line stands beside its end, not above or below it: on Das Rondo it lay on the dots.
+- The limit is named in the key ("within your limit, ±50 ms"), not on the chart: there it lay under Das Rondo's 65%.
+- Notes are fainter where you play them softer, and a note not measured is an outline. The mockup drew them all alike.
+- The comparison rows' scales read ±0 to ±900 (mockup: 0 to 900), their dots are smaller, and "No earlier session …" stays below.
+- Dates under the line have their time when it goes loop by loop.
+- The arrowhead in the key is grey, as it can be either hand.
+- The close button, and slightly more space between the lines and around the chart.
+
+I compared by eye, side by side; the mockups were drawn outside the app, so a pixel comparison would only show the layout moving.
+
+### Wording that wasn't in your table
+
+- **Which loops:** "The headline is 19 Dec only; the chart and the bar headers cover all 6 loops." With more than 40 loops: "… the chart the last 40 through each bar."
+- **Loop by loop, the other tabs:** "The figure of each loop, with the tempo you had set below it." Better: Release "Closer to 0 is better."; Tempo "Lower is steadier."; Hands together and Chords "Lower is better."; Pedal none.
+- **From the third session:** "… of each session’s middle loop".
+- **Hands together, bar headers:** "– or “too few” means not enough to measure: fewer than 3 times both hands played at once there."
+- **Hands not known:** "Loudness evenness: how alike the presses are."
+- **Keys:** "a bar: the middle half of your presses" (sessions compared), "measured today", and Release's "faint: before …", missing from row 8.
+- **Note by note:** a session without a single dot isn't in the key; it says "27 Dec, 55%: no note pressed often enough to tell."
+- **Practice without a loop** says phrase where the table says loop, now in the titles too.
+
+### "Mostly pace": the rule and your passages
+
+**The rule:** compare each press with the middle of the notes within two beats before and after it. If that leaves less than half of the session's attack spread, the rest was pace. The line shows only when the spread is over the limit "The tempo it holds at" uses (±50 ms), and only for the session in the headline.
+
+| Passage                         | Headline session | Attack spread | Left beside its neighbours | Line      |
+| ------------------------------- | ---------------- | ------------- | -------------------------- | --------- |
+| Greensleeves, bars 1–33         | 19 Dec, 78%      | ±683 ms       | ±64 ms (9%)                | **shows** |
+| Canon in D, bars 21–28          | 20 Dec, 55%      | ±374 ms       | ±76 ms (20%)               | **shows** |
+| Canon in D, full song           | 26 Dec, 45%      | ±321 ms       | ±76 ms (24%)               | **shows** |
+| Eine Kleine Nachtmusik, 1–24    | 27 Dec, 50%      | ±196 ms       | ±48 ms (24%)               | **shows** |
+| Canon in D, bars 53–61          | 27 Dec, 50%      | ±244 ms       | ±69 ms (28%)               | **shows** |
+| Little Irish Air, full song     | 25 Dec, 60%      | ±280 ms       | ±155 ms (55%)              | no        |
+| Das Rondo im Kleinen, full song | 27 Dec, 55%      | ±75 ms        | ±44 ms (59%)               | no        |
+| Greensleeves, full song         | 25 Dec, 50%      | ±345 ms       | ±204 ms (59%)              | no        |
+| Eine Kleine Nachtmusik, full    | 27 Dec, 40%      | ±228 ms       | ±159 ms (70%)              | no        |
+| Allegretto in A minor, full     | 25 Dec, 30%      | ±375 ms       | ±274 ms (73%)              | no        |
+
+- **No headline, so no line** (no session with 3 measured loops): Canon in D 53–60, 53–58, 37–45, 37–68, 33–113 and 6–113; Melodia Africana II 65–78; Divenire, both passages; Clair de Lune 1–10.
+- **Nothing sits close to the threshold:** the nearest are 28% and 55%.
+- **A pause counts as pace.** After one long stop, everything later is late by the same amount.
+- **"No" doesn't mean no pace:** for Little Irish Air and Greensleeves' full song, close to half of the spread is pace.
+
+### The five phrases
+
+The same takes before and after: exactly these five changed, from not lined up to measured (97 to 102 phrases and loops; 55 still not lined up, 27 too short).
+
+| Phrase                          | Matched  |
+| ------------------------------- | -------- |
+| Canon in D, 26 Dec, bars 53–56  | 32 of 64 |
+| Das Rondo, 25 Dec, bars 9–12    | 12 of 23 |
+| Eine Kleine, 27 Dec, bars 9–12  | 24 of 43 |
+| Eine Kleine, 27 Dec, bars 9–12  | 32 of 43 |
+| Eine Kleine, 27 Dec, bars 17–20 | 23 of 38 |
+
+They change some figures: Canon in D's full song from ±278 to ±321 ms, Eine Kleine's from ±253 to ±228 ms. Stored results are worked out again by themselves (analysis version 4); no take is touched.
+
+### E: tried and rejected
+
+A second figure, the spread around a steady pace fitted to each loop. The mockups and figures are in the round 7 section. Not built, because it mostly showed hurrying and waiting, which the Tempo tab shows more clearly, and "early" and "late" against a fitted pace are confusing.
+
+### Found and fixed along the way
+
+- **A mistake in round 7:** the new test for overlapping text on every tab found no tabs and so checked nothing; the round 7 report counted it as cover. It now visits every tab and all three loudness views, and fails if it finds too few. The check on your real data was separate and did run.
+- **The wrong passage for a moment:** opening a passage right after another one showed the first until the second was worked out. It now says it is working it out. The new test fails without the fix.
+- **On Das Rondo:** "±75 ms" on the line's dots, "limit ±50 ms" under the 65% marks, "loop by loop" for phrases, and small charts without their ±. The text check missed the first two; it now counts a label on a dot as a fault, and finds both in the build from before the fix.
+- **Release, loop by loop:** the scale ran from 1.0 to −2600 with no 0. It now starts at 0.
+
+### Checks
+
+- `npm run check`: passes, 1,963 unit tests. `npm run build` passes.
+- `npm run test:e2e:affected`: 384 passed. The last fix (the Release scale) came after that run; the 13 analysis tests passed again with it.
+- Every real passage, every tab, with the three loudness views and More comparisons: 0 of 170 views with a fault at desktop width, 0 of 170 at 360 px.
+- New tests: the loudness views by hand, the pace line and its link, the wording's dates and counts, the loudness scale, hands not known (wording only), and the passage shown while another is worked out.
+
+### Known, not changed
+
+- "% not matched" is explained also where the bars are too narrow to show it (Das Rondo).
+- Sessions' squares and the outlined notes have no key.
+- On a phone, the last lines ("Last session, each time through", "Sessions") are tight, as before.
+
+### Questions
+
+1. Is the wording that wasn't in your table approved?
+2. Should Sessions' squares and the outlined notes get a key too? I suggest yes, both small.
+3. Is the pace rule right as it stands, including that a pause counts as pace?
+
+### Review checklist
+
+- [ ] Greensleeves, bars 1–33, Attack: the "Mostly pace" line, and that "See Tempo" opens the Tempo tab.
+- [ ] Loudness: Typical first; the three views; the arrowheads in Every press.
+- [ ] A song whose hands aren't known: one loudness figure, "both hands together". Then detect its hands and look again.
+- [ ] Every tab: the sentence, the key and "How to read this". Is anything still unclear?
+- [ ] Das Rondo, More comparisons.
+- [ ] On the phone: the chart's start, and the tabs.
+- [ ] Canon in D, full song: does ±321 ms fit how it felt?
+
+## 2026-12-31: round 8, second pass: keys, pauses, and round 7's tests broken on purpose
+
+**Status:** committed to `feat/m18-practice-analysis` together with the first pass (C, D). Not pushed. The pictures in the section above are renewed from this build. Its pace table is replaced by the one below.
+
+### What changed
+
+- **Two keys,** in the style of the others: the outlined notes (Attack, Release, Loudness) and the squares under Sessions. Each shows only what is drawn.
+- **A pause isn't pace:** a new line under the Attack headline names pauses and jumps with their bars.
+- **Two tests improved,** see below.
+
+### The rule for pauses
+
+1. Pauses and jumps are found by the rule of the time-through lines, now one shared piece of code: at least 0.5 s, most of it within a few beats, after the first quarter of the loop.
+2. They're taken out. If that removes more than half of the attack spread, the line names them.
+3. Otherwise, "Mostly pace" needs what's left to be mostly gradual: comparing each press with the notes within two beats of it removes more than half of the whole spread.
+4. If neither is most of it, there's no line.
+
+**Where it goes beyond the lines, on purpose:**
+
+- The lines look for a jump only without a drift (under 1%). One long pause already reads as a drift there, so a steady pace is taken out first and the jump is looked for in the rest.
+- It finds several pauses, not only the largest.
+- The change within those few beats must itself be 0.5 s. Otherwise slow hurrying and waiting counted as a jump.
+
+### Your passages again: none changes
+
+| Passage                         | Attack spread | Without pauses and jumps | Left beside its neighbours | Before    | Now       |
+| ------------------------------- | ------------- | ------------------------ | -------------------------- | --------- | --------- |
+| Greensleeves, bars 1–33         | ±683 ms       | ±683 ms                  | ±64 ms (9%)                | **shows** | **shows** |
+| Canon in D, bars 21–28          | ±374 ms       | ±539 ms                  | ±65 ms (17%)               | **shows** | **shows** |
+| Canon in D, full song           | ±321 ms       | ±440 ms                  | ±68 ms (21%)               | **shows** | **shows** |
+| Eine Kleine Nachtmusik, 1–24    | ±196 ms       | ±334 ms                  | ±46 ms (23%)               | **shows** | **shows** |
+| Canon in D, bars 53–61          | ±244 ms       | ±257 ms                  | ±68 ms (28%)               | **shows** | **shows** |
+| Little Irish Air, full song     | ±280 ms       | ±280 ms                  | ±155 ms (55%)              | no        | no        |
+| Greensleeves, full song         | ±345 ms       | ±345 ms                  | ±198 ms (57%)              | no        | no        |
+| Das Rondo im Kleinen, full song | ±75 ms        | ±65 ms                   | ±44 ms (59%)               | no        | no        |
+| Eine Kleine Nachtmusik, full    | ±228 ms       | ±228 ms                  | ±159 ms (70%)              | no        | no        |
+| Allegretto in A minor, full     | ±375 ms       | ±417 ms                  | ±262 ms (70%)              | no        | no        |
+
+- **There are pauses, but they don't make the spread.** In most of these passages you run ahead and then wait, which brings you back to the song. Without the pauses the spread would be larger (Canon in D 21–28: 539 instead of 374).
+- **So no real passage shows "Mostly a pause at bar …" today.** It's checked with made-up playing: a steady loop with one 0.9 s pause at bar 5 says "Mostly a pause at bar 5."
+- One older session loses its label: Das Rondo on 25 Dec. It isn't the headline, so nothing on the page changes.
+
+### Round 7's tests, broken on purpose
+
+In a separate copy, one thing broken at a time, then put back. All 14 tests now fail when what they guard is broken.
+
+| Test                                   | Broken on purpose                           | Result                                            |
+| -------------------------------------- | ------------------------------------------- | ------------------------------------------------- |
+| No chart text overlaps, desktop, phone | Bar headers always in their longest wording | phone fails, **desktop passed**; fixed, both fail |
+|                                        | A figure that is no number                  | fails, both                                       |
+|                                        | The last figure laid on the line's dots     | fails, both                                       |
+|                                        | Charts without their key                    | fails, both                                       |
+|                                        | An error on one tab                         | fails, both                                       |
+| Presses far ahead are on the chart     | The scale stays at 200 ms either way        | **still passed**; fixed, fails                    |
+|                                        | No word on the session left out             | fails                                             |
+|                                        | The headline names the newest session       | fails                                             |
+|                                        | The comparison names the newest session     | fails                                             |
+|                                        | One session drawn as a line over time       | fails                                             |
+| The analysis button in the details     | Shown without a measured loop               | fails                                             |
+|                                        | Never shown                                 | fails                                             |
+|                                        | Placed above Bookmarks                      | fails                                             |
+|                                        | Narrower than Bookmarks                     | fails                                             |
+| The best goes by the last that counts  | It goes by the newest session's tempo       | fails                                             |
+| Why a newer session is left out        | It never says why                           | fails                                             |
+|                                        | Two sessions told as one                    | fails                                             |
+| A session by its day, or its time      | No time where two share a day               | fails                                             |
+| A timing scale is at least as wide     | No least width                              | fails                                             |
+| It holds every press of someone ahead  | It stays at its least width                 | fails                                             |
+|                                        | Too many ticks                              | fails                                             |
+| It leaves a wild one off               | It stretches to the wild one                | fails                                             |
+| Round tops hold the value              | Rounded down                                | fails                                             |
+| Signed times                           | No minus sign                               | fails                                             |
+| Texts: the longest that fits, alike    | Each box for itself                         | fails                                             |
+| Texts: shorter in a small box          | A text that doesn't fit stays               | fails                                             |
+
+- **First gap:** presses beyond the scale are drawn as arrowheads, and "presses far ahead are on the chart" didn't count those. With the scale stuck at 200 ms it still passed. It now requires that no press leaves the chart.
+- **Second gap:** on a desktop, the test's passages had bars wide enough for the longest wording, so a header too long for its box couldn't happen there. It now has a fifth passage, 16 bars played far ahead of the beat.
+- **The test you know of:** the version from round 7 found no tabs. The results above are for the repaired one.
+- **Two of my breaks had no effect at first** (an error that the test's clock held back, a width another style overrode). I repeated them so that they did.
+- This round's new e2e tests got the same treatment, and all fail when broken: the pause line, the pace line, the two keys, Loudness opening on Typical, and one passage shown in place of another.
+
+### Wording for your approval
+
+Everything on the page that I added in rounds 7 and 8 beyond your 26 rows. Dates and numbers are examples. Texts that were there before round 7 aren't listed.
+
+| #   | Where                                                    | Exact wording                                                                                                                     | Note                                          |
+| --- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| W1  | Above the chart, every tab                               | Figures of 19 Dec, at 78%.                                                                                                        | from the mockups                              |
+| W2  | Above the chart, one newer session left out              | 20 Dec isn't compared: 2 loops measured, and a session needs 3.                                                                   | round 7                                       |
+| W3  | Above the chart, several left out                        | The 2 sessions since aren't compared: a session needs 3 measured loops.                                                           | round 7                                       |
+| W4  | Above the chart, no session with 3 loops                 | No session to go by yet: a session needs 3 measured loops.                                                                        | round 7                                       |
+| W5  | Under the Attack headline, pace                          | Mostly pace: you played faster or slower than the tempo you set. See Tempo.                                                       | your example                                  |
+| W6  | Under the Attack headline, one pause                     | Mostly a pause at bar 94.                                                                                                         | your example                                  |
+| W7  | Under the Attack headline, one jump                      | Mostly a jump ahead at bar 94.                                                                                                    |                                               |
+| W8  | Under the Attack headline, two or three pauses           | Mostly pauses at bars 12 and 30.                                                                                                  |                                               |
+| W9  | Under the Attack headline, two or three jumps            | Mostly jumps ahead at bars 12 and 30.                                                                                             |                                               |
+| W10 | Under the Attack headline, both kinds                    | Mostly pauses and jumps ahead at bars 12 and 30.                                                                                  |                                               |
+| W11 | Under the Attack headline, more than three bars          | Mostly pauses, the longest at bar 30. (or “jumps ahead”, “pauses and jumps ahead”)                                                |                                               |
+| W12 | Loudness headline, after each figure                     | right hand / left hand                                                                                                            | from the mockups                              |
+| W13 | Loudness, hands not known: headline and keys             | both hands together                                                                                                               | your answer                                   |
+| W14 | Loudness, the switch                                     | Typical / Every press / Each time through                                                                                         | from the mockups                              |
+| W15 | Typical, sentence (row 13 plus its end)                  | How loud each bar usually is, hand by hand, in all 6 loops.                                                                       | you asked for the count                       |
+| W16 | Typical, with one loop                                   | How loud each bar usually is, hand by hand, in the one loop.                                                                      |                                               |
+| W17 | Typical, one hand or hands not known                     | How loud each bar usually is, in all 6 loops.                                                                                     |                                               |
+| W18 | Each time through, one hand or hands not known           | How loud each bar was in each loop: the middle press of the bar.                                                                  |                                               |
+| W19 | Loudness chart, ends of the scale                        | loud / soft                                                                                                                       | from the mockups                              |
+| W20 | Pedal chart, first and last row                          | loop 6 / 1                                                                                                                        | order as in row 10                            |
+| W21 | Bar headers, Loudness                                    | R 98 ±3 / L 78 ±8 (one figure: 88 ±10)                                                                                            | from the mockups                              |
+| W22 | Bar headers, too narrow for words                        | −388 ms, +268 ms, +9%, 1 of 6, –                                                                                                  | round 7                                       |
+| W23 | Key, Attack, Release and Loudness: outlined notes        | a note with fewer than 3 matched presses                                                                                          | new                                           |
+| W24 | Key, Release: faint dots                                 | faint: before 20 Dec                                                                                                              | missing from row 8                            |
+| W25 | Key, Loudness: arrowheads                                | too far off for this scale                                                                                                        | missing from row 11                           |
+| W26 | Key, Typical, hands not known                            | both hands together, middle press                                                                                                 |                                               |
+| W27 | Block under the chart, title                             | How to read this                                                                                                                  | your name for it                              |
+| W28 | How to read this, which loops                            | The headline is 19 Dec only; the chart and the bar headers cover all 6 loops.                                                     |                                               |
+| W29 | The same, only one session                               | The headline, the chart and the bar headers cover all 4 loops.                                                                    |                                               |
+| W30 | The same, more than 40 loops                             | The headline is 19 Dec only; the bar headers cover all 60 loops, the chart the last 40 through each bar.                          |                                               |
+| W31 | The same, no headline                                    | The chart and the bar headers cover all 2 loops. (one: “… cover the one loop.”)                                                   |                                               |
+| W32 | How to read this, Loudness, one hand practised           | Loudness evenness: how alike the presses of one hand are. Lower is more even; a piece with louder and softer parts won’t reach 0. | row 14 without the gap                        |
+| W33 | How to read this, Loudness, hands not known              | Loudness evenness: how alike the presses are. Lower is more even; a piece with louder and softer parts won’t reach 0.             |                                               |
+| W34 | How to read this, Loudness, bar headers                  | In the bar headers, R and L are the hands, then the middle press and its spread.                                                  | row 16 plus its start                         |
+| W35 | The same, one figure                                     | In the bar headers: the middle press and its spread.                                                                              |                                               |
+| W36 | How to read this, Hands together                         | – or “too few” means not enough to measure: fewer than 3 times both hands played at once there.                                   |                                               |
+| W37 | Loop by loop, sentence: all tabs but Attack and Loudness | The figure of each loop, with the tempo you had set below it. A gap in the line is a new session.                                 | the second sentence only where there is a gap |
+| W38 | Over time, sentence: Attack                              | The spread of each session’s middle loop, with the tempo you had set below it.                                                    |                                               |
+| W39 | Over time, sentence: the other tabs but Loudness         | The figure of each session’s middle loop, with the tempo you had set below it.                                                    |                                               |
+| W40 | Over time, sentence: Loudness                            | How even each hand was in the middle loop of each session, with the tempo you had set below it.                                   |                                               |
+| W41 | Loudness, one figure: loop by loop                       | How even your loudness was in each loop, with the tempo you had set below it.                                                     |                                               |
+| W42 | Loudness, one figure: over time                          | How even your loudness was in the middle loop of each session, with the tempo you had set below it.                               |                                               |
+| W43 | Loop by loop / over time, key: the other tabs            | release / tempo evenness / pedal changes a loop / hands together / chord spread                                                   |                                               |
+| W44 | Loop by loop / over time, better: Release                | Closer to 0 is better.                                                                                                            |                                               |
+| W45 | Loop by loop / over time, better: Tempo                  | Lower is steadier.                                                                                                                |                                               |
+| W46 | Loop by loop / over time, better: Hands together, Chords | Lower is better.                                                                                                                  |                                               |
+| W47 | Title, Pedal                                             | Pedal changes loop by loop / Pedal changes over time                                                                              | was “Pedal changes a loop loop by loop”       |
+| W48 | Comparison rows and small charts                         | Loudness, right hand / Loudness, left hand / Loudness, both hands together                                                        | from the mockups                              |
+| W49 | Last session, the one before and your best, key: dots    | 19 Dec, 78%                                                                                                                       | date and tempo                                |
+| W50 | The same, key: diamond                                   | best at that tempo or faster, 12 Dec                                                                                              | row 20 plus the date                          |
+| W51 | Title                                                    | The tempo it holds at, by attack spread                                                                                           | round 7                                       |
+| W52 | The tempo it holds at, key: strip                        | within your limit, ±50 ms                                                                                                         | row 21 plus the limit                         |
+| W53 | Title                                                    | Attack, one session against the other                                                                                             | round 7                                       |
+| W54 | Title, with two months of practice                       | Attack, this month against the one before                                                                                         | round 7                                       |
+| W55 | One session against the other, key: bars                 | 25 Dec, 45% / 27 Dec, 55%                                                                                                         | date and tempo                                |
+| W56 | The same, key: outline                                   | a bar: the middle half of your presses                                                                                            | row 22 says “grey band”                       |
+| W57 | Title                                                    | Attack note by note, then and now                                                                                                 | round 7                                       |
+| W58 | Attack note by note, a session without a dot             | 27 Dec, 55%: no note pressed often enough to tell.                                                                                |                                               |
+| W59 | Title                                                    | The tempo it holds at over time, by attack spread                                                                                 | round 7                                       |
+| W60 | Loops measured and not, key: today’s bar                 | measured today                                                                                                                    |                                               |
+| W61 | Sessions, key: filled squares                            | one loop: the brighter, the smaller its attack spread                                                                             | new                                           |
+| W62 | Sessions, key: outlined squares                          | not measured                                                                                                                      | new                                           |
+| W63 | Loop by loop, nothing to draw                            | Not measured in any of these loops yet.                                                                                           | round 7                                       |
+| W64 | Last session, the one before …, nothing to draw          | Shows once there is a session of at least three loops.                                                                            | round 7                                       |
+| W65 | The tempo it holds at over time, nothing to draw         | Shows once you've practised this in three different weeks.                                                                        | was “3”                                       |
+| W66 | Practice without a loop, titles and texts above          | phrase / phrases instead of loop / loops, as in “Attack spread phrase by phrase” and “Phrases measured and not”                   |                                               |
+
+### Checks
+
+- `npm run check`: passes, 1,970 unit tests. `npm run build` passes.
+- The `@analysis` e2e tests: 15 passed. As you asked, the full affected set didn't run; it runs once, when you say the build is ready to push.
+- **Outside the analysis page** this round touched only the matching rule and the store behind the details button. The button's test is one of the 15. The matching rule hasn't changed since the 384 affected tests passed in the first pass.
+- Every real passage, every tab: 0 of 170 views with a text fault at desktop width, 0 of 170 at 360 px.
+
+### Known, not changed
+
+- "% not matched" is explained also where the bars are too narrow to show it.
+- On a phone the last lines ("Last session, each time through", "Sessions") are tight.
+
+### Review checklist
+
+- [ ] The wording table, row by row.
+- [ ] Greensleeves, bars 1–33: the key for the outlined note in bar 1, and the key under Sessions.
+- [ ] Das Rondo: both keys with both kinds of squares.
+- [ ] The rule for pauses, above. Does "none changes" fit what you remember of Canon in D and Eine Kleine?
+- [ ] Then: may the full affected set run and the branch be pushed?
