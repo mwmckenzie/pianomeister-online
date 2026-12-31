@@ -544,6 +544,12 @@ Spec: `docs/milestones/m18.md`.
 
 Spec first. A take played on the highway, ghost notes, stretch to 100%, A/B, MIDI export.
 
+- **The take list** _(from milestone 18, round 6)_:
+  - In time order, newest first, grouped by session.
+  - Each take and time through shows the same indicators as the analysis page, with the same names, wording, colours and figures (notes matched, timing, drift and start lines such as "0.6 s late, then ran ahead"), so the two read the same going back and forth.
+  - Links both ways: a time through in the analysis page's "Last session, each time through" opens it in listen-back, and a take in the list opens its passage's analysis.
+  - Takes with almost no presses, or where nothing could be lined up, are hidden by default, with a count ("12 hidden") and a switch to show them all. Nothing is deleted.
+
 ### Notes engine _(planned as milestone 20)_
 
 Spec first. Patterns in the practice and suggestions with "Try it"; Trends.
