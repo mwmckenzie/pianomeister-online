@@ -1282,3 +1282,11 @@ Everything on the page that I added in rounds 7 and 8 beyond your 26 rows. Dates
 - [ ] Das Rondo: both keys with both kinds of squares.
 - [ ] The rule for pauses, above. Does "none changes" fit what you remember of Canon in D and Eine Kleine?
 - [ ] Then: may the full affected set run and the branch be pushed?
+
+## 2026-12-31: approved, and the milestone's close-out
+
+- **Approved by Matt:** the wording W1–W66, the two keys and the build.
+- **`npm run test:e2e:affected`,** run once on `06de4a9`: 386 of 386 passed, no retries (chromium and polish). After it only this report and the roadmap changed.
+- **Roadmap:** milestone 18's history row, and the milestone marked done.
+- **Known, left for later:** issue #80 (a tempo is missing from Stats if the page is closed right after playing).
+- **Next:** the CI result goes into the pull request. Matt merges.

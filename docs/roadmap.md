@@ -74,6 +74,7 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 7.5, fix           | 2026-12-20 | #75                               | Every mouse input can be a shortcut; the pickers' focus and keys; Next / Previous bookmark; a late note's take is written before the next begins                                                                                                                                                                     |
 | 7.5, fix           | 2026-12-24 | #77                               | A default key for every command; a default gives way to a key the player has put elsewhere                                                                                                                                                                                                                           |
 | 10, fix            | 2026-12-25 | #78                               | Hand cages keep their full strength while a hand rests                                                                                                                                                                                                                                                               |
+| 18                 | 2026-12-31 | #71                               | Practice analysis: a page per passage (song, bars, hands) with seven measures of how it's played, note by note and over time; matching follows drift; every press is kept; "I'm practising" and "Silence the hands I play" replace You play; Home and Stats by passage                                               |
 
 ## Milestone plan
 
@@ -102,6 +103,7 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 15   | **Study's dense-passage stall**              | On the Galaxy Tab S4, a dense passage with the Study look never blocks the main thread long enough to drop or delay notes (was one task of 0.7–1.2 s dropping 10–50 notes). Spec: `docs/milestones/m15.md`                                                                                                  | ✅ done |
 | 16   | **Offline**                                  | After one visit online the app works with no connection: it opens, lists the library and plays any bundled song or upload with the full piano, in a tab and as the installed app. Spec: `docs/milestones/m16.md`                                                                                            | ✅ done |
 | 17   | **MIDI input**                               | A MIDI keyboard picked once; pressed keys light with a border, the hand you play is muted in the song, and everything you play along with a song is recorded silently as a take. Spec: `docs/milestones/m17.md`                                                                                             | ✅ done |
+| 18   | **Practice analysis**                        | For every passage practised with a MIDI keyboard, a page shows how the playing of it is going and how it has changed over time; nothing from it appears while playing. Spec: `docs/milestones/m18.md`                                                                                                       | ✅ done |
 
 ### Planned, in order _(numbered when each starts)_
 
@@ -111,7 +113,7 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 4. ✅ **Study's dense-passage stall:** milestone 15, #65 (spec `docs/milestones/m15.md`).
 5. ✅ **Offline:** milestone 16, #66 (spec `docs/milestones/m16.md`).
 6. ✅ **MIDI input:** milestone 17, #68 (spec `docs/milestones/m17.md`).
-7. **Practice analysis page:** milestone 18, in progress (spec `docs/milestones/m18.md`).
+7. ✅ **Practice analysis page:** milestone 18, #71 (spec `docs/milestones/m18.md`).
 8. **Listen-back:** planned as milestone 19.
 9. **Notes engine:** planned as milestone 20.
 10. **MIDI out and pedal/foot-switch mapping.**
@@ -534,10 +536,9 @@ _As planned:_ a service worker so the app and its songs work without a connectio
 - **Done:** a MIDI keyboard picked once in Settings → MIDI, its keys on the 3D keyboard, takes of every practice stretch, You play, calibration on the highway, two optional effects for right and wrong keys. Checked by hand on a Kawai NV10S in Chrome on a laptop.
 - **Left for later:** what reads the takes (Practice analysis page, next), MIDI out and pedal bindings, and recording while the song is stopped (Other ideas).
 
-### Practice analysis page _(milestone 18, in progress)_
+### Practice analysis page _(milestone 18, done 2026-12-31, #71; spec `docs/milestones/m18.md`, report `docs/reports/feat-m18-practice-analysis.md`)_
 
-Spec: `docs/milestones/m18.md`.
-
+- **Left for later:** a tempo is missing from Stats if the page is closed right after playing (#80); listen-back and the notes engine, below.
 - **Distinguish attack and sustain in tracking and comparison** _(from milestone 17, round 5)_: the press, how long the key was held, and how long the pedal kept it sounding, each on its own. Takes already store every note's on and off and the pedal.
 
 ### Listen-back _(planned as milestone 19)_
