@@ -794,3 +794,170 @@ A sudden one reads "jumped 2.7 s ahead at bar 94, then kept to the tempo", or "f
 - [ ] Greensleeves 1–33 at 80%, and the 18% loop: do the lines match what you remember?
 - [ ] Canon 33–113 at 50%: did you gradually get ahead around bar 94?
 - [ ] Should the five borderline phrases be measured?
+
+## 2026-12-31: round 7, feedback from real data (Greensleeves, bars 1–33, both hands)
+
+**Status:** A and B are built. C, D and E are mockups only. Nothing from this round is committed or pushed. Milestone 18 isn't merged (#71 is open), so this belongs in it.
+
+### A. The Practice analysis button
+
+- It is in the footer of the song's details, below Bookmarks, beside "Add to playlist…".
+- It shows only when the song has a passage with measured loops. Otherwise there is no button.
+- The old button is gone from the scrolling column; "7 takes recorded" stays.
+- On phones the footer is two rows of two.
+- "Delete upload…" has its own row with space above it.
+- Also fixed: right after importing a backup, the takes count stayed missing until a reload.
+
+![Details, before and after](../design/m18/r7-details.png)
+![Details on a phone, before and after](../design/m18/r7-details-phone.png)
+
+### B. Layout and correctness
+
+All ten points were still true in the code.
+
+1. **Bar headers:** each line is fitted to its box; narrow bars drop the second line, and "–" stands for "not enough".
+2. **±50 and ±0:** the limit's own axis label goes when it would touch another; the line itself is labelled.
+3. **Value label:** it sits on the side the line doesn't come from.
+4. **19 Dec and 20 Dec:** the bars are spaced so the dates fit.
+5. **More comparisons:** same left edge as the rest, and one style for every empty state.
+6. **Last session and best:** each row's scale fits its data and shows both ends.
+7. **Which session:** "±683 ms attack spread at 78% on 19 Dec", then "20 Dec isn't compared: 2 loops measured, and a session needs 3."
+8. **The tempo it holds at:** the title now adds "by attack spread", on every tab.
+9. **Every measure over time:** an empty state instead of lone dots.
+10. **Clipped presses:** yes, badly. The Attack chart stopped at ±200 ms, and most Greensleeves presses sat on its edge. The scales now fit; the few presses still beyond them are arrowheads, with a line counting them (5 on Release).
+
+Found on the way and fixed:
+
+- The Tempo chart, the period chart and the note-by-note chart clipped in the same way.
+- Hands together showed "-Infinity%" when nothing was measured.
+- "Best" was compared with the newest session's tempo, even when that session didn't count.
+- "Nothing recorded for these bars and hands" showed for a moment while the figures were still being worked out.
+
+![Attack, before and after](../design/m18/r7-attack.png)
+![Release, before and after](../design/m18/r7-release.png)
+![Tempo, before and after](../design/m18/r7-tempo.png)
+![Hands together, before and after](../design/m18/r7-hands-together.png)
+![Attack on a phone, before and after](../design/m18/r7-attack-phone.png)
+
+### C, D and E: mockups from the same 6 loops
+
+Drawn outside the app. The attack and loudness figures, dots and lines are worked out from the real loops; Release and Tempo evenness in the comparison are copied from the app. Greensleeves had no stored hands in the backup, so the mockups use the detector's result: 80 notes right, 92 left.
+
+Only Attack and Loudness are drawn. For the other tabs and for More comparisons, C exists only as wording, in the table below.
+
+**Attack, against the song**
+![Mockup: attack against the song](../design/m18/r7-mockup-attack-song.png)
+
+**Attack, at your own pace**
+![Mockup: attack at your own pace](../design/m18/r7-mockup-attack-own.png)
+
+**Loudness: Every press, Each time through, Typical**
+![Mockup: every press](../design/m18/r7-mockup-loud-every.png)
+![Mockup: each time through](../design/m18/r7-mockup-loud-each.png)
+![Mockup: typical](../design/m18/r7-mockup-loud-typical.png)
+
+**Phone**
+![Mockup: attack on a phone](../design/m18/r7-mockup-phone-attack-own.png)
+![Mockup: each time through on a phone](../design/m18/r7-mockup-phone-loud-each.png)
+![Mockup: typical on a phone](../design/m18/r7-mockup-phone-loud-typical.png)
+
+Right is green with circles and solid lines; left is violet with diamonds and dashed lines. "Faint" means before the newest session (20 Dec), while the headline is from 19 Dec, so the key names the date.
+
+### E. Both attack figures for the 6 loops
+
+Times are UTC, one hour behind those on the page.
+
+| Loop         | Tempo | Against the song | At your own pace | Fitted pace |
+| ------------ | ----- | ---------------- | ---------------- | ----------- |
+| 19 Dec 15:19 | 75%   | ±328 ms          | ±239 ms          | 1.8% fast   |
+| 19 Dec 15:20 | 75%   | ±1054 ms         | ±579 ms          | 9.1% fast   |
+| 19 Dec 15:21 | 80%   | ±223 ms          | ±239 ms          | 1.0% fast   |
+| 19 Dec 15:22 | 80%   | ±1038 ms         | ±589 ms          | 8.6% fast   |
+| 20 Dec 10:27 | 80%   | ±1090 ms         | ±557 ms          | 7.5% fast   |
+| 20 Dec 10:28 | 80%   | ±895 ms          | ±519 ms          | 5.5% fast   |
+
+- **The own-pace figures stay high.** The playing hurries and waits within each loop, which is meant to count.
+- **A late or early start doesn't raise the strict figure.** Spread is measured around the middle press, so a constant offset drops out (12 and 12 in the made-up take below). Only pace raises it.
+- **One loop comes out worse at its own pace** (223, then 239). The fit ignores stray notes, so it needn't give the smallest spread. I propose never showing own pace above the strict figure; the mockups still show 239.
+- **The "Started … / then ran ahead …" calculation doesn't fit.** A few badly placed notes can skew it, and it leaves out the start of the loop. The prototype takes the median of the slopes between presses at least a beat apart, both hands together.
+- **Too few notes:** I propose at least 16 matched moments over 8 beats. In a simulation, 12 moments gave 83% of the true spread, 16 gave 88% and 24 gave 92%.
+
+**The ±50 ms limit and "The tempo it holds at"** with the new figure: 75% would show ±409 (now ±691) and 80% ±538 (now ±966). Neither is within ±50, so it would still say "Not within your limit yet, at any tempo".
+
+Made-up takes, tried in the prototype (they become unit tests when E is built):
+
+| Take                                 | Against the song | At your own pace |
+| ------------------------------------ | ---------------- | ---------------- |
+| On time                              | ±9 ms            | ±9 ms            |
+| Steady, 10% fast                     | ±1228 ms         | ±10 ms           |
+| Steady, 1.5 s late                   | ±12 ms           | ±12 ms           |
+| Uneven at the right tempo            | ±57 ms           | ±58 ms           |
+| Slowing gradually, to 20% slower     | ±1290 ms         | ±359 ms          |
+| 10% fast, 1 note in 10 off by 600 ms | ±1261 ms         | ±12 ms           |
+| Hurries, then waits                  | ±290 ms          | ±289 ms          |
+
+### D. Evenness per hand, and the switch on other tabs
+
+| Session (middle loop) | Both together (now) | Right | Left |
+| --------------------- | ------------------- | ----- | ---- |
+| 19 Dec                | ±7.0                | ±3.7  | ±6.0 |
+| 20 Dec (2 loops)      | ±6.3                | ±5.9  | ±5.8 |
+
+**Would the switch suit Attack and Release?** Attack, yes: "Each time through" would show each loop running ahead as a slope, which the dots hide. Release, partly: "Typical" would help, but one line per loop mixes long and short notes. On both, blue and orange already mean early and late, so the hands would need line styles instead of colours.
+
+### All the wording, for approval
+
+`{…}` is filled in with a date. The key's symbols are described in words here.
+
+| #   | Where                                            | What it says                                                                                                                                                       | Key                                                                                                                                                                                                                     | Better                                                                                |
+| --- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 1   | Under the headline, every tab                    | ± is the spread: about half of what you played is within that much of the middle one. The middle has as many below it as above, so one wild press doesn’t move it. | –                                                                                                                                                                                                                       | –                                                                                     |
+| 2   | Attack, headline 1                               | Against the song: how close you were to the set tempo                                                                                                              | –                                                                                                                                                                                                                       | Lower is better.                                                                      |
+| 3   | Attack, headline 2                               | At your own pace: how even your timing was, whatever speed you played                                                                                              | –                                                                                                                                                                                                                       | Lower is better.                                                                      |
+| 4   | Attack, instead of headline 2 with too few notes | Too few matched notes to tell your own pace                                                                                                                        | –                                                                                                                                                                                                                       | –                                                                                     |
+| 5   | The bar headers, every tab                       | % not matched: notes of the song with no press of yours close enough to count.                                                                                     | –: not enough: fewer than 3 loops with half the bar played                                                                                                                                                              | –                                                                                     |
+| 6   | Attack, the dots, against the song               | When you pressed each key, against the song at the tempo you set.                                                                                                  | blue dot: early; orange dot: late; faint dots: faint: before {last day}; white line: that note’s middle press; arrowhead: too far off for this scale                                                                    | Closer to “on time” is better.                                                        |
+| 7   | Attack, the dots, at your own pace               | The same presses against your own steady pace: when you started and how fast you played are taken out of each loop.                                                | blue dot: sooner than your pace; orange dot: later; faint dots: faint: before {last day}; white line: that note’s middle press; arrowhead: too far off for this scale                                                   | Closer to “your pace” is better.                                                      |
+| 8   | Release, the dots                                | When you let each key go, against the note’s written end.                                                                                                          | blue dot: early; hollow dot: early, but the pedal held the sound; grey dot: in time; orange dot: held over; grey band: counts as in time; white line: that note’s middle release; arrowhead: too far off for this scale | Inside the grey band is best.                                                         |
+| 9   | Tempo, the lines                                 | Your speed from beat to beat. 100% is the tempo you set.                                                                                                           | thin line: one loop; thick line: the middle of all loops                                                                                                                                                                | A flatter line is steadier.                                                           |
+| 10  | Pedal, the rows                                  | When the pedal was down. Each row is one loop, the newest on top.                                                                                                  | bar: pedal down; white dot: where it came up                                                                                                                                                                            | –                                                                                     |
+| 11  | Loudness, “Every press”                          | How hard you pressed each key, from 1 to 127.                                                                                                                      | green dot: right hand; violet diamond: left hand; faint marks: faint: before {last day}                                                                                                                                 | –                                                                                     |
+| 12  | Loudness, “Each time through”                    | How loud each bar was in each loop: the middle press of the bar, hand by hand.                                                                                     | green line: right hand; violet dashed line: left hand; faint lines: faint: before {last day}                                                                                                                            | Lines close together: you play it alike each time.                                    |
+| 13  | Loudness, “Typical”                              | How loud each bar usually is, hand by hand.                                                                                                                        | green line: right hand, middle press; violet dashed line: left hand, middle press; shaded band: the middle half of the presses                                                                                          | A narrower band is more even.                                                         |
+| 14  | Loudness, headline                               | Loudness evenness: how alike the presses of one hand are. The gap between melody and accompaniment doesn’t count.                                                  | –                                                                                                                                                                                                                       | Lower is more even; a piece with louder and softer parts won’t reach 0.               |
+| 15  | Loop by loop / over time (Loudness)              | How even each hand was in each loop, with the tempo you had set below it.                                                                                          | green line: right hand; violet dashed line: left hand; grey line: tempo set                                                                                                                                             | Lower is more even.                                                                   |
+| 16  | The bar headers, Loudness                        | R and L are the hands, then the middle press and its spread.                                                                                                       | –                                                                                                                                                                                                                       | –                                                                                     |
+| 17  | Hands together, the dots                         | Where both hands play at once: how long after the right hand the left one lands.                                                                                   | blue dot: left hand first; orange dot: right hand first; white line: the middle one there; arrowhead: too far off for this scale                                                                                        | Closer to “together” is better.                                                       |
+| 18  | Chords, the rows                                 | How far apart the notes of your most played chord went down. Each row is one loop.                                                                                 | dots: the chord’s notes, low to high: one shade each                                                                                                                                                                    | A shorter row is better.                                                              |
+| 19  | Loop by loop / over time (Attack)                | The spread of each loop, with the tempo you had set below it. A gap in the line is a new session.                                                                  | line: against the song; dotted white line: at your own pace; grey line: tempo set                                                                                                                                       | Lower is better.                                                                      |
+| 20  | Last session, the one before and your best       | Your middle loop in each session. Each row has its own scale.                                                                                                      | filled dot: {last session}; hollow dot: {the one before}; diamond: best at that tempo or faster                                                                                                                         | Further left is better.                                                               |
+| 21  | The tempo it holds at, by attack spread          | How steady you are at each tempo, against the song.                                                                                                                | dot or bar: one loop; white line: the middle one; shaded strip: within your limit                                                                                                                                       | Lower is better. It holds at the fastest tempo whose middle loop is within the limit. |
+| 22  | Attack, one session (or month) against the other | Your timing in each bar, then and now.                                                                                                                             | grey bar: {before}; white bar: {after}; grey band: the middle half of your presses; white dot: the middle one                                                                                                           | Shorter and closer to “on time” is better.                                            |
+| 23  | Attack note by note, then and now                | How far your timing of each note spread, then and now.                                                                                                             | hollow dot: {before}; filled dot: {after}                                                                                                                                                                               | Lower is better.                                                                      |
+| 24  | The tempo it holds at over time                  | The fastest tempo you held within your limit, week by week.                                                                                                        | line: over the three weeks up to then                                                                                                                                                                                   | Higher is better.                                                                     |
+| 25  | Loops measured and not                           | How many loops of each session could be measured. The others had too little played, or couldn’t be lined up with the song.                                         | dot or bar: measured; outlined bar: not measured                                                                                                                                                                        | –                                                                                     |
+| 26  | Every measure over time                          | Each measure from your first session to your last, the last one’s figure below.                                                                                    | line: your middle loop, session by session                                                                                                                                                                              | Closer to the grey line (0) is better.                                                |
+
+### Checks
+
+- `npm run check`: passes, 1,946 unit tests.
+- `npm run test:e2e:affected`: 381 passed, on a build of this code.
+- Every real passage in the backup, every tab, checked for overlapping, cut-off or impossible text: 0 of 130 views at desktop width and 0 of 129 at 360 px. The old build had faults in 41 of the 97 desktop views of the first half.
+- New tests cover 1, 2 and 3 sessions on every tab at both widths, the button's place and condition, and presses far off the beat.
+- The brief's analysis section now has the button's condition, the named session and the fitted scales.
+
+### Questions
+
+1. Is the wording approved, and which rows should change?
+2. Own pace never shown above the strict figure: yes?
+3. At least 16 matched moments over 8 beats for own pace: yes?
+4. Where a song's hands aren't known, should Loudness show one figure for everything, labelled "both hands together"? I suggest yes.
+5. Still open from round 6: should the five borderline phrases be measured?
+
+### Review checklist
+
+- [ ] Greensleeves' details: the button's place, and "Delete upload…" on its own row. A song without measured loops: no button.
+- [ ] Bars 1–33, every tab: nothing overlaps, and the dots spread out instead of sitting on the edge.
+- [ ] The headline names 19 Dec and says why 20 Dec is left out.
+- [ ] The mockups: both attack figures, the three Loudness views and the hand colours.
+- [ ] The wording table.
