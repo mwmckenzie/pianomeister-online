@@ -10,12 +10,7 @@ describe('takes in a backup', () => {
   it('round-trips rows and bytes', () => {
     const takes = [
       makeTake({ id: 'a' }),
-      makeTake({
-        id: 'c',
-        practising: 'both',
-        loops: [{ pass: 0, startBar: 1, endBar: 2, at: 5000, matched: 1, total: 4, kept: false }],
-        everyLoop: true,
-      }),
+      makeTake({ id: 'c', practising: 'both' }),
       makeTake({ id: 'b', loop: null, bookmarkId: null, hands: new Uint8Array() }),
     ]
     const { rows, bytes } = writeTakes(takes)
@@ -36,7 +31,6 @@ describe('takes in a backup', () => {
     const bad = [
       { ...row, id: '' },
       { ...row, practising: 'neither' },
-      { ...row, loops: [{ pass: 0 }] },
       { ...row, input: [0, 999] },
       { ...row, input: [1, 3] },
       { ...row, anchors: [] },

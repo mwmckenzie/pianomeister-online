@@ -14,7 +14,7 @@ import type { TakeAnalysis } from './TakeAnalysis'
 
 /** A song's passages and, if one is opened, its page (milestone 18): in the analysis worker. */
 export function reportSong(input: ReportInput): SongReport {
-  const { song, takes, rules, gapMs, holdLimitMs, calibratedAt } = input
+  const { song, takes, rules, gapMs, holdLimitMs } = input
   const analyses = new Map<string, TakeAnalysis>(input.analyses.map((a) => [a.takeId, a]))
   const byPassage = new Map<string, PassageTake[]>()
   for (const take of takes) {
@@ -59,14 +59,5 @@ export function reportSong(input: ReportInput): SongReport {
     ]
   })
   passages.sort((a, b) => b.lastAt - a.lastAt)
-
-  const since = takes
-    .filter((t) => calibratedAt !== null && t.startedAt >= calibratedAt)
-    .flatMap((t) => (t.loops ?? []).filter((l) => l.matched > 0))
-  const below = since.filter((l) => !l.kept).length
-  const calibration =
-    since.length >= 2 * ENOUGH.loops && below * 2 > since.length
-      ? { below, loops: since.length }
-      : null
-  return { passages, passage: opened, calibration }
+  return { passages, passage: opened }
 }

@@ -46,11 +46,13 @@ test('@analysis the debug page shows the measures of the takes, and keeps them',
   await page.goto('./#/debug')
   await page.getByTestId('fixture-select').selectOption({ label: 'Minuet in G' })
   await expect(page.getByTestId('debug-analysis')).toBeVisible()
-  const { loops: _, ...old } = practisedTake({
+  // Milestone 17 recorded without a calibration too, at an offset of 0.
+  const { practising: _, ...old } = practisedTake({
     id: 'old',
-    startedAt: NOW - 1,
+    startedAt: NOW + 2000,
     loop: LOOP,
     times: 3,
+    practising: 'both',
     play: () => ({ late: 150 }),
   })
   await seedTakes(page, [
@@ -72,18 +74,19 @@ test('@analysis the debug page shows the measures of the takes, and keeps them',
       practising: 'both',
       play: (note) => ({ late: note.hand === 'left' ? 25 : 0 }),
     }),
-    // From before milestone 18: not in the analysis.
-    old,
+    { ...old, youPlay: 'none' },
+    // Calibrated, it counts: both hands, as none was silent.
+    { ...old, id: 'calibrated', youPlay: 'none', inputOffsetMs: 5 },
   ])
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(String(e)))
   await analyse(page)
 
-  await expect(page.getByTestId('analysis-took')).toContainText('2 takes')
+  await expect(page.getByTestId('analysis-took')).toContainText('3 takes')
   const passage = page.getByTestId('analysis-passage')
   await expect(passage.locator('option')).toHaveText([
-    'Bars 1–4, right: 6 kept, 2 below',
-    'Bars 1–4, both: 4 kept, 0 below',
+    'Bars 1–4, right: 6 measured, 2 below, 0 not lined up',
+    'Bars 1–4, both: 7 measured, 0 below, 0 not lined up',
   ])
   const bars = page.getByTestId('analysis-bars').locator('tbody tr')
   await expect(bars).toHaveCount(4)
@@ -101,6 +104,7 @@ test('@analysis the debug page shows the measures of the takes, and keeps them',
   const rows = await readStore<StoredAnalysis>(page, 'analyses')
   expect(rows.map((r) => [r.takeId, r.songId, r.loops.length]).sort()).toEqual([
     ['both', SONG_IDS.minuet, 4],
+    ['calibrated', SONG_IDS.minuet, 3],
     ['right', SONG_IDS.minuet, 6],
   ])
   await analyse(page)
@@ -255,4 +259,43 @@ test('@analysis measures take the menu colours; where early and late are drawn, 
   // Tempo is a measure only: its middle line takes Secondary.
   await page.getByTestId('analysis-lens').getByText('Tempo', { exact: true }).click()
   await expect(bars.getByTestId('tempo-middle')).toHaveCSS('stroke', 'rgb(138, 180, 255)')
+})
+
+test('@analysis each time through says how it started and drifted, or that it could not be lined up', async ({
+  page,
+}) => {
+  // At 50%: ahead by 5%; late and caught up; random keys; hardly anything.
+  const beat = 60_000 / 126 / 0.5
+  await openAnalysis(page, [
+    practisedTake({
+      id: 'times',
+      startedAt: NOW,
+      loop: { startBar: 1, endBar: 8 },
+      times: 4,
+      tempoPercent: 50,
+      play: (note, time) => {
+        const ms = note.startSec * 2000
+        if (time === 0) return { late: ms / 1.05 - ms }
+        if (time === 1) return { late: Math.max(0, 700 - ms * 0.08) }
+        if (time === 2) return { late: ((note.midi * 7919 + Math.round(ms)) % 11) * beat * 0.31 }
+        return note.bar === 1 ? {} : null
+      },
+    }),
+  ])
+  await page.getByTestId('analysis-passage').first().click()
+  const rows = page.getByTestId('analysis-time')
+  // The newest first.
+  await expect(rows).toHaveCount(4)
+  await expect(rows.nth(0)).toContainText('Too little played to measure')
+  await expect(rows.nth(1)).toContainText("Couldn't line this one up")
+  // Nothing beside the sentence but when it was and its tempo.
+  await expect(rows.nth(1)).toHaveText(/^\s*\d\d:\d\d\s*50%\s*Couldn't line this one up\s*$/)
+  await expect(rows.nth(2)).toContainText('late')
+  await expect(rows.nth(2)).toContainText('then caught up')
+  await expect(rows.nth(3)).toContainText(
+    /then ran ahead: .+ s by the end \((4\.[5-9]|5\.[0-5])% fast\)/,
+  )
+  await expect(page.getByTestId('analysis-session')).toContainText(
+    '2 measured, 1 too short, 1 not lined up',
+  )
 })

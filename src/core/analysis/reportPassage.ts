@@ -25,6 +25,7 @@ import type { PeriodSide } from './PeriodSide'
 import { quantile } from './quantile'
 import { releaseBandMs } from './releaseBandMs'
 import { REPORT } from './REPORT'
+import type { ReportCell } from './ReportCell'
 import type { ReportLoop } from './ReportLoop'
 import type { ReportNote } from './ReportNote'
 import type { ReportSession } from './ReportSession'
@@ -85,11 +86,24 @@ export function reportPassage(
       at: s.at,
       tempoPercent: quantile(tempi, 0.5),
       kept: own.length,
-      below: s.loops.length - own.length,
-      cells: s.loops.map(({ loop }) => {
-        if (loop === null) return { kept: false }
-        const figures = kept.find((k) => k.loop === loop)?.figures
-        return { kept: true, spread: figures?.attack?.spread ?? null }
+      below: s.loops.filter((l) => l.result === 'below').length,
+      unclear: s.loops.filter((l) => l.result === 'unclear').length,
+      cells: s.loops.map(({ at, tempoPercent, result, loop }): ReportCell => {
+        if (result !== 'measured') return { at, tempoPercent, result }
+        const figures = own.find((k) => k.loop === loop)?.figures
+        const tempo = figures?.tempo ?? null
+        return {
+          at,
+          tempoPercent,
+          result,
+          spread: figures?.attack?.spread ?? null,
+          tempo: tempo && {
+            startMs: tempo.startMs,
+            endMs: tempo.endMs,
+            drift: tempo.drift,
+            caughtUp: tempo.caughtUp,
+          },
+        }
       }),
       values: group === null ? NOTHING : groupValues(group),
     }
@@ -306,7 +320,8 @@ export function reportPassage(
     notes,
     lenses,
     kept: kept.length,
-    below: sessions.reduce((n, s) => n + s.loops.filter((l) => l.loop === null).length, 0),
+    below: reportSessions.reduce((n, s) => n + s.below, 0),
+    unclear: reportSessions.reduce((n, s) => n + s.unclear, 0),
     sessions: reportSessions,
     loops: reportLoops,
     compare: { last, before, best },

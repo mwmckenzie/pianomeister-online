@@ -23,13 +23,15 @@ export interface PassageReport {
   readonly bars: readonly ReportBar[]
   readonly notes: readonly ReportNote[]
   readonly lenses: readonly Lens[]
+  /** Times through: measured, below the minimum, and that couldn't be lined up. */
   readonly kept: number
   readonly below: number
+  readonly unclear: number
   /** Oldest first. */
   readonly sessions: readonly ReportSession[]
-  /** Kept times through, oldest first. */
+  /** Measured times through, oldest first. */
   readonly loops: readonly ReportLoop[]
-  /** Indexes into sessions of those with enough kept loops: the last, the one before, the best. */
+  /** Indexes into sessions of those with enough measured loops: the last, the one before, the best. */
   readonly compare: {
     readonly last: number | null
     readonly before: number | null

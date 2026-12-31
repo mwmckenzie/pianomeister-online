@@ -212,11 +212,13 @@ const holdHi = computed(() => Math.max(...holdLine.value.map((p) => p.v)) + 5)
 const hly = (v: number) =>
   120 - ((v - holdLo.value) / Math.max(1, holdHi.value - holdLo.value)) * 110
 
-// Loops below the minimum.
+// Loops that weren't measured.
 const bw = computed(() =>
   Math.max(3, Math.min(26, (W.value - 10) / Math.max(1, sessions.value.length) - 3)),
 )
-const maxLoops = computed(() => Math.max(1, ...sessions.value.map((s) => s.kept + s.below)))
+const maxLoops = computed(() =>
+  Math.max(1, ...sessions.value.map((s) => s.kept + s.below + s.unclear)),
+)
 const by = (n: number) => (n / maxLoops.value) * 108
 
 // Every measure at once.
@@ -505,11 +507,11 @@ const small = computed(() =>
             opacity="0.85"
           />
           <rect
-            v-if="s.below > 0"
+            v-if="s.below + s.unclear > 0"
             :x="X0 + i * (bw + 3) + 0.5"
-            :y="116 - by(s.kept) - by(s.below)"
+            :y="116 - by(s.kept) - by(s.below + s.unclear)"
             :width="bw - 1"
-            :height="by(s.below)"
+            :height="by(s.below + s.unclear)"
             rx="2"
             fill="none"
             stroke="#a7b0c6"
@@ -536,7 +538,7 @@ const small = computed(() =>
           </text>
         </template>
       </svg>
-      <p class="key"><i class="s" />kept <i class="o" />below the minimum</p>
+      <p class="key"><i class="s" />measured <i class="o" />not measured</p>
     </div>
 
     <div v-else-if="kind === 'small'" class="small" :class="{ phone }">

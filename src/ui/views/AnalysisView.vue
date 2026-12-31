@@ -7,6 +7,7 @@ import type { PassageSummary } from '@/core/analysis/PassageSummary'
 import type { SongReport } from '@/core/analysis/SongReport'
 import { oneColumn } from '@/core/layout/formFactorOf'
 
+import { timeThroughText } from '@/core/analysis/timeThroughText'
 import { barsLabel } from '@/core/analysis/barsLabel'
 import { bookmarkInBrackets } from '@/core/analysis/bookmarkInBrackets'
 import { handsLabel } from '@/core/analysis/handsLabel'
@@ -16,7 +17,6 @@ import type { OverTimeKind } from '../analysis/OverTimeKind'
 import OverTimeView from '../analysis/OverTimeView.vue'
 import PassageBars from '../analysis/PassageBars.vue'
 import { whenLabel } from '../analysis/whenLabel'
-import AppButton from '../components/AppButton.vue'
 import AppIcon from '../components/AppIcon.vue'
 import PageLayout from '../components/PageLayout.vue'
 import RoutePage from '../components/RoutePage.vue'
@@ -25,7 +25,6 @@ import { useFormFactor } from '../layout/useFormFactor'
 import { goBack } from '../router/goBack'
 import { useAnalysisStore } from '../stores/analysisStore'
 import { useBookmarkStore } from '../stores/bookmarkStore'
-import { useCalibrationStore } from '../stores/calibrationStore'
 import { useLibraryStore } from '../stores/libraryStore'
 
 /**
@@ -39,7 +38,6 @@ const router = useRouter()
 const analysis = useAnalysisStore()
 const library = useLibraryStore()
 const bookmarks = useBookmarkStore()
-const calibration = useCalibrationStore()
 const form = useFormFactor()
 const phone = computed(() => oneColumn(form.value))
 
@@ -180,7 +178,7 @@ const MORE = computed((): readonly (readonly [OverTimeKind, string])[] => [
   ],
   ['pernote', 'Note by note, then and now'],
   ['holdline', 'The tempo it holds at, over time'],
-  ['below', 'Loops below the minimum'],
+  ['below', 'Loops measured and not'],
   ['small', 'Every measure over time'],
 ])
 
@@ -190,14 +188,23 @@ const DAY_TIME = new Intl.DateTimeFormat('en-GB', {
   hour: '2-digit',
   minute: '2-digit',
 })
+const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
+/** The last session's times through, the newest first. */
+const lastTimes = computed(() =>
+  [...(passage.value?.sessions.at(-1)?.cells ?? [])]
+    .reverse()
+    .slice(0, 12)
+    .map((cell) => ({ ...cell, text: timeThroughText(cell) })),
+)
+function countsOf(s: { kept: number; below: number; unclear: number }): string {
+  const parts = [`${s.kept} measured`]
+  if (s.below > 0) parts.push(`${s.below} too short`)
+  if (s.unclear > 0) parts.push(`${s.unclear} not lined up`)
+  return parts.join(', ')
+}
 const recentSessions = computed(() => [...(passage.value?.sessions ?? [])].reverse().slice(0, 8))
 const cellOpacity = (spread: number | null) =>
   spread === null ? 0.4 : Math.max(0.25, 1.1 - spread / 90)
-
-function calibrate(): void {
-  calibration.requestOnPlayer()
-  void router.push({ name: 'player' })
-}
 
 // The width the drawings get.
 const body = useTemplateRef<HTMLElement>('body')
@@ -352,16 +359,6 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
               Only {{ passage.kept }} {{ loopWord }} so far. Comparisons appear from the second
               session, lines over time from the third.
             </p>
-            <div v-if="report?.calibration" class="note hint" data-testid="analysis-calibrate">
-              <span>
-                Most loops since your last calibration were below the minimum ({{
-                  report.calibration.below
-                }}
-                of {{ report.calibration.loops }}). If you were playing along with the song,
-                calibrating again may help.
-              </span>
-              <AppButton @click="calibrate">Calibrate</AppButton>
-            </div>
             <div v-if="!fewSessions" class="tiles">
               <section v-for="[kind, name] in FIRST" :key="kind">
                 <h2 class="section-caps">{{ kind === 'line' ? lineTitle : name }}</h2>
@@ -398,6 +395,24 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
             >
               {{ more ? 'Fewer comparisons' : 'More comparisons' }}
             </button>
+            <section v-if="lastTimes.length > 0" class="takes" data-testid="analysis-times">
+              <h2 class="section-caps">Last session, each time through</h2>
+              <div
+                v-for="t in lastTimes"
+                :key="t.at"
+                class="time"
+                data-testid="analysis-time"
+                :data-result="t.result"
+              >
+                <span class="d">{{ TIME.format(t.at) }}</span>
+                <span class="t">{{ Math.round(t.tempoPercent) }}%</span>
+                <span v-if="'instead' in t.text" class="instead">{{ t.text.instead }}</span>
+                <template v-else>
+                  <span>Started {{ t.text.start }}</span>
+                  <span>{{ t.text.drift }}</span>
+                </template>
+              </div>
+            </section>
             <section class="takes">
               <h2 class="section-caps">Sessions</h2>
               <div
@@ -412,15 +427,15 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
                   <i
                     v-for="(c, i) in s.cells"
                     :key="i"
-                    :class="c.kept ? 'kept' : 'below'"
+                    :class="c.result === 'measured' ? 'kept' : 'below'"
                     :style="
-                      c.kept
+                      c.result === 'measured'
                         ? { background: 'var(--secondary)', opacity: cellOpacity(c.spread) }
                         : {}
                     "
                   />
                 </span>
-                <span class="r">{{ s.kept }} kept, {{ s.below }} below</span>
+                <span class="r">{{ countsOf(s) }}</span>
               </div>
             </section>
           </template>
@@ -563,6 +578,39 @@ h2 {
 .takes {
   padding-top: 14px;
   border-top: 1px solid var(--divider);
+}
+/* One line each: when, tempo, how it started, what became of the tempo. */
+.time {
+  display: grid;
+  grid-template-columns: 110px 44px minmax(120px, 190px) 1fr;
+  gap: 14px;
+  align-items: center;
+  min-height: 28px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.time .d,
+.time .t {
+  width: auto;
+}
+.time .instead {
+  grid-column: 3 / -1;
+}
+.phone .time {
+  grid-template-columns: 44px 40px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+/* The counts can be long: under the boxes, not past the page's edge. */
+.phone .take {
+  flex-wrap: wrap;
+}
+.phone .take .cells {
+  flex: 1;
+}
+.phone .take .r {
+  width: 100%;
+  margin: 0;
+  text-align: left;
 }
 .take {
   display: flex;

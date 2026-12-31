@@ -491,8 +491,6 @@ async function openSong(songId?: string, bookmarkId: string | null = null): Prom
   }
   // The picker lists the whole library: load it now, so its keys work the moment it opens.
   if (!library.loaded) void library.refresh().catch(() => undefined)
-  // Asked for on the analysis page, which the player wasn't under.
-  if (calibration.waiting) void startCalibration()
   return opened !== null
 }
 

@@ -419,7 +419,7 @@ export interface PlayerSettings {
     readonly silencePlayed: boolean
     /** What is played along in practice is kept as takes, once the keyboard is calibrated. */
     readonly record: boolean
-    /** A loop is kept from this share of its written notes, in percent (milestone 18). */
+    /** A loop is measured from this share of its written notes, in percent (milestone 18). */
     readonly keepFrom: number
     /** How far from a note a press may be and still be it, in percent of the meter's beat. */
     readonly matchWindow: number

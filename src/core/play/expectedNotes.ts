@@ -28,12 +28,14 @@ export interface Stretch {
 /**
  * The song's notes as they went by in a stretch, in order, each with the window a press may be in.
  * The one place windows are worked out: for takes, and for a press as it comes (LiveMatcher).
+ * `shift` moves the windows to where the player was (matchTake).
  */
 export function expectedNotes(
   take: Stretch,
   keys: readonly SongKey[],
   hands: PractisedHands,
   windowBeats: number,
+  shift: (pass: number, atMs: number) => number = () => 0,
 ): readonly ExpectedNote[] {
   const passing: PassingNote[] = []
   let pass = 0
@@ -49,12 +51,14 @@ export function expectedNotes(
     keys.forEach((key, note) => {
       if (key.startSec < from || key.startSec >= to) return
       if (anchor.countInEnd !== null && key.startSec < anchor.countInEnd) return
+      const songMs =
+        anchor.at / TAKE_UNITS_PER_MS + ((key.startSec - anchor.songSec) / anchor.rate) * 1000
       passing.push({
         note,
         pass,
         midi: key.midi,
-        atMs:
-          anchor.at / TAKE_UNITS_PER_MS + ((key.startSec - anchor.songSec) / anchor.rate) * 1000,
+        songMs,
+        atMs: songMs + shift(pass, songMs),
         windowMs: Math.max(
           MATCHING.minWindowMs,
           ((windowBeats * key.beatSec) / anchor.rate) * 1000,

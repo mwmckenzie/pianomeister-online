@@ -38,7 +38,8 @@ export async function analyseSong(
     const key = keys[i] as string
     const row = stored[i]
     keyOf.set(take.id, key)
-    if (row?.key === key) found.set(take.id, { takeId: take.id, loops: row.loops })
+    if (row?.key === key)
+      found.set(take.id, { takeId: take.id, times: row.times, loops: row.loops })
     else missing.push(take)
   })
   for (let from = 0; from < missing.length; from += BATCH) {

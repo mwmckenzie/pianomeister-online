@@ -2,9 +2,12 @@ import 'fake-indexeddb/auto'
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
+import { analyseTake } from '@/core/analysis/analyseTake'
 import type { Take } from '@/core/play/Take'
+import { unpackTakeInput } from '@/core/play/unpackTakeInput'
 import type { Song } from '@/core/song/Song'
 import { makeTake } from '@/core/testing/makeTake'
+import { CANON, playedCanon, steadyRandom } from '@/core/testing/playedCanon'
 import { Analyses } from '@/data/Analyses'
 import { PianoMeisterDb } from '@/data/PianoMeisterDb'
 
@@ -14,7 +17,7 @@ import { type AnalysisHost, analyseSong } from './analyseSong'
 const CONTEXT = { song: { id: 'song' } as Song, hands: 'RRL', override: null }
 const OPTIONS = { windowBeats: 0.25, keepFrom: 50 }
 const takesOf = (count: number): Take[] =>
-  Array.from({ length: count }, (_, i) => makeTake({ id: `t${i}`, loops: [] }))
+  Array.from({ length: count }, (_, i) => makeTake({ id: `t${i}` }))
 
 let db: PianoMeisterDb
 let analyses: Analyses
@@ -29,7 +32,7 @@ beforeEach(() => {
     idle: () => Promise.resolve(),
     analyse: (request) => {
       requests.push(request)
-      return Promise.resolve(request.takes.map((t) => ({ takeId: t.id, loops: [] })))
+      return Promise.resolve(request.takes.map((t) => ({ takeId: t.id, times: [], loops: [] })))
     },
     stored: (ids) => analyses.get(ids),
     store: (rows) => analyses.put(rows),
@@ -87,4 +90,35 @@ it('keeps nothing of a take deleted meanwhile', async () => {
   await db.takes.put(takes[1] as Take)
   await analyseSong(host, takes, CONTEXT, OPTIONS)
   expect((await db.analyses.toArray()).map((a) => a.takeId)).toEqual(['t1'])
+})
+
+it('an analysis that cannot line a loop up leaves the stored take as it was, byte for byte', async () => {
+  const random = steadyRandom(9)
+  const loop = { startBar: 21, endBar: 28 }
+  // The second time through is played on random keys.
+  const take = playedCanon(loop, 3, 60, (_, __, pass) =>
+    pass === 1 ? { midi: 50 + Math.floor(random() * 30), late: random() * 800 } : {},
+  )
+  const pressed = CANON.notes.filter((n) => n.bar >= 21 && n.bar <= 28).length * 3
+  await db.takes.put({ ...take, input: Uint8Array.from(take.input) })
+  const [stored] = await db.takes.toArray()
+  if (stored === undefined) throw new Error('no take')
+  const real: AnalysisHost = {
+    ...host,
+    analyse: ({ takes, options }) =>
+      Promise.resolve(takes.map((t) => analyseTake(t, CANON, options))),
+  }
+  for (const keepFrom of [50, 80]) {
+    const [found] = await analyseSong(real, [stored], CONTEXT, { ...OPTIONS, keepFrom })
+    expect(found?.times[1]?.result).toBe('unclear')
+  }
+  const [after] = await db.takes.toArray()
+  // As plain numbers: the database's arrays are of another realm here.
+  const plain = (t: Take | undefined) => ({
+    ...t,
+    hands: [...(t?.hands ?? [])],
+    input: [...(t?.input ?? [])],
+  })
+  expect(plain(after)).toEqual(plain(take))
+  expect(unpackTakeInput(after?.input ?? new Uint8Array()).notes).toHaveLength(pressed)
 })

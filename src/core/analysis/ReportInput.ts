@@ -13,8 +13,6 @@ export interface ReportInput {
   readonly gapMs: number
   /** The attack spread a tempo holds within (Settings → MIDI → Advanced). */
   readonly holdLimitMs: number
-  /** When the keyboard was last calibrated, epoch ms. */
-  readonly calibratedAt: number | null
   /** The passage opened, by its key; null for the song's list alone. */
   readonly passage: string | null
 }

@@ -6,6 +6,4 @@ export interface SongReport {
   /** The most recently practised first. */
   readonly passages: readonly PassageSummary[]
   readonly passage: PassageReport | null
-  /** Since the last calibration, if most times through were below the minimum. */
-  readonly calibration: { readonly below: number; readonly loops: number } | null
 }

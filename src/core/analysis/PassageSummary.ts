@@ -9,8 +9,9 @@ export interface PassageSummary {
   readonly bookmarkId: string | null
   /** Epoch ms. */
   readonly lastAt: number
+  /** Times through that were measured. */
   readonly kept: number
-  /** Kept and below the minimum. */
+  /** All of them. */
   readonly loops: number
   /** The last session's. */
   readonly tempoPercent: number

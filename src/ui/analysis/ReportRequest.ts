@@ -16,6 +16,5 @@ export interface ReportRequest {
   readonly rules: AnalysisRules
   readonly gapMs: number
   readonly holdLimitMs: number
-  readonly calibratedAt: number | null
   readonly passage: string | null
 }

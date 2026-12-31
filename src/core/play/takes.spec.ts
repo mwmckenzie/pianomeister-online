@@ -14,7 +14,7 @@ import { matchTake } from './matchTake'
 import type { PractisedHands } from './PractisedHands'
 import type { SongKey } from './SongKey'
 import type { Take } from './Take'
-import { TakeJudge } from './TakeJudge'
+import { judgeMatch } from './judgeMatch'
 import { takeUnits } from './takeUnits'
 import { makeTake } from '../testing/makeTake'
 import { packTakeInput } from './packTakeInput'
@@ -390,15 +390,15 @@ describe('takes', () => {
     ])
   })
 
-  describe('what is kept of a take', () => {
+  describe('what each time through can be used for', () => {
     const barMap = BarMap.fromSong(
       { ppq: PPQ, durationTicks: 4 * BAR, timeSignatureEvents: [] },
       null,
     )
-    const judge = (range: Take['loop']) =>
-      new TakeJudge(KEYS, takeUnits(range, barMap, new TempoMap(PPQ, [])))
-    const judged = (raw: Take, rules: { keepFrom?: number; everyLoop?: boolean } = {}) =>
-      judge(raw.loop).judge(raw, { keepFrom: 50, windowBeats: 0.25, ...rules })
+    const judged = (raw: Take, keepFrom = 50) => {
+      const units = takeUnits(raw.loop, barMap, new TempoMap(PPQ, []))
+      return judgeMatch(raw, matchTake(raw, KEYS), KEYS, units, keepFrom)
+    }
     const loop = { startBar: 2, endBar: 2 }
     /** One time through bar 2 (E, F, F♯, G, a beat apart), pressing the first `count`. */
     function through(count: number): void {
@@ -407,14 +407,13 @@ describe('takes', () => {
         run(0.5)
       }
     }
-    const pitches = (t: Take) => unpackTakeInput(t.input).notes.map((n) => n.midi)
 
     beforeEach(() => transport.setLoop(loop))
 
-    it('each time through is judged alone: kept, only noted, or gone', () => {
+    it('each alone: measured, below the minimum, not lined up, or nothing of the song', () => {
       begin({ loop })
       through(4)
-      // Two wrong notes: nothing matched.
+      // Two wrong notes, as many as the minimum: the app can't tell what they were.
       run(0.5)
       press(99)
       run(0.5)
@@ -422,59 +421,41 @@ describe('takes', () => {
       run(1)
       through(1)
       through(2)
-      recorder.end(clock.now())
-      const raw = take()
-      const kept = judged(raw)
-      const line = { startBar: 2, endBar: 2, total: 4 }
-      expect(kept.loops).toEqual([
-        { ...line, pass: 0, at: 5000, matched: 4, kept: true },
-        { ...line, pass: 2, at: 45_000, matched: 1, kept: false },
-        { ...line, pass: 3, at: 65_000, matched: 2, kept: true },
-      ])
-      expect(pitches(kept)).toEqual([64, 65, 66, 67, 64, 65])
-      expect(kept.noteCount).toBe(6)
-      // What's left matches as it did.
-      expect(matchTake(kept, KEYS).matches.map((m) => [m.expected, m.offsetMs])).toEqual(
-        matchTake(raw, KEYS)
-          .matches.filter((m) => matchTake(raw, KEYS).expected[m.expected]?.pass !== 2)
-          .map((m) => [m.expected, m.offsetMs]),
-      )
-      expect(judged(raw, { keepFrom: 25 }).loops?.map((l) => l.kept)).toEqual([true, true, true])
-    })
-
-    it('with nothing matched nothing is left', () => {
-      begin({ loop })
-      press(99)
+      run(1)
+      press(97)
       run(1)
       recorder.end(clock.now())
-      expect(judged(take())).toMatchObject({ loops: [], noteCount: 0 })
+      const raw = take()
+      const line = { startBar: 2, endBar: 2 }
+      expect(judged(raw)).toEqual([
+        { ...line, pass: 0, at: 5000, result: 'measured' },
+        { ...line, pass: 1, at: 25_000, result: 'unclear' },
+        { ...line, pass: 2, at: 45_000, result: 'below' },
+        { ...line, pass: 3, at: 65_000, result: 'unclear' },
+      ])
+      // Every press is still there.
+      expect(unpackTakeInput(raw.input).notes.map((n) => n.midi)).toEqual([
+        64, 65, 66, 67, 99, 98, 64, 64, 65, 97,
+      ])
     })
 
-    it('a loop cut short is measured against all of it', () => {
+    it('one cut short is below: too little was played, however well', () => {
       begin({ loop })
       press(64)
       run(0.3)
       recorder.end(clock.now())
-      expect(judged(take()).loops).toEqual([
-        { startBar: 2, endBar: 2, pass: 0, at: 5000, matched: 1, total: 4, kept: false },
-      ])
+      expect(judged(take())).toMatchObject([{ pass: 0, at: 5000, result: 'below' }])
     })
 
     it('counts only the hands practised', () => {
       begin({ loop, practising: 'left' })
-      through(4)
-      recorder.end(clock.now())
-      // C3 on the bar wasn't played; the right hand's four notes don't count.
-      expect(judged(take()).loops).toEqual([])
-      transport.stop()
-      begin({ id: 'r2', loop, practising: 'left' })
       press(48)
       run(1)
       recorder.end(clock.now())
-      expect(judged(take()).loops).toMatchObject([{ matched: 1, total: 1, kept: true }])
+      expect(judged(take())).toMatchObject([{ result: 'measured' }])
     })
 
-    it('a press just before the wrap stays with the loop it belongs to', () => {
+    it('a press just before the wrap belongs to the next time through', () => {
       begin({ loop })
       run(1.95)
       press(64, -10)
@@ -485,12 +466,10 @@ describe('takes', () => {
       }
       run(0.1)
       recorder.end(clock.now())
-      const kept = judged(take())
-      expect(kept.loops).toMatchObject([{ pass: 1, matched: 4, kept: true }])
-      expect(pitches(kept)).toEqual([64, 65, 66, 67])
+      expect(judged(take())).toMatchObject([{ pass: 1, result: 'measured' }])
     })
 
-    it('without a loop, judges phrases of four bars', () => {
+    it('without a loop, goes by phrases of four bars', () => {
       const long = BarMap.fromSong(
         { ppq: PPQ, durationTicks: 10 * BAR, timeSignatureEvents: [] },
         { barOneStartTick: PPQ, timeSignature: { numerator: 4, denominator: 4 } },
@@ -501,67 +480,6 @@ describe('takes', () => {
         [5, 8, 8.5],
         [9, 10, 16.5],
       ])
-      transport.setLoop(null)
-      // The playhead stays at bar 2, where the loop was.
-      begin()
-      press(64)
-      run(0.5)
-      recorder.end(clock.now())
-      expect(judged(take(), { keepFrom: 5 }).loops).toEqual([
-        { startBar: 1, endBar: 4, pass: 0, at: 5000, matched: 1, total: 16, kept: true },
-      ])
-    })
-
-    it("keeps the pedal's position where a kept loop starts", () => {
-      begin({ loop })
-      run(1)
-      recorder.pedal(100, clock.now())
-      run(1)
-      through(4)
-      recorder.end(clock.now())
-      const { pedals } = unpackTakeInput(judged(take()).input)
-      // Three windows of 125 ms before the second time through, at 2.5 s.
-      expect(pedals).toEqual([{ at: 21_250, value: 100 }])
-    })
-
-    it('judged as it grows, comes out as judged once at the end', () => {
-      begin({ loop })
-      const growing = judge(loop)
-      press(99)
-      // 30 times through, each with another number of notes, off by up to 120 ms, and the pedal.
-      for (let time = 0; time < 30; time++) {
-        recorder.pedal(time % 3 === 0 ? 0 : 90, clock.now())
-        for (let i = 0; i < 4; i++) {
-          if ((time * 7 + i * 3) % 5 < time % 6) press(64 + i, ((time * 37 + i * 53) % 240) - 120)
-          if (time % 4 === 1) press(64 + i, 200)
-          run(0.5)
-        }
-        const now = take()
-        expect(growing.judge(now, { keepFrom: 50, windowBeats: 0.25 })).toEqual(judged(now))
-      }
-      // Another minimum judges all of it again.
-      const last = take()
-      expect(growing.judge(last, { keepFrom: 100, windowBeats: 0.25 })).toEqual(
-        judged(last, { keepFrom: 100 }),
-      )
-      const kept = judged(last).loops?.filter((l) => l.kept).length ?? 0
-      expect(kept).toBeGreaterThan(5)
-      expect(kept).toBeLessThan(25)
-    })
-
-    it('the developer switch keeps everything, and still says what would be kept', () => {
-      begin({ loop })
-      through(1)
-      press(99)
-      run(1)
-      recorder.end(clock.now())
-      const all = judged(take(), { everyLoop: true })
-      expect(all.loops).toMatchObject([
-        { matched: 1, kept: false },
-        { matched: 0, kept: false },
-      ])
-      expect(all.everyLoop).toBe(true)
-      expect(pitches(all)).toEqual([64, 99])
     })
   })
 
@@ -658,10 +576,10 @@ describe('takes', () => {
       recorder.end(clock.now())
       const stored = take()
       const presses = unpackTakeInput(stored.input).notes
-      return { verdicts, presses, match: matchTake(stored, KEYS) }
+      return { verdicts, presses, match: matchTake(stored, KEYS, 0.25, false) }
     }
 
-    it('is what the analysis finds, with each note pressed once', () => {
+    it("is what the song's own time gives, with each note pressed once", () => {
       for (let seed = 1; seed <= 20; seed++) {
         transport.stop()
         const { verdicts, match, presses } = practise(seed, 1, 160)

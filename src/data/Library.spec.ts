@@ -472,7 +472,14 @@ describe('Library', () => {
       expect(await db.takes.get('Tr1')).toEqual(makeTake({ id: 'Tr1' }))
 
       // Deleting a song with its practice data, and replacing a profile, take them along.
-      const row = { takeId: 'Tr1', profileId: 'default', songId: 'song', key: 'k', loops: [] }
+      const row = {
+        takeId: 'Tr1',
+        profileId: 'default',
+        songId: 'song',
+        key: 'k',
+        times: [],
+        loops: [],
+      }
       await db.analyses.put(row)
       await library.deleteUpload('song', { withPracticeData: true })
       expect([await db.takes.count(), await db.analyses.count()]).toEqual([0, 0])

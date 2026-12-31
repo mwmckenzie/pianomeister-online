@@ -134,10 +134,14 @@ onBeforeUnmount(() => window.clearTimeout(timer))
           Calibrate…
         </AppButton>
       </div>
-      <p v-else class="hint">Each time through a loop is kept if you play enough of its notes.</p>
+      <p v-else class="hint">
+        Everything you play along is kept. A time through is measured if you play enough of its
+        notes.
+      </p>
       <SettingRow setting-key="midi.keepFrom" />
       <p class="hint">
-        Of the written notes for the hands you practise. Of a loop under it, only the count is kept.
+        Of the written notes for the hands you practise. It only decides what the analysis measures:
+        changed, the analysis is worked out again.
       </p>
     </SettingsSection>
     <details v-if="midi.picked !== null" class="advanced" data-testid="midi-advanced">

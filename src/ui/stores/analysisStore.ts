@@ -6,6 +6,7 @@ import type { AnalysisSong } from '@/core/analysis/AnalysisSong'
 import { buildAnalysisSong } from '@/core/analysis/buildAnalysisSong'
 import type { SongReport } from '@/core/analysis/SongReport'
 import type { TakeAnalysis } from '@/core/analysis/TakeAnalysis'
+import { practisedIn } from '@/core/play/practisedIn'
 import type { Take } from '@/core/play/Take'
 import { Analyses } from '@/data/Analyses'
 import { sessionGapMs } from '@/core/stats/sessionGapMs'
@@ -15,7 +16,6 @@ import { analyseSong } from '../analysis/analyseSong'
 import { AnalysisWorkerClient } from '../analysis/AnalysisWorkerClient'
 import { appDatabase } from './appDatabase'
 import { useLibraryStore } from './libraryStore'
-import { useMidiStore } from './midiStore'
 import { useProfileStore } from './profileStore'
 import { useSettingsStore } from './settingsStore'
 import { useStatsStore } from './statsStore'
@@ -38,7 +38,6 @@ export const useAnalysisStore = defineStore('analysis', () => {
   const profiles = useProfileStore()
   const settings = useSettingsStore()
   const stats = useStatsStore()
-  const midi = useMidiStore()
 
   const rules = computed<AnalysisRules>(() => {
     const { releaseBeat, releaseShare, releaseMin } = settings.settings.midi
@@ -69,7 +68,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
     const hands = song.notes
       .map((n) => ({ right: 'R', left: 'L', none: '-' })[handOf(n) ?? 'none'])
       .join('')
-    const own = await takes.judgedForSong(profiles.activeId, songId)
+    const own = await takes.calibratedForSong(profiles.activeId, songId)
     const { matchWindow, keepFrom } = settings.settings.midi
     const found = await analyseSong(
       {
@@ -82,12 +81,27 @@ export const useAnalysisStore = defineStore('analysis', () => {
       { song, hands, override },
       { windowBeats: matchWindow / 100, keepFrom },
     )
+    await stats.setMeasured(new Map(found.map((a) => [a.takeId, a.loops.length])))
     const byTake = new Map(found.map((a) => [a.takeId, a]))
     const pairs = own.flatMap((take) => {
       const analysis = byTake.get(take.id)
       return analysis === undefined ? [] : [{ take, analysis }]
     })
     return { song, hands, override, pairs }
+  }
+
+  const counting = new Set<string>()
+  /**
+   * Writes into a song's play records how many of their times through could be measured (decision E:
+   * a tempo played with the keyboard counts only with one). Called when a take was stored.
+   */
+  async function countMeasured(songId: string): Promise<void> {
+    // One waiting for playback to end will find the takes stored until then too.
+    if (counting.has(songId)) return
+    counting.add(songId)
+    await idle()
+    counting.delete(songId)
+    await analysed(songId)
   }
 
   /** For the debug view: the analyses, with the song as the measures need it, on this thread. */
@@ -115,17 +129,15 @@ export const useAnalysisStore = defineStore('analysis', () => {
         end: t.end,
         tempoPercent: t.tempoPercent,
         loop: t.loop,
-        practising: t.practising,
-        loops: t.loops,
+        practising: practisedIn(t),
       })),
       analyses: pairs.map((p) => p.analysis),
       rules: rules.value,
       gapMs: sessionGapMs(settings.settings.appearance),
       holdLimitMs: settings.settings.midi.holdLimit,
-      calibratedAt: midi.calibrated?.at ?? null,
       passage,
     })
   }
 
-  return { rules, analyse, report }
+  return { rules, analyse, report, countMeasured }
 })

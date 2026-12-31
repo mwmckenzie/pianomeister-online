@@ -6,7 +6,6 @@ import { packTakeInput } from '../src/core/play/packTakeInput'
 import type { PractisedHands } from '../src/core/play/PractisedHands'
 import { playsHand } from '../src/core/play/playsHand'
 import type { Take } from '../src/core/play/Take'
-import { TakeJudge } from '../src/core/play/TakeJudge'
 import type { TakeNote, TakePedal } from '../src/core/play/TakeInput'
 import { takeUnits } from '../src/core/play/takeUnits'
 import { parseMidi } from '../src/core/song/parseMidi'
@@ -34,11 +33,10 @@ export interface Practice {
   readonly pedals?: readonly TakePedal[]
 }
 
-/** A take of the Minuet as the app stores it: played by a rule, then judged as the app does. */
+/** A take of the Minuet as the app stores it: played by a rule. */
 export function practisedTake(practice: Practice): Take {
   const { loop, times, tempoPercent = 100, practising = 'right' } = practice
-  const units = takeUnits(loop, MINUET.barMap, MINUET.tempoMap)
-  const [unit] = units
+  const [unit] = takeUnits(loop, MINUET.barMap, MINUET.tempoMap)
   if (unit === undefined) throw new Error('no bars')
   const perSec = 100_000 / tempoPercent
   const length = (unit.endSec - unit.startSec) * perSec
@@ -55,7 +53,7 @@ export function practisedTake(practice: Practice): Take {
       return [{ midi: note.midi, velocity, on: Math.round(on * 10), off: Math.round(off * 10) }]
     }),
   )
-  const raw: Take = {
+  return {
     id: practice.id,
     profileId: 'default',
     songId: SONG_IDS.minuet,
@@ -80,7 +78,6 @@ export function practisedTake(practice: Practice): Take {
       pedals: practice.pedals ?? [],
     }),
   }
-  return new TakeJudge(MINUET.notes, units).judge(raw, { keepFrom: 50, windowBeats: 0.25 })
 }
 
 /** Takes as the seed script can pass them to the page: their bytes as plain numbers. */

@@ -10,4 +10,20 @@ export const ENOUGH = {
   onsets: 3,
   /** …and the beats from the first to the last: a few quick notes say nothing about it. */
   tempoBeats: 2,
+  /** A drift needs a longer stretch: over a few beats it's mostly chance. */
+  driftBeats: 4,
+  /** The start of a time through, in beats… */
+  startBeats: 2,
+  /** …and its opening, in which a slip counts as a late start, and its end: a quarter, at most this. */
+  edgeBeats: 8,
+  /** Off the song's time from this many beats on… */
+  offBeats: 0.25,
+  /** …and never under this, ms. */
+  offMs: 100,
+  /** A start is settled within this share of the time through… */
+  settleShare: 0.5,
+  /** …where a bend takes away at least this share of what a straight line misses. */
+  bendGain: 1 / 3,
+  /** Within this much of the song's tempo, in percent, it's kept. */
+  steadyPercent: 1,
 } as const

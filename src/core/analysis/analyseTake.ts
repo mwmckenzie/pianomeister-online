@@ -1,4 +1,5 @@
 import { PEDAL_DOWN } from '../input/InputPedal'
+import { judgeMatch } from '../play/judgeMatch'
 import { matchTake } from '../play/matchTake'
 import { songSecAt } from '../play/songSecAt'
 import type { Take, TakeAnchor } from '../play/Take'
@@ -14,7 +15,7 @@ import type { TakeAnalysis } from './TakeAnalysis'
 export interface AnalysisOptions {
   /** The matching window, as a share of the meter's beat. */
   readonly windowBeats: number
-  /** The minimum in percent, for takes recorded with every loop in them (the developer switch). */
+  /** A time through is measured from this share of its notes, in percent. */
   readonly keepFrom: number
 }
 
@@ -22,25 +23,22 @@ export interface AnalysisOptions {
 const round = (ms: number): number => Math.round(ms * 10) / 10
 
 /**
- * A take's kept loops against the song as its hands and bars are now (milestone 18). Takes from
- * before milestone 18 say nothing about their loops and give none.
+ * A take against the song as its hands and bars are now (milestone 18): what each time through can
+ * be used for, and the measured ones' presses.
  */
 export function analyseTake(
   take: Take,
   song: AnalysisSong,
   { windowBeats, keepFrom }: AnalysisOptions,
 ): TakeAnalysis {
-  const kept = (take.loops ?? []).filter((l) =>
-    take.everyLoop === true ? l.matched > 0 && l.matched * 100 >= keepFrom * l.total : l.kept,
-  )
-  if (kept.length === 0) return { takeId: take.id, loops: [] }
   const units = takeUnits(take.loop, song.barMap, song.tempoMap)
   const spans = unitSpans(take, units)
-  const { expected, matches, extra } = matchTake(take, song.notes, windowBeats)
+  const match = matchTake(take, song.notes, windowBeats)
+  const { expected, matches, extra, followed } = match
+  const times = judgeMatch(take, match, song.notes, units, keepFrom)
   const input = unpackTakeInput(take.input)
   const perSec = 100_000 / take.tempoPercent
   const offset = take.inputOffsetMs * TAKE_UNITS_PER_MS
-  const songSec = (at: number) => songSecIn(take, at - offset)
 
   const byPass = new Map<number, { index: number; press: TakeNote; attack: number }[]>()
   for (const match of matches) {
@@ -63,14 +61,23 @@ export function analyseTake(
     return value
   }
 
-  const loops = kept.flatMap((loop): LoopAnalysis[] => {
+  const loops = times.flatMap((loop): LoopAnalysis[] => {
+    if (loop.result !== 'measured') return []
     const { pass, startBar, endBar } = loop
-    // With another meter set since, its bars may not be ones the take is judged by any more.
     const unit = units.findIndex((u) => u.startBar === startBar && u.endBar === endBar)
     const span = spans.get(pass * units.length + unit)
     if (unit < 0 || span === undefined) return []
-    const from = span.from + offset
-    const to = span.to + offset
+    // Someone who was followed came to each bar earlier or later than the song did.
+    const line = followed.get(pass)
+    const shift = (at: number) =>
+      line === undefined ? 0 : line.shiftAt(at / TAKE_UNITS_PER_MS) * TAKE_UNITS_PER_MS
+    const from = span.from + shift(span.from) + offset
+    const to = span.to + shift(span.to) + offset
+    const songSec = (at: number) => {
+      const own = at - offset
+      const then = own - shift(own - shift(own))
+      return songSecIn(take, Math.min(Math.max(then, span.from), span.to - 1))
+    }
     const noteOf = (index: number) => song.notes[index] as AnalysisNote
     const played = (byPass.get(pass) ?? [])
       .filter(({ index }) => noteOf(index).bar >= startBar && noteOf(index).bar <= endBar)
@@ -103,7 +110,7 @@ export function analyseTake(
       },
     ]
   })
-  return { takeId: take.id, loops }
+  return { takeId: take.id, times, loops }
 }
 
 /** Where the song was at a time of the take, its input offset taken off. */

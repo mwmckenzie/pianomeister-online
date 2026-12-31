@@ -14,7 +14,6 @@ import type { PreRollMode } from '@/core/transport/PreRollMode'
 
 import pedalDemoUrl from '../../../test-fixtures/midi/pedal-demo.mid?url'
 import DebugAnalysis from '../analysis/DebugAnalysis.vue'
-import { everyLoop } from '../playback/everyLoop'
 import type { LoadedSong } from '../playback/LoadedSong'
 import type { PlaybackSession } from '../playback/PlaybackSession'
 import { sharedSession } from '../playback/sharedSession'
@@ -34,8 +33,6 @@ const library = useLibraryStore()
 let noteOnCount = 0
 
 /** The developer switch (milestone 18), off by default. */
-const keepEveryLoop = ref(everyLoop.on)
-watch(keepEveryLoop, (on) => (everyLoop.on = on))
 
 const selected = ref('')
 const choices = computed(() => [
@@ -376,14 +373,6 @@ onBeforeUnmount(() => {
         <label>Left channels <input v-model="leftChannels" size="6" /></label>
         <button type="button" @click="rebuild">Apply</button>
       </div>
-    </section>
-
-    <section>
-      <h2>Takes</h2>
-      <label>
-        <input v-model="keepEveryLoop" type="checkbox" data-testid="every-loop" /> Keep every loop,
-        also below the minimum (for tuning the analysis)
-      </label>
     </section>
 
     <DebugAnalysis v-if="song && selected !== PEDAL_DEMO" :key="selected" :song-id="selected" />

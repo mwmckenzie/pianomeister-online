@@ -1,11 +1,13 @@
+import type { TakeLoop } from '../play/TakeLoop'
 import type { LoopAnalysis } from './LoopAnalysis'
 
-/** One time through in a session: kept and analysed, or below the minimum. */
+/** One time through in a session. */
 export interface SessionLoop {
   /** Epoch ms. */
   readonly at: number
   readonly tempoPercent: number
-  /** Null: below the minimum, only noted. */
+  readonly result: TakeLoop['result']
+  /** Null if it isn't measured. */
   readonly loop: LoopAnalysis | null
 }
 

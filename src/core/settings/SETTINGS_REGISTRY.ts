@@ -602,7 +602,10 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
       ...num('Ridge height', 0.21, sidebar('notes'), [0.02, 0.35, 0.01], 'mm'),
       visible: (s) => s.notes.heads3d && s.notes.blackRidge,
     },
-    'notes.blackOutline': { ...bool('Black note outline', false, sidebar('notes')), group: 'Heads' },
+    'notes.blackOutline': {
+      ...bool('Black note outline', false, sidebar('notes')),
+      group: 'Heads',
+    },
     'notes.blackOutlineStrength': {
       group: 'Heads',
       ...num('Outline strength', 0.8, sidebar('notes'), [0, 1, 0.05]),
@@ -851,7 +854,12 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
 
     // Pedal & cages (decisions 115–116); the defaults are the pre-milestone-9 pedal band.
     'pedal.show': { ...bool('Pedal sections', false, cages), group: 'Pedal sections' },
-    'pedal.fill': { ...fill('Fill', cages), default: 'stripes', visible: (s) => s.pedal.show, group: 'Pedal sections' },
+    'pedal.fill': {
+      ...fill('Fill', cages),
+      default: 'stripes',
+      visible: (s) => s.pedal.show,
+      group: 'Pedal sections',
+    },
     'pedal.fillColor': {
       ...color('Fill colour', '#FEDB5D', cages),
       visible: (s) => s.pedal.show,
@@ -1494,7 +1502,7 @@ export const SETTINGS_REGISTRY: { readonly [K in SettingKey]: SettingDefinition<
     'midi.silencePlayed': bool('Silence the hands I play', false, tab('midi', 'midiPlay')),
     'midi.record': bool('Record what I play', true, tab('midi', 'midiPlay')),
     'midi.keepFrom': {
-      ...num('Keep a loop from', 50, tab('midi', 'midiPlay'), [10, 100, 5], 'wholePercent', 0),
+      ...num('Measure a loop from', 50, tab('midi', 'midiPlay'), [10, 100, 5], 'wholePercent', 0),
       ...whole,
     },
     // How playing is measured (milestone 18): the limits, with the defaults found on real takes.

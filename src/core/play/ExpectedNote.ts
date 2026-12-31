@@ -9,8 +9,10 @@ export interface ExpectedNote extends ExpectedKey {
    * stays in it. So a note goes by at most once in each.
    */
   readonly pass: number
-  /** ms since the take's start. */
+  /** When it is looked for, ms since the take's start: where the player was, if they were followed. */
   readonly atMs: number
+  /** When it went by in the song, ms since the take's start. */
+  readonly songMs: number
   /** Of the hand not being practised. */
   readonly other: boolean
 }

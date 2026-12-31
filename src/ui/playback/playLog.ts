@@ -1,8 +1,6 @@
 import { watch } from 'vue'
 
 import { anchorOf } from '@/core/play/anchorOf'
-import type { Take } from '@/core/play/Take'
-import type { TakeJudge } from '@/core/play/TakeJudge'
 import { TakeRecorder } from '@/core/play/TakeRecorder'
 import { PlayRecorder } from '@/core/stats/PlayRecorder'
 import type { RecorderEvent } from '@/core/stats/RecorderEvent'
@@ -14,10 +12,8 @@ import { useProfileStore } from '../stores/profileStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useStatsStore } from '../stores/statsStore'
 import { usePlayingAlongStore } from '../stores/playingAlongStore'
-import { everyLoop } from './everyLoop'
 import { packedSongHands } from './packedSongHands'
 import type { PlaybackSession } from './PlaybackSession'
-import { songTakeJudge } from './songTakeJudge'
 
 /** How often a playing stretch is saved, so a crash or closed tab loses at most this much. */
 export const PLAY_LOG_INTERVAL_MS = 30_000
@@ -47,11 +43,8 @@ export function attachPlayLog(session: PlaybackSession): void {
   // What the player plays goes into takes, one per play record, under its id (milestone 17).
   const takes = new TakeRecorder()
   let takeOf: string | null = null
-  /** How each take is judged, by its id, while it can still be written; and which were stored. */
-  const judges = new Map<string, TakeJudge>()
-  const stored = new Set<string>()
-  /** Of each recorded record, how many times through were kept, for its tempo (decision E). */
-  const keptLoops = new Map<string, number>()
+  /** The records with a stored take. */
+  const withTake = new Set<string>()
   let lateTimer: ReturnType<typeof setTimeout> | undefined
 
   /** A recorder with the current session gap and tracking state. */
@@ -83,14 +76,6 @@ export function attachPlayLog(session: PlaybackSession): void {
       takes.end(clock)
       return
     }
-    // This one and the one before, which may still get a late note.
-    for (const id of [...judges.keys()].slice(0, -1)) {
-      judges.delete(id)
-      stored.delete(id)
-      keptLoops.delete(id)
-    }
-    judges.set(record.id, songTakeJudge(song, record.loop ?? null))
-    keptLoops.set(record.id, 0)
     takes.start(
       {
         id: record.id,
@@ -108,32 +93,29 @@ export function attachPlayLog(session: PlaybackSession): void {
     )
   }
 
-  /**
-   * What is kept of raw takes (milestone 18): judged again at each write, as they grow. One of which
-   * nothing is left isn't written, unless it was before.
-   */
-  function judged(raw: readonly Take[]): Take[] {
-    return raw.flatMap((take) => {
-      const { keepFrom, matchWindow } = settings.settings.midi
-      const rules = { keepFrom, windowBeats: matchWindow / 100, everyLoop: everyLoop.on }
-      const kept = judges.get(take.id)?.judge(take, rules)
-      if (kept === undefined) return []
-      const empty = kept.loops?.length === 0 && kept.everyLoop !== true
-      keptLoops.set(take.id, (kept.loops ?? []).filter((l) => l.kept).length)
-      if (empty && !stored.has(take.id)) return []
-      stored.add(take.id)
-      return [kept]
-    })
+  /** Takes are stored whole, whatever is found in them later (milestone 18). */
+  function store(write: RecorderWrite): void {
+    const { id, songId } = write.record
+    const taken = takes.flush(session.context.currentTime)
+    for (const take of taken) withTake.add(take.id)
+    // Its tempo counts once something in it was measured, not before (decision E).
+    const recorded = withTake.has(id)
+    const record = recorded ? { ...write.record, keptLoops: 0 } : write.record
+    stats
+      .record({ ...write, record }, taken)
+      .then(() => {
+        if (recorded) return countMeasured(songId)
+      })
+      .catch((e: unknown) => console.error("[stats] Couldn't save practice:", e))
   }
 
-  function store(write: RecorderWrite): void {
-    const written = judged(takes.flush(session.context.currentTime))
-    // Recorded: its tempo counts only with a time through kept (decision E).
-    const kept = keptLoops.get(write.record.id)
-    const record = kept === undefined ? write.record : { ...write.record, keptLoops: kept }
-    stats
-      .record({ ...write, record }, written)
-      .catch((e: unknown) => console.error("[stats] Couldn't save practice:", e))
+  /**
+   * How many times through could be measured, for the records' tempo (decision E): worked out in the
+   * analysis worker, once nothing plays.
+   */
+  async function countMeasured(songId: string): Promise<void> {
+    const { useAnalysisStore } = await import('../stores/analysisStore')
+    await useAnalysisStore().countMeasured(songId)
   }
 
   /** A note that belongs to the take just ended: written again, once no more are coming. */
@@ -147,9 +129,13 @@ export function attachPlayLog(session: PlaybackSession): void {
   function writeLate(): void {
     clearTimeout(lateTimer)
     if (!takes.late) return
-    const late = judged(takes.flushLate())
-    if (late.length === 0) return
-    stats.recordTakes(late).catch((e: unknown) => console.error("[stats] Couldn't save a take:", e))
+    const late = takes.flushLate()
+    const [take] = late
+    if (take === undefined) return
+    stats
+      .recordTakes(late)
+      .then(() => countMeasured(take.songId))
+      .catch((e: unknown) => console.error("[stats] Couldn't save a take:", e))
   }
 
   function send(event: RecorderEvent): void {

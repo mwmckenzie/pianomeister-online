@@ -8,7 +8,7 @@ import { ANALYSIS_VERSION } from './ANALYSIS_VERSION'
  * itself only grows, so its end says which state of it this was. `hands` has a letter per note.
  */
 export function analysisKey(
-  take: Pick<Take, 'end' | 'loops' | 'everyLoop'>,
+  take: Pick<Take, 'end' | 'noteCount'>,
   song: { readonly hands: string; readonly override: MeterOverride | null },
   options: AnalysisOptions,
   version = ANALYSIS_VERSION,
@@ -22,12 +22,11 @@ export function analysisKey(
   return JSON.stringify([
     version,
     take.end,
-    take.loops?.length ?? 0,
+    take.noteCount,
     hash(hands),
     meter,
     options.windowBeats,
-    // Only there does the minimum still decide.
-    ...(take.everyLoop === true ? [options.keepFrom] : []),
+    options.keepFrom,
   ])
 }
 

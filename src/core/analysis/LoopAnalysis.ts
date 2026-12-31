@@ -2,7 +2,7 @@ import type { LoopRange } from '../transport/LoopRange'
 import type { LoopPedal } from './LoopPedal'
 
 /**
- * One kept time through a loop (or a phrase), matched with the song: the raw offsets, which are
+ * One measured time through a loop (or a phrase), matched with the song: the raw offsets, which are
  * stored, so every limit can change without working them out again. Columns, one entry a note played.
  */
 export interface LoopAnalysis extends LoopRange {

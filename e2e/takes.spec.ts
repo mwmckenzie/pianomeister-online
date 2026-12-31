@@ -198,8 +198,6 @@ test('@midi a take is stored with the notes and loop passes played, and counted 
   page,
 }) => {
   await fakeMidi(page, { picked: PIANO })
-  // One of the bar's nine notes is enough.
-  await storeMidi(page, { keepFrom: 10 })
   await page.goto('./#/?stats=1')
   await connected(page)
   await setLoopBars(page, 1, 1)
@@ -226,13 +224,6 @@ test('@midi a take is stored with the notes and loop passes played, and counted 
     songId: SONG_IDS.minuet,
   })
   expect(take.anchors.filter((a) => a.reason === 'wrap').length).toBeGreaterThanOrEqual(2)
-  // Each time through is judged: one of the bar's nine notes, both hands'.
-  const kept = take.loops?.filter((l) => l.kept) ?? []
-  expect(kept.map((l) => [l.startBar, l.endBar, l.matched, l.total])).toEqual([
-    [1, 1, 1, 9],
-    [1, 1, 1, 9],
-    [1, 1, 1, 9],
-  ])
   const input = unpackTakeInput(Uint8Array.from(take.input))
   expect(input.notes.map((n) => n.midi)).toEqual([74, 74, 74, 99])
 
@@ -263,7 +254,32 @@ test('@midi a take is stored with the notes and loop passes played, and counted 
   await expect(page.getByTestId('include-takes-control')).toBeChecked()
 })
 
-test('@midi a loop below the minimum is only noted, and one without a match is gone', async ({
+test('@midi the times through that could be measured are counted, once nothing plays', async ({
+  page,
+}) => {
+  await fakeMidi(page, { picked: PIANO })
+  await page.goto('./#/?stats=1')
+  await connected(page)
+  await setLoopBars(page, 1, 1)
+  await play(page)
+  // The right hand's five of the bar's nine notes, by beat. The first comes at a wrap only, so one
+  // time through has all five.
+  const beat = 60 / 126
+  const bar: readonly (readonly [number, number])[] = [
+    [74, 0],
+    [67, 1],
+    [69, 1.5],
+    [71, 2],
+    [72, 2.5],
+  ]
+  await Promise.all(bar.map(([midi, at]) => playAt(page, midi, at * beat, 2)))
+  await page.getByTestId('play-pause').click()
+  await expect
+    .poll(async () => (await readStore<PlayRecord>(page, 'playRecords')).map((r) => r.keptLoops))
+    .toEqual([1])
+})
+
+test('@midi every press is kept, however little of the loop it is, and the analysis changes nothing', async ({
   page,
 }) => {
   await fakeMidi(page, { picked: PIANO })
@@ -274,37 +290,36 @@ test('@midi a loop below the minimum is only noted, and one without a match is g
     await page.getByTestId('play-pause').click()
     await expect(page.getByTestId('transport-state')).toHaveText('paused')
   }
-  // One of nine notes, where half are needed.
+  // One of nine notes, where half are needed; then one that isn't in the song at all.
   await play(page)
   await playAt(page, 74, 0, 1)
   await pause()
   const takes = () => readStore<Take>(page, 'takes')
   await expect.poll(async () => (await takes()).length).toBe(1)
-  const [take] = await takes()
-  expect(take).toMatchObject({ noteCount: 0, loops: [{ matched: 1, total: 9, kept: false }] })
-  expect(unpackTakeInput(Uint8Array.from(take?.input ?? []))).toEqual({ notes: [], pedals: [] })
-
-  const records = (await readStore(page, 'playRecords')).length
   await play(page)
   await playAt(page, 99, 0.4, 1)
   await pause()
-  await expect
-    .poll(async () => (await readStore(page, 'playRecords')).length)
-    .toBeGreaterThan(records)
-  expect(await takes()).toHaveLength(1)
+  await expect.poll(async () => (await takes()).length).toBe(2)
+  const pitches = async () =>
+    (await takes())
+      .sort((a, b) => a.startedAt - b.startedAt)
+      .map((t) => unpackTakeInput(Uint8Array.from(t.input)).notes.map((n) => n.midi))
+  expect(await pitches()).toEqual([[74], [99]])
 
-  // The song's details count takes with playing in them.
-  await page.getByTestId('menu-library').click()
-  await page.getByTestId('song-row').filter({ hasText: 'Minuet in G' }).first().click()
-  await expect(page.getByTestId('details-takes')).toHaveCount(0)
+  // Neither can be measured: the records say so once it's worked out, and the takes stay.
+  const before = await takes()
+  await expect
+    .poll(async () => (await readStore<PlayRecord>(page, 'playRecords')).map((r) => r.keptLoops))
+    .toEqual([0, 0])
+  await page.goto(`./#/analysis/${SONG_IDS.minuet}`)
+  await expect(page.getByTestId('analysis-passage')).toContainText('not enough to measure')
+  expect(await takes()).toEqual(before)
 })
 
 test('@midi a bookmark of the same song opened while playing ends the take and starts another', async ({
   page,
 }) => {
   await fakeMidi(page, { picked: PIANO })
-  // Every loop's notes are kept, however few were played.
-  await page.addInitScript(() => localStorage.setItem('pianomeister.everyLoop', 'on'))
   await page.goto('./#/?stats=1')
   await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
   await seedPractice(page, {

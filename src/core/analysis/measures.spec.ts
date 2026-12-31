@@ -5,7 +5,6 @@ import { packTakeInput } from '../play/packTakeInput'
 import type { PractisedHands } from '../play/PractisedHands'
 import type { Take } from '../play/Take'
 import type { TakeNote, TakePedal } from '../play/TakeInput'
-import { TakeJudge } from '../play/TakeJudge'
 import { takeUnits } from '../play/takeUnits'
 import type { Song } from '../song/Song'
 import { makeTake } from '../testing/makeTake'
@@ -14,6 +13,7 @@ import { DEFAULT_ANALYSIS_RULES as RULES } from './AnalysisRules'
 import type { AnalysisNote } from './AnalysisSong'
 import { buildAnalysisSong } from './buildAnalysisSong'
 import type { LoopAnalysis } from './LoopAnalysis'
+import type { TakeAnalysis } from './TakeAnalysis'
 import { localTempos } from './localTempos'
 import { measureBars } from './measureBars'
 import { measureGroup } from './measureGroup'
@@ -79,7 +79,7 @@ function analyse(
     bars = { startBar: 1, endBar: 4 },
     inputOffsetMs = 0,
   } = {},
-): { readonly take: Take; readonly loops: readonly LoopAnalysis[] } {
+): TakeAnalysis & { readonly take: Take } {
   const perSec = 100_000 / tempoPercent
   const [unit] = takeUnits(bars, song.barMap, song.tempoMap)
   if (unit === undefined) throw new Error('no bars')
@@ -122,9 +122,7 @@ function analyse(
     end: Math.round(startMs(times) * 10),
     input: packTakeInput({ notes: notes.sort((a, b) => a.on - b.on), pedals }),
   })
-  const judge = new TakeJudge(song.notes, takeUnits(bars, song.barMap, song.tempoMap))
-  const take = judge.judge(raw, OPTIONS)
-  return { take, loops: analyseTake(take, song, OPTIONS).loops }
+  return { take: raw, ...analyseTake(raw, song, OPTIONS) }
 }
 
 const figures = (song: TestSong, loops: readonly LoopAnalysis[]) =>
@@ -144,7 +142,14 @@ describe('attack and tempo', () => {
     const { loops } = analyse(SCALE, () => ({ late: 60 }))
     const { attack, tempo } = only(SCALE, loops)
     expect(attack).toEqual({ middle: 60, spread: 0, count: 16 })
-    expect(tempo).toEqual({ average: 100, variation: 0, drift: 0 })
+    expect(tempo).toEqual({
+      average: 100,
+      variation: 0,
+      startMs: 60,
+      endMs: 60,
+      drift: 0,
+      caughtUp: false,
+    })
   })
 
   it('is against the song at the tempo set, with the input offset taken off', () => {
@@ -153,23 +158,23 @@ describe('attack and tempo', () => {
     expect(loops[0]?.tempoPercent).toBe(50)
   })
 
-  it('a gradual slowdown drifts, and what comes after it is late', () => {
+  it('a gradual slowdown falls behind, and what comes after it is late', () => {
     // Steady for two bars, then each beat a little longer than the last.
     const behind = (beat: number) => (beat <= 8 ? 0 : 1.8 * (beat - 8) ** 2)
     const { loops } = analyse(SCALE, (n) => ({ late: behind(n.startSec * 2) }))
     const { tempo } = only(SCALE, loops)
     expect(tempo?.average).toBeLessThan(99.5)
-    expect(tempo?.drift).toBeLessThan(-2)
+    expect(tempo?.drift).toBeLessThan(-0.5)
     const bars = measureBars([...loops, ...loops, ...loops], SCALE, BARS, 'right', RULES)
     expect(bars.map((b) => Math.round(b.attack?.middle ?? NaN))).toEqual([0, 0, 5, 55])
   })
 
-  it('playing 4% faster throughout shows as the average, without drift', () => {
+  it('playing 4% faster throughout pulls ahead by 4%', () => {
     const { loops } = analyse(SCALE, (n) => ({ late: -n.startSec * 1000 * (1 - 1 / 1.04) + 60 }))
     const { tempo } = only(SCALE, loops)
     expect(tempo?.average).toBeCloseTo(104, 1)
     expect(tempo?.variation).toBeCloseTo(0, 1)
-    expect(tempo?.drift).toBeCloseTo(0, 1)
+    expect(tempo?.drift).toBeCloseTo(4, 1)
   })
 
   it('one late note is one slow beat and one fast one', () => {
@@ -182,14 +187,14 @@ describe('attack and tempo', () => {
     ])
   })
 
-  it('a few quick notes at one end say nothing of the drift', () => {
+  it('a few quick notes at one end hardly move the tempo', () => {
     const quick = [12, 12.1, 12.2, 12.3].map((beat, i): Written => [beat, 80 + i, 'R', 0.05])
     const song = songOf([
       ...Array.from({ length: 6 }, (_, i): Written => [i, 60 + i, 'R']),
       ...quick,
     ])
     const { loops } = analyse(song, (n) => ({ late: n.midi === 83 ? 60 : 0 }))
-    expect(only(song, loops).tempo).toMatchObject({ drift: null })
+    expect(only(song, loops).tempo?.drift).toBeCloseTo(-0.3, 1)
     expect(only(song, loops).tempo?.average).toBeCloseTo(99.7, 0)
   })
 
@@ -345,29 +350,28 @@ describe('the pedal', () => {
 
 describe('what is measured', () => {
   it('nothing of a loop without a match, or below the minimum', () => {
-    const { take, loops } = analyse(
+    const { times, loops } = analyse(
       SCALE,
       (n, pass) => (pass === 0 || (pass === 1 && n.bar > 1) ? null : {}),
       { times: 3 },
     )
-    expect(take.loops?.map((l) => [l.pass, l.matched, l.kept])).toEqual([
-      [1, 4, false],
-      [2, 16, true],
+    expect(times.map((t) => [t.pass, t.result])).toEqual([
+      [1, 'below'],
+      [2, 'measured'],
     ])
     expect(loops.map((l) => l.pass)).toEqual([2])
     expect(loops[0]?.startedAt).toBe(1_000_000 + 500 + 2 * 8000)
   })
 
-  it('every loop recorded with the developer switch, by the minimum set now', () => {
-    const { take } = analyse(SCALE, (n) => (n.bar > 1 ? null : {}))
-    const all: Take = { ...take, everyLoop: true }
-    expect(analyseTake(all, SCALE, OPTIONS).loops).toHaveLength(0)
-    expect(analyseTake(all, SCALE, { ...OPTIONS, keepFrom: 25 }).loops).toHaveLength(1)
+  it('goes by the minimum set now: the take still has everything', () => {
+    const { take, loops } = analyse(SCALE, (n) => (n.bar > 1 ? null : {}))
+    expect(loops).toHaveLength(0)
+    expect(analyseTake(take, SCALE, { ...OPTIONS, keepFrom: 25 }).loops).toHaveLength(1)
   })
 
-  it("takes from before milestone 18 aren't analysed", () => {
-    const { loops: _, ...old } = analyse(SCALE, () => ({})).take
-    expect(analyseTake(old, SCALE, OPTIONS).loops).toEqual([])
+  it("analyses milestone 17's takes too, which say which hands were silent", () => {
+    const { practising: _, ...old } = analyse(SCALE, () => ({})).take
+    expect(analyseTake({ ...old, youPlay: 'none' }, SCALE, OPTIONS).loops).toHaveLength(1)
   })
 
   it('a bar counts what was not played and what fits nothing, apart from its figures', () => {
@@ -424,10 +428,10 @@ describe('what is measured', () => {
       ...Array.from({ length: 16 }, (_, i): Written => [i, 60 + i, 'R']),
       [0, 60, 'L'],
     ])
-    const { take, loops } = analyse(song, (n) => (n.hand === 'left' ? null : {}), {
+    const { loops } = analyse(song, (n) => (n.hand === 'left' ? null : {}), {
       practising: 'both',
     })
-    expect(take.loops).toMatchObject([{ matched: 16, total: 16 }])
+    expect(loops[0]?.notes).toHaveLength(16)
     expect(measureNotes(loops, song, BARS, 'both', RULES)).toHaveLength(16)
   })
 })

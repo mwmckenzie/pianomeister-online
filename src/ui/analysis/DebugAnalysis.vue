@@ -49,6 +49,7 @@ interface Row {
   readonly passage: Passage
   readonly loops: readonly LoopAnalysis[]
   readonly below: number
+  readonly unclear: number
 }
 const passages = computed<readonly Row[]>(() => {
   const rows = new Map<string, Row>()
@@ -62,7 +63,8 @@ const passages = computed<readonly Row[]>(() => {
       name: `${bars}, ${passage.hands}`,
       passage,
       loops: [...(before?.loops ?? []), ...own.loops],
-      below: (before?.below ?? 0) + (take.loops ?? []).length - own.loops.length,
+      below: (before?.below ?? 0) + own.times.filter((t) => t.result === 'below').length,
+      unclear: (before?.unclear ?? 0) + own.times.filter((t) => t.result === 'unclear').length,
     })
   }
   return [...rows.values()]
@@ -120,14 +122,15 @@ const GROUP: readonly (readonly [keyof GroupFigures, string])[] = [
     <p v-if="error" role="alert">{{ error }}</p>
     <template v-if="found">
       <p data-testid="analysis-took">
-        {{ found.takes.length }} takes in {{ tookMs }} ms. Takes from before milestone 18 aren't in
-        it.
+        {{ found.takes.length }} takes in {{ tookMs }} ms. Takes recorded without a calibration
+        aren't in it.
       </p>
       <label v-if="passages.length > 0">
         Passage
         <select v-model="picked" data-testid="analysis-passage">
           <option v-for="p in passages" :key="p.key" :value="p.key">
-            {{ p.name }}: {{ p.loops.length }} kept, {{ p.below }} below
+            {{ p.name }}: {{ p.loops.length }} measured, {{ p.below }} below, {{ p.unclear }} not
+            lined up
           </option>
         </select>
       </label>
@@ -153,6 +156,7 @@ const GROUP: readonly (readonly [keyof GroupFigures, string])[] = [
               <th>In time / early (pedal) / held</th>
               <th>Tempo</th>
               <th>Variation</th>
+              <th>Start, ms</th>
               <th>Drift</th>
               <th>Loudness</th>
               <th>Left after right</th>
@@ -173,6 +177,7 @@ const GROUP: readonly (readonly [keyof GroupFigures, string])[] = [
               </td>
               <td>{{ n1(f.tempo?.average) }}</td>
               <td>{{ n1(f.tempo?.variation) }}</td>
+              <td>{{ n1(f.tempo?.startMs) }}</td>
               <td>{{ n1(f.tempo?.drift) }}</td>
               <td>{{ fig(f.loudness) }}</td>
               <td>{{ fig(f.together) }}</td>

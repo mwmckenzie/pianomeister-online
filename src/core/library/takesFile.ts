@@ -2,7 +2,6 @@ import type { Take, TakeAnchor } from '../play/Take'
 import { unpackTakeInput } from '../play/unpackTakeInput'
 import type { PractisedHands } from '../play/PractisedHands'
 import type { SilentHands } from '../play/SilentHands'
-import type { TakeLoop } from '../play/TakeLoop'
 
 /** The takes' bytes in a backup, one after another (from format 1.8, milestone 17). */
 export const TAKES_FILE = 'takes.bin'
@@ -67,8 +66,6 @@ function toTake(v: Rec, bytes: Uint8Array): Take | null {
   // Milestone 18 says which hands were practised, milestone 17 which were silent.
   if (v.practising !== undefined ? !PRACTISED.includes(v.practising) : !SILENT.includes(v.youPlay))
     return null
-  const loops = Array.isArray(v.loops) ? v.loops.map(toLoop) : null
-  if (loops?.includes(null) === true) return null
   if (!isNumber(v.startedAt) || !isNumber(v.tempoPercent) || !isNumber(v.inputOffsetMs)) return null
   if (!isCount(v.end)) return null
   const loop = isRecord(v.loop) ? v.loop : null
@@ -102,18 +99,7 @@ function toTake(v: Rec, bytes: Uint8Array): Take | null {
     end: v.end,
     noteCount,
     input,
-    ...(loops !== null ? { loops: loops as TakeLoop[] } : {}),
-    ...(v.everyLoop === true ? { everyLoop: true as const } : {}),
   }
-}
-
-function toLoop(v: unknown): TakeLoop | null {
-  if (!isRecord(v) || !isCount(v.startBar) || !isCount(v.endBar) || !isCount(v.pass)) return null
-  if (!isCount(v.at) || !isCount(v.matched) || !isCount(v.total) || typeof v.kept !== 'boolean') {
-    return null
-  }
-  const { startBar, endBar, pass, at, matched, total, kept } = v
-  return { startBar, endBar, pass, at, matched, total, kept }
 }
 
 function toAnchor(v: unknown): TakeAnchor | null {

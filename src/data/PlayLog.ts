@@ -31,6 +31,13 @@ export class PlayLog {
     )
   }
 
+  /** What the analysis found in these records' takes: that alone, so a growing record isn't undone. */
+  async setKeptLoops(records: readonly Pick<PlayRecord, 'id' | 'keptLoops'>[]): Promise<void> {
+    await this.db.playRecords.bulkUpdate(
+      records.map(({ id, keptLoops }) => ({ key: id, changes: { keptLoops } })),
+    )
+  }
+
   /** Every profile's records (the Profiles tab totals each profile). */
   allRecords(): Promise<PlayRecord[]> {
     return this.db.playRecords.toArray()

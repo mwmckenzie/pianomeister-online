@@ -5,7 +5,6 @@ import { packTakeInput } from '../play/packTakeInput'
 import type { PractisedHands } from '../play/PractisedHands'
 import type { Take } from '../play/Take'
 import type { TakeNote } from '../play/TakeInput'
-import { TakeJudge } from '../play/TakeJudge'
 import { takeUnits } from '../play/takeUnits'
 import type { Song } from '../song/Song'
 import { makeTake } from '../testing/makeTake'
@@ -118,9 +117,7 @@ function practise(song: TestSong, p: Practice): { take: Take; analysis: TakeAnal
     end: Math.round(startMs(times) * 10),
     input: packTakeInput({ notes: notes.sort((a, b) => a.on - b.on), pedals: [] }),
   })
-  const judge = new TakeJudge(song.notes, takeUnits(bars, song.barMap, song.tempoMap))
-  const take = judge.judge(raw, OPTIONS)
-  return { take, analysis: analyseTake(take, song, OPTIONS) }
+  return { take: raw, analysis: analyseTake(raw, song, OPTIONS) }
 }
 
 function report(
@@ -136,7 +133,6 @@ function report(
     rules: RULES,
     gapMs: 30 * MINUTE,
     holdLimitMs: 50,
-    calibratedAt: null,
     passage: null,
     ...extra,
   })
@@ -167,7 +163,7 @@ describe('a song report', () => {
     expect(passages[1]).toMatchObject({ tempoPercent: 80, kept: 4 })
   })
 
-  it('a session is the practice within the gap; its cells say which loops were kept', () => {
+  it('a session is the practice within the gap; its cells say which loops were measured', () => {
     const below: Player = (note, pass) => (pass === 1 && note.beat > 1.5 ? null : 0)
     const { passage } = report(
       SONG,
@@ -182,15 +178,10 @@ describe('a song report', () => {
       [7, 1],
       [4, 0],
     ])
-    expect(passage?.sessions[0]?.cells.map((c) => c.kept)).toEqual([
-      true,
-      false,
-      true,
-      true,
-      true,
-      true,
-      true,
-      true,
+    expect(passage?.sessions[0]?.cells.map((c) => c.result)).toEqual([
+      'measured',
+      'below',
+      ...Array.from({ length: 6 }, () => 'measured'),
     ])
     expect(passage?.kept).toBe(11)
     expect(passage?.below).toBe(1)
@@ -316,20 +307,5 @@ describe('a song report', () => {
     ])
     expect(both.passage?.chord?.midi).toEqual([48, 52])
     expect(both.passage?.together.ms.every((ms) => ms === 0)).toBe(true)
-  })
-
-  it('says so when most loops since the calibration were below the minimum', () => {
-    const poor: Player = (note, pass) => (pass % 4 !== 0 && note.beat > 1.5 ? null : 0)
-    const practice = [
-      { id: 'a', startedAt: T0, player: poor, times: 8 },
-      { id: 'b', startedAt: T0 + DAY, times: 8 },
-    ]
-    expect(report(SONG, practice, { calibratedAt: T0 - 1 }).calibration).toBeNull()
-    expect(report(SONG, practice.slice(0, 1), { calibratedAt: T0 - 1 }).calibration).toEqual({
-      below: 6,
-      loops: 8,
-    })
-    // Before the calibration, it isn't counted.
-    expect(report(SONG, practice.slice(0, 1), { calibratedAt: T0 + 1 }).calibration).toBeNull()
   })
 })

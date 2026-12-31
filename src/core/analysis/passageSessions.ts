@@ -7,8 +7,8 @@ import type { TakeAnalysis } from './TakeAnalysis'
 const UNITS_PER_MS = 10
 
 /**
- * The takes' times through by session, oldest first: kept ones with their analysis, those below the
- * minimum as noted. Times through with no note matched are left out, as they were never shown.
+ * The takes' times through by session, oldest first: measured ones with their figures, the others
+ * with why they aren't.
  */
 export function passageSessions(
   takes: readonly PassageTake[],
@@ -21,14 +21,14 @@ export function passageSessions(
   // A take with nothing to show can still start a session: the next one with loops is in it.
   let startsNew = true
   for (const take of sorted) {
-    const analysed = analyses.get(take.id)?.loops ?? []
-    const kept = new Map(analysed.map((l) => [`${l.pass}:${l.startBar}`, l]))
-    const loops = (take.loops ?? []).flatMap((line): SessionLoop[] => {
-      const loop = kept.get(`${line.pass}:${line.startBar}`) ?? null
-      if (loop === null && line.matched === 0) return []
-      const at = take.startedAt + line.at / UNITS_PER_MS
-      return [{ at, tempoPercent: take.tempoPercent, loop }]
-    })
+    const analysis = analyses.get(take.id)
+    const measured = new Map((analysis?.loops ?? []).map((l) => [`${l.pass}:${l.startBar}`, l]))
+    const loops = (analysis?.times ?? []).map(({ pass, startBar, at, result }): SessionLoop => ({
+      at: take.startedAt + at / UNITS_PER_MS,
+      tempoPercent: take.tempoPercent,
+      result,
+      loop: measured.get(`${pass}:${startBar}`) ?? null,
+    }))
     const end = take.startedAt + take.end / UNITS_PER_MS
     if (isNewSession(lastEnd, take.startedAt, gapMs)) startsNew = true
     const current = sessions[sessions.length - 1]

@@ -75,12 +75,12 @@ describe('passages', () => {
 })
 
 describe("a stored analysis's key", () => {
-  const take = { end: 1000, loops: [] }
+  const take = { end: 1000, noteCount: 4 }
   const song = { hands: 'RRLL', override: null }
   const options = { windowBeats: 0.25, keepFrom: 50 }
   const key = analysisKey(take, song, options)
 
-  it('changes with the version, a hand, the meter, the window and the take', () => {
+  it('changes with the version, a hand, the meter, the window, the minimum and the take', () => {
     const others = [
       analysisKey(take, song, options, ANALYSIS_VERSION + 1),
       analysisKey(take, { ...song, hands: 'RRLR' }, options),
@@ -93,16 +93,11 @@ describe("a stored analysis's key", () => {
         options,
       ),
       analysisKey(take, song, { ...options, windowBeats: 0.3 }),
+      analysisKey(take, song, { ...options, keepFrom: 20 }),
       analysisKey({ ...take, end: 2000 }, song, options),
+      analysisKey({ ...take, noteCount: 5 }, song, options),
     ]
-    expect(new Set([key, ...others]).size).toBe(6)
+    expect(new Set([key, ...others]).size).toBe(8)
     expect(analysisKey(take, song, options)).toBe(key)
-  })
-
-  it('with the minimum only where every loop was recorded', () => {
-    const lower = { ...options, keepFrom: 20 }
-    expect(analysisKey(take, song, lower)).toBe(key)
-    const every = { ...take, everyLoop: true as const }
-    expect(analysisKey(every, song, lower)).not.toBe(analysisKey(every, song, options))
   })
 })
