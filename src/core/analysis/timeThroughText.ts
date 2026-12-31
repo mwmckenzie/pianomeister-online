@@ -27,11 +27,19 @@ export function timeThroughText(
   if (Math.abs(drift) < ENOUGH.steadyPercent) {
     // Over a long passage even a small rate, or one slip, adds up: say where it came from.
     if (step === null || Math.abs(endMs - startMs) < MOVED_MS) return { start, drift: KEPT }
-    if (Math.abs(step.afterMs - step.beforeMs) < MOVED_MS) return { start, drift: KEPT }
-    const after = placeOf(step.afterMs)
-    return step.at <= SETTLING_SHARE
-      ? { start, drift: `settled ${after}, ${KEPT}` }
-      : { start, drift: `kept to the tempo until bar ${step.bar}, then ${after} to the end` }
+    const moved = step.afterMs - step.beforeMs
+    if (Math.abs(moved) < MOVED_MS) return { start, drift: KEPT }
+    if (step.at <= SETTLING_SHARE) {
+      return { start, drift: `settled ${placeOf(step.afterMs)}, ${KEPT}` }
+    }
+    if (step.sudden) {
+      const by = lengthOf(moved)
+      const jump = moved < 0 ? `jumped ${by} ahead` : `fell ${by} behind`
+      return { start, drift: `${jump} at bar ${step.bar}, ${KEPT}` }
+    }
+    const how = moved < 0 ? 'moved ahead' : 'fell behind'
+    const end = placeOf(endMs)
+    return { start, drift: `gradually ${how} around bar ${step.bar}: ${end} by the end` }
   }
   const rate = `${Math.abs(drift).toFixed(1)}% ${drift > 0 ? 'fast' : 'slow'}`
   const past = drift > 0 ? endMs <= -ON_TIME_MS : endMs >= ON_TIME_MS

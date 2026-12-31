@@ -18,4 +18,8 @@ export const FOLLOWING = {
   overChance: 2,
   /** …and at least this many notes, or all there are. */
   minNotes: 4,
+  /** Astray if, by the order of the pitches, a press belongs to a note this many beats away… */
+  astrayBeats: 2,
+  /** …for more than this share of the presses. */
+  astrayShare: 0.2,
 } as const

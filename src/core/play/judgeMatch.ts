@@ -1,4 +1,5 @@
 import type { ExpectedNote } from './ExpectedNote'
+import { followedAstray } from './followedAstray'
 import { FOLLOWING } from './FOLLOWING'
 import type { TakeMatch } from './matchTake'
 import { playsHand } from './playsHand'
@@ -19,7 +20,7 @@ export function judgeMatch(
   /** Measured from this share of its notes, in percent. */
   keepFrom: number,
 ): readonly TakeLoop[] {
-  const { expected, matches, pressedAt, followed } = match
+  const { expected, matches, pressedAt, played, followed } = match
   const unitOf = (note: number) => units.findIndex((u) => isIn(u, (keys[note] as SongKey).startSec))
   const count = (notes: readonly ExpectedNote[]) => {
     const out = new Map<number, number>()
@@ -34,6 +35,24 @@ export function judgeMatch(
   const matchedIn = count(matches.map((m) => expected[m.expected] as ExpectedNote))
   const wentByIn = count(expected.filter((e) => !e.other))
   const hands = practisedIn(take)
+  const isAstray = (pass: number, id: number): boolean => {
+    const unit = units[id % units.length] as TakeUnit
+    const isHere = (n: ExpectedNote) =>
+      !n.other && n.pass === pass && isIn(unit, (keys[n.note] as SongKey).startSec)
+    const notes = expected.filter(isHere)
+    const first = notes[0]
+    if (first === undefined) return false
+    const matched = new Map(
+      matches.flatMap((m) => {
+        const note = expected[m.expected] as ExpectedNote
+        return isHere(note) ? [[m.played, note] as const] : []
+      }),
+    )
+    const beatMs = ((keys[first.note] as SongKey).beatSec * 100_000) / take.tempoPercent
+    // The other hand's presses aren't in the order of these notes.
+    const own = played.map((press, i) => (pressedAt[i] === null ? { ...press, atMs: NaN } : press))
+    return followedAstray(notes, own, matched, beatMs)
+  }
   const totals = units.map((unit) => writtenNotes(keys, unit, hands))
 
   return [...unitSpans(take, units)]
@@ -55,7 +74,8 @@ export function judgeMatch(
       const linedUp =
         matched >= Math.min(FOLLOWING.minNotes, total) &&
         fits &&
-        (line === undefined || matched >= FOLLOWING.overChance * line.chance(from, to))
+        (line === undefined ||
+          (matched >= FOLLOWING.overChance * line.chance(from, to) && !isAstray(pass, id)))
       const enough = (notes: number) => total > 0 && notes > 0 && notes * 100 >= keepFrom * total
       // Cut short, it can line up and still be too little to measure.
       const result = linedUp

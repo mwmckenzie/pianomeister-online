@@ -2,7 +2,7 @@ import type { ExpectedNote } from './ExpectedNote'
 import { expectedNotes } from './expectedNotes'
 import { FOLLOWING } from './FOLLOWING'
 import { type LinedUp, lineUpPass } from './lineUpPass'
-import { matchNotes, type NoteMatch } from './matchNotes'
+import { matchNotes, type NoteMatch, type TimedKey } from './matchNotes'
 import { MATCHING } from './MATCHING'
 import { practisedIn } from './practisedIn'
 import type { SongKey } from './SongKey'
@@ -21,6 +21,8 @@ export interface TakeMatch {
   readonly extra: readonly number[]
   /** Every press, ms since the take's start, with the input offset taken off; null: the other hand's. */
   readonly pressedAt: readonly (number | null)[]
+  /** Every press, on the same clock. */
+  readonly played: readonly TimedKey[]
   /** Of the times through in which the player was followed away from the song's time. */
   readonly followed: ReadonlyMap<number, LinedUp>
 }
@@ -103,6 +105,7 @@ export function matchTake(
     missed: found.missed.filter((i) => !note(i).other),
     extra: found.extra,
     pressedAt: played.map(({ atMs }, i) => (otherHands.has(i) ? null : atMs)),
+    played,
     followed,
   }
 }
