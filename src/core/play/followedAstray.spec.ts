@@ -59,6 +59,6 @@ describe('followed astray', () => {
 
   it('says nothing if hardly any of the song is in what was played', () => {
     const other = notes.map((_, i) => ({ midi: 30 + (i % 3), atMs: i * BEAT }))
-    expect(followedAstray(notes, other, matchedBy(8), BEAT)).toBe(false)
+    expect(followedAstray(notes, other, matchedBy(8), BEAT)).toBeNull()
   })
 })

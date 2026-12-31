@@ -1,6 +1,7 @@
 import type { ExpectedNote } from './ExpectedNote'
 import { followedAstray } from './followedAstray'
 import { FOLLOWING } from './FOLLOWING'
+import type { LinedUp } from './lineUpPass'
 import type { TakeMatch } from './matchTake'
 import { playsHand } from './playsHand'
 import { practisedIn } from './practisedIn'
@@ -35,13 +36,13 @@ export function judgeMatch(
   const matchedIn = count(matches.map((m) => expected[m.expected] as ExpectedNote))
   const wentByIn = count(expected.filter((e) => !e.other))
   const hands = practisedIn(take)
-  const isAstray = (pass: number, id: number): boolean => {
+  const isAstray = (pass: number, id: number): boolean | null => {
     const unit = units[id % units.length] as TakeUnit
     const isHere = (n: ExpectedNote) =>
       !n.other && n.pass === pass && isIn(unit, (keys[n.note] as SongKey).startSec)
     const notes = expected.filter(isHere)
     const first = notes[0]
-    if (first === undefined) return false
+    if (first === undefined) return null
     const matched = new Map(
       matches.flatMap((m) => {
         const note = expected[m.expected] as ExpectedNote
@@ -71,12 +72,18 @@ export function judgeMatch(
       const presses = pressedAt.filter((at) => at !== null && at >= start && at < end).length
 
       const fits = matched >= FOLLOWING.fit * Math.min(wentBy, Math.max(presses, matched))
+      const enough = (notes: number) => total > 0 && notes > 0 && notes * 100 >= keepFrom * total
+      const isFollowedRight = (by: LinedUp): boolean => {
+        const astray = isAstray(pass, id)
+        if (astray === true) return false
+        // Enough to measure, and the order of the pitches agrees: chance has no say in it.
+        if (astray === false && enough(matched)) return true
+        return matched >= FOLLOWING.overChance * by.chance(from, to)
+      }
       const linedUp =
         matched >= Math.min(FOLLOWING.minNotes, total) &&
         fits &&
-        (line === undefined ||
-          (matched >= FOLLOWING.overChance * line.chance(from, to) && !isAstray(pass, id)))
-      const enough = (notes: number) => total > 0 && notes > 0 && notes * 100 >= keepFrom * total
+        (line === undefined || isFollowedRight(line))
       // Cut short, it can line up and still be too little to measure.
       const result = linedUp
         ? enough(matched)

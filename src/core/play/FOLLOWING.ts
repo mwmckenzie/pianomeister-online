@@ -14,7 +14,10 @@ export const FOLLOWING = {
   startCost: 0.5,
   /** Lined up only if at least this share of what was played (or of what was written) matches… */
   fit: 0.5,
-  /** …at least this many times what the song's own notes in a wrong order match… */
+  /**
+   * …at least this many times what the song's own notes in a wrong order match, unless enough to
+   * measure matched and the order of the pitches agrees…
+   */
   overChance: 2,
   /** …and at least this many notes, or all there are. */
   minNotes: 4,

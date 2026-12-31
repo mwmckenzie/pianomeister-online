@@ -439,6 +439,24 @@ describe('takes', () => {
       ])
     })
 
+    it('enough of it matched, in the order of the song, is measured whatever chance could do', () => {
+      begin({ loop })
+      through(4)
+      recorder.end(clock.now())
+      const raw = take()
+      const units = takeUnits(raw.loop, barMap, new TempoMap(PPQ, []))
+      // Notes so alike that a wrong order of them would match three of the four.
+      const line = { shiftAt: () => 0, hits: 4, chance: () => 3 }
+      const match = { ...matchTake(raw, KEYS), followed: new Map([[0, line]]) }
+      expect(judgeMatch(raw, match, KEYS, units, 50)).toMatchObject([{ result: 'measured' }])
+      // The same keys the other way round: the order can't vouch for them, so chance decides.
+      const backwards = {
+        ...match,
+        played: [...match.played].map((p) => ({ ...p, midi: 131 - p.midi })),
+      }
+      expect(judgeMatch(raw, backwards, KEYS, units, 50)).toMatchObject([{ result: 'unclear' }])
+    })
+
     it('one cut short is below: too little was played, however well', () => {
       begin({ loop })
       press(64)

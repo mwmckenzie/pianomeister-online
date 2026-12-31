@@ -10,7 +10,7 @@ const CHORD_MS = 70
 /**
  * Whether a player was followed to the wrong place, such as a phrase's repeat: the order of the
  * pitches, which knows no times, gives many of their presses to notes well away from the ones they
- * were matched with. If the order itself finds too little of the song, it shows nothing.
+ * were matched with. Null if the order itself finds too little of the song to tell.
  */
 export function followedAstray(
   /** The notes of one time through. */
@@ -19,11 +19,11 @@ export function followedAstray(
   /** The note each press was matched with. */
   matched: ReadonlyMap<number, ExpectedNote>,
   beatMs: number,
-): boolean {
+): boolean | null {
   const written = [...notes].sort((a, b) => a.songMs - b.songMs || a.midi - b.midi)
   const first = written[0]
   const last = written[written.length - 1]
-  if (first === undefined || last === undefined) return false
+  if (first === undefined || last === undefined) return null
   const reach = followLimitMs(last.songMs - first.songMs)
   const near = played
     .map((press, index) => ({ ...press, index }))
@@ -41,7 +41,7 @@ export function followedAstray(
     written.map((n) => n.midi),
     pressed.map((p) => p.midi),
   )
-  if (pairs.length < FOLLOWING.fit * written.length) return false
+  if (pairs.length < FOLLOWING.fit * written.length) return null
   let compared = 0
   let away = 0
   for (const [w, p] of pairs) {
@@ -51,5 +51,6 @@ export function followedAstray(
     const apart = Math.abs(note.songMs - (written[w] as ExpectedNote).songMs)
     if (apart > FOLLOWING.astrayBeats * beatMs) away++
   }
+  if (compared === 0) return null
   return away > FOLLOWING.astrayShare * compared
 }
