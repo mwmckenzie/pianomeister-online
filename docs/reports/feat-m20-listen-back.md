@@ -142,3 +142,9 @@ Tried on the preview by Matt: steps 1 to 5 of the checklist pass. Step 6, the ph
 - **Not from this milestone:** with the song held back on purpose the loop is missing every time, 3 of 3 on this branch and 3 of 3 on `main` as it is. With the song in, it is set every time on both.
 - **For a player:** bars typed into Playback options before the song has loaded aren't kept, in the same short moment. Nothing stored is lost.
 - **Nothing was changed for it here.** Decided by Matt: the test came with #85, so it is fixed in a PR of its own, `fix/m18-late-count-test`. The lost loop bars become an issue.
+
+## Round 4, 2027-01-01: the test fixed, ready for the PR
+
+- The late-count test was fixed on `main` in #87 and merged into this branch. Run once here, it passes. The lost loop bars are #86, found along the way and not fixed.
+- `npm run check` passes (2011 unit tests). The full affected set was not repeated: only that test has changed since its 473 of 474, and CI runs the whole suite on the PR.
+- The roadmap's history has #87's row.
