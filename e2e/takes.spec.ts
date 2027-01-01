@@ -376,6 +376,8 @@ test('@midi what an earlier visit left uncounted waits while a song plays', asyn
   })
   const loaded = page.waitForResponse(ANALYSIS)
   await page.goto('./#/?stats=1')
+  // The song's bars are in: a loop set before them isn't kept, and the song plays on past it.
+  await expect(page.getByTestId('hud-bars')).toHaveText('64')
   await setLoopBars(page, 1, 1)
   await play(page)
   release()
