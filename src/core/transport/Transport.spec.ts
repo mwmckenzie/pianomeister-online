@@ -297,6 +297,17 @@ describe('Transport', () => {
     expect(transport.activePreRoll).toBeNull()
   })
 
+  it('tells the bar a step leads to without a loop having its say', () => {
+    transport.setLoop({ startBar: 1, endBar: 2 })
+    transport.seekToBar(2)
+    expect(transport.barFrom(1)).toBe(3)
+    expect(transport.barFrom(-1)).toBe(1)
+    transport.play()
+    run(0.5) // past half a beat into bar 2: back is its own start
+    expect(transport.barFrom(-1)).toBe(2)
+    expect(transport.position).toBeGreaterThan(2)
+  })
+
   it('snaps prevBar like a media player and clamps next/prev to the song', () => {
     transport.seekToBar(3)
     transport.prevBar() // exactly at a bar start → previous bar

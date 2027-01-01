@@ -10,6 +10,7 @@ import type { RecorderWrite } from '@/core/stats/RecorderWrite'
 import { NO_PRACTICE, otherSetupTotals, practiceShare, totalsBy } from '@/core/stats/sumPractice'
 import { sessionGapMs } from '@/core/stats/sessionGapMs'
 import { summariseProfile } from '@/core/stats/summariseProfile'
+import { Analyses } from '@/data/Analyses'
 import { PlayLog } from '@/data/PlayLog'
 import { Takes } from '@/data/Takes'
 
@@ -28,6 +29,7 @@ export const CHART_DAYS = 14
 export const useStatsStore = defineStore('stats', () => {
   const log = new PlayLog(appDatabase())
   const takeRows = new Takes(appDatabase())
+  const analyses = new Analyses(appDatabase())
   const profiles = useProfileStore()
   const bookmarks = useBookmarkStore()
   const records = shallowRef<readonly PlayRecord[]>([])
@@ -58,9 +60,12 @@ export const useStatsStore = defineStore('stats', () => {
   }
 
   // Loaded on first use, and again for each profile.
+  let loading: Promise<void> = Promise.resolve()
   watch(
     () => profiles.activeId,
-    () => void refresh(),
+    () => {
+      loading = refresh()
+    },
     { immediate: true },
   )
 
@@ -102,6 +107,21 @@ export const useStatsStore = defineStore('stats', () => {
     const byId = new Map(changed.map((r) => [r.id, r]))
     records.value = records.value.map((r) => byId.get(r.id) ?? r)
     await log.setKeptLoops(changed)
+  }
+
+  /**
+   * The active profile's songs with practice recorded but not counted yet (issue #80): its take has
+   * no analysis, or has one whose count didn't reach the record. One that was analysed and has
+   * nothing measured stays at 0, and isn't asked again at every start.
+   */
+  async function songsToCount(): Promise<readonly string[]> {
+    await loading
+    const uncounted = records.value.filter((r) => r.keptLoops === 0)
+    if (uncounted.length === 0) return []
+    const found = await analyses.get(uncounted.map((r) => r.id))
+    return [
+      ...new Set(uncounted.filter((_, i) => found[i]?.loops.length !== 0).map((r) => r.songId)),
+    ]
   }
 
   const recordTakes = (takes: readonly Take[]) => log.writeTakes(takes)
@@ -185,6 +205,7 @@ export const useStatsStore = defineStore('stats', () => {
     recordTakes,
     setMeasured,
     hasMeasured,
+    songsToCount,
     countTakes,
     countAllTakes,
     bySong,

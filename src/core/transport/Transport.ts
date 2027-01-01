@@ -253,18 +253,26 @@ export class Transport {
   }
 
   nextBar(): void {
-    this.seekToBar(this.currentBar() + 1)
+    this.seekToBar(this.barFrom(1))
   }
 
-  /** Like a media player's "previous track": early in a bar goes to the previous bar. */
   prevBar(): void {
+    this.seekToBar(this.barFrom(-1))
+  }
+
+  /**
+   * The bar one step from the playhead, loop or song end not considered. Back is like a media
+   * player's "previous track": only early in a bar is it the previous bar.
+   */
+  barFrom(step: -1 | 1): number {
+    if (step === 1) return this.currentBar() + 1
     const song = this.prepared
-    if (song === null) return
+    if (song === null) return this.currentBar()
     const { barMap, tempoMap } = song.source
     const tick = tempoMap.secondsToTick(this.position)
     const bar = Math.max(barMap.firstBar, barMap.tickToPosition(tick).bar)
     const intoBar = tick - barMap.barStartTick(bar)
-    this.seekToBar(intoBar < barMap.ticksPerBeat(bar) / 2 ? bar - 1 : bar)
+    return intoBar < barMap.ticksPerBeat(bar) / 2 ? bar - 1 : bar
   }
 
   setLoop(range: LoopRange | null): void {

@@ -79,7 +79,13 @@ const phone = computed(() => oneColumn(form.value))
 const step = ref<'list' | 'details'>('list')
 const sortOpen = ref(false)
 const tagsOpen = ref(false)
+/**
+ * The player chose a song, by a click or the arrow keys: what the page still loads mustn't put
+ * another in its place (issue #83).
+ */
+let chosen = false
 function choose(songId: string): void {
+  chosen = true
   selectedId.value = songId
   if (phone.value) step.value = 'details'
 }
@@ -324,6 +330,7 @@ function move(step: number): void {
   const index = list.findIndex((e) => e.songId === selectedId.value)
   const next = list[Math.min(list.length - 1, Math.max(0, index + step))]
   if (next === undefined) return
+  chosen = true
   selectedId.value = next.songId
   void nextTick(() =>
     songList.value?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }),
@@ -482,6 +489,7 @@ onMounted(() => {
   void backup.run(async () => {
     await store.refresh()
     await Promise.all([store.refreshStorage(), bookmarks.refresh(), stats.refresh()])
+    if (chosen) return
     // Back from Review hands: its song; otherwise the player's.
     const asked = route.query.song
     const first = [asked, currentSongId.value].find((id) => rows.value.some((e) => e.songId === id))

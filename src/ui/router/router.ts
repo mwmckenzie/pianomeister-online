@@ -12,8 +12,10 @@ import PlayerView from '../views/PlayerView.vue'
 const openedAtRoot = window.location.hash === '' || window.location.hash === '#'
 
 // Hash history: GitHub Pages can't rewrite deep links to index.html.
+const history = createWebHashHistory(import.meta.env.BASE_URL)
+
 export const router = createRouter({
-  history: createWebHashHistory(import.meta.env.BASE_URL),
+  history,
   routes: [
     {
       // The player stays mounted under Welcome: its scene is Welcome's backdrop, loaded and
@@ -64,3 +66,9 @@ router.beforeEach((to, from) => {
   if (from !== START_LOCATION || to.name !== 'player' || !openedAtRoot) return true
   return useSettingsStore().settings.appearance.startOn === 'welcome' ? { name: 'welcome' } : true
 })
+
+// The router follows the address only once its first page is up, and then puts that page's address
+// back: an address typed, or Back or Forward, while that page was still loading was ignored
+// (issue #82). Until then it's followed here. `replace`, as the browser has already moved.
+const stopFollowing = history.listen((to) => void router.replace(to))
+void router.isReady().then(stopFollowing, stopFollowing)

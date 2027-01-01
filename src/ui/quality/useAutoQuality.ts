@@ -11,6 +11,7 @@ import { useQualityStore } from '../stores/qualityStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useToastStore } from '../stores/toastStore'
 import { useUiStateStore } from '../stores/uiStateStore'
+import { afterFirstSongFrame } from './afterFirstSongFrame'
 import { runProbe } from './runProbe'
 
 /** The probe waits for this long stopped and idle (Home or the player at rest). */
@@ -208,18 +209,4 @@ export function useAutoQuality(deps: AutoQualityDeps) {
   })
 
   return { engineSettings, attachEngine, attachSession, seam, nudgeDown, probeNow }
-}
-
-/** Runs `then` once the page's first frame with a song is drawn (the 'pm-first-frame' mark). */
-function afterFirstSongFrame(then: () => void): void {
-  if (performance.getEntriesByName('pm-first-frame').length > 0) {
-    then()
-    return
-  }
-  const observer = new PerformanceObserver((list) => {
-    if (list.getEntriesByName('pm-first-frame').length === 0) return
-    observer.disconnect()
-    then()
-  })
-  observer.observe({ type: 'mark' })
 }

@@ -22,6 +22,7 @@ function songOf(id: string, fileName: string) {
 const SONGS = {
   minuet: songOf(SONG_IDS.minuet, 'minuet-in-g.mid'),
   canon: songOf(SONG_IDS.canon, 'canon-in-d.mid'),
+  allegretto: songOf(SONG_IDS.allegretto, 'gurlitt-allegretto-op82.mid'),
 }
 export const MINUET = SONGS.minuet.song
 

@@ -15,6 +15,8 @@ import { BarMap } from '../src/core/timing/BarMap'
 import { TempoMap } from '../src/core/timing/TempoMap'
 import { fakeMidi } from './fakeMidi'
 import { expect, test } from './fixtures'
+import { seedTakes } from './openAnalysis'
+import { practisedTake } from './practisedTakes'
 import {
   readStore,
   seedBookmark,
@@ -82,6 +84,22 @@ function playAt(page: Page, midi: number, songSec: number, times: number): Promi
       }),
     [PIANO, midi, songSec, times] as const,
   )
+}
+
+/**
+ * The right hand's five of the Minuet's first bar's nine notes, by beat, while it loops. The first
+ * comes at a wrap only, so one time through has all five.
+ */
+async function playOneBar(page: Page): Promise<void> {
+  const beat = 60 / 126
+  const bar: readonly (readonly [number, number])[] = [
+    [74, 0],
+    [67, 1],
+    [69, 1.5],
+    [71, 2],
+    [72, 2.5],
+  ]
+  await Promise.all(bar.map(([midi, at]) => playAt(page, midi, at * beat, 2)))
 }
 
 /** The remembered keyboard is open. */
@@ -262,21 +280,111 @@ test('@midi the times through that could be measured are counted, once nothing p
   await connected(page)
   await setLoopBars(page, 1, 1)
   await play(page)
-  // The right hand's five of the bar's nine notes, by beat. The first comes at a wrap only, so one
-  // time through has all five.
-  const beat = 60 / 126
-  const bar: readonly (readonly [number, number])[] = [
-    [74, 0],
-    [67, 1],
-    [69, 1.5],
-    [71, 2],
-    [72, 2.5],
-  ]
-  await Promise.all(bar.map(([midi, at]) => playAt(page, midi, at * beat, 2)))
+  await playOneBar(page)
   await page.getByTestId('play-pause').click()
   await expect
     .poll(async () => (await readStore<PlayRecord>(page, 'playRecords')).map((r) => r.keptLoops))
     .toEqual([1])
+})
+
+/** Where the analysis is loaded from, which a first visit here never gets. */
+const ANALYSIS = /\/assets\/analysisStore-[^/]*\.js/
+const counted = async (page: Page) =>
+  (await readStore<PlayRecord>(page, 'playRecords')).map((r) => r.keptLoops)
+
+/** Plays a bar along and leaves before it's counted: while it plays, or once it's paused. */
+async function leaveUncounted(page: Page, paused: boolean): Promise<void> {
+  await page.route(ANALYSIS, (route) => route.abort())
+  await fakeMidi(page, { picked: PIANO })
+  await page.goto('./#/?stats=1')
+  await connected(page)
+  await setLoopBars(page, 1, 1)
+  await play(page)
+  await playOneBar(page)
+  if (paused) await page.getByTestId('play-pause').click()
+  await page.goto('about:blank')
+  await page.unroute(ANALYSIS)
+}
+
+for (const paused of [false, true]) {
+  test(`@midi @stats practice is counted on the next visit when the page is closed ${paused ? 'right after pausing' : 'while it plays'}`, async ({
+    page,
+  }) => {
+    await leaveUncounted(page, paused)
+    // Stats with "All songs": nothing there asks about one song.
+    await page.goto('./#/stats')
+    await expect(page.getByTestId('stats-page')).toBeVisible()
+    await expect.poll(() => counted(page)).toEqual([1])
+  })
+}
+
+test('@midi @player what an earlier visit left uncounted waits for the song’s first frame', async ({
+  page,
+}) => {
+  await page.goto('./#/')
+  await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
+  // Of a song that isn't the player's, which asks about its own.
+  const startedAt = Date.now() - 86_400_000
+  const loop = { startBar: 1, endBar: 4 }
+  await seedTakes(page, [
+    practisedTake({
+      of: 'canon',
+      id: 'left',
+      startedAt,
+      loop,
+      times: 3,
+      practising: 'both',
+      play: () => ({}),
+    }),
+  ])
+  await seedPractice(page, {
+    bookmarks: [],
+    playRecords: [
+      {
+        id: 'left',
+        profileId: 'default',
+        sessionId: 'left',
+        songId: SONG_IDS.canon,
+        bookmarkId: null,
+        startedAt,
+        playedMs: 30_000,
+        plays: 3,
+        tempoPercent: 100,
+        loop,
+        practising: 'both',
+        keptLoops: 0,
+      },
+    ],
+  })
+  await expect.poll(() => counted(page)).toEqual([3])
+  const [asked, drawn] = await page.evaluate(() => [
+    performance.getEntriesByType('resource').find((e) => e.name.includes('/analysisStore-'))
+      ?.startTime,
+    performance.getEntriesByName('pm-first-frame')[0]?.startTime,
+  ])
+  expect(drawn).toBeGreaterThan(0)
+  expect(asked).toBeGreaterThan(drawn ?? Infinity)
+})
+
+test('@midi what an earlier visit left uncounted waits while a song plays', async ({ page }) => {
+  await leaveUncounted(page, true)
+  let release = () => {}
+  const released = new Promise<void>((resolve) => (release = resolve))
+  await page.route(ANALYSIS, async (route) => {
+    await released
+    await route.continue()
+  })
+  const loaded = page.waitForResponse(ANALYSIS)
+  await page.goto('./#/?stats=1')
+  await setLoopBars(page, 1, 1)
+  await play(page)
+  release()
+  await loaded
+  // A bar and more goes by, which is far longer than counting one takes.
+  await playAt(page, 74, 0, 2)
+  expect(await readStore(page, 'takeAnalyses')).toEqual([])
+  await page.getByTestId('play-pause').click()
+  await expect.poll(async () => (await counted(page)).filter((n) => n === 1)).toHaveLength(1)
 })
 
 test('@midi every press is kept, however little of the loop it is, and the analysis changes nothing', async ({

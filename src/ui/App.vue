@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useLateCounts } from './analysis/useLateCounts'
 import { useHomeOnNewSession } from './router/useHomeOnNewSession'
 import { TooltipProvider } from 'reka-ui'
 import { defineAsyncComponent, onBeforeUnmount, ref, watchEffect } from 'vue'
@@ -33,6 +34,7 @@ const ShortcutsSheet = defineAsyncComponent(loadShortcutsSheet)
 void loadShortcutsSheet()
 const ui = useUiStateStore()
 useHomeOnNewSession()
+useLateCounts()
 const route = useRoute()
 const router = useRouter()
 

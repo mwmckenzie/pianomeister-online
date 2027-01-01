@@ -346,9 +346,6 @@ test('@analysis @stats Stats offers the analysis only for a song with measured l
     bookmarks: [],
     playRecords: [record(SONG_IDS.minuet), record(SONG_IDS.canon)],
   })
-  // The seeding reloads the page. Issue #82: an address change before the first page is up is
-  // ignored. Remove this wait once that is fixed.
-  await expect(page.getByTestId('analysis-passage')).toBeVisible()
   await page.goto('./#/stats')
   const button = page.getByTestId('stats-analysis')
   await expect(page.getByTestId('stats-song')).toBeVisible()
@@ -362,9 +359,6 @@ test('@analysis @stats Stats offers the analysis only for a song with measured l
 /** The song details, the player's menu and the phone's drawer: each has its entry, or none has. */
 async function expectWaysIn(page: Page, title: string, count: 0 | 1): Promise<void> {
   await page.goto('./#/library')
-  // Issue #83: the Library selects the player's song once its data has loaded, also after a click
-  // on another. It focuses the list right after. Remove this wait once that is fixed.
-  await expect(page.getByRole('listbox', { name: 'Songs' })).toBeFocused()
   await page.getByTestId('song-row').getByText(title, { exact: true }).first().click()
   await expect(page.getByTestId('details-takes')).toHaveText('1 take recorded')
   await expect(page.getByTestId('details-analysis')).toHaveCount(count)

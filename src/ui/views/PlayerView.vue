@@ -454,6 +454,8 @@ let openings = 0
 async function openSong(songId?: string, bookmarkId: string | null = null): Promise<boolean> {
   const turn = ++openings
   bookmarkSteps.giveWay()
+  // At once, not when the song is in: a nudge still waiting would land on the old loop first.
+  loopNudge.cancel()
   // Any song opened normally (picker, Library, a bookmark, Resume) ends listening (9.5 C7).
   if (listening.active) listener?.leave()
   const fresh = practice.takeFreshLoad() || songId !== undefined
@@ -559,7 +561,7 @@ function attachSession(): PlaybackSession {
       samplesReady.value = true
       if (waitingToPlay.value && !unmounted && !listening.active) {
         waitingToPlay.value = false
-        void playback.play()
+        withShownLoop(() => void playback.play())
       }
     },
     (e: unknown) => showError(`Samples failed to load: ${String(e)}`),
@@ -959,6 +961,18 @@ function togglePlay(): void {
     bookmarkSteps.whenLoaded(togglePlay)
     return
   }
+  // Pressed right after a nudge: the loop shown applies first.
+  if (loopNudge.pending.value !== null && session !== null) {
+    if (session.transport.state === 'playing') {
+      // The take ends first: it was played on the loop before.
+      session.transport.pause()
+      loopNudge.settle()
+      return
+    }
+    void session.unlock()
+    withShownLoop(togglePlay)
+    return
+  }
   if (!samplesReady.value) {
     // A playlist starts its first song itself once the samples are ready.
     if (listening.active) return
@@ -1030,6 +1044,27 @@ const loopNudge = useLoopNudge({
 /** The loop as shown: nudges still waiting, else the loop in effect. */
 const shownLoop = computed(() => loopNudge.pending.value ?? loop.value)
 
+// Whatever else sets the loop (a bookmark loaded or its saved bars edited) wins over a nudge.
+watch(
+  () => practice.loopJump,
+  () => loopNudge.cancel(),
+  { flush: 'sync' },
+)
+
+/**
+ * Runs `action` on the loop shown: a nudge still waiting applies first (issue #76). The action
+ * comes a tick later, once the loop is set and its jump is made: what's played is recorded on the
+ * new loop from its start, and a move isn't undone by the jump.
+ */
+function withShownLoop(action: () => void): void {
+  if (loopNudge.pending.value === null) {
+    action()
+    return
+  }
+  loopNudge.settle()
+  void nextTick(action)
+}
+
 /** "Back to bookmark": nothing to do while the setup matches the last loaded entry. */
 function backToBookmark(): void {
   // A nudge still waiting is a change too: it mustn't land after going back.
@@ -1039,10 +1074,25 @@ function backToBookmark(): void {
 
 function backToStart(): void {
   session?.transport.stop()
+  // The take ended on the loop before; stopped, the new one's start is where it waits.
+  loopNudge.settle()
 }
 
-function seekBar(bar: number): void {
-  session?.transport.seekToBar(bar)
+/**
+ * To a bar the player points at, then `then`. On the loop shown, so right after a nudge a bar
+ * outside the nudged loop lands on that loop's start (brief decision 8).
+ */
+function seekBar(bar: number, then: () => void = () => {}): void {
+  withShownLoop(() => {
+    session?.transport.seekToBar(bar)
+    then()
+  })
+}
+
+/** ← and →: a bar from where the playhead is now, not from the start a nudge jumps to. */
+function stepBar(step: -1 | 1): void {
+  const bar = session?.transport.barFrom(step)
+  if (bar !== undefined) withShownLoop(() => session?.transport.seekToBar(bar))
 }
 
 /** The loop jump (practice.loopJump) the transport has carried out. */
@@ -1134,7 +1184,12 @@ function toggleMetronome(): void {
 
 /** "Save as bookmark" (icon, B, loop popover): one click, no dialog (decision 69). */
 const saveNow = useSaveBookmark()
-const saveAsBookmark = () => bookmarkSteps.whenLoaded(() => void saveNow())
+const saveAsBookmark = () =>
+  bookmarkSteps.whenLoaded(() => {
+    // What's saved is the loop shown, a nudge still waiting included.
+    loopNudge.settle()
+    void saveNow()
+  })
 
 /** Asks for a HUD frame: while not playing it only follows changes (milestone 11). */
 function wakeHud(): void {
@@ -1287,7 +1342,7 @@ function ruledZone() {
 watch(onWelcome, (welcome) => {
   if (!welcome) return
   if (session?.transport.state === 'playing') session.transport.pause()
-  else rememberBar()
+  withShownLoop(rememberBar)
 })
 
 /** The overview strip (brief decision 105): open state kept across reloads, hidden on overlays. */
@@ -1354,6 +1409,8 @@ const saveSelection = useSaveSelection(loadBookmark)
 /** Next / Previous bookmark (decision 89): the same load, after a Stop. */
 const bookmarkSteps = useBookmarkSteps({
   stop: () => {
+    // The step replaces the loop: a nudge still waiting is dropped.
+    loopNudge.cancel()
     if (session?.transport.state === 'playing') session.transport.stop()
   },
   open: (bookmark) =>
@@ -1369,12 +1426,12 @@ provide(overviewHostKey, {
   tick,
   playing,
   loop: shownLoop,
-  seekBar,
+  seekBar: (bar) => seekBar(bar),
   setLoop,
-  playFrom: (bar) => {
-    seekBar(bar)
-    if (!playing.value) togglePlay()
-  },
+  playFrom: (bar) =>
+    seekBar(bar, () => {
+      if (!playing.value) togglePlay()
+    }),
   pause: () => {
     if (playing.value) togglePlay()
   },
@@ -1600,8 +1657,8 @@ function goFromDrawer(item: AppDrawerItem): void {
 /** What each player command does; its keys come from the shortcuts (decisions 80, 88). */
 const PLAYER_ACTIONS: Readonly<Partial<Record<CommandId, () => void>>> = {
   playPause: togglePlay,
-  previousBar: () => session?.transport.prevBar(),
-  nextBar: () => session?.transport.nextBar(),
+  previousBar: () => stepBar(-1),
+  nextBar: () => stepBar(1),
   stop: backToStart,
   saveBookmark: saveAsBookmark,
   toggleMetronome,
@@ -2493,7 +2550,7 @@ ${customHint}`
                 icon="prevBar"
                 label="Previous bar"
                 :shortcut="shortcutLabel('previousBar')"
-                @click="session?.transport.prevBar()"
+                @click="stepBar(-1)"
               />
               <IconButton
                 :icon="hudState === 'playing' || waitingToPlay ? 'pause' : 'play'"
@@ -2509,7 +2566,7 @@ ${customHint}`
                 icon="nextBar"
                 label="Next bar"
                 :shortcut="shortcutLabel('nextBar')"
-                @click="session?.transport.nextBar()"
+                @click="stepBar(1)"
               />
             </div>
             <!-- Each toggle's text is its status at rest and "Name · status" on hover or focus,
