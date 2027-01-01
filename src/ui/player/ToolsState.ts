@@ -4,6 +4,8 @@
  */
 export interface ToolsState {
   readonly overviewOpen: boolean
+  /** A time through is listened back to: none of what belongs to the song itself. */
+  readonly listeningBack: boolean
   readonly loopOn: boolean
   /** "bars 17–32", "bar 5" or "off". */
   readonly loopValue: string

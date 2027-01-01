@@ -76,6 +76,7 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 10, fix            | 2026-12-25 | #78                               | Hand cages keep their full strength while a hand rests                                                                                                                                                                                                                                                               |
 | 18                 | 2026-12-31 | #71                               | Practice analysis: a page per passage (song, bars, hands) with seven measures of how it's played, note by note and over time; matching follows drift; every press is kept; "I'm practising" and "Silence the hands I play" replace You play; Home and Stats by passage                                               |
 | 19                 | 2027-01-01 | #84                               | Analysis filters: the analysis page shows the session, tempo and comparison picked; a song selector on its list of passages. Also fixes a milestone 18 bug: Stats, the player's menu and the phone's drawer offered the analysis for songs without one                                                               |
+| 4–18, fix          | 2027-01-01 | #85                               | Five open issues (#76, #80–#83): loop nudges save once, a tempo counted late no longer missing from Stats, Stats on a phone, address changes at start-up, Library clicks                                                                                                                                             |
 
 ## Milestone plan
 
@@ -105,7 +106,8 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 16   | **Offline**                                  | After one visit online the app works with no connection: it opens, lists the library and plays any bundled song or upload with the full piano, in a tab and as the installed app. Spec: `docs/milestones/m16.md`                                                                                            | ✅ done |
 | 17   | **MIDI input**                               | A MIDI keyboard picked once; pressed keys light with a border, the hand you play is muted in the song, and everything you play along with a song is recorded silently as a take. Spec: `docs/milestones/m17.md`                                                                                             | ✅ done |
 | 18   | **Practice analysis**                        | For every passage practised with a MIDI keyboard, a page shows how the playing of it is going and how it has changed over time; nothing from it appears while playing. Spec: `docs/milestones/m18.md`                                                                                                       | ✅ done |
-| 19   | **Analysis filters**                         | The practice analysis page shows the session, tempo and comparison the player picks. Spec: `docs/milestones/m19.md`                                                                                                                                                                                         | current |
+| 19   | **Analysis filters**                         | The practice analysis page shows the session, tempo and comparison the player picks. Spec: `docs/milestones/m19.md`                                                                                                                                                                                         | ✅ done |
+| 20   | **Listen-back**                              | See and hear your own playing of a time through: a ▶ on each row of the analysis page's list opens it in the player as a song of its own. Spec: `docs/milestones/m20.md`                                                                                                                                    | current |
 
 ### Planned, in order _(numbered when each starts)_
 
@@ -116,8 +118,8 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 5. ✅ **Offline:** milestone 16, #66 (spec `docs/milestones/m16.md`).
 6. ✅ **MIDI input:** milestone 17, #68 (spec `docs/milestones/m17.md`).
 7. ✅ **Practice analysis page:** milestone 18, #71 (spec `docs/milestones/m18.md`).
-8. **Analysis filters:** milestone 19, in progress (spec `docs/milestones/m19.md`).
-9. **Listen-back:** planned as milestone 20.
+8. ✅ **Analysis filters:** milestone 19, #84 (spec `docs/milestones/m19.md`).
+9. **Listen-back:** milestone 20, in progress (spec `docs/milestones/m20.md`).
 10. **Notes engine:** planned as milestone 21.
 11. **MIDI out and pedal/foot-switch mapping.**
 12. **Controller follow-ups.**
@@ -537,22 +539,16 @@ _As planned:_ a service worker so the app and its songs work without a connectio
 ### MIDI input _(milestone 17, done 2026-12-16, #68; spec `docs/milestones/m17.md`, report `docs/reports/feat-m17-midi-input.md`)_
 
 - **Done:** a MIDI keyboard picked once in Settings → MIDI, its keys on the 3D keyboard, takes of every practice stretch, You play, calibration on the highway, two optional effects for right and wrong keys. Checked by hand on a Kawai NV10S in Chrome on a laptop.
-- **Left for later:** what reads the takes (Practice analysis page, next), MIDI out and pedal bindings, and recording while the song is stopped (Other ideas).
+- **Left for later:** what reads the takes (Practice analysis page, next), MIDI out and pedal bindings, and recording while the song is stopped (Shelved).
 
 ### Practice analysis page _(milestone 18, done 2026-12-31, #71; spec `docs/milestones/m18.md`, report `docs/reports/feat-m18-practice-analysis.md`)_
 
-- **Left for later:** a tempo is missing from Stats if the page is closed right after playing (#80); listen-back and the notes engine, below.
+- **Left for later:** listen-back and the notes engine, below.
 - **Distinguish attack and sustain in tracking and comparison** _(from milestone 17, round 5)_: the press, how long the key was held, and how long the pedal kept it sounding, each on its own. Takes already store every note's on and off and the pedal.
 
-### Listen-back _(planned as milestone 20)_
+### Listen-back _(milestone 20, in progress; spec `docs/milestones/m20.md`)_
 
-Spec first. A take played on the highway, ghost notes, stretch to 100%, A/B, MIDI export.
-
-- **The take list** _(from milestone 18, round 6)_:
-  - In time order, newest first, grouped by session.
-  - Each take and time through shows the same indicators as the analysis page, with the same names, wording, colours and figures (notes matched, timing, drift and start lines such as "0.6 s late, then ran ahead"), so the two read the same going back and forth.
-  - Links both ways: a time through in the analysis page's "This session and the time range, each time through" opens it in listen-back, and a take in the list opens its passage's analysis.
-  - Takes with almost no presses, or where nothing could be lined up, are hidden by default, with a count ("12 hidden") and a switch to show them all. Nothing is deleted.
+A time through from the analysis page's list, seen and heard in the player.
 
 ### Notes engine _(planned as milestone 21)_
 
@@ -583,7 +579,6 @@ The section of that name at the end of this file.
 
 ## Other ideas (unscheduled)
 
-- **Record playing while the song is stopped** _(from milestone 17, round 5)_: takes cover only practice stretches, where there is a song position to set the notes against. Free playing would need a take of its own kind.
 - **Home says "Nothing played yet" after a backup import** _(found in milestone 18, round 1)_: in a new browser, Home shows it next to "10 min this week". The backup doesn't hold the last opened song, so the resume card has none. Fix: fall back to the song of the newest play record.
 - **Touch polish** _(milestone 13, round 6)_: what the touch audit left open, each small:
   - the custom-setup hint ("Doesn't match a bookmark …") is only in a hover title (finding 6);
@@ -666,6 +661,20 @@ The section of that name at the end of this file.
 - **Loudness's switch on Attack** _(idea from milestone 18, round 8)_: Typical, Every press, Each time through. "Each time through" would show each loop running ahead as a slope, which the dots hide. Blue and orange already mean early and late there, so the hands would need line styles instead of colours.
 - **The passage list's figure follows the same rules as the page** _(from milestone 19, decision 16)_: a song's list of passages shows the last session at mixed tempos, while the page it opens shows that session at its most measured tempo, so the two can differ.
 - _(add new ideas here; they get scheduled when a milestone is planned)_
+
+## Shelved _(decided 2027-01-01 with Matt: not planned, kept for the record)_
+
+Why: listen-back is kept to seeing and hearing one time through from the analysis page; none of these was worth the extra design for how rarely they'd be used.
+
+- **Ghost notes**
+- **Comparing a time through with the song or another take** (A/B)
+- **MIDI export of a take**
+- **The take list** _(from milestone 18, round 6)_:
+  - In time order, newest first, grouped by session.
+  - Each take and time through shows the same indicators as the analysis page, with the same names, wording, colours and figures (notes matched, timing, drift and start lines such as "0.6 s late, then ran ahead"), so the two read the same going back and forth.
+  - Links both ways: a time through in the analysis page's "This session and the time range, each time through" opens it in listen-back, and a take in the list opens its passage's analysis.
+  - Takes with almost no presses, or where nothing could be lined up, are hidden by default, with a count ("12 hidden") and a switch to show them all. Nothing is deleted.
+- **Free play: playing while the song is stopped** _(from milestone 17, round 5)_: takes cover only practice stretches, where there is a song position to set the notes against. Free playing would need a take of its own kind.
 
 ## Device validation (Galaxy Tab S4, plus a Weak/Mainstream laptop if available) _(last on the roadmap; decided 2026-12-10, widened at milestone 11's close-out)_
 

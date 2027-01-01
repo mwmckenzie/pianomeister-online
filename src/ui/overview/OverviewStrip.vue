@@ -28,6 +28,8 @@ const props = defineProps<{
   readonly song: LoadedSong
   readonly title: string
   readonly bookmarks: readonly Bookmark[]
+  /** Bars can be saved and the loop editor opened: not while listening back. */
+  readonly canSave: boolean
   /** The bookmark playing now (decision 69), lit in the lane. */
   readonly playingId: string | null
   readonly loop: LoopRange | null
@@ -114,6 +116,11 @@ const frame = computed((): RollFrame => ({
   loopAlpha: 0.1,
 }))
 
+/** Only some bars of the song (listening back): which. */
+const barsText = computed(() => {
+  const { firstBar, lastBar } = layout.value
+  return firstBar > 1 ? `bars ${firstBar}–${lastBar}` : `${lastBar} bars`
+})
 const zoomLabel = computed(() =>
   overview.barsShown.value === null ? 'Whole song' : `${overview.barsShown.value} bars`,
 )
@@ -143,6 +150,7 @@ function loopSelection(range: LoopRange): void {
 }
 
 function saveSelection(range: LoopRange): void {
+  if (!props.canSave) return
   emit('saveSelection', range)
   selectionDone()
 }
@@ -158,9 +166,7 @@ function saveSelection(range: LoopRange): void {
   >
     <header class="head fades" :class="{ hidden: controlsHidden }">
       <span class="cap">Overview</span>
-      <span class="song" :title="`${title} · ${layout.lastBar} bars`">
-        {{ title }} · {{ layout.lastBar }} bars
-      </span>
+      <span class="song" :title="`${title} · ${barsText}`"> {{ title }} · {{ barsText }} </span>
       <span class="spacer" />
       <span class="legend" aria-hidden="true">
         <span class="swatch right" />Right hand<span class="swatch left" />Left hand
@@ -190,6 +196,7 @@ function saveSelection(range: LoopRange): void {
         Follow
       </button>
       <button
+        v-if="canSave"
         type="button"
         class="quiet open-editor"
         :title="editorKey === '' ? 'Open the loop editor' : `Open the loop editor (${editorKey})`"
@@ -253,6 +260,7 @@ function saveSelection(range: LoopRange): void {
       :style="{ left: `${actionsLeft}px` }"
       :selection="selection"
       :save-key="saveKey"
+      :can-save="canSave"
       @loop="loopSelection(selection)"
       @save="saveSelection(selection)"
       @clear="selection = null"

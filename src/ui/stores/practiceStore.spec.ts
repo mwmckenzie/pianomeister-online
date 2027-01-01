@@ -234,3 +234,65 @@ describe('practice store loop jumps (brief decision 8)', () => {
     expect(practice.current.tempoPercent).toBe(80)
   })
 })
+
+describe('listening back: a setup of its own', () => {
+  it('opens plain, changes only itself, and leaves the practice as it was', () => {
+    const practice = loadBookmark()
+    const settings = useSettingsStore()
+    practice.setTempo(70)
+    const before = { now: practice.now, current: practice.current, settings: settings.settings }
+
+    practice.startApart()
+    expect(practice.current).toEqual({
+      loop: null,
+      tempoPercent: 100,
+      handAudio: { right: 'on', left: 'on' },
+      preRollBeats: 0,
+      preRollMode: 'muted',
+      metronomeMode: 'off',
+    })
+    expect(practice.now).toBeNull()
+
+    practice.setLoop({ startBar: 5, endBar: 6 })
+    practice.setTempo(50)
+    practice.setHandAudio('left', 'muted')
+    practice.setPreRollBeats(3)
+    practice.setPreRollMode('quiet')
+    practice.setMetronomeMode('always')
+    expect(practice.current).toEqual({
+      loop: { startBar: 5, endBar: 6 },
+      tempoPercent: 50,
+      handAudio: { right: 'on', left: 'muted' },
+      preRollBeats: 3,
+      preRollMode: 'quiet',
+      metronomeMode: 'always',
+    })
+    // Nothing to go back to or reset, and doing so touches nothing under it.
+    expect(practice.changed).toEqual([])
+    practice.backToLoaded()
+    practice.revertField('tempoPercent')
+    expect(practice.current.tempoPercent).toBe(50)
+
+    practice.endApart()
+    expect(practice.now).toEqual(before.now)
+    expect(practice.current).toEqual(before.current)
+    expect(settings.settings).toEqual(before.settings)
+  })
+
+  it('leaves the whole song as it was too', () => {
+    const practice = usePracticeStore()
+    practice.load('song', null, { first: 1, last: 64 })
+    practice.setLoop({ startBar: 9, endBar: 12 })
+    practice.setTempo(80)
+    practice.startApart()
+    practice.setLoop(null)
+    practice.setTempo(120)
+    practice.setMetronomeMode('always')
+    practice.endApart()
+    expect(practice.current).toMatchObject({
+      loop: { startBar: 9, endBar: 12 },
+      tempoPercent: 80,
+      metronomeMode: 'off',
+    })
+  })
+})

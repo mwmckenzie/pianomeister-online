@@ -1,8 +1,9 @@
+import type { TimeThrough } from '../listenBack/TimeThrough'
 import type { TakeLoop } from '../play/TakeLoop'
 import type { LoopAnalysis } from './LoopAnalysis'
 
 /** One time through in a session. */
-export interface SessionLoop {
+export interface SessionLoop extends TimeThrough {
   /** Epoch ms. */
   readonly at: number
   readonly tempoPercent: number

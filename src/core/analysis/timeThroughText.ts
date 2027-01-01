@@ -1,6 +1,6 @@
 import { ENOUGH } from './ENOUGH'
 import { isJump } from './isJump'
-import type { ReportCell } from './ReportCell'
+import type { ReportedTime } from './ReportedTime'
 import { STEP } from './STEP'
 
 /** Closer to the song's time than this is on time, ms. */
@@ -11,7 +11,7 @@ const KEPT = 'then kept to the tempo'
 
 /** One time through in words: how it started and what became of its tempo, or why neither is said. */
 export function timeThroughText(
-  cell: ReportCell,
+  cell: ReportedTime,
 ): { readonly start: string; readonly drift: string } | { readonly instead: string } {
   if (cell.result === 'unclear') return { instead: "Couldn't line this one up" }
   if (cell.result === 'below') return { instead: 'Too little played to measure' }

@@ -15,6 +15,8 @@ export interface TakeMatch {
   readonly expected: readonly ExpectedNote[]
   /** Presses with their notes, of the hands practised. Offsets are against the song, always. */
   readonly matches: readonly NoteMatch[]
+  /** The same of both hands, the other one's included: whose note each press was. */
+  readonly bothHands: readonly NoteMatch[]
   /** Notes of the hands practised nobody played. */
   readonly missed: readonly number[]
   /** Presses that fit no note of either hand. */
@@ -102,6 +104,7 @@ export function matchTake(
         const { atMs, songMs } = note(m.expected)
         return atMs === songMs ? m : { ...m, offsetMs: m.offsetMs + atMs - songMs }
       }),
+    bothHands: found.matches,
     missed: found.missed.filter((i) => !note(i).other),
     extra: found.extra,
     pressedAt: played.map(({ atMs }, i) => (otherHands.has(i) ? null : atMs)),

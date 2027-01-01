@@ -1,4 +1,5 @@
 import type { TimeSignatureEvent } from '../song/TimeSignatureEvent'
+import type { BarPassage } from './BarPassage'
 import type { BarPosition } from './BarPosition'
 import type { MeterOverride } from './MeterOverride'
 import type { TimeSignature } from './TimeSignature'
@@ -21,6 +22,8 @@ interface BarMapSource {
   readonly timeSignatureEvents: readonly TimeSignatureEvent[]
   /** Where bar 1 starts on the file's own meter (a bundled song's manifest); 0 when absent. */
   readonly barOneStartTick?: number
+  /** Set for a song that is only some bars of another (listen-back, milestone 20). */
+  readonly passage?: BarPassage
 }
 
 /**
@@ -35,11 +38,13 @@ export class BarMap {
 
   private constructor(
     private readonly segments: readonly MeterSegment[],
-    durationTicks: number,
+    private readonly durationTicks: number,
+    private readonly passage: BarPassage | null = null,
   ) {
     const first = segments[0] as MeterSegment
-    this.hasBarZero = first.startTick > 0
-    this.barCount = Math.max(1, this.tickToPosition(Math.max(0, durationTicks - 1)).bar)
+    this.hasBarZero = passage === null ? first.startTick > 0 : passage.startBar === 0
+    this.barCount =
+      passage?.endBar ?? Math.max(1, this.tickToPosition(Math.max(0, durationTicks - 1)).bar)
   }
 
   static fromSong(song: BarMapSource, override: MeterOverride | null): BarMap {
@@ -47,7 +52,11 @@ export class BarMap {
       override === null
         ? fileSegments(song.ppq, song.timeSignatureEvents, song.barOneStartTick ?? 0)
         : [segment(song.ppq, Math.max(0, override.barOneStartTick), 1, override.timeSignature)]
-    return new BarMap(segments, song.durationTicks)
+    const { passage } = song
+    if (passage === undefined) return new BarMap(segments, song.durationTicks)
+    const shift = Math.max(0, passage.startBar - 1)
+    const numbered = segments.map((s) => ({ ...s, startBar: s.startBar + shift }))
+    return new BarMap(numbered, song.durationTicks, passage)
   }
 
   /**
@@ -96,10 +105,13 @@ export class BarMap {
   }
 
   get firstBar(): number {
+    if (this.passage !== null) return this.passage.startBar
     return this.hasBarZero ? 0 : 1
   }
 
   barStartTick(bar: number): number {
+    // What is before a passage's first bar belongs to it.
+    if (bar === this.passage?.startBar) return 0
     if (bar === 0 && this.hasBarZero) return 0
     const s = this.segmentForBar(bar)
     return s.startTick + (bar - s.startBar) * s.ticksPerBar
@@ -107,6 +119,8 @@ export class BarMap {
 
   /** Exclusive end, i.e. the start of the next bar. */
   barEndTick(bar: number): number {
+    // As what rings on after its last bar does.
+    if (bar === this.passage?.endBar) return this.durationTicks
     if (bar === 0 && this.hasBarZero) return this.firstSegment.startTick
     return this.barStartTick(bar + 1)
   }
@@ -134,12 +148,26 @@ export class BarMap {
     const intoBar = tick - (s.startTick + barOffset * s.ticksPerBar)
     const beatFloat = Math.max(0, intoBar / s.ticksPerBeat)
     const beatIndex = Math.floor(beatFloat + EPSILON)
-    if (tick >= 0 && bar < 1) bar = 0
+    if (this.passage !== null) bar = Math.min(this.barCount, Math.max(this.firstBar, bar))
+    else if (tick >= 0 && bar < 1) bar = 0
     return {
       bar,
       beat: beatIndex + 1,
       beatFraction: Math.max(0, beatFloat - beatIndex),
     }
+  }
+
+  /**
+   * What the bar counter shows: as tickToPosition, but a passage's first beat until its bars begin
+   * and its last beat once they are over, rather than beats that aren't in them.
+   */
+  counterAt(tick: number): Pick<BarPosition, 'bar' | 'beat'> {
+    const { passage } = this
+    if (passage !== null && tick < passage.startTick) return { bar: passage.startBar, beat: 1 }
+    if (passage !== null && tick >= passage.endTick) {
+      return { bar: passage.endBar, beat: this.beatsPerBar(passage.endBar) }
+    }
+    return this.tickToPosition(tick)
   }
 
   /** Ticks of beat starts in [fromTick, toTick), ascending. */

@@ -1,6 +1,7 @@
 import { anchorOf } from '@/core/play/anchorOf'
 import { LiveMatcher } from '@/core/play/LiveMatcher'
 
+import { useListenBackStore } from '../stores/listenBackStore'
 import { useListeningStore } from '../stores/listeningStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { usePlayingAlongStore } from '../stores/playingAlongStore'
@@ -19,6 +20,7 @@ export function judgeInput(session: PlaybackSession): void {
   const settings = useSettingsStore()
   const playingAlong = usePlayingAlongStore()
   const listening = useListeningStore()
+  const listenBack = useListenBackStore()
   const { bus, transport } = session
   const matcher = new LiveMatcher(transport)
 
@@ -33,7 +35,8 @@ export function judgeInput(session: PlaybackSession): void {
   bus.on('inputNoteOn', ({ midi, atMs }) => {
     const { rightNotes, wrongKeys, inputOffset, matchWindow } = settings.settings.midi
     const { song } = session
-    if ((!rightNotes && !wrongKeys) || listening.active || song === null) return
+    if ((!rightNotes && !wrongKeys) || song === null) return
+    if (listening.active || listenBack.current !== null) return
     if (transport.state !== 'playing') return
     // After a stall the transport may not have wrapped yet; matching needs where it really is.
     transport.update()

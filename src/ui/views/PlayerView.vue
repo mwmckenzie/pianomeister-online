@@ -38,6 +38,7 @@ import { Engine } from '@/engine/Engine'
 import type { EngineSong } from '@/engine/EngineSong'
 
 import { type BenchHost, benchHostKey } from '../bench/BenchHost'
+import { dayTime } from '../analysis/dayTime'
 import AppIcon from '../components/AppIcon.vue'
 import CalibrationHud from '../calibration/CalibrationHud.vue'
 import { CalibrationRun } from '../calibration/CalibrationRun'
@@ -54,6 +55,8 @@ import { TimelineBuild } from '../playback/TimelineBuild'
 import type { RollingCageBuild } from '@/engine/model/RollingCageBuild'
 import { shownLooks } from '@/core/looks/lookEditing'
 import type { QualityLevel } from '@/core/settings/QualityLevel'
+import { sampleOptions } from '../playback/sampleOptions'
+import { loadListenBack } from '../playback/loadListenBack'
 import { PlaybackSession } from '../playback/PlaybackSession'
 import { judgeInput } from '../playback/judgeInput'
 import { attachPlayLog } from '../playback/playLog'
@@ -64,6 +67,7 @@ import BarBeatCounter from '../player/BarBeatCounter.vue'
 import HudMenuButton from '../player/HudMenuButton.vue'
 import ListeningHud from '../player/ListeningHud.vue'
 import { ListeningController, type ListeningUpdate } from '../playback/ListeningController'
+import { useListenBackStore } from '../stores/listenBackStore'
 import { useListeningStore } from '../stores/listeningStore'
 import { usePlaylistStore } from '../stores/playlistStore'
 import { useHasAnalysis } from '../analysis/useHasAnalysis'
@@ -140,6 +144,7 @@ const profiles = useProfileStore()
 const listening = useListeningStore()
 const playlistStore = usePlaylistStore()
 const statsStore = useStatsStore()
+const listenBack = useListenBackStore()
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
 
 // Engine and audio live outside Vue's reactivity; the HUD copies what it shows once per frame.
@@ -213,13 +218,15 @@ const songMemory = useSongMemoryStore()
 watch(
   () => [practice.songId, practice.current.tempoPercent] as const,
   ([songId, tempo]) => {
-    if (songId !== null && tempo !== 100) songMemory.remember(songId, { tempo })
+    if (songId !== null && tempo !== 100 && !practice.isApart)
+      songMemory.remember(songId, { tempo })
   },
 )
 watch(
   () => [practice.songId, practice.current.loop] as const,
   ([songId, range]) => {
-    if (songId !== null && range !== null) songMemory.remember(songId, { loop: range })
+    if (songId !== null && range !== null && !practice.isApart)
+      songMemory.remember(songId, { loop: range })
   },
 )
 
@@ -364,7 +371,10 @@ const composer = computed(() => entry.value?.composer ?? '')
  * bar:beat down into the protected zone.
  */
 const composerShown = computed(
-  () => composer.value !== '' && !(phoneLandscape.value && playingAlong.line !== null),
+  () =>
+    composer.value !== '' &&
+    !listeningBack.value &&
+    !(phoneLandscape.value && playingAlong.line !== null),
 )
 /** What's playing now, under the composer (decision 60): a bookmark, Full song, or the setup. */
 const nowPlaying = computed(() => practice.now)
@@ -410,10 +420,11 @@ const sampleStatus = computed(() => {
 const barTicks = computed(() => {
   const map = loaded.value?.barMap
   if (map === undefined) return []
+  const first = Math.max(1, firstBar.value)
   let step = 1
-  while (barCount.value / step > 64) step *= 2
+  while ((barCount.value - first + 1) / step > 64) step *= 2
   const ticks: number[] = []
-  for (let bar = 1 + step; bar <= barCount.value; bar += step) {
+  for (let bar = first + step; bar <= barCount.value; bar += step) {
     ticks.push(map.barStartTick(bar) / endTick.value)
   }
   return ticks
@@ -491,6 +502,9 @@ async function openSong(songId?: string, bookmarkId: string | null = null): Prom
     if (!kept && songId === undefined && stoppedBar !== null) {
       playback.transport.seekToBar(stoppedBar)
     }
+    // Opened while listening back (the picker, another profile): the address follows. One that
+    // couldn't be opened leaves the listening as it was.
+    if (route.name === 'listen') void router.push({ name: 'player' })
   }
   // The picker lists the whole library: load it now, so its keys work the moment it opens.
   if (!library.loaded) void library.refresh().catch(() => undefined)
@@ -561,7 +575,7 @@ function attachSession(): PlaybackSession {
       samplesReady.value = true
       if (waitingToPlay.value && !unmounted && !listening.active) {
         waitingToPlay.value = false
-        withShownLoop(() => void playback.play())
+        withShownLoop(() => void playOnceAwake(playback))
       }
     },
     (e: unknown) => showError(`Samples failed to load: ${String(e)}`),
@@ -593,6 +607,9 @@ function showSong(
   const key = JSON.stringify([songId, noteHands, opened.override])
   const current = playback.song
   const sameSong = playback.songKey === key && current !== null
+  // Back from a time through: the song comes again, where playback last stopped.
+  const wasAway = isListenBack(playback)
+  endListenBack(playback)
   const prepared = sameSong
     ? current
     : playback.load(opened.song, { handOf: opened.handOf, override: opened.override, key })
@@ -617,8 +634,142 @@ function showSong(
   })
   showOnHighway(prepared)
   syncEngineLoop()
-  return sameEntry
+  return sameEntry && !wasAway
 }
+
+// ── Listening back (milestone 20) ────────────────────────────────────────────────────────────
+/** A time through is in the song's place: nothing is logged, recorded or saved. */
+const listeningBack = computed(() => listenBack.current !== null)
+const listenBackLine = computed(() => {
+  const to = listenBack.current
+  return to === null ? '' : `Listening back · ${dayTime(to.at)} · ${Math.round(to.tempoPercent)}%`
+})
+/** The session's key for one. */
+const LISTEN_BACK = 'listen:'
+const isListenBack = (playback: PlaybackSession) =>
+  playback.songKey?.startsWith(LISTEN_BACK) === true
+
+/** The address of the time through to listen to, if it's one. */
+const listenAddress = () => (route.name === 'listen' ? route.fullPath : null)
+
+/**
+ * Opens the time through the address names, in the song's place. It plays at once if its ▶ was
+ * pressed; come back to, or after a reload, it waits at its start.
+ */
+async function openListenBack(): Promise<void> {
+  const turn = ++openings
+  bookmarkSteps.giveWay()
+  loopNudge.cancel()
+  cancelWaitToPlay()
+  if (listening.active) listener?.leave()
+  // What was playing ends here, as it is: it was practice.
+  if (session?.transport.state === 'playing') session.transport.pause()
+  const isAsked = listenBack.takeAsked(route.fullPath)
+  const { songId, takeId, pass, bar } = route.params
+  const time = { takeId: String(takeId), pass: Number(pass), startBar: Number(bar) }
+  const found = await loadListenBack(String(songId), time).catch((e: unknown) => {
+    console.error("[player] Couldn't open the time through:", e)
+    return null
+  })
+  if (turn !== openings || unmounted) return
+  if (found === null) {
+    toasts.show("Couldn't open this time through", 'error')
+    await router.replace({ name: 'player' })
+    if (loaded.value === null) void openSong()
+    return
+  }
+  const { entry: from, back } = found
+  statsStore.trackingSuspended = true
+  listenBack.current = { at: back.at, tempoPercent: back.tempoPercent }
+  practice.startApart()
+  const playback = session ?? attachSession()
+  playback.transport.setLoop(null)
+  const prepared = playback.load(back.song, {
+    handOf: back.handOf,
+    key: `${LISTEN_BACK}${back.song.id}`,
+  })
+  entry.value = from
+  loaded.value = prepared
+  loopDraft.value = back.bars
+  applyPractice()
+  showOnHighway(prepared)
+  syncEngineLoop()
+  if (!library.loaded) void library.refresh().catch(() => undefined)
+  if (isAsked) startAsked(playback)
+}
+
+/** As if Play were pressed: at once, or when the piano is there. */
+function startAsked(playback: PlaybackSession): void {
+  if (samplesReady.value) {
+    void playOnceAwake(playback)
+    return
+  }
+  waitingToPlay.value = true
+  void playback.unlock()
+}
+
+/** The sound can take a moment to wake up: gone back or on by then, nothing may start playing. */
+async function playOnceAwake(playback: PlaybackSession): Promise<void> {
+  const turn = openings
+  await playback.unlock()
+  if (turn === openings && !unmounted) playback.transport.play()
+}
+
+/** The player's own setup and its tracking are back; the song comes with the next load. */
+function endListenBack(playback: PlaybackSession): void {
+  if (!listeningBack.value) return
+  // While it still counts as listening back: where it stops is no bar to remember.
+  if (playback.transport.state === 'playing') playback.transport.stop()
+  cancelWaitToPlay()
+  playback.transport.setLoop(null)
+  listenBack.current = null
+  practice.endApart()
+  statsStore.trackingSuspended = benching
+}
+
+/** Back to the analysis page as it was; opened from a link, or after a reload, to its passage. */
+function leaveListenBack(): void {
+  const before = router.options.history.state.back
+  if (typeof before === 'string' && before.startsWith('/analysis/')) router.back()
+  else {
+    void router.replace({
+      name: 'analysis',
+      params: { songId: route.params.songId },
+      query: { passage: route.query.passage },
+    })
+  }
+}
+
+/** Esc closes what is open over or beside the playfield first. */
+function escapeListenBack(event: KeyboardEvent): void {
+  // Open panels take it themselves.
+  if (layers.anyOpen() || playbackOpen.value || profileOpen.value) return
+  event.preventDefault()
+  if (ui.sidebarOpen) ui.sidebarOpen = false
+  else if (appDrawerOpen.value || toolsDrawerOpen.value) {
+    appDrawerOpen.value = false
+    toolsDrawerOpen.value = false
+  } else leaveListenBack()
+}
+
+/** Commands for the song itself: its bookmarks and their loops. */
+const OF_THE_SONG = new Set<CommandId>([
+  'saveBookmark',
+  'openLoopEditor',
+  'previousBookmark',
+  'nextBookmark',
+  'revertBookmark',
+])
+
+// Home, the picker, the browser's Back: the address says what is in the player.
+watch(listenAddress, (address) => {
+  if (engine === null) return
+  if (address !== null) void openListenBack()
+  else if (listeningBack.value) {
+    session?.transport.pause()
+    void openSong()
+  }
+})
 
 /** The playlist timeline on the highway, with its songs (listening mode), for its cages. */
 let shownTimeline: { timeline: PlaylistTimeline; songs: readonly LoadedSong[] } | null = null
@@ -1000,6 +1151,8 @@ function setLoop(range: LoopRange | null): void {
  */
 function loopToTurnOn(): LoopRange {
   const songId = practice.songId
+  // Listening back: the bars it was last on, all of them at first.
+  if (listeningBack.value) return clampRange(loopDraft.value)
   const remembered = songId === null ? undefined : songMemory.forSong(songId).loop
   const saved = practice.saved.loop
   if (remembered !== undefined) return clampRange(remembered)
@@ -1011,7 +1164,9 @@ function loopToTurnOn(): LoopRange {
 /** Bars chosen in Playback options with the loop off: what the loop icon turns on next. */
 function chooseLoopRange(range: LoopRange): void {
   loopDraft.value = range
-  if (practice.songId !== null) songMemory.remember(practice.songId, { loop: range })
+  if (practice.songId !== null && !practice.isApart) {
+    songMemory.remember(practice.songId, { loop: range })
+  }
 }
 
 /** Inside this song's bars (a remembered range from before a meter override, say). */
@@ -1164,8 +1319,8 @@ function applyAudio(): void {
         leftAudio: handAudio.left,
         metronomeMode,
       },
-      // A playlist plays both hands: silencing one is for practice.
-      listening.active ? 'none' : playingAlong.silent,
+      // A playlist plays both hands, and so does what was played: silencing one is for practice.
+      listening.active || listeningBack.value ? 'none' : playingAlong.silent,
     ),
   )
 }
@@ -1229,7 +1384,7 @@ function stepHud(): void {
   const songBpm = prepared.tempoMap.bpmAt(Math.max(0, tick))
   // Decision 60: never bar 0 or negative bars during a count-in, but the bar it leads into.
   const count = transport.activePreRoll
-  const at = prepared.barMap.tickToPosition(count === null ? tick : count.targetTick)
+  const at = prepared.barMap.counterAt(count === null ? tick : count.targetTick)
   const beats = prepared.barMap.beatsPerBar(Math.max(at.bar, prepared.barMap.firstBar))
   // Refs skip writes of the same value; the records are compared field by field.
   hudState.value = transport.state
@@ -1272,8 +1427,8 @@ function currentBar(): number | null {
 }
 
 function rememberBar(): void {
-  // A benchmark's places aren't the player's, nor are a playlist's.
-  if (benching || listening.active) return
+  // A benchmark's places aren't the player's, nor are a playlist's or a time through's.
+  if (benching || listening.active || listeningBack.value) return
   const bar = currentBar()
   if (bar !== null) void library.setStoppedBar(bar)
 }
@@ -1373,7 +1528,7 @@ const overviewHint = computed(() => {
   return `${ui.overviewOpen ? 'Close' : 'Open'} overview${key === '' ? '' : ` (${key})`}`
 })
 const stripBookmarks = computed(() =>
-  entry.value === null ? [] : bookmarks.forSong(entry.value.songId),
+  entry.value === null || listeningBack.value ? [] : bookmarks.forSong(entry.value.songId),
 )
 const playingBookmarkId = computed(() =>
   practice.now?.kind === 'bookmark' ? practice.now.bookmark.id : null,
@@ -1383,8 +1538,9 @@ const tick = computed(() => playheadTick.value)
 
 /** The chevron and V: the strip, or — without room for it — the loop editor. */
 function toggleOverview(): void {
-  if (!stripFits.value) openLoopEditor()
-  else ui.overviewOpen = !ui.overviewOpen
+  if (!stripFits.value) {
+    if (!listeningBack.value) openLoopEditor()
+  } else ui.overviewOpen = !ui.overviewOpen
 }
 
 function openLoopEditor(): void {
@@ -1566,7 +1722,7 @@ function toggleTempo(): void {
     tempoPercent.value = 100
     return
   }
-  const songId = practice.songId
+  const songId = listeningBack.value ? null : practice.songId
   const remembered = songId === null ? undefined : songMemory.forSong(songId).tempo
   tempoPercent.value = remembered ?? settingsStore.settings.practice.defaultTempo
 }
@@ -1591,6 +1747,7 @@ const toolsState = computed<ToolsState>(() => {
   const metronome = metronomeMode.value
   return {
     overviewOpen: stripShown.value,
+    listeningBack: listeningBack.value,
     loopOn: range !== null,
     loopValue:
       range === null
@@ -1603,7 +1760,7 @@ const toolsState = computed<ToolsState>(() => {
     preRollValue: beats > 0 ? `${beats} ${beats === 1 ? 'beat' : 'beats'}` : 'off',
     metronomeOn: metronome !== 'off',
     metronomeValue: metronome === 'off' ? 'off' : metronome === 'preRoll' ? 'pre-roll' : 'on',
-    canSave: entry.value !== null,
+    canSave: entry.value !== null && !listeningBack.value,
     playbackOpen: playbackOpen.value,
   }
 })
@@ -1706,6 +1863,10 @@ function onKeyDown(event: KeyboardEvent): void {
     cancelWaitToPlay()
     return
   }
+  if (listeningBack.value && event.key === 'Escape') {
+    escapeListenBack(event)
+    return
+  }
   const command = commandForEvent(settingsStore.bindings, 'player', event)
   // In the loop editor playback keeps its keys; the playfield panel and the strip aren't there.
   if (onEditor.value && (command === 'togglePlayfield' || command === 'toggleOverview')) return
@@ -1720,6 +1881,7 @@ const BOOKMARK_STEPS = new Set<CommandId>(['previousBookmark', 'nextBookmark'])
 function runCommand(command: CommandId): void {
   const action = PLAYER_ACTIONS[command]
   if (action === undefined) return
+  if (listeningBack.value && OF_THE_SONG.has(command)) return
   if (BOOKMARK_STEPS.has(command)) action()
   else bookmarkSteps.whenLoaded(action)
 }
@@ -1733,7 +1895,7 @@ const FROM_PICKER: Readonly<Partial<Record<CommandId, () => void>>> = {
   togglePlaybackOptions: () => (playbackOpen.value = true),
   toggleOverview: () => {
     if (stripFits.value) ui.overviewOpen = true
-    else openLoopEditor()
+    else if (!listeningBack.value) openLoopEditor()
   },
   goHome,
   openStats,
@@ -1756,6 +1918,7 @@ async function onPickerKey(event: KeyboardEvent): Promise<void> {
   event.preventDefault()
   // It's open already.
   if (command === 'openPicker') return
+  if (listeningBack.value && OF_THE_SONG.has(command)) return
   if (show === undefined) {
     if (listening.active) LISTENING_ACTIONS[command]?.()
     else runCommand(command)
@@ -1816,7 +1979,9 @@ async function startCalibration(): Promise<void> {
   appDrawerOpen.value = false
   toolsDrawerOpen.value = false
   // Settings may be open over Home or the loop editor, which cover the highway.
-  if (route.name !== 'player') await router.replace({ name: 'player', query: route.query })
+  if (route.name !== 'player' && route.name !== 'listen') {
+    await router.replace({ name: 'player', query: route.query })
+  }
   await playback.unlock()
   if (!calibration.running || engine === null) return
   // Without hand cages: there is one key to look at.
@@ -1988,9 +2153,9 @@ watch(
     if (connected) engine?.enableInput()
   },
 )
-/** A playlist, and a player without a keyboard, keep the song's: there is nothing else to show. */
+/** A playlist, a time through, and a player without a keyboard, keep the song's: there is nothing else to show. */
 const keyEffectsFrom = computed(() =>
-  midi.supported && midi.picked !== null && !listening.active
+  midi.supported && midi.picked !== null && !listening.active && !listeningBack.value
     ? settingsStore.settings.midi.keyEffects
     : 'song',
 )
@@ -2046,7 +2211,8 @@ onMounted(() => {
   if (route.query.animTime !== undefined && Number.isFinite(animTime)) {
     engine.setFixedAnimationTime(animTime)
   }
-  if (route.query.stats === '1') {
+  // Before the route's # too, where it stays from page to page.
+  if (sampleOptions().countStarts) {
     // Debug-only (like ?guides=1): lets a test harness read frame timings for perf reports.
     const stats = () => engine?.stats()
     const renderInfo = () => engine?.renderInfo()
@@ -2077,6 +2243,17 @@ onMounted(() => {
         silent: () => session?.audioSettings.silent ?? null,
         marks: () => engine?.inputMarks() ?? null,
         shown: () => engine?.inputShown() ?? null,
+      },
+      /** What is on the highway: each note, when it starts (song seconds) and its hand. */
+      pianomeisterNotes: () => {
+        const song = loaded.value
+        if (song === null) return []
+        const startSec = (tick: number) => song.tempoMap.tickToSeconds(tick)
+        return song.notes.map((n) => ({
+          midi: n.midi,
+          startSec: startSec(n.startTick),
+          hand: n.hand,
+        }))
       },
       // How often this view rendered: the HUD keeps it to its changes (milestone 11 Phase 1c).
       pianomeisterPlayerRenders: () => playerRenders,
@@ -2213,6 +2390,7 @@ onMounted(() => {
   void loadOverviewStrip()
   void loadLoopEditor()
   if (listening.request !== null) void startRequested()
+  else if (route.name === 'listen') void openListenBack()
   else void openSong()
 })
 
@@ -2226,6 +2404,10 @@ onBeforeUnmount(() => {
     loaded.value = null
   }
   if (listening.active) listener?.leave()
+  if (session !== null && listeningBack.value) {
+    endListenBack(session)
+    loaded.value = null
+  }
   // The library shows the scene's last frame behind its glass.
   sceneSnapshot.value = engine?.captureFrame() ?? sceneSnapshot.value
   window.removeEventListener('keydown', onPerfKey, true)
@@ -2313,6 +2495,7 @@ onBeforeUnmount(() => {
           @seek-bar="seekBar"
         />
         <button
+          v-if="stripFits || !listeningBack"
           type="button"
           class="overview-toggle"
           :class="{ open: stripShown }"
@@ -2334,6 +2517,7 @@ onBeforeUnmount(() => {
           :song="loaded"
           :title="title"
           :bookmarks="stripBookmarks"
+          :can-save="!listeningBack"
           :playing-id="playingBookmarkId"
           :loop="shownLoop"
           :playhead="playhead"
@@ -2358,6 +2542,23 @@ onBeforeUnmount(() => {
             <h1 class="title" :title="title" data-testid="hud-title">
               {{ title }}
             </h1>
+            <!-- Listening back (milestone 20): what plays, and the way back to it. -->
+            <div v-if="listeningBack" class="listen-back" data-testid="listen-back">
+              <p class="composer" :title="listenBackLine" data-testid="listen-back-line">
+                {{ listenBackLine }}
+              </p>
+              <button
+                type="button"
+                class="back"
+                aria-label="Back to the analysis"
+                data-testid="listen-back-back"
+                @click="leaveListenBack"
+              >
+                <AppIcon name="chevronLeft" :size="18" />Back<span class="key" aria-hidden="true"
+                  >Esc</span
+                >
+              </button>
+            </div>
             <p v-if="composerShown" class="composer" :title="composer" data-testid="hud-composer">
               {{ composer }}
             </p>
@@ -2390,7 +2591,7 @@ ${customHint}`
             </p>
             <!-- A remembered setting that silences a hand is never invisible (milestone 17). -->
             <p
-              v-if="playingAlong.line !== null"
+              v-if="playingAlong.line !== null && !listeningBack"
               class="composer playing-along"
               :title="playingAlong.line"
               data-testid="hud-playing-along"
@@ -2410,7 +2611,9 @@ ${customHint}`
             />
             <p ref="barOf" class="sub bar-of">
               bar {{ hudCount.bar }} of
-              <span data-testid="hud-bars">{{ barCount }}</span>
+              <span data-testid="hud-bars">{{
+                listeningBack && firstBar < barCount ? `${firstBar}–${barCount}` : barCount
+              }}</span>
             </p>
             <p class="visually-hidden" data-testid="hud-hands">
               {{ handsLabel }}
@@ -2456,6 +2659,7 @@ ${customHint}`
               @click="openPicker"
             />
             <HudMenuButton
+              v-if="!listeningBack"
               icon="loopEditor"
               label="Loop editor"
               :shortcut="shortcutLabel('openLoopEditor')"
@@ -2478,7 +2682,7 @@ ${customHint}`
               @click="openStats"
             />
             <HudMenuButton
-              v-if="hasAnalysis"
+              v-if="hasAnalysis && !listeningBack"
               icon="analysis"
               label="Practice analysis"
               shortcut=""
@@ -2632,6 +2836,7 @@ ${customHint}`
                 @click="toggleMetronome"
               />
               <HudToggle
+                v-if="!listeningBack"
                 icon="bookmarkAdd"
                 :on="false"
                 name="Save as bookmark"
@@ -2731,7 +2936,7 @@ ${customHint}`
         v-model:open="appDrawerOpen"
         :profile-name="profiles.active.name"
         :playfield-open="ui.sidebarOpen"
-        :has-analysis="hasAnalysis"
+        :has-analysis="hasAnalysis && !listeningBack"
         @go="goFromDrawer"
       />
       <PhoneToolsDrawer
@@ -2975,6 +3180,64 @@ ${customHint}`
   flex-shrink: 0;
   margin: 0 3px 0 -2px;
   filter: var(--icon-shadow-hud);
+}
+
+/* A line of the song's text, as quiet as the bookmark's it stands for; Back is beside it. */
+.listen-back {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.listen-back .composer {
+  color: var(--secondary);
+}
+
+.back {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  min-height: max(32px, var(--target-min));
+  padding: 0 12px 0 6px;
+  border: 1px solid rgb(200 206 220 / 30%);
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-shadow: inherit;
+  cursor: pointer;
+}
+
+.back:hover {
+  background: var(--field-hover);
+}
+
+.back:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.back .key {
+  margin-left: 4px;
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+
+:root[data-form^='phone'] .back .key {
+  display: none;
+}
+
+/* Upright the line fills the column: Back is right of the bar counter, under it. */
+.player.phone-portrait .listen-back {
+  display: block;
+}
+
+.player.phone-portrait .back {
+  position: absolute;
+  top: 42px;
+  left: 168px;
 }
 
 .title {

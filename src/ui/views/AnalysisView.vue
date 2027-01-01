@@ -1,11 +1,21 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { DEFAULT_PASSAGE_FILTER } from '@/core/analysis/DEFAULT_PASSAGE_FILTER'
 import type { Lens } from '@/core/analysis/Lens'
 import type { PassageFilter } from '@/core/analysis/PassageFilter'
 import type { PassageSummary } from '@/core/analysis/PassageSummary'
+import type { TimeThrough } from '@/core/listenBack/TimeThrough'
 import type { SongReport } from '@/core/analysis/SongReport'
 import { oneColumn } from '@/core/layout/formFactorOf'
 
@@ -23,6 +33,7 @@ import PassageFigures from '../analysis/PassageFigures.vue'
 import PassageFilters from '../analysis/PassageFilters.vue'
 import PassageSessions from '../analysis/PassageSessions.vue'
 import PassageTimes from '../analysis/PassageTimes.vue'
+import { rowKey } from '../analysis/rowKey'
 import { whenLabel } from '../analysis/whenLabel'
 import AppIcon from '../components/AppIcon.vue'
 import PageLayout from '../components/PageLayout.vue'
@@ -34,6 +45,7 @@ import { goBack } from '../router/goBack'
 import { useAnalysisStore } from '../stores/analysisStore'
 import { useBookmarkStore } from '../stores/bookmarkStore'
 import { useLibraryStore } from '../stores/libraryStore'
+import { useListenBackStore } from '../stores/listenBackStore'
 import { useStatsStore } from '../stores/statsStore'
 
 /**
@@ -49,6 +61,7 @@ const analysis = useAnalysisStore()
 const library = useLibraryStore()
 const stats = useStatsStore()
 const bookmarks = useBookmarkStore()
+const listenBack = useListenBackStore()
 const form = useFormFactor()
 const phone = computed(() => oneColumn(form.value))
 
@@ -61,9 +74,23 @@ const loading = ref(true)
 const failed = ref('')
 const now = ref(Date.now())
 
-/** Not kept: a passage always opens on its latest practice. Plain, as the worker gets a copy. */
-const filter = shallowRef<PassageFilter>(DEFAULT_PASSAGE_FILTER)
-watch([songId, passageKey], () => (filter.value = DEFAULT_PASSAGE_FILTER), { flush: 'sync' })
+/** Come back to from listening to a time through (milestone 20): all of it is as it was then. */
+const place = shallowRef(listenBack.placeFor(route.fullPath, router.options.history.state.forward))
+/**
+ * Not kept, listening back apart: a passage always opens on its latest practice. Plain, as the
+ * worker gets a copy.
+ */
+const filter = shallowRef<PassageFilter>(place.value?.filter ?? DEFAULT_PASSAGE_FILTER)
+const filtersOpen = ref(place.value?.filtersOpen ?? true)
+watch(
+  [songId, passageKey],
+  () => {
+    filter.value = DEFAULT_PASSAGE_FILTER
+    filtersOpen.value = true
+    place.value = null
+  },
+  { flush: 'sync' },
+)
 
 let asked = 0
 watch(
@@ -175,7 +202,7 @@ function sparkline(values: readonly number[]): string {
 }
 
 // The passage.
-const lens = ref<Lens>('attack')
+const lens = ref<Lens>(place.value?.lens ?? 'attack')
 watch(passage, (p) => {
   if (p !== null && !p.lenses.includes(lens.value)) lens.value = 'attack'
 })
@@ -183,7 +210,7 @@ const lensOptions = computed(() =>
   (passage.value?.lenses ?? []).map((value) => ({ value, label: LENS_INFO[value].label })),
 )
 const info = computed(() => LENS_INFO[lens.value])
-const loudnessView = ref<LoudnessView>('typical')
+const loudnessView = ref<LoudnessView>(place.value?.loudnessView ?? 'typical')
 const LOUDNESS_VIEWS = [
   { value: 'typical', label: 'Typical' },
   { value: 'each', label: 'Each time through' },
@@ -192,7 +219,7 @@ const LOUDNESS_VIEWS = [
 const reading = computed(() =>
   passage.value === null ? [] : howToRead(lens.value, passage.value, !phone.value),
 )
-const more = ref(false)
+const more = ref(place.value?.more ?? false)
 const FIRST: readonly (readonly [OverTimeKind, string])[] = [
   ['line', ''],
   ['best', 'This session, the one before and your best'],
@@ -217,6 +244,31 @@ function pickSession(primaryAt: number): void {
   filter.value = { ...filter.value, primaryAt, tempoPercent: null }
 }
 
+/** Opens a time through in the player. Back there leads here again, with everything as it is now. */
+function listen(time: TimeThrough, listScroll: number): void {
+  const { takeId, pass, startBar } = time
+  const to = router.resolve({
+    name: 'listen',
+    params: { songId: songId.value, takeId, pass, bar: startBar },
+    query: { passage: passageKey.value },
+  }).fullPath
+  listenBack.ask({
+    from: route.fullPath,
+    to,
+    filter: filter.value,
+    lens: lens.value,
+    loudnessView: loudnessView.value,
+    more: more.value,
+    filtersOpen: filtersOpen.value,
+    scroll: scroller.value?.scrollTop ?? 0,
+    lensScroll: lensRow.value?.scrollLeft ?? 0,
+    listScroll,
+    row: rowKey(time),
+  })
+  void router.push(to)
+}
+const scroller = useTemplateRef<HTMLElement>('scroller')
+
 // The width the drawings get.
 const body = useTemplateRef<HTMLElement>('body')
 const width = ref(0)
@@ -240,6 +292,19 @@ function updateLensMore(): void {
   }
 }
 watch([lensRow, width], () => requestAnimationFrame(updateLensMore))
+// Once all of it is drawn: until then there is nothing to scroll to.
+const isDrawn = computed(() => passage.value !== null && width.value > 0)
+watch(
+  isDrawn,
+  async (drawn) => {
+    const was = place.value
+    if (!drawn || was === null) return
+    await nextTick()
+    if (scroller.value !== null) scroller.value.scrollTop = was.scroll
+    if (lensRow.value !== null) lensRow.value.scrollLeft = was.lensScroll
+  },
+  { flush: 'post' },
+)
 const tileWidth = computed(() => (phone.value ? width.value : width.value / 3 - 34))
 const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 34))
 </script>
@@ -273,7 +338,7 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
           data-testid="analysis-lens"
         />
       </template>
-      <div class="scroll">
+      <div ref="scroller" class="scroll" data-testid="analysis-scroll">
         <div
           ref="body"
           class="body"
@@ -374,6 +439,7 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
             />
             <PassageFilters
               :key="passage.key"
+              v-model:open="filtersOpen"
               :report="passage"
               :phone="phone"
               @change="(picked) => (filter = { ...filter, ...picked })"
@@ -409,7 +475,7 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
             <button class="more" data-testid="analysis-more-toggle" @click="more = !more">
               {{ more ? 'Fewer comparisons' : 'More comparisons' }}
             </button>
-            <PassageTimes :report="passage" :phone="phone" />
+            <PassageTimes :report="passage" :phone="phone" :place="place" @listen="listen" />
             <PassageSessions :report="passage" :phone="phone" @pick="pickSession" />
           </template>
         </div>

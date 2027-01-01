@@ -25,6 +25,9 @@ export function passageSessions(
     const measured = new Map((analysis?.loops ?? []).map((l) => [`${l.pass}:${l.startBar}`, l]))
     const loops = (analysis?.times ?? []).map(({ pass, startBar, at, result }): SessionLoop => ({
       at: take.startedAt + at / UNITS_PER_MS,
+      takeId: take.id,
+      pass,
+      startBar,
       tempoPercent: take.tempoPercent,
       result,
       loop: measured.get(`${pass}:${startBar}`) ?? null,

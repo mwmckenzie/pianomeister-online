@@ -18,6 +18,9 @@ function session(day: number, tempi: Record<number, readonly [number, number?]>)
     loops: Object.entries(tempi).flatMap(([tempo, [measured, short = 0]]) =>
       Array.from({ length: measured + short }, (_, i) => ({
         at,
+        takeId: 'take',
+        pass: i,
+        startBar: 1,
         tempoPercent: Number(tempo),
         result: i < measured ? ('measured' as const) : ('below' as const),
         loop: i < measured ? LOOP : null,

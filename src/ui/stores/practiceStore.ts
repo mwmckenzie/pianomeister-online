@@ -11,6 +11,7 @@ import type { PracticeConfig } from '@/core/practice/PracticeConfig'
 import type { PracticeField } from '@/core/practice/PracticeField'
 import type { NowPlayingInfo } from '@/core/practice/NowPlayingInfo'
 import { nowPlaying } from '@/core/practice/nowPlaying'
+import { PLAIN_CONFIG } from '@/core/practice/PLAIN_CONFIG'
 import { fullSongConfig } from '@/core/practice/practiceDefaults'
 import type { LoopRange } from '@/core/transport/LoopRange'
 import type { PreRollMode } from '@/core/transport/PreRollMode'
@@ -63,6 +64,12 @@ export const usePracticeStore = defineStore('practice', () => {
   /** Full song's session state. */
   const fullLoop = shallowRef<LoopRange | null>(null)
   const fullTempo = ref(100)
+  /**
+   * Listening back (milestone 20): a setup of its own over the one above, which stays as it is
+   * under it. Nothing in it reaches a bookmark or the settings, and it goes when listening ends.
+   */
+  const apart = shallowRef<PracticeConfig | null>(null)
+  const isApart = computed(() => apart.value !== null)
   /** Bumped by every committed loop change: the playhead goes to the loop start. */
   const loopJump = ref(0)
   /** Bumped by every load (the same entry again included): the next Play is a start. */
@@ -79,12 +86,14 @@ export const usePracticeStore = defineStore('practice', () => {
 
   /** What the loaded entry saved: the bookmark's setup (clamped), or Full song's. */
   const saved = computed((): PracticeConfig => {
+    if (isApart.value) return PLAIN_CONFIG
     const b = bookmark.value
     if (b === null) return fullSongConfig(settings.settings)
     return { ...b.config, loop: clampRange(b.config.loop, bars.value.first, bars.value.last) }
   })
 
   const current = computed((): PracticeConfig => {
+    if (apart.value !== null) return apart.value
     const b = bookmark.value
     if (b === null) {
       return {
@@ -114,7 +123,7 @@ export const usePracticeStore = defineStore('practice', () => {
    * shows while there are any (brief decision 69).
    */
   const changed = computed((): readonly PracticeField[] =>
-    diffFromBookmark(saved.value, current.value),
+    isApart.value ? [] : diffFromBookmark(saved.value, current.value),
   )
 
   /**
@@ -123,7 +132,7 @@ export const usePracticeStore = defineStore('practice', () => {
    * last loaded entry stays as it is.
    */
   const now = computed((): NowPlayingInfo | null =>
-    songId.value === null
+    songId.value === null || isApart.value
       ? null
       : nowPlaying(
           songId.value,
@@ -205,45 +214,68 @@ export const usePracticeStore = defineStore('practice', () => {
     temporary.value = {}
   }
 
+  function startApart(): void {
+    apart.value = PLAIN_CONFIG
+  }
+
+  function endApart(): void {
+    apart.value = null
+  }
+
+  /** Changes the setup of its own; false if there is none. */
+  function changeApart(change: Partial<PracticeConfig>): boolean {
+    if (apart.value === null) return false
+    apart.value = { ...apart.value, ...change }
+    return true
+  }
+
   function patch(change: Temporary): void {
     temporary.value = { ...temporary.value, ...change }
   }
 
   /** A committed loop change (not each step of a drag): on or changed jumps, off doesn't. */
   function setLoop(loop: LoopRange | null): void {
-    if (bookmark.value === null) fullLoop.value = loop
-    else patch({ loop })
+    if (!changeApart({ loop })) {
+      if (bookmark.value === null) fullLoop.value = loop
+      else patch({ loop })
+    }
     if (loop !== null) loopJump.value++
   }
 
   function setTempo(tempoPercent: number): void {
+    if (changeApart({ tempoPercent })) return
     if (bookmark.value === null) fullTempo.value = tempoPercent
     else patch({ tempoPercent })
   }
 
   function setHandAudio(hand: 'right' | 'left', mode: HandAudio): void {
+    if (changeApart({ handAudio: { ...current.value.handAudio, [hand]: mode } })) return
     if (bookmark.value === null)
       settings.set(hand === 'right' ? 'audio.rightAudio' : 'audio.leftAudio', mode)
     else patch(hand === 'right' ? { right: mode } : { left: mode })
   }
 
   function setPreRollBeats(beats: number): void {
+    if (changeApart({ preRollBeats: beats })) return
     if (bookmark.value === null) settings.set('practice.preRollBeats', beats)
     else patch({ preRollBeats: beats })
   }
 
   function setPreRollMode(mode: PreRollMode): void {
+    if (changeApart({ preRollMode: mode })) return
     if (bookmark.value === null) settings.set('practice.preRollMode', mode)
     else patch({ preRollMode: mode })
   }
 
   function setMetronomeMode(mode: MetronomeMode): void {
+    if (changeApart({ metronomeMode: mode })) return
     if (bookmark.value === null) settings.set('audio.metronomeMode', mode)
     else patch({ metronomeMode: mode })
   }
 
   /** Drops one temporary change: back to the bookmark's saved value. */
   function revertField(field: PracticeField): void {
+    if (isApart.value) return
     const keys: Record<PracticeField, keyof Temporary> = {
       loop: 'loop',
       tempoPercent: 'tempoPercent',
@@ -274,6 +306,7 @@ export const usePracticeStore = defineStore('practice', () => {
    * (loop off, 100%). A loop that changes jumps to its start, like any committed loop change.
    */
   function backToLoaded(): void {
+    if (isApart.value) return
     const loopBefore = current.value.loop
     if (bookmark.value === null) {
       fullLoop.value = null
@@ -296,6 +329,9 @@ export const usePracticeStore = defineStore('practice', () => {
     changed,
     now,
     isTemporary,
+    isApart,
+    startApart,
+    endApart,
     load,
     snapshot,
     restore,
