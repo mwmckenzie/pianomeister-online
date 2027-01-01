@@ -10,6 +10,9 @@ import { KEY_SETTLE_MS } from '../input/KEY_SETTLE_MS'
  * new range at once (`pending`); the range applies, turning the loop on and jumping to its start,
  * once nudging pauses for KEY_SETTLE_MS, so a run of nudges is one jump. With the loop off,
  * nudges start from the last range.
+ *
+ * A command that uses the loop meanwhile decides at once: `settle` applies the nudge (Save, Play,
+ * leaving the player), `cancel` drops it (issue #76). None leaves it waiting.
  */
 export function useLoopNudge(options: {
   /** The loop that's on, else the range the loop button turns on. */
@@ -20,12 +23,15 @@ export function useLoopNudge(options: {
 }): {
   readonly pending: Readonly<ShallowRef<LoopRange | null>>
   nudge: (edge: 'start' | 'end', bars: number) => void
+  settle: () => void
   cancel: () => void
 } {
   const pending = shallowRef<LoopRange | null>(null)
   let timer: ReturnType<typeof setTimeout> | undefined
 
+  /** Applies what's waiting now. */
   function settle(): void {
+    clearTimeout(timer)
     timer = undefined
     const range = pending.value
     pending.value = null
@@ -53,6 +59,7 @@ export function useLoopNudge(options: {
     pending.value = null
   }
 
-  onBeforeUnmount(() => clearTimeout(timer))
-  return { pending, nudge, cancel }
+  // Shown as the loop, so it's the loop on coming back.
+  onBeforeUnmount(settle)
+  return { pending, nudge, settle, cancel }
 }

@@ -66,6 +66,8 @@ export const SONG_IDS = {
   minuet: '3e7aa35de192757a7eed2c5ad2e6bbaa7d5a78da774d87cebe92cdc4d233da9a',
   canon: 'a4988dba91c83291e4016da87d19c03bd4ecf0087a186605d8615dd2e241bbb7',
   invention: '07238719180171f76283756405ee43a0319226e869283bf29affb9e4c360e6f8',
+  /** One with a long title. */
+  allegretto: '48925c16bb33a6e5ace454360e106f686c1d809be76e36a95640165af87eb838',
 } as const
 
 /** Rows to write straight into IndexedDB (test-only: the app never seeds data). */

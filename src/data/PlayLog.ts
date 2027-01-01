@@ -23,11 +23,18 @@ export class PlayLog {
     ])
   }
 
-  /** A take again, with a note that arrived after its record was written. */
+  /**
+   * A take again, with a note that arrived after its record was written. What was found in it
+   * without that note goes, so that it's known to need counting again.
+   */
   async writeTakes(takes: readonly Take[]): Promise<void> {
+    const { db } = this
     await writeAtOnce(
-      this.db,
-      takes.map((take) => ({ table: this.db.takes, put: take })),
+      db,
+      takes.flatMap((take) => [
+        { table: db.takes, put: take },
+        { table: db.takeAnalyses, delete: take.id },
+      ]),
     )
   }
 

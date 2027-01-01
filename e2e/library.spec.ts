@@ -51,6 +51,41 @@ test('@library @smoke uploads a MIDI file, and reports duplicates and rejected f
   expect(errors).toEqual([])
 })
 
+for (const [how, song] of [
+  ['clicked', 'Canon in D'],
+  // The one under the player's own.
+  ['reached with the arrow keys', 'Minuet in G, BWV Anh. 116'],
+] as const) {
+  test(`@library a song ${how} while the Library still loads stays selected`, async ({ page }) => {
+    await page.goto('./#/')
+    await expect(page.getByTestId('hud-title')).toHaveText('Minuet in G')
+    // The moment the songs are listed, with the rest still to be read: no luck in it.
+    await page.evaluate((click) => {
+      const rows = () => [...document.querySelectorAll<HTMLElement>('[data-testid="song-row"]')]
+      const seen = new MutationObserver(() => {
+        const canon = rows().find((r) => r.textContent?.includes('Canon in D'))
+        if (canon === undefined) return
+        seen.disconnect()
+        if (click) canon.click()
+        else
+          window.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown' }),
+          )
+        const done = document.querySelector<HTMLButtonElement>('[data-testid="upload"]')?.disabled
+        document.documentElement.dataset.chosenWhile = done === true ? 'loading' : 'loaded'
+      })
+      seen.observe(document.body, { childList: true, subtree: true })
+    }, how === 'clicked')
+    await page.getByTestId('menu-library').click()
+    // Everything is in once Upload can be used.
+    await expect(page.getByTestId('upload')).toBeEnabled()
+    await expect(page.locator('html')).toHaveAttribute('data-chosen-while', 'loading')
+    await expect(
+      page.locator('[data-testid="song-row"][aria-selected="true"]').getByTestId('song-title'),
+    ).toHaveText(song)
+  })
+}
+
 test('@library uploads files dropped anywhere on the page, with a drop overlay', async ({
   page,
 }) => {

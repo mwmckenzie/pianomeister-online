@@ -115,6 +115,11 @@ const songOptions = computed(() => {
   ]
 })
 
+/** The chosen song's whole title, for when the select cuts it. */
+const shownSong = computed(
+  () => songOptions.value.find((o) => o.value === songFilter.value)?.label ?? 'Song',
+)
+
 const records = computed(() =>
   songFilter.value === ALL
     ? stats.records
@@ -387,7 +392,8 @@ function close(): void {
         <SelectField
           v-model="songFilter"
           :options="songOptions"
-          label="Song"
+          :label="`Song: ${shownSong}`"
+          :title="shownSong"
           data-testid="stats-song"
         />
         <AppButton
@@ -722,5 +728,37 @@ function close(): void {
 
 :root[data-columns='one'] .stats-page :deep(.page-actions .segment) {
   padding: 0 10px;
+}
+
+/*
+ * A phone upright: the range on a row of its own, then the song with "Practice analysis" beside it.
+ * Always two rows, so nothing below moves when a song has the button and the next has not (#81).
+ */
+:root[data-form='phone-portrait'] .stats-page :deep(.page-actions) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:root[data-form='phone-portrait'] .stats-page :deep(.page-actions .segmented) {
+  flex-wrap: nowrap;
+  grid-column: 1 / -1;
+}
+
+:root[data-form='phone-portrait'] .stats-page :deep(.page-actions .segment) {
+  flex: 1;
+}
+
+:root[data-form='phone-portrait'] .stats-page :deep(.page-actions .select-trigger:last-child) {
+  grid-column: 1 / -1;
+}
+
+:root[data-form='phone-portrait'] .stats-page :deep(.page-actions .select-trigger > span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-form='phone-portrait'] .stats-page :deep(.page-actions .select-trigger > svg) {
+  flex-shrink: 0;
 }
 </style>
