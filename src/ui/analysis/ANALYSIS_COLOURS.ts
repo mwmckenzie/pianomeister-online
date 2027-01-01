@@ -12,6 +12,8 @@ export const ANALYSIS_COLOURS = {
   outline: '#59637a',
   faint: '#333c50',
   earlier: '#a7b0c6',
+  /** A release within what counts as in time. */
+  inTime: '#9aa5bd',
   /** Presses that belong to no hand in particular. */
   press: '#dfe4ee',
   /** The hands on Loudness, clear of early and late (Matt, round 8). */

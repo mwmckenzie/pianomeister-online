@@ -1,3 +1,4 @@
+import { DEFAULT_PASSAGE_FILTER } from './DEFAULT_PASSAGE_FILTER'
 import { ENOUGH } from './ENOUGH'
 import { measureGroup } from './measureGroup'
 import { measureLoop } from './measureLoop'
@@ -29,7 +30,12 @@ export function reportSong(input: ReportInput): SongReport {
     const passage = passageOfTake(own[0] as PassageTake)
     if (key === input.passage) {
       opened = {
-        ...reportPassage(key, passage, sessions, song, rules, holdLimitMs, input.handsKnown),
+        ...reportPassage(key, passage, sessions, input.filter ?? DEFAULT_PASSAGE_FILTER, {
+          song,
+          rules,
+          holdLimitMs,
+          handsKnown: input.handsKnown,
+        }),
         bookmarkId: own[own.length - 1]?.bookmarkId ?? null,
       }
     }

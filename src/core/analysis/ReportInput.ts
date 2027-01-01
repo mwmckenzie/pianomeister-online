@@ -1,5 +1,6 @@
 import type { AnalysisRules } from './AnalysisRules'
 import type { AnalysisSong } from './AnalysisSong'
+import type { PassageFilter } from './PassageFilter'
 import type { PassageTake } from './PassageTake'
 import type { TakeAnalysis } from './TakeAnalysis'
 
@@ -17,4 +18,6 @@ export interface ReportInput {
   readonly holdLimitMs: number
   /** The passage opened, by its key; null for the song's list alone. */
   readonly passage: string | null
+  /** What its page shows; what it opens on, if left out. */
+  readonly filter?: PassageFilter
 }

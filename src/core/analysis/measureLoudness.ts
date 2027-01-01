@@ -6,25 +6,23 @@ import type { LoopAnalysis } from './LoopAnalysis'
 import type { LoudnessBars } from './LoudnessBars'
 import { quantile } from './quantile'
 
-/** Each bar's loudness: over all the loops, and in each of those drawn. */
+/** Times through with their bars' figures, which say where there's enough to go by. */
+interface Side {
+  readonly loops: readonly LoopAnalysis[]
+  readonly bars: readonly BarFigures[]
+}
+
+/** The loudness of each bar, part by part: the primary session's, and beside it the comparison's. */
 export function measureLoudness(
-  loops: readonly LoopAnalysis[],
+  primary: Side,
+  before: Side,
+  /** Those drawn one by one. */
   drawn: readonly LoopAnalysis[],
-  /** Those of the last session. */
-  recent: ReadonlySet<LoopAnalysis>,
   song: AnalysisSong,
   practised: PractisedHands,
-  handsKnown: boolean,
-  figures: readonly BarFigures[],
+  parts: LoudnessBars['parts'],
 ): LoudnessBars {
   const noteAt = (index: number) => song.notes[index] as AnalysisNote
-  const played = new Set(loops.flatMap((l) => l.notes.map((n) => noteAt(n).hand)))
-  const parts: readonly (Hand | null)[] =
-    practised !== 'both'
-      ? [practised]
-      : handsKnown
-        ? (['right', 'left'] as const).filter((hand) => played.has(hand))
-        : [null]
   const byBar = (of: readonly LoopAnalysis[], part: Hand | null) => {
     const bars = new Map<number, number[]>()
     for (const loop of of) {
@@ -38,15 +36,15 @@ export function measureLoudness(
     }
     return [...bars].sort((a, b) => a[0] - b[0])
   }
-  // Practising one hand, a bar's figures are that hand's.
-  const isEnough = (bar: number, part: Hand | null) =>
-    figures.find((f) => f.bar === bar && f.hand === (practised === 'both' ? part : null))?.enough
-
-  return {
-    parts,
-    typical: parts.flatMap((part) =>
+  const typical = ({ loops, bars }: Side) =>
+    parts.flatMap((part) =>
       byBar(loops, part)
-        .filter(([bar]) => isEnough(bar, part))
+        // Practising one hand, a bar's figures are that hand's.
+        .filter(
+          ([bar]) =>
+            bars.find((f) => f.bar === bar && f.hand === (practised === 'both' ? part : null))
+              ?.enough,
+        )
         .map(([bar, values]) => ({
           part,
           bar,
@@ -54,11 +52,16 @@ export function measureLoudness(
           middle: quantile(values, 0.5),
           high: quantile(values, 0.75),
         })),
-    ),
+    )
+  const own = new Set(primary.loops)
+  return {
+    parts,
+    typical: typical(primary),
+    before: typical(before).map(({ part, bar, middle }) => ({ part, bar, middle })),
     loops: drawn.flatMap((loop) =>
       parts.map((part) => ({
         part,
-        recent: recent.has(loop),
+        primary: own.has(loop),
         bars: byBar([loop], part).map(([bar, values]) => ({ bar, middle: quantile(values, 0.5) })),
       })),
     ),

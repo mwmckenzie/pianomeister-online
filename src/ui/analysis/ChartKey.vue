@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import type { KeyItem, KeyShape } from './KeyItem'
 
-/** A chart's key, always in sight: every mark and colour in words, then which way is better. */
-defineProps<{ readonly items: readonly KeyItem[]; readonly better?: string | undefined }>()
+/** A chart's key, always in sight: every mark and colour in words, then how to read them. */
+defineProps<{
+  readonly items: readonly KeyItem[]
+  readonly note?: string | undefined
+  /** The longest the note gets: its room is always there. */
+  readonly longest?: string | undefined
+}>()
 
 const wide = ({ form }: KeyShape) => ['line', 'dash', 'bar', 'middle', 'note'].includes(form)
 const width = (shape: KeyShape) => (wide(shape) ? 18 : 11)
@@ -83,7 +88,9 @@ const total = (shapes: readonly KeyShape[]) => shapes.reduce((n, s) => n + width
       </svg>
       {{ item.text }}
     </span>
-    <em v-if="better">{{ better }}</em>
+    <em v-if="note" :data-longest="longest"
+      ><span>{{ note }}</span></em
+    >
   </p>
 </template>
 
@@ -109,8 +116,20 @@ svg {
 .limit {
   stroke: rgb(255 255 255 / 50%);
 }
+/* A line of its own, quieter. Its longest text lies under it, unseen, so nothing below moves. */
 em {
-  color: var(--text-2);
+  display: grid;
+  color: var(--text-4);
+  font-size: 11.5px;
   font-style: normal;
+  line-height: 1.6;
+}
+em > span,
+em[data-longest]::after {
+  grid-area: 1 / 1;
+}
+em[data-longest]::after {
+  visibility: hidden;
+  content: attr(data-longest) / '';
 }
 </style>

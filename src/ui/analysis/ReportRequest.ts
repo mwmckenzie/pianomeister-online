@@ -1,4 +1,5 @@
 import type { AnalysisRules } from '@/core/analysis/AnalysisRules'
+import type { PassageFilter } from '@/core/analysis/PassageFilter'
 import type { PassageTake } from '@/core/analysis/PassageTake'
 import type { TakeAnalysis } from '@/core/analysis/TakeAnalysis'
 import type { Song } from '@/core/song/Song'
@@ -19,4 +20,5 @@ export interface ReportRequest {
   readonly gapMs: number
   readonly holdLimitMs: number
   readonly passage: string | null
+  readonly filter: PassageFilter
 }

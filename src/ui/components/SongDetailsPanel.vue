@@ -12,8 +12,8 @@ import type { MeterOverride } from '@/core/timing/MeterOverride'
 import { summariseMeter } from '@/core/timing/summariseMeter'
 import type { OpenedSong } from '@/data/OpenedSong'
 
+import { useHasAnalysis } from '../analysis/useHasAnalysis'
 import { formatTime } from '../format/formatTime'
-import { useAnalysisStore } from '../stores/analysisStore'
 import { useLibraryStore } from '../stores/libraryStore'
 import { useProfileStore } from '../stores/profileStore'
 import { useStatsStore } from '../stores/statsStore'
@@ -46,10 +46,9 @@ const sourceRows = computed(() =>
  * only then is there an analysis to open. Asked again when an import changes the library.
  */
 const stats = useStatsStore()
-const analysis = useAnalysisStore()
+const measured = useHasAnalysis(() => props.songId)
 const profiles = useProfileStore()
 const takes = ref(0)
-const measured = ref(false)
 let asked = 0
 watch(
   [() => props.songId, () => profiles.activeId, () => store.entries],
@@ -57,16 +56,13 @@ watch(
     const ask = ++asked
     if (songId !== songBefore || profile !== profileBefore) {
       takes.value = 0
-      measured.value = false
     }
     try {
       const count = await stats.countTakes(songId)
       if (ask !== asked) return
       takes.value = count
-      const found = count > 0 && (await analysis.hasMeasured(songId))
-      if (ask === asked) measured.value = found
     } catch (e) {
-      console.error("[library] Couldn't look for the song's analysis:", e)
+      console.error("[library] Couldn't count the song's takes:", e)
     }
   },
   { immediate: true },

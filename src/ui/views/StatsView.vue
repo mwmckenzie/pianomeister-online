@@ -27,6 +27,7 @@ import { topPractice } from '@/core/insights/topPractice'
 import { weekStartKey } from '@/core/insights/weekStartKey'
 import { formatPracticeTime } from '@/core/stats/formatPracticeTime'
 
+import { useHasAnalysis } from '../analysis/useHasAnalysis'
 import AppButton from '../components/AppButton.vue'
 import AppPopover from '../components/AppPopover.vue'
 import { useFormFactor } from '../layout/useFormFactor'
@@ -93,6 +94,7 @@ const ALL = '__all__'
 const range = ref<StatsRange>('30d')
 const songFilter = ref<string>(ALL)
 const tempoPassageKey = ref<string>('')
+const hasAnalysis = useHasAnalysis(() => (songFilter.value === ALL ? null : songFilter.value))
 
 onMounted(() => {
   void bookmarks.refresh()
@@ -389,7 +391,7 @@ function close(): void {
           data-testid="stats-song"
         />
         <AppButton
-          v-if="songFilter !== ALL"
+          v-if="hasAnalysis"
           data-testid="stats-analysis"
           @click="router.push({ name: 'analysis', params: { songId: songFilter } })"
         >

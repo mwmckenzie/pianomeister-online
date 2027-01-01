@@ -125,6 +125,13 @@ describe('Bookmarks and PlayLog', () => {
     await log.write({ record, session }, [take])
     expect(await new Takes(db).countForSong('default', 'song')).toBe(1)
     expect(await new Takes(db).countForSong('default', 'another')).toBe(0)
+    await db.takes.bulkPut([
+      makeTake({ id: 'r2' }),
+      makeTake({ id: 'r3', songId: 'another' }),
+      makeTake({ id: 'r4', songId: 'theirs', profileId: 'defaulu' }),
+    ])
+    expect(await new Takes(db).songIds('default')).toEqual(['another', 'song'])
+    await db.takes.bulkDelete(['r2', 'r3', 'r4'])
     expect((await db.takes.get('r1'))?.input).toEqual(take.input)
     await log.write({ record: { ...record, playedMs: 40 }, session: { ...session, endedAt: 40 } })
     await log.write({

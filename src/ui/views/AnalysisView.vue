@@ -2,43 +2,44 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { DEFAULT_PASSAGE_FILTER } from '@/core/analysis/DEFAULT_PASSAGE_FILTER'
 import type { Lens } from '@/core/analysis/Lens'
+import type { PassageFilter } from '@/core/analysis/PassageFilter'
 import type { PassageSummary } from '@/core/analysis/PassageSummary'
 import type { SongReport } from '@/core/analysis/SongReport'
 import { oneColumn } from '@/core/layout/formFactorOf'
 
-import { timeThroughText } from '@/core/analysis/timeThroughText'
 import { barsLabel } from '@/core/analysis/barsLabel'
 import { bookmarkInBrackets } from '@/core/analysis/bookmarkInBrackets'
 import { handsLabel } from '@/core/analysis/handsLabel'
 import { howToRead } from '../analysis/howToRead'
 import { inPhrases } from '../analysis/inPhrases'
-import { jumpsText } from '../analysis/jumpsText'
-import { sessionsKey } from '../analysis/sessionsKey'
-import ChartKey from '../analysis/ChartKey.vue'
-import { leftOut } from '../analysis/leftOut'
-import { lensMeasures } from '../analysis/lensMeasures'
 import type { LoudnessView } from '../analysis/LoudnessView'
 import { LENS_INFO } from '../analysis/LENS_INFO'
-import { measureText } from '../analysis/measureText'
 import type { OverTimeKind } from '../analysis/OverTimeKind'
 import OverTimeView from '../analysis/OverTimeView.vue'
 import PassageBars from '../analysis/PassageBars.vue'
-import { sessionName } from '../analysis/sessionName'
+import PassageFigures from '../analysis/PassageFigures.vue'
+import PassageFilters from '../analysis/PassageFilters.vue'
+import PassageSessions from '../analysis/PassageSessions.vue'
+import PassageTimes from '../analysis/PassageTimes.vue'
 import { whenLabel } from '../analysis/whenLabel'
 import AppIcon from '../components/AppIcon.vue'
 import PageLayout from '../components/PageLayout.vue'
 import RoutePage from '../components/RoutePage.vue'
 import SegmentedControl from '../components/SegmentedControl.vue'
+import SelectField from '../components/SelectField.vue'
 import { useFormFactor } from '../layout/useFormFactor'
 import { goBack } from '../router/goBack'
 import { useAnalysisStore } from '../stores/analysisStore'
 import { useBookmarkStore } from '../stores/bookmarkStore'
 import { useLibraryStore } from '../stores/libraryStore'
+import { useStatsStore } from '../stores/statsStore'
 
 /**
  * The practice analysis (`#/analysis/⟨song⟩`, milestone 18): a song's passages, most recently
- * practised first, and one passage's bars, notes and views over time (`?passage=⟨key⟩`). Every
+ * practised first, and one passage's bars, notes and views over time (`?passage=⟨key⟩`), of the
+ * session, tempo and comparison picked under its chart (milestone 19). Every
  * figure comes from the analysis worker; this page only draws them. Reached from the song's
  * details, Stats and the player's menu, never pushed.
  */
@@ -46,6 +47,7 @@ const route = useRoute()
 const router = useRouter()
 const analysis = useAnalysisStore()
 const library = useLibraryStore()
+const stats = useStatsStore()
 const bookmarks = useBookmarkStore()
 const form = useFormFactor()
 const phone = computed(() => oneColumn(form.value))
@@ -59,16 +61,20 @@ const loading = ref(true)
 const failed = ref('')
 const now = ref(Date.now())
 
+/** Not kept: a passage always opens on its latest practice. Plain, as the worker gets a copy. */
+const filter = shallowRef<PassageFilter>(DEFAULT_PASSAGE_FILTER)
+watch([songId, passageKey], () => (filter.value = DEFAULT_PASSAGE_FILTER), { flush: 'sync' })
+
 let asked = 0
 watch(
-  [songId, passageKey],
-  async ([id, key], [before]) => {
+  [songId, passageKey, filter],
+  async ([id, key, by], [before]) => {
     const ask = ++asked
     if (id !== before) report.value = null
     loading.value = true
     failed.value = ''
     try {
-      const found = await analysis.report(id, key)
+      const found = await analysis.report(id, key, by)
       if (ask !== asked) return
       report.value = found
       now.value = Date.now()
@@ -91,6 +97,33 @@ onMounted(() => {
 const songTitle = computed(
   () => library.entries.find((e) => e.songId === songId.value)?.title ?? 'This song',
 )
+/**
+ * The songs to choose from, as in Stats, but only those with something measured. Each is asked of
+ * the analysis, once this song's own is done: play records from before milestone 18 don't say.
+ */
+const songOptions = computed(() =>
+  library.entries
+    .filter((e) => stats.hasMeasured(e.songId))
+    .map((e) => ({ value: e.songId, label: e.title }))
+    .sort((a, b) => a.label.localeCompare(b.label)),
+)
+let isOpen = true
+onBeforeUnmount(() => (isOpen = false))
+async function findMeasured(): Promise<void> {
+  for (const id of await analysis.songsWithTakes()) {
+    if (!isOpen) return
+    try {
+      await analysis.measure(id)
+    } catch (e) {
+      console.error("[analysis] Couldn't tell whether a song was measured:", e)
+    }
+  }
+}
+watch(loading, () => void findMeasured(), { once: true })
+/** In place of the song before, so that × still leads to where the page was opened from. */
+function openSong(id: string): void {
+  if (id !== songId.value) void router.replace({ name: 'analysis', params: { songId: id } })
+}
 /** Nothing of what was asked for is here yet: not the same as nothing recorded. */
 const waiting = computed(
   () =>
@@ -150,100 +183,39 @@ const lensOptions = computed(() =>
   (passage.value?.lenses ?? []).map((value) => ({ value, label: LENS_INFO[value].label })),
 )
 const info = computed(() => LENS_INFO[lens.value])
-/** The last session that counts, whose figures the headline has. */
-const headed = computed(() => {
-  const p = passage.value
-  return p === null || p.compare.last === null ? null : (p.sessions[p.compare.last] ?? null)
-})
-const headline = computed(() => {
-  const p = passage.value
-  const last = headed.value
-  if (p === null || last === null) return []
-  return lensMeasures(lens.value, p).flatMap(({ key, name }) => {
-    const value = last.values[key]
-    if (value === null) return []
-    return [{ key, name, value: measureText(value, info.value.unit, info.value.sign) }]
-  })
-})
-const headedBy = computed(() => {
-  const p = passage.value
-  const last = headed.value
-  if (p === null || last === null || headline.value.length === 0) return null
-  return `Figures of ${sessionName(last.at, p.sessions)}, at ${Math.round(last.tempoPercent)}%.`
-})
 const loudnessView = ref<LoudnessView>('typical')
 const LOUDNESS_VIEWS = [
   { value: 'typical', label: 'Typical' },
-  { value: 'every', label: 'Every press' },
   { value: 'each', label: 'Each time through' },
+  { value: 'every', label: 'Every press' },
 ] as const
 const reading = computed(() =>
-  passage.value === null
-    ? []
-    : howToRead(lens.value, passage.value, loudnessView.value, !phone.value),
+  passage.value === null ? [] : howToRead(lens.value, passage.value, !phone.value),
 )
-const notCompared = computed(() => (passage.value === null ? null : leftOut(passage.value)))
-const sessionsWithLoops = computed(() => passage.value?.sessions.filter((s) => s.kept > 0) ?? [])
-const fewSessions = computed(() => sessionsWithLoops.value.length < 2)
-const loopWord = computed(() => (passage.value?.phrases ? 'phrases' : 'loops'))
 const more = ref(false)
 const FIRST: readonly (readonly [OverTimeKind, string])[] = [
   ['line', ''],
-  ['best', 'Last session, the one before and your best'],
+  ['best', 'This session, the one before and your best'],
   ['holds', 'The tempo it holds at, by attack spread'],
 ]
 const lineTitle = computed(() => {
   // "Pedal changes a loop", but not "… a loop loop by loop".
   const name = info.value.name.replace(/ a loop$/, '')
   const capital = name.charAt(0).toUpperCase() + name.slice(1)
-  const p = passage.value
-  const measures = p === null ? [] : lensMeasures(lens.value, p)
-  const sessions = p?.sessions.filter((s) => measures.some((m) => s.values[m.key] !== null))
-  const by = (sessions?.length ?? 0) < 3 ? 'loop by loop' : 'over time'
-  return inPhrases(`${capital} ${by}`, p?.phrases ?? false)
+  return inPhrases(`${capital} loop by loop`, passage.value?.phrases ?? false)
 })
 const MORE = computed((): readonly (readonly [OverTimeKind, string])[] => [
-  [
-    'period',
-    passage.value?.periods?.kind === 'month'
-      ? 'Attack, this month against the one before'
-      : 'Attack, one session against the other',
-  ],
+  ['period', 'Attack, this session against the earlier ones'],
   ['pernote', 'Attack note by note, then and now'],
   ['holdline', 'The tempo it holds at over time, by attack spread'],
   ['below', inPhrases('Loops measured and not', passage.value?.phrases ?? false)],
   ['small', 'Every measure over time'],
 ])
 
-const DAY_TIME = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-})
-const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
-/** The last session's times through, the newest first. */
-const lastTimes = computed(() =>
-  [...(passage.value?.sessions.at(-1)?.cells ?? [])]
-    .reverse()
-    .slice(0, 12)
-    .map((cell) => ({ ...cell, text: timeThroughText(cell) })),
-)
-function countsOf(s: { kept: number; below: number; unclear: number }): string {
-  const parts = [`${s.kept} measured`]
-  if (s.below > 0) parts.push(`${s.below} too short`)
-  if (s.unclear > 0) parts.push(`${s.unclear} not lined up`)
-  return parts.join(', ')
+/** Its tempo and the time range as in the filters: its own most measured one, and the same range. */
+function pickSession(primaryAt: number): void {
+  filter.value = { ...filter.value, primaryAt, tempoPercent: null }
 }
-const recentSessions = computed(() => [...(passage.value?.sessions ?? [])].reverse().slice(0, 8))
-const squares = computed(() =>
-  sessionsKey(
-    recentSessions.value.flatMap((s) => s.cells),
-    passage.value?.phrases ?? false,
-  ),
-)
-const cellOpacity = (spread: number | null) =>
-  spread === null ? 0.4 : Math.max(0.25, 1.1 - spread / 90)
 
 // The width the drawings get.
 const body = useTemplateRef<HTMLElement>('body')
@@ -281,6 +253,16 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
       @close="close"
     >
       <template #actions>
+        <SelectField
+          v-if="passageKey === null"
+          :model-value="songId"
+          :options="songOptions"
+          :placeholder="songTitle"
+          :disabled="songOptions.length === 0"
+          label="Song"
+          data-testid="analysis-song"
+          @update:model-value="openSong"
+        />
         <span v-if="passage && !phone && handsShown" class="sub">{{ handsShown }}</span>
         <span class="grow" />
         <SegmentedControl
@@ -292,7 +274,13 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
         />
       </template>
       <div class="scroll">
-        <div ref="body" class="body" :class="{ phone }">
+        <div
+          ref="body"
+          class="body"
+          :class="{ phone }"
+          data-testid="analysis-body"
+          :data-loading="loading"
+        >
           <p v-if="waiting" class="lead" data-testid="analysis-loading">
             Working out your practice…
           </p>
@@ -368,38 +356,7 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
                 data-testid="analysis-lens"
               />
             </div>
-            <div class="head">
-              <p v-if="headline.length > 0" class="figures" data-testid="analysis-headline">
-                <span v-for="h in headline" :key="h.key">
-                  <b>{{ h.value }}</b>
-                  {{
-                    lens === 'attack'
-                      ? 'Against the song: how close you were to the set tempo. Lower is better.'
-                      : h.name
-                  }}
-                </span>
-              </p>
-              <p v-if="headedBy || notCompared" class="cap">
-                <span v-if="headedBy" data-testid="headline-when">{{ headedBy }}</span>
-                {{ ' ' }}
-                <span v-if="notCompared" data-testid="analysis-left-out">{{ notCompared }}</span>
-              </p>
-              <p
-                v-if="lens === 'attack' && headed?.cause?.kind === 'pace'"
-                class="cap"
-                data-testid="mostly-pace"
-              >
-                Mostly pace: you played faster or slower than the tempo you set.
-                <button class="link" @click="lens = 'tempo'">See Tempo.</button>
-              </p>
-              <p
-                v-else-if="lens === 'attack' && headed?.cause?.kind === 'jumps'"
-                class="cap"
-                data-testid="mostly-jumps"
-              >
-                {{ jumpsText(headed.cause) }}
-              </p>
-            </div>
+            <PassageFigures :report="passage" :lens="lens" :phone="phone" @tempo="lens = 'tempo'" />
             <SegmentedControl
               v-if="lens === 'loudness'"
               v-model="loudnessView"
@@ -415,15 +372,17 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
               :width="width"
               :phone="phone"
             />
+            <PassageFilters
+              :key="passage.key"
+              :report="passage"
+              :phone="phone"
+              @change="(picked) => (filter = { ...filter, ...picked })"
+            />
             <section class="reading" data-testid="how-to-read">
               <h2 class="section-caps">How to read this</h2>
               <p v-for="text in reading" :key="text">{{ text }}</p>
             </section>
-            <p v-if="fewSessions" class="note" data-testid="analysis-few">
-              Only {{ passage.kept }} {{ loopWord }} so far. Comparisons appear from the second
-              session, lines over time from the third.
-            </p>
-            <div v-if="!fewSessions" class="tiles">
+            <div class="tiles">
               <section v-for="[kind, name] in FIRST" :key="kind">
                 <h2 class="section-caps">{{ kind === 'line' ? lineTitle : name }}</h2>
                 <OverTimeView
@@ -435,7 +394,7 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
                 />
               </section>
             </div>
-            <div v-if="more && !fewSessions" class="tiles two" data-testid="analysis-more">
+            <div v-if="more" class="tiles two" data-testid="analysis-more">
               <section v-for="[kind, name] in MORE" :key="kind" :class="{ wide: kind === 'small' }">
                 <h2 class="section-caps">{{ name }}</h2>
                 <OverTimeView
@@ -447,58 +406,11 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
                 />
               </section>
             </div>
-            <button
-              v-if="!fewSessions"
-              class="more"
-              data-testid="analysis-more-toggle"
-              @click="more = !more"
-            >
+            <button class="more" data-testid="analysis-more-toggle" @click="more = !more">
               {{ more ? 'Fewer comparisons' : 'More comparisons' }}
             </button>
-            <section v-if="lastTimes.length > 0" class="takes" data-testid="analysis-times">
-              <h2 class="section-caps">Last session, each time through</h2>
-              <div
-                v-for="t in lastTimes"
-                :key="t.at"
-                class="time"
-                data-testid="analysis-time"
-                :data-result="t.result"
-              >
-                <span class="d">{{ TIME.format(t.at) }}</span>
-                <span class="t">{{ Math.round(t.tempoPercent) }}%</span>
-                <span v-if="'instead' in t.text" class="instead">{{ t.text.instead }}</span>
-                <template v-else>
-                  <span>Started {{ t.text.start }}</span>
-                  <span>{{ t.text.drift }}</span>
-                </template>
-              </div>
-            </section>
-            <section class="takes">
-              <h2 class="section-caps">Sessions</h2>
-              <div
-                v-for="s in recentSessions"
-                :key="s.at"
-                class="take"
-                data-testid="analysis-session"
-              >
-                <span class="d">{{ DAY_TIME.format(s.at) }}</span>
-                <span class="t">{{ Math.round(s.tempoPercent) }}%</span>
-                <span class="cells">
-                  <i
-                    v-for="(c, i) in s.cells"
-                    :key="i"
-                    :class="c.result === 'measured' ? 'kept' : 'below'"
-                    :style="
-                      c.result === 'measured'
-                        ? { background: 'var(--secondary)', opacity: cellOpacity(c.spread) }
-                        : {}
-                    "
-                  />
-                </span>
-                <span class="r">{{ countsOf(s) }}</span>
-              </div>
-              <ChartKey :items="squares" data-testid="sessions-key" />
-            </section>
+            <PassageTimes :report="passage" :phone="phone" />
+            <PassageSessions :report="passage" :phone="phone" @pick="pickSession" />
           </template>
         </div>
       </div>
@@ -534,26 +446,6 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
 }
 .grow {
   flex: 1;
-}
-.head {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.figures {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 32px;
-  margin: 0;
-  color: var(--text-2);
-  font-size: 14px;
-}
-.figures b {
-  margin-right: 2px;
-  color: var(--text-1);
-  font-weight: 500;
-  font-size: 20px;
 }
 .views {
   align-self: flex-start;
@@ -598,35 +490,8 @@ const halfWidth = computed(() => (phone.value ? width.value : width.value / 2 - 
 }
 .lens-scroll :deep(.segmented) {
   flex-wrap: nowrap;
-}
-.cap {
-  margin: 0;
-  color: var(--text-2);
-  font-size: 13px;
-}
-/* A word in a sentence, with room around it for a finger. */
-.link {
-  margin: -10px -6px;
-  padding: 10px 6px;
-  border: 0;
-  background: none;
-  color: var(--primary);
-  font: inherit;
-  cursor: pointer;
-}
-.link:hover {
-  text-decoration: underline;
-}
-.note {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--field);
-  color: var(--text-2);
-  font-size: 13px;
+  width: max-content;
+  white-space: nowrap;
 }
 .tiles {
   display: grid;
@@ -677,91 +542,6 @@ h2 {
   font: inherit;
   font-size: 14px;
   cursor: pointer;
-}
-.takes {
-  padding-top: 14px;
-  border-top: 1px solid var(--divider);
-}
-/* One line each: when, tempo, how it started, what became of the tempo. */
-.time {
-  display: grid;
-  grid-template-columns: 110px 44px minmax(120px, 190px) 1fr;
-  gap: 14px;
-  align-items: center;
-  min-height: 28px;
-  color: var(--text-2);
-  font-size: 13px;
-}
-.time .d,
-.time .t {
-  width: auto;
-}
-.time .instead {
-  grid-column: 3 / -1;
-}
-.phone .time {
-  grid-template-columns: 44px 40px minmax(0, 1fr) minmax(0, 1fr);
-  gap: 8px;
-}
-/* The counts can be long: under the boxes, not past the page's edge. */
-.phone .take {
-  flex-wrap: wrap;
-}
-.phone .take .cells {
-  flex: 1;
-}
-.phone .take .r {
-  width: 100%;
-  margin: 0;
-  text-align: left;
-}
-.take {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 34px;
-  color: var(--text-2);
-  font-size: 13px;
-}
-.d {
-  width: 110px;
-  flex-shrink: 0;
-}
-.t {
-  width: 44px;
-  flex-shrink: 0;
-  color: var(--text-1);
-}
-.r {
-  margin-left: auto;
-  color: var(--text-3);
-  white-space: nowrap;
-}
-.cells {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-}
-.cells i {
-  width: 11px;
-  height: 11px;
-  border-radius: 3px;
-}
-.cells .below {
-  border: 1px solid #7d88a1;
-}
-.phone .d {
-  width: 92px;
-}
-.phone .cells i {
-  width: 7px;
-  height: 7px;
-}
-.phone .take {
-  gap: 8px;
-}
-.phone .cells {
-  max-width: 110px;
 }
 .lead,
 .empty {

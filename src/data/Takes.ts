@@ -1,3 +1,5 @@
+import { Dexie } from 'dexie'
+
 import { isCalibratedTake } from '@/core/play/isCalibratedTake'
 import type { Take } from '@/core/play/Take'
 
@@ -17,6 +19,15 @@ export class Takes {
       .equals([profileId, songId])
       .filter((take) => take.noteCount > 0)
       .count()
+  }
+
+  /** The songs a profile has takes of, read from the index alone. */
+  async songIds(profileId: string): Promise<readonly string[]> {
+    const keys = await this.db.takes
+      .where('[profileId+songId]')
+      .between([profileId, Dexie.minKey], [profileId, Dexie.maxKey])
+      .uniqueKeys()
+    return (keys as unknown as [string, string][]).map(([, songId]) => songId)
   }
 
   /**

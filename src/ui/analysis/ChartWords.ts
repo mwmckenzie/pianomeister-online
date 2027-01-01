@@ -1,8 +1,8 @@
 import type { KeyItem } from './KeyItem'
 
-/** What every chart says of itself: one sentence, a key, and which way is better where one is. */
+/** What every chart says of itself: one sentence, a key, and how to read its marks. */
 export interface ChartWords {
   readonly what: string
   readonly key: readonly KeyItem[]
-  readonly better?: string
+  readonly note?: string
 }

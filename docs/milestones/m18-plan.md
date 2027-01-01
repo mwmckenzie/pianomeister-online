@@ -14,7 +14,7 @@
 - **G falls away:** every press is kept, always, so there is nothing for the switch to keep. Section 8's "only the presses of kept loops" and "a loop without a match leaves nothing" no longer hold.
 - **Drift** (section 3) is the rate of one time through once it has settled after its start, with the start told apart. It was the second half against the first, per session.
 - **A time through that can't be lined up says so,** with no figures.
-- **The "calibrate again" hint** (section 1) is gone; one based on a steady early or late lean is planned for milestone 20.
+- **The "calibrate again" hint** (section 1) is gone; one based on a steady early or late lean is planned for milestone 21 (the notes engine).
 - **"Keep a loop from"** (section 7) is now "Measure a loop from".
 
 For the spec in `m18.md`. Pictures are in `docs/design/m18/`. No app code has changed: the mockups were built in a throwaway copy of the app.
