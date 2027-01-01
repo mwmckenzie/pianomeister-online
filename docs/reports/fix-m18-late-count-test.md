@@ -26,6 +26,6 @@ All on a production build of `main` with this change, in CI mode (`CI=1`, muted)
 
 At 8× the 16 failures all ran into the test's 30 s limit, at different steps: it opens the app twice and plays three times through a bar. With a longer limit none failed.
 
-### Open
+### Decided by Matt
 
-- Whether this test gets a longer limit of its own, as `savedAtOnce.spec.ts` has (120 s). Not changed: it wasn't asked for.
+- **The 30 s limit stays.** The slowed runs check for timing races, and this one's is fixed: the held-back song shows it, and it passes 20 of 20 at normal speed with room to spare. At 8× it only runs long.
