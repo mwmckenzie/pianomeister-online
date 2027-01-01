@@ -29,6 +29,7 @@ export function cagePlanInput(
     timeSignatureEvents: song.timeSignatureEvents,
     durationTicks: song.durationTicks,
     ...(song.barOneStartTick === undefined ? {} : { barOneStartTick: song.barOneStartTick }),
+    ...(song.passage === undefined ? {} : { passage: song.passage }),
     override: loaded.override ?? null,
     settings: {
       comfortSpan: settings.comfortSpan,

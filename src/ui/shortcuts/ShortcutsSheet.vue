@@ -50,7 +50,8 @@ function onKeyDown(event: KeyboardEvent): void {
 function changeShortcuts(): void {
   ui.shortcutsOpen = false
   ui.settingsTabRequest = 'shortcuts'
-  if (route.name !== 'player') void router.push({ name: 'player' })
+  // Listening back is in the player too.
+  if (route.name !== 'player' && route.name !== 'listen') void router.push({ name: 'player' })
 }
 </script>
 

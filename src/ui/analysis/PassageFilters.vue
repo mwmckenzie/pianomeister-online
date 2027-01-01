@@ -26,7 +26,7 @@ const emit = defineEmits<{
 /** The newest sessions have a button of their own; the others are in the list. */
 const NEWEST = 4
 
-const open = ref(true)
+const open = defineModel<boolean>('open', { default: true })
 const listed = ref(false)
 const filter = computed(() => props.report.filter)
 const sessions = computed(() => props.report.sessions)

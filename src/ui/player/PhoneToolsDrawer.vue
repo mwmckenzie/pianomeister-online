@@ -32,7 +32,9 @@ const open = defineModel<boolean>('open', { required: true })
     close-label="Close practice tools"
     data-testid="tools-drawer"
   >
+    <!-- On a phone it opens the loop editor, which is the song's. -->
     <DrawerRow
+      v-if="!state.listeningBack"
       icon="overview"
       label="Overview"
       :on="state.overviewOpen"
@@ -97,6 +99,7 @@ const open = defineModel<boolean>('open', { required: true })
       @click="emit('metronome')"
     />
     <DrawerRow
+      v-if="!state.listeningBack"
       icon="bookmarkAdd"
       label="Save as bookmark"
       :disabled="!state.canSave"

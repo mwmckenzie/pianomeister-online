@@ -53,9 +53,12 @@ const practice = usePracticeStore()
 // Only the × has a tooltip here (milestone 11 Phase 1d); reset icons keep their names.
 provide(resetTooltipsKey, false)
 
-/** With a bookmark loaded, pre-roll edits are temporary and reset to the bookmark's value. */
+/**
+ * With a bookmark loaded, pre-roll edits are temporary and reset to the bookmark's value. Listening
+ * back they are that listening's own.
+ */
 function practiceOverride(field: 'preRollBeats' | 'preRollMode'): SettingOverride | undefined {
-  if (practice.bookmark === null) return undefined
+  if (practice.bookmark === null && !practice.isApart) return undefined
   return {
     value: practice.current[field],
     changed: practice.isTemporary(field),

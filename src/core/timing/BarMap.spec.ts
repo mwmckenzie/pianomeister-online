@@ -210,3 +210,39 @@ describe("BarMap — the song's first-bar offset (a bundled song's barOneStartTi
     expect(map.barStartTick(2)).toBe(480 + 1440)
   })
 })
+
+describe('BarMap — some bars of a song (listen-back)', () => {
+  // Two beats before bar 5, four bars of 3/4, half a bar ringing on.
+  const map = BarMap.fromSong(
+    {
+      ppq: 100,
+      durationTicks: 1550,
+      timeSignatureEvents: [{ tick: 200, numerator: 3, denominator: 4 }],
+      barOneStartTick: 200,
+      passage: { startBar: 5, endBar: 8, startTick: 200, endTick: 1400 },
+    },
+    null,
+  )
+
+  it('numbers the bars as in the song, and leaves nothing out of the first and last', () => {
+    expect([map.firstBar, map.barCount, map.hasBarZero]).toEqual([5, 8, false])
+    expect([5, 6, 7, 8].map((bar) => map.barStartTick(bar))).toEqual([0, 500, 800, 1100])
+    expect([5, 8].map((bar) => map.barEndTick(bar))).toEqual([500, 1550])
+    expect([0, 199, 200, 500, 1399, 1549].map((tick) => map.tickToPosition(tick).bar)).toEqual([
+      5, 5, 5, 6, 8, 8,
+    ])
+  })
+
+  it('counts only the beats that are in its bars', () => {
+    const counts = [0, 150, 200, 300, 1399, 1400, 1549].map((tick) => map.counterAt(tick))
+    expect(counts.map(({ bar, beat }) => `${bar}:${beat}`)).toEqual([
+      '5:1',
+      '5:1',
+      '5:1',
+      '5:2',
+      '8:3',
+      '8:3',
+      '8:3',
+    ])
+  })
+})

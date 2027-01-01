@@ -9,7 +9,14 @@ import AppIcon from '../components/AppIcon.vue'
  * The action bar beside an overview selection (brief decision 103, QGOverviewA): what's
  * selected, **Loop these bars**, **Save as bookmark** and ×. Nothing changes until one is chosen.
  */
-const props = defineProps<{ readonly selection: LoopRange; readonly saveKey: string }>()
+const props = withDefaults(
+  defineProps<{
+    readonly selection: LoopRange
+    readonly saveKey: string
+    readonly canSave?: boolean
+  }>(),
+  { canSave: true },
+)
 const emit = defineEmits<{ loop: []; save: []; clear: [] }>()
 
 const bars = computed(() => props.selection.endBar - props.selection.startBar + 1)
@@ -33,6 +40,7 @@ const range = computed(() =>
       <AppIcon name="loop" :size="16" />Loop these bars
     </button>
     <button
+      v-if="canSave"
       type="button"
       class="outline"
       :title="saveKey === '' ? undefined : `Save as bookmark (${saveKey})`"

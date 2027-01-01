@@ -1,3 +1,4 @@
+import type { BarPassage } from '../timing/BarPassage'
 import type { ChannelInfo } from './ChannelInfo'
 import type { Note } from './Note'
 import type { PedalInterval } from './PedalInterval'
@@ -30,6 +31,8 @@ export interface Song {
    * file has no short bar for, or pads into a full bar); earlier is bar 0. Absent: tick 0.
    */
   readonly barOneStartTick?: number
+  /** Only some bars of a song, numbered as in it (listen-back, milestone 20). */
+  readonly passage?: BarPassage
   /** Tick of the last note-off. */
   readonly durationTicks: number
   readonly durationSeconds: number

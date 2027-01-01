@@ -43,6 +43,13 @@ export class Takes {
     return takes.sort((a, b) => a.startedAt - b.startedAt)
   }
 
+  /** One of those, by its id. */
+  async calibrated(profileId: string, songId: string, id: string): Promise<Take | null> {
+    const take = await this.db.takes.get(id)
+    if (take === undefined || take.profileId !== profileId || take.songId !== songId) return null
+    return isCalibratedTake(take) ? take : null
+  }
+
   /** Every profile's: what a backup would hold. */
   count(): Promise<number> {
     return this.db.takes.count()

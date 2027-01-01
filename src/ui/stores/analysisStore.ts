@@ -8,6 +8,7 @@ import { buildAnalysisSong } from '@/core/analysis/buildAnalysisSong'
 import type { PassageFilter } from '@/core/analysis/PassageFilter'
 import type { SongReport } from '@/core/analysis/SongReport'
 import type { TakeAnalysis } from '@/core/analysis/TakeAnalysis'
+import { handLetters } from '@/core/hands/handLetters'
 import { practisedIn } from '@/core/play/practisedIn'
 import type { Take } from '@/core/play/Take'
 import { Analyses } from '@/data/Analyses'
@@ -68,9 +69,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
   async function analysed(songId: string) {
     const profileId = profiles.activeId
     const { entry, song, handOf, override } = await library.openSong(songId)
-    const hands = song.notes
-      .map((n) => ({ right: 'R', left: 'L', none: '-' })[handOf(n) ?? 'none'])
-      .join('')
+    const hands = handLetters(song, handOf)
     const own = await takes.calibratedForSong(profileId, songId)
     const { matchWindow, keepFrom } = settings.settings.midi
     const found = await analyseSong(

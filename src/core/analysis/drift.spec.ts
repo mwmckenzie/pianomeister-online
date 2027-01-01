@@ -193,7 +193,9 @@ describe("a time through that can't be lined up", () => {
     expect(passage?.sessions[0]).toMatchObject({ kept: 2, below: 0, unclear: 1 })
     const cell = passage?.sessions[0]?.cells[1]
     if (cell === undefined) throw new Error('no cell')
-    expect(Object.keys(cell).sort()).toEqual(['at', 'result', 'tempoPercent'])
+    // When it was, and where it is in its take: to listen back to it.
+    const place = ['pass', 'result', 'startBar', 'takeId', 'tempoPercent']
+    expect(Object.keys(cell).sort()).toEqual(['at', ...place])
     expect(timeThroughText(cell)).toEqual({ instead: "Couldn't line this one up" })
     // The bars go by the two others alone.
     expect(passage?.barFigures.every((b) => b.notPlayed === 0)).toBe(true)

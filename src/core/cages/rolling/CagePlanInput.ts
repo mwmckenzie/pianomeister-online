@@ -1,6 +1,7 @@
 import type { Hand } from '../../hands/Hand'
 import type { TempoEvent } from '../../song/TempoEvent'
 import type { TimeSignatureEvent } from '../../song/TimeSignatureEvent'
+import type { BarPassage } from '../../timing/BarPassage'
 import type { MeterOverride } from '../../timing/MeterOverride'
 import type { RollingSettings } from './RollingSettings'
 
@@ -23,6 +24,8 @@ export interface CagePlanInput {
   readonly durationTicks: number
   /** The song's first-bar offset (Song.barOneStartTick), when it has one. */
   readonly barOneStartTick?: number
+  /** Song.passage, for a song that is only some bars of one. */
+  readonly passage?: BarPassage
   readonly override: MeterOverride | null
   readonly settings: RollingSettings
   /** A loop region, planned as its own passage from its notes only (null: the whole song). */

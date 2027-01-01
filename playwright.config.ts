@@ -30,6 +30,12 @@ const seeded = (value: object) => ({
     },
   ],
 })
+/**
+ * No test makes a sound. Playwright mutes only a headless Chromium, and local runs are headed; the
+ * silent samples (e2e/fixtures.ts) don't cover the metronome, nor a page a test opens by itself.
+ * A project with launch options of its own replaces the shared ones, so it names this again.
+ */
+const MUTED = '--mute-audio'
 const CHROMIUM_STORAGE = seeded({
   version: SETTINGS_VERSION,
   settings: {
@@ -127,6 +133,8 @@ export default defineConfig({
 
     /* Only on CI systems run the tests headless */
     headless: !!process.env.CI,
+
+    launchOptions: { args: [MUTED] },
   },
 
   // Chromium only for now (the only browser installed locally). WebKit returns in milestone 3.
@@ -168,7 +176,7 @@ export default defineConfig({
         viewport: { width: 640, height: 360 },
         headless: true,
         launchOptions: {
-          args: ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+          args: [MUTED, '--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
         },
       },
     },
@@ -183,7 +191,7 @@ export default defineConfig({
         viewport: { width: 640, height: 360 },
         headless: true,
         launchOptions: {
-          args: ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+          args: [MUTED, '--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
         },
       },
     },
@@ -202,7 +210,7 @@ export default defineConfig({
         isMobile: true,
         hasTouch: true,
         headless: true,
-        launchOptions: { args: ['--mute-audio'] },
+        launchOptions: { args: [MUTED] },
         storageState: CHROMIUM_STORAGE,
       },
     })),
@@ -214,6 +222,8 @@ export default defineConfig({
       use: {
         ...devices['iPhone 13'],
         headless: true,
+        // WebKit doesn't know Chromium's flag; its samples are the silent ones.
+        launchOptions: { args: [] },
         storageState: CHROMIUM_STORAGE,
       },
     },

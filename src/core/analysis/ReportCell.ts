@@ -1,16 +1,5 @@
-import type { LoopTempo } from './loopTempo'
+import type { TimeThrough } from '../listenBack/TimeThrough'
+import type { ReportedTime } from './ReportedTime'
 
-/** One time through as the page lists it. Only a measured one has figures. */
-export type ReportCell = { readonly at: number; readonly tempoPercent: number } & (
-  | {
-      readonly result: 'measured'
-      /** The attack spread, ms; null if it had none. */
-      readonly spread: number | null
-      readonly tempo: Pick<
-        LoopTempo,
-        'startMs' | 'endMs' | 'drift' | 'caughtUp' | 'limitMs' | 'step'
-      > | null
-    }
-  | { readonly result: 'below' }
-  | { readonly result: 'unclear' }
-)
+/** One time through as the page lists it, and where to find it: it can be listened back to. */
+export type ReportCell = ReportedTime & TimeThrough

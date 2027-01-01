@@ -382,13 +382,14 @@ function reportSession(session: PassageSession, kept: readonly Kept[]): ReportSe
     kept: kept.length,
     below: loops.filter((l) => l.result === 'below').length,
     unclear: loops.filter((l) => l.result === 'unclear').length,
-    cells: loops.map(({ at, tempoPercent, result, loop }): ReportCell => {
-      if (result !== 'measured') return { at, tempoPercent, result }
+    cells: loops.map(({ loop, ...time }): ReportCell => {
+      const { at, takeId, pass, startBar, tempoPercent, result } = time
+      const place = { at, takeId, pass, startBar, tempoPercent }
+      if (result !== 'measured') return { ...place, result }
       const figures = kept.find((k) => k.loop === loop)?.figures
       const tempo = figures?.tempo ?? null
       return {
-        at,
-        tempoPercent,
+        ...place,
         result,
         spread: figures?.attack?.spread ?? null,
         tempo: tempo && {
