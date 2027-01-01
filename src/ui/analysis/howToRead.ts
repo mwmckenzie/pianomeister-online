@@ -1,21 +1,18 @@
 import { ENOUGH } from '@/core/analysis/ENOUGH'
 import type { Lens } from '@/core/analysis/Lens'
 import type { PassageReport } from '@/core/analysis/PassageReport'
-import { REPORT } from '@/core/analysis/REPORT'
 
+import { dayTime } from './dayTime'
 import { inPhrases } from './inPhrases'
-import type { LoudnessView } from './LoudnessView'
-import { sessionName } from './sessionName'
 
-/** The block under the chart: what its figures mean, and which loops they are of. */
+/** The block under the chart: what its figures mean, and what each part of the page is of. */
 export function howToRead(
   lens: Lens,
   report: PassageReport,
-  view: LoudnessView,
-  /** The headers say how much wasn't matched. */
+  /** The headers say how much wasn't matched, and the figures are side by side. */
   isWide: boolean,
 ): readonly string[] {
-  const { sessions, compare, kept, phrases, loudness } = report
+  const { sessions, filter, phrases, loudness } = report
   const lines = [
     '± is the spread: about half of what you played is within that much of the middle one. The middle has as many below it as above, so one wild press doesn’t move it.',
   ]
@@ -26,25 +23,27 @@ export function howToRead(
     const gap =
       loudness.parts.length > 1 ? ' The gap between melody and accompaniment doesn’t count.' : ''
     lines.push(
-      `Loudness evenness: how alike ${of} are.${gap} Lower is more even; a piece with louder and softer parts won’t reach 0.`,
+      `Loudness evenness: how alike ${of} are.${gap} Lower means more even loudness; a piece with louder and softer parts won’t reach 0.`,
     )
   }
 
-  // Which loops each part is of: the headline's one session isn't all there is.
-  const all = kept === 1 ? 'the one loop' : `all ${kept} loops`
-  const headline = compare.last === null ? undefined : sessions[compare.last]
-  const isAll = lens === 'loudness' && view === 'typical'
-  const some = !isAll && kept > REPORT.dotLoops && !phrases
-  const rest = some
-    ? `the bar headers cover ${all}, the chart the last ${REPORT.dotLoops} through each bar`
-    : `the chart and the bar headers cover ${all}`
-  lines.push(
-    headline === undefined
-      ? `${rest.charAt(0).toUpperCase()}${rest.slice(1)}.`
-      : headline.kept === kept && !some
-        ? `The headline, the chart and the bar headers cover ${all}.`
-        : `The headline is ${sessionName(headline.at, sessions)} only; ${rest}.`,
-  )
+  // What each part of the page is of.
+  const tempo = filter.tempoPercent
+  if (tempo === null) {
+    lines.push(
+      filter.range === 'none'
+        ? 'The sections below cover this session, at every tempo.'
+        : 'The sections below cover this session and the time range, at every tempo.',
+    )
+  } else {
+    const at = `${dayTime(sessions[filter.primary]?.at ?? 0)} at ${Math.round(tempo)}%`
+    const own = `The ${isWide ? 'left' : 'upper'} figure, the bar headers and the middle marks are ${at}`
+    lines.push(
+      filter.range === 'none'
+        ? `${own}. The sections below cover this session at every tempo.`
+        : `${own}; earlier times through at the same tempo are faint. The sections below cover this session and the time range at every tempo.`,
+    )
+  }
 
   const heads: string[] = []
   if (lens === 'loudness') {

@@ -74,8 +74,24 @@ export const useStatsStore = defineStore('stats', () => {
     await log.write(write, takes)
   }
 
-  /** What the analysis found in takes, by their id, which is their record's. */
-  async function setMeasured(counts: ReadonlyMap<string, number>): Promise<void> {
+  /** What the analysis last found of a profile's song: whether anything in it was measured. */
+  const measuredSongs = ref<ReadonlyMap<string, boolean>>(new Map())
+  const measuredKey = (profileId: string, songId: string) => `${profileId}:${songId}`
+  /** Whether a song of the active profile has measured loops: until it's asked, as its records say. */
+  const hasMeasured = (songId: string): boolean =>
+    measuredSongs.value.get(measuredKey(profiles.activeId, songId)) ??
+    records.value.some((r) => r.songId === songId && (r.keptLoops ?? 0) > 0)
+
+  /** What the analysis found in all of a song's takes, by their id, which is their record's. */
+  async function setMeasured(
+    profileId: string,
+    songId: string,
+    counts: ReadonlyMap<string, number>,
+  ): Promise<void> {
+    measuredSongs.value = new Map([
+      ...measuredSongs.value,
+      [measuredKey(profileId, songId), [...counts.values()].some((loops) => loops > 0)],
+    ])
     const changed = records.value.flatMap((r): PlayRecord[] => {
       const keptLoops = counts.get(r.id)
       // Milestone 17's records don't say they were played with the keyboard, and stay as they are.
@@ -168,6 +184,7 @@ export const useStatsStore = defineStore('stats', () => {
     record,
     recordTakes,
     setMeasured,
+    hasMeasured,
     countTakes,
     countAllTakes,
     bySong,

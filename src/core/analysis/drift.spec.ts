@@ -190,7 +190,7 @@ describe("a time through that can't be lined up", () => {
       holdLimitMs: 50,
       passage: 'song|21-28|both',
     })
-    expect(passage).toMatchObject({ kept: 2, below: 0, unclear: 1 })
+    expect(passage?.sessions[0]).toMatchObject({ kept: 2, below: 0, unclear: 1 })
     const cell = passage?.sessions[0]?.cells[1]
     if (cell === undefined) throw new Error('no cell')
     expect(Object.keys(cell).sort()).toEqual(['at', 'result', 'tempoPercent'])

@@ -66,6 +66,7 @@ import ListeningHud from '../player/ListeningHud.vue'
 import { ListeningController, type ListeningUpdate } from '../playback/ListeningController'
 import { useListeningStore } from '../stores/listeningStore'
 import { usePlaylistStore } from '../stores/playlistStore'
+import { useHasAnalysis } from '../analysis/useHasAnalysis'
 import { useStatsStore } from '../stores/statsStore'
 import { playerActionsKey } from '../player/playerActionsKey'
 import HudToggle from '../player/HudToggle.vue'
@@ -1246,7 +1247,8 @@ function openStats(): void {
   void router.push({ name: 'stats' })
 }
 
-/** The practice analysis of the song loaded (milestone 18). */
+/** The practice analysis of the song loaded (milestone 18), where it has one. */
+const hasAnalysis = useHasAnalysis(() => practice.songId, { whenIdle: true })
 function openAnalysis(): void {
   const songId = practice.songId
   if (songId !== null) void router.push({ name: 'analysis', params: { songId } })
@@ -2419,6 +2421,7 @@ ${customHint}`
               @click="openStats"
             />
             <HudMenuButton
+              v-if="hasAnalysis"
               icon="analysis"
               label="Practice analysis"
               shortcut=""
@@ -2671,6 +2674,7 @@ ${customHint}`
         v-model:open="appDrawerOpen"
         :profile-name="profiles.active.name"
         :playfield-open="ui.sidebarOpen"
+        :has-analysis="hasAnalysis"
         @go="goFromDrawer"
       />
       <PhoneToolsDrawer

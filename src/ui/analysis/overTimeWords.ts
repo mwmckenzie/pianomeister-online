@@ -10,19 +10,17 @@ import type { OverTimeKind } from './OverTimeKind'
 
 /** What a view over time draws, as far as its words depend on it. */
 export interface OverTimeDrawn {
-  /** Loop by loop, not session by session. */
-  readonly byLoop: boolean
   /** The line has a gap: a new session. */
   readonly isBroken: boolean
-  /** The sessions compared: the last, the one before, the best. */
-  readonly last: string
+  /** The sessions compared: this one, the one before, the best. */
+  readonly primary: string
   readonly before: string | null
   readonly best: string | null
   /** The two sides of a comparison. */
   readonly sides: readonly [string, string]
   /** Whether each side has a dot in the note by note view. */
   readonly isInNotes: readonly [boolean, boolean]
-  /** The last session is today's. */
+  /** The primary session is today's. */
   readonly isToday: boolean
 }
 
@@ -32,49 +30,49 @@ const item = (text: string, form: KeyShape['form'], colour = SECONDARY, opacity 
   shapes: [{ form, colour, opacity }],
 })
 
-/** Which way is better on a lens's own line. */
-const BETTER: Partial<Record<Lens, string>> = {
-  attack: 'Lower is better.',
-  release: 'Closer to 0 is better.',
-  tempo: 'Lower is steadier.',
-  loudness: 'Lower is more even.',
-  together: 'Lower is better.',
-  chords: 'Lower is better.',
+/** What a low figure means on a lens's own line: never that it's better (milestone 19). */
+const LOW: Partial<Record<Lens, string>> = {
+  attack: 'Lower means more even timing.',
+  release: 'Nearer 0 means closer to the written note lengths.',
+  tempo: 'Lower means a steadier tempo.',
+  loudness: 'Lower means more even loudness.',
+  together: 'Lower means the hands landed closer together.',
+  chords: 'Lower means the notes landed closer together.',
 }
 
-/** What each view over time says of itself: a sentence, its key, and which way is better. */
+/** What each view over time says of itself: a sentence, its key, and how to read it. */
 export function overTimeWords(
   kind: OverTimeKind,
   lens: Lens,
   report: PassageReport,
   drawn: OverTimeDrawn,
 ): ChartWords {
+  const tempo = `${Math.round(report.filter.tempoPercent ?? 100)}%`
   const words = (): ChartWords => {
     switch (kind) {
       case 'line':
         return lineWords(lens, report, drawn)
       case 'best':
         return {
-          what: 'Your middle loop in each session. Each row has its own scale.',
+          what: `Your middle loop in each session. The one before and your best are from all earlier sessions at ${tempo}. Each row has its own scale.`,
           key: [
-            item(drawn.last, 'dot'),
+            item(drawn.primary, 'dot'),
             ...(drawn.before === null ? [] : [item(drawn.before, 'ring', C.earlier)]),
             ...(drawn.best === null
               ? []
-              : [item(`best at that tempo or faster, ${drawn.best}`, 'diamond', '#fff')]),
+              : [item(`your best by attack spread, ${drawn.best}`, 'diamond', '#fff')]),
           ],
-          better: 'Further left is better.',
+          note: 'Further left means a smaller figure.',
         }
       case 'holds':
         return {
           what: 'How close you stay to the song’s timing at each tempo.',
           key: [
-            item('one loop', 'dot', SECONDARY, 0.6),
+            item('one loop (fainter: other tempos)', 'dot', SECONDARY, 0.8),
             item('the middle one', 'middle', '#fff'),
             item(`within your limit, ±${report.holds.limitMs} ms`, 'limit'),
           ],
-          better:
-            'Lower is better. It holds at the fastest tempo whose middle loop is within the limit.',
+          note: 'Lower means more even timing. It holds at the fastest tempo whose middle loop is within the limit.',
         }
       case 'period':
         return {
@@ -85,7 +83,7 @@ export function overTimeWords(
             item('a bar: the middle half of your presses', 'outline', C.earlier),
             item('the middle one', 'dot', '#fff'),
           ],
-          better: 'Shorter and closer to “on time” is better.',
+          note: 'Shorter means more even; nearer “on time” means closer to the song’s timing.',
         }
       case 'pernote':
         return {
@@ -93,13 +91,13 @@ export function overTimeWords(
           key: [item(drawn.sides[0], 'ring', C.earlier), item(drawn.sides[1], 'dot')].filter(
             (_, i) => drawn.isInNotes[i],
           ),
-          better: 'Lower is better.',
+          note: 'Lower means more even timing.',
         }
       case 'holdline':
         return {
           what: 'The fastest tempo you held within your limit, week by week.',
           key: [item('over the three weeks up to then', 'line')],
-          better: 'Higher is better.',
+          note: 'Higher means you held a faster tempo.',
         }
       case 'below':
         return {
@@ -112,34 +110,32 @@ export function overTimeWords(
         }
       case 'small':
         return {
-          what: 'Each measure from your first session to your last, the last one’s figure below.',
+          what: 'Each measure at this tempo, session by session in the time range, with this session’s figure below.',
           key: [item('your middle loop, session by session', 'line')],
-          better: 'Closer to the grey line (0) is better.',
+          note: 'Nearer the grey line (0) means a smaller figure.',
         }
     }
   }
-  const { what, key, better } = words()
+  const { what, key, note } = words()
   const say = (text: string) => inPhrases(text, report.phrases)
   return {
     what: say(what),
     key: key.map((k) => ({ ...k, text: say(k.text) })),
-    ...(better === undefined ? {} : { better: say(better) }),
+    ...(note === undefined ? {} : { note: say(note) }),
   }
 }
 
 function lineWords(lens: Lens, report: PassageReport, drawn: OverTimeDrawn): ChartWords {
   const measures = lensMeasures(lens, report)
-  const isByHand = measures.length > 1
   const figure =
     lens === 'loudness'
-      ? `How even ${isByHand ? 'each hand' : 'your loudness'} was in ${drawn.byLoop ? 'each loop' : 'the middle loop of each session'}`
-      : drawn.byLoop
-        ? `The ${lens === 'attack' ? 'spread' : 'figure'} of each loop`
-        : `The ${lens === 'attack' ? 'spread' : 'figure'} of each session’s middle loop`
-  const gap = drawn.isBroken && lens !== 'loudness' ? ' A gap in the line is a new session.' : ''
-  const better = BETTER[lens]
+      ? `How even ${measures.length > 1 ? 'each hand' : 'your loudness'} was in each loop`
+      : `The ${lens === 'attack' ? 'spread' : 'figure'} of each loop`
+  const filled = report.filter.tempoPercent === null ? '' : ' Filled: at the chosen tempo.'
+  const gap = drawn.isBroken ? ' A gap in the line is a new session.' : ''
+  const note = LOW[lens]
   return {
-    what: `${figure}, with the tempo you had set below it.${gap}`,
+    what: `${figure}, with the tempo you had set below it.${filled}${gap}`,
     key: [
       ...measures.map(({ name, colour, dash }) =>
         item(
@@ -150,6 +146,6 @@ function lineWords(lens: Lens, report: PassageReport, drawn: OverTimeDrawn): Cha
       ),
       item('tempo set', 'line', C.earlier),
     ],
-    ...(better === undefined ? {} : { better }),
+    ...(note === undefined ? {} : { note }),
   }
 }

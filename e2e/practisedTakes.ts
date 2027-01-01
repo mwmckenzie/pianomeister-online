@@ -11,14 +11,23 @@ import { takeUnits } from '../src/core/play/takeUnits'
 import { parseMidi } from '../src/core/song/parseMidi'
 import { SONG_IDS } from './support'
 
-const file = new Uint8Array(readFileSync('public/songs/minuet-in-g.mid'))
-const song = { id: SONG_IDS.minuet, ...parseMidi(file, { fileName: 'minuet-in-g.mid' }) }
-/** The Minuet's hands as the app detects them: the two parts are on tracks of their own. */
-const tracks = [...new Set(song.notes.map((n) => n.track))].sort((a, b) => a - b)
-const hands = song.notes.map((n) => (n.track === tracks[0] ? 'R' : 'L')).join('')
-export const MINUET = buildAnalysisSong(song, hands, null)
+/** A song with its hands as the app detects them: the two parts are on tracks of their own. */
+function songOf(id: string, fileName: string) {
+  const file = new Uint8Array(readFileSync(`public/songs/${fileName}`))
+  const song = { id, ...parseMidi(file, { fileName }) }
+  const tracks = [...new Set(song.notes.map((n) => n.track))].sort((a, b) => a - b)
+  const hands = song.notes.map((n) => (n.track === tracks[0] ? 'R' : 'L')).join('')
+  return { id, hands, song: buildAnalysisSong(song, hands, null) }
+}
+const SONGS = {
+  minuet: songOf(SONG_IDS.minuet, 'minuet-in-g.mid'),
+  canon: songOf(SONG_IDS.canon, 'canon-in-d.mid'),
+}
+export const MINUET = SONGS.minuet.song
 
 export interface Practice {
+  /** The Minuet, if left out. */
+  readonly of?: keyof typeof SONGS
   readonly id: string
   readonly startedAt: number
   readonly loop: { readonly startBar: number; readonly endBar: number }
@@ -33,15 +42,16 @@ export interface Practice {
   readonly pedals?: readonly TakePedal[]
 }
 
-/** A take of the Minuet as the app stores it: played by a rule. */
+/** A take as the app stores it: a song played by a rule. */
 export function practisedTake(practice: Practice): Take {
   const { loop, times, tempoPercent = 100, practising = 'right' } = practice
-  const [unit] = takeUnits(loop, MINUET.barMap, MINUET.tempoMap)
+  const { id: songId, hands, song } = SONGS[practice.of ?? 'minuet']
+  const [unit] = takeUnits(loop, song.barMap, song.tempoMap)
   if (unit === undefined) throw new Error('no bars')
   const perSec = 100_000 / tempoPercent
   const length = (unit.endSec - unit.startSec) * perSec
   const starts = Array.from({ length: times }, (_, time) => 500 + time * length)
-  const own = MINUET.notes.filter((n) => n.startSec >= unit.startSec && n.startSec < unit.endSec)
+  const own = song.notes.filter((n) => n.startSec >= unit.startSec && n.startSec < unit.endSec)
   const notes = starts.flatMap((start, time) =>
     own.flatMap((note): TakeNote[] => {
       const played = playsHand(practising, note.hand) ? practice.play(note, time) : null
@@ -56,7 +66,7 @@ export function practisedTake(practice: Practice): Take {
   return {
     id: practice.id,
     profileId: 'default',
-    songId: SONG_IDS.minuet,
+    songId,
     bookmarkId: null,
     startedAt: practice.startedAt,
     practising,

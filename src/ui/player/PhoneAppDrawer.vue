@@ -7,7 +7,12 @@ import type { AppDrawerItem } from './AppDrawerItem'
  * The phone's app drawer (milestone 13, decision 3; board phone-land-menu): the desktop app
  * menu from the left edge, every item named. It keeps playing; picking an item closes it.
  */
-defineProps<{ readonly profileName: string; readonly playfieldOpen: boolean }>()
+defineProps<{
+  readonly profileName: string
+  readonly playfieldOpen: boolean
+  /** The song has an analysis to open (`useHasAnalysis`); without one, no entry. */
+  readonly hasAnalysis: boolean
+}>()
 const emit = defineEmits<{ go: [item: AppDrawerItem] }>()
 const open = defineModel<boolean>('open', { required: true })
 
@@ -43,6 +48,7 @@ function go(item: AppDrawerItem): void {
     />
     <DrawerRow icon="stats" label="Stats" data-testid="drawer-stats" @click="go('stats')" />
     <DrawerRow
+      v-if="hasAnalysis"
       icon="analysis"
       label="Practice analysis"
       data-testid="drawer-analysis"

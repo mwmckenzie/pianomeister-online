@@ -1,4 +1,6 @@
+import type { AppliedFilter } from './AppliedFilter'
 import type { BarFigures } from './BarFigures'
+import type { ComparedSession } from './ComparedSession'
 import type { Lens } from './Lens'
 import type { LoudnessBars } from './LoudnessBars'
 import type { NoteFigures } from './NoteFigures'
@@ -9,10 +11,15 @@ import type { ReportBar } from './ReportBar'
 import type { ReportLoop } from './ReportLoop'
 import type { ReportNote } from './ReportNote'
 import type { ReportSession } from './ReportSession'
+import type { SpreadCause } from './SpreadCause'
+import type { TempoGroup } from './TempoGroup'
 
 /**
  * Everything the passage page shows, worked out in the analysis worker: the page only draws it.
  * Places are in beats from the passage's start.
+ *
+ * The chart is of the primary session at the chosen tempo, with the comparison at the same tempo
+ * beside it. The views below are of the primary session and the time range (milestone 19).
  */
 export interface PassageReport {
   readonly key: string
@@ -24,59 +31,76 @@ export interface PassageReport {
   readonly bars: readonly ReportBar[]
   readonly notes: readonly ReportNote[]
   readonly lenses: readonly Lens[]
-  /** Times through: measured, below the minimum, and that couldn't be lined up. */
-  readonly kept: number
-  readonly below: number
-  readonly unclear: number
-  /** Oldest first. */
+  /** All of them, oldest first. */
   readonly sessions: readonly ReportSession[]
-  /** Measured times through, oldest first. */
-  readonly loops: readonly ReportLoop[]
-  /** Indexes into sessions of those with enough measured loops: the last, the one before, the best. */
-  readonly compare: {
-    readonly last: number | null
-    readonly before: number | null
-    /** The steadiest earlier one at the last one's tempo or faster. */
-    readonly best: number | null
+  readonly filter: AppliedFilter
+
+  readonly primary: TempoGroup & {
+    /** What most of its attack spread comes from, where that can be said. */
+    readonly cause: SpreadCause | null
   }
-  /** Of all that was practised, then hand by hand practising both. */
+  /** The comparison, all its sessions as one. */
+  readonly before: TempoGroup
+  /** The comparison's loops beyond REPORT.dotLoops, which aren't drawn. */
+  readonly notDrawn: number
+  /** The primary session's: of all that was practised, then hand by hand practising both. */
   readonly barFigures: readonly BarFigures[]
   readonly noteFigures: readonly NoteFigures[]
   readonly presses: PressColumns
-  /** The tempo from beat to beat: each of the last loops, and the middle one. */
+  /** The tempo from beat to beat: each loop drawn, and the middle one of either side. */
   readonly tempo: {
     readonly loops: readonly {
       readonly x: readonly number[]
       readonly percent: readonly number[]
+      readonly primary: boolean
     }[]
     readonly middle: { readonly x: readonly number[]; readonly percent: readonly number[] }
+    readonly before: { readonly x: readonly number[]; readonly percent: readonly number[] }
   }
   /** How loud each bar was, hand by hand where the hands are known. */
   readonly loudness: LoudnessBars
   /** Where the hands play together: how long after the right hand the left one landed. */
-  readonly together: { readonly x: readonly number[]; readonly ms: readonly number[] }
-  /** The last loops' pedal: where it was down, and where it came up. */
+  readonly together: {
+    readonly x: readonly number[]
+    readonly ms: readonly number[]
+    readonly primary: readonly boolean[]
+  }
+  /** The pedal in each loop drawn: where it was down, and where it came up. The primary's first. */
   readonly pedal: readonly {
     readonly down: readonly (readonly [number, number])[]
     readonly ups: readonly number[]
+    readonly primary: boolean
   }[]
-  /** The chord played whole most often: its notes from low to high, and each loop's. */
+  /**
+   * The chord played whole most often in all the passage's practice: its notes from low to high, and
+   * each loop's drawn, the primary's first.
+   */
   readonly chord: {
     readonly x: number
     readonly midi: readonly number[]
-    readonly rows: readonly (readonly number[])[]
+    readonly rows: readonly { readonly ms: readonly number[]; readonly primary: boolean }[]
   } | null
   /** The file has pedal marks to compare with. */
   readonly pedalMarks: boolean
   /** The file has a loudness shape to compare with. */
   readonly loudnessShape: boolean
-  /** The last 30 days against the 30 before, else the last session against the one before. */
-  readonly periods: {
-    readonly kind: 'month' | 'session'
-    readonly before: PeriodSide
-    readonly after: PeriodSide
-  } | null
-  /** The tempo it holds at, in the last 30 days of its practice. */
+
+  /** Measured times through in the time range and the primary session, every tempo, oldest first. */
+  readonly loops: readonly ReportLoop[]
+  /**
+   * At the chosen tempo, of all the practice up to the primary session: that session, the one
+   * before it, and the earlier one with the smallest attack spread.
+   */
+  readonly compare: {
+    readonly primary: ComparedSession | null
+    readonly before: ComparedSession | null
+    readonly best: ComparedSession | null
+  }
+  /** At the chosen tempo, each session of the time range with enough loops, then the primary. */
+  readonly overSessions: readonly ComparedSession[]
+  /** The comparison against the primary session, with enough loops in both. */
+  readonly periods: { readonly before: PeriodSide; readonly after: PeriodSide } | null
+  /** The tempo it holds at, in the time range and the primary session. */
   readonly holds: {
     readonly limitMs: number
     readonly tempi: readonly {
@@ -87,8 +111,8 @@ export interface PassageReport {
     }[]
     readonly at: number | null
   }
-  /** The tempo it held at, week by week over three weeks each. */
+  /** The tempo it held at in that time, week by week over three weeks each. */
   readonly holdsOverTime: readonly { readonly at: number; readonly tempoPercent: number }[]
-  /** In how many different weeks it was practised. */
+  /** In how many different weeks of it it was practised. */
   readonly weeks: number
 }

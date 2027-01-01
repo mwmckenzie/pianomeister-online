@@ -31,6 +31,8 @@ const props = defineProps<{
   }[]
   readonly label: string
   readonly disabled?: boolean
+  /** What the closed select says while its value isn't one of the options. */
+  readonly placeholder?: string
   /**
    * Words after the chosen option in the closed select, each " · word" in the warning colour
    * (milestone 11.6: "Study · customised · modified").
@@ -47,7 +49,10 @@ const props = defineProps<{
  * saw when the value was chosen: a renamed option (a look) would show its old name.
  */
 const selectedLabel = computed(
-  () => props.options.find((option) => option.value === props.modelValue)?.label ?? '',
+  () =>
+    props.options.find((option) => option.value === props.modelValue)?.label ??
+    props.placeholder ??
+    '',
 )
 const emit = defineEmits<{ 'update:modelValue': [value: V] }>()
 

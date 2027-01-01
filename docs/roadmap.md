@@ -75,6 +75,7 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 7.5, fix           | 2026-12-24 | #77                               | A default key for every command; a default gives way to a key the player has put elsewhere                                                                                                                                                                                                                           |
 | 10, fix            | 2026-12-25 | #78                               | Hand cages keep their full strength while a hand rests                                                                                                                                                                                                                                                               |
 | 18                 | 2026-12-31 | #71                               | Practice analysis: a page per passage (song, bars, hands) with seven measures of how it's played, note by note and over time; matching follows drift; every press is kept; "I'm practising" and "Silence the hands I play" replace You play; Home and Stats by passage                                               |
+| 19                 | not merged | –                                 | Analysis filters: the analysis page shows the session, tempo and comparison picked; a song selector on its list of passages. Also fixes a milestone 18 bug: Stats, the player's menu and the phone's drawer offered the analysis for songs without one                                                               |
 
 ## Milestone plan
 
@@ -104,6 +105,7 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 | 16   | **Offline**                                  | After one visit online the app works with no connection: it opens, lists the library and plays any bundled song or upload with the full piano, in a tab and as the installed app. Spec: `docs/milestones/m16.md`                                                                                            | ✅ done |
 | 17   | **MIDI input**                               | A MIDI keyboard picked once; pressed keys light with a border, the hand you play is muted in the song, and everything you play along with a song is recorded silently as a take. Spec: `docs/milestones/m17.md`                                                                                             | ✅ done |
 | 18   | **Practice analysis**                        | For every passage practised with a MIDI keyboard, a page shows how the playing of it is going and how it has changed over time; nothing from it appears while playing. Spec: `docs/milestones/m18.md`                                                                                                       | ✅ done |
+| 19   | **Analysis filters**                         | The practice analysis page shows the session, tempo and comparison the player picks. Spec: `docs/milestones/m19.md`                                                                                                                                                                                         | current |
 
 ### Planned, in order _(numbered when each starts)_
 
@@ -114,11 +116,12 @@ In merge order on `main`. The number is the one used at the time. Dependency bum
 5. ✅ **Offline:** milestone 16, #66 (spec `docs/milestones/m16.md`).
 6. ✅ **MIDI input:** milestone 17, #68 (spec `docs/milestones/m17.md`).
 7. ✅ **Practice analysis page:** milestone 18, #71 (spec `docs/milestones/m18.md`).
-8. **Listen-back:** planned as milestone 19.
-9. **Notes engine:** planned as milestone 20.
-10. **MIDI out and pedal/foot-switch mapping.**
-11. **Controller follow-ups.**
-12. **Device validation:** last; Piano memory is under it now (deferred 2026-12-15: only if a current phone runs out of memory).
+8. **Analysis filters:** milestone 19, in progress (spec `docs/milestones/m19.md`).
+9. **Listen-back:** planned as milestone 20.
+10. **Notes engine:** planned as milestone 21.
+11. **MIDI out and pedal/foot-switch mapping.**
+12. **Controller follow-ups.**
+13. **Device validation:** last; Piano memory is under it now (deferred 2026-12-15: only if a current phone runs out of memory).
 
 Details for each are under "Planned work" below.
 
@@ -541,17 +544,17 @@ _As planned:_ a service worker so the app and its songs work without a connectio
 - **Left for later:** a tempo is missing from Stats if the page is closed right after playing (#80); listen-back and the notes engine, below.
 - **Distinguish attack and sustain in tracking and comparison** _(from milestone 17, round 5)_: the press, how long the key was held, and how long the pedal kept it sounding, each on its own. Takes already store every note's on and off and the pedal.
 
-### Listen-back _(planned as milestone 19)_
+### Listen-back _(planned as milestone 20)_
 
 Spec first. A take played on the highway, ghost notes, stretch to 100%, A/B, MIDI export.
 
 - **The take list** _(from milestone 18, round 6)_:
   - In time order, newest first, grouped by session.
   - Each take and time through shows the same indicators as the analysis page, with the same names, wording, colours and figures (notes matched, timing, drift and start lines such as "0.6 s late, then ran ahead"), so the two read the same going back and forth.
-  - Links both ways: a time through in the analysis page's "Last session, each time through" opens it in listen-back, and a take in the list opens its passage's analysis.
+  - Links both ways: a time through in the analysis page's "This session and the time range, each time through" opens it in listen-back, and a take in the list opens its passage's analysis.
   - Takes with almost no presses, or where nothing could be lined up, are hidden by default, with a count ("12 hidden") and a switch to show them all. Nothing is deleted.
 
-### Notes engine _(planned as milestone 20)_
+### Notes engine _(planned as milestone 21)_
 
 Spec first. Patterns in the practice and suggestions with "Try it"; Trends.
 
@@ -661,6 +664,7 @@ The section of that name at the end of this file.
   - **Evidence:** `docs/reports/feat-m16-offline.md`, round 3 and "After the deploy".
 - **Faint marks on pressed black keys, software WebGL only** _(found in milestone 17, round 2)_: a dotted line down the middle of a pressed black key at Ultra, also when only the song presses it, so it isn't the lit border. Probably a seam in the key's mesh. Not seen on the GPU.
 - **Loudness's switch on Attack** _(idea from milestone 18, round 8)_: Typical, Every press, Each time through. "Each time through" would show each loop running ahead as a slope, which the dots hide. Blue and orange already mean early and late there, so the hands would need line styles instead of colours.
+- **The passage list's figure follows the same rules as the page** _(from milestone 19, decision 16)_: a song's list of passages shows the last session at mixed tempos, while the page it opens shows that session at its most measured tempo, so the two can differ.
 - _(add new ideas here; they get scheduled when a milestone is planned)_
 
 ## Device validation (Galaxy Tab S4, plus a Weak/Mainstream laptop if available) _(last on the roadmap; decided 2026-12-10, widened at milestone 11's close-out)_

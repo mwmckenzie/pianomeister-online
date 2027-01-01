@@ -4,7 +4,12 @@ import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
 /** One-of-several buttons (Reka ToggleGroup). Clicking the active option keeps it selected. */
 const props = defineProps<{
   readonly modelValue: V
-  readonly options: readonly { readonly value: V; readonly label: string }[]
+  readonly options: readonly {
+    readonly value: V
+    readonly label: string
+    /** Shown, but not to be picked. */
+    readonly disabled?: boolean
+  }[]
   /** Accessible name of the group. */
   readonly label: string
   /** Greyed out and not clickable (e.g. a setting with no effect right now). */
@@ -34,11 +39,14 @@ function update(value: unknown): void {
       v-for="option in options"
       :key="option.value"
       :value="option.value"
+      :disabled="disabled || option.disabled === true"
       class="segment"
       :data-value="option.value"
     >
       {{ option.label }}
     </ToggleGroupItem>
+    <!-- A button beside the options, e.g. one that opens more of them. -->
+    <slot />
   </ToggleGroupRoot>
 </template>
 
@@ -52,7 +60,8 @@ function update(value: unknown): void {
   background: var(--field);
 }
 
-.segment {
+.segment,
+.segmented > :slotted(button) {
   min-height: max(32px, var(--target-min));
   min-width: var(--target-min);
   padding: 0 14px;
@@ -67,7 +76,8 @@ function update(value: unknown): void {
     color var(--dur-fast);
 }
 
-.segment:hover {
+.segment:hover,
+.segmented > :slotted(button:hover) {
   color: var(--text-1);
 }
 
@@ -76,11 +86,19 @@ function update(value: unknown): void {
   color: var(--text-1);
   font-weight: var(--weight-medium);
 }
+
+.segment[data-disabled] {
+  color: var(--text-4);
+  opacity: 0.6;
+  cursor: default;
+}
+
 .segmented.off {
   opacity: 0.45;
 }
 
 .segmented.off .segment {
+  opacity: 1;
   cursor: default;
 }
 </style>
